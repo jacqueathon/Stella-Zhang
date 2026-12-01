@@ -1,6 +1,6 @@
 # Hydra Stack customer accounts
 
-Choose **Open my customer workspace** on the landing page. Confirming a new email opens setup for a display name, career goal and optional next step. Saving opens the existing dashboard. Returning customers go straight to their dashboard. Its account menu opens the workspace editor, password-reset settings or sign-out. Accounts created before display names were introduced use their existing account name or email prefix until they save a name. The three workspace fields sync across devices. Tasks, leads and other dashboard activity use per-profile browser storage.
+Choose **Start your workspace** on the business homepage to open account creation directly, or **Sign in** for an existing account. The `/account/?view=signup` route selects the signup form; email-confirmation and password-recovery fragments still take precedence. Confirming a new email opens setup for a display name, career goal and optional next step. Saving opens the existing dashboard. Returning customers go straight to their dashboard. Its account menu opens the workspace editor, password-reset settings or sign-out. Accounts created before display names were introduced use their existing account name or email prefix until they save a name. The three workspace fields sync across devices. Tasks, leads and other dashboard activity use per-profile browser storage. The separate `/demo/` page remains available without an account; account-service failures include a link to it.
 
 ## Connect a staging environment
 

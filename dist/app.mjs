@@ -109,7 +109,7 @@ for(const ev of ['focusin','pointerover','click'])app?.addEventListener?.(ev,e=>
 function landing(){
   profileDraftBaseline=null;pendingProfileSwitch=null;clearTimeout(eventDayTimer);uiVersion++;current=null;state=null;
   const route=i=>{const p=profiles[i],j=rankJobs(jobs,p)[0];return `<div class="plate-id">FIG. 0${i+1} / ${esc(p.name)}</div>${skillTerrain(j,p)}`};
-  app.innerHTML=`<div class="atlas-entry"><nav aria-label="Welcome">${brand()}<a href="./account/">Customer sign in ↗</a></nav><main id="main" class="atlas-cover">
+  app.innerHTML=`<div class="atlas-entry"><nav aria-label="Welcome"><a class="demo-home" href="/" aria-label="HydraStack home">${brand()}</a><a href="/account/">Sign in ↗</a></nav><main id="main" class="atlas-cover">
     <header><p class="folio">STELLA ZHANG &nbsp;/&nbsp; CAREER RESEARCH</p><h1>Career<br><i>Atlas.</i></h1><p class="standfirst">Trace a path from a skill you have to a role, a person and a next step.</p></header>
     <figure id="routePlate" aria-label="Skill overlap with the first suggested role">${route(0)}</figure>
     <section class="route-index" aria-labelledby="demoHeading"><div class="index-cap"><h2 id="demoHeading">Student editions</h2><span>01 — 03</span></div>${profiles.map((p,i)=>`<button class="route-row" data-route="${i}" data-action="choose" data-id="${esc(p.id)}" aria-label="Explore as ${esc(p.name.split(' ')[0])}"><small>0${i+1}</small><strong>${esc(p.name)}</strong><span>${esc(p.focus)}</span><b aria-hidden="true">↗</b></button>`).join('')}</section>

@@ -4,13 +4,19 @@
 
 Hydra Stack helps students organize the work behind a career search: understanding their strengths, researching employers, finding relevant people, preparing conversations and following through. It brings those activities together with a personal to-do list so that an interesting opportunity can become a concrete action.
 
-Developed by the **Stella Zhang team**, the project combines ideas and research from Zal Career Command, ATLAS.ai and Brian Uong's BDashh. The current version is an interactive browser-based demo with three fictional student workspaces.
+Developed by the **Stella Zhang team**, the project combines ideas and research from Zal Career Command, ATLAS.ai and Brian Uong's BDashh. The public homepage introduces the business and leads into customer accounts. A separate interactive demo contains three fictional student workspaces.
 
-[Open the live demo](https://hydrastack2.vercel.app/) · [Contribution guide](CONTRIBUTING.md) · [Source acknowledgements](THIRD-PARTY-NOTICES.md)
+[Open HydraStack](https://hydrastack2.vercel.app/) · [Explore the demo](https://hydrastack2.vercel.app/demo/) · [Contribution guide](CONTRIBUTING.md) · [Source acknowledgements](THIRD-PARTY-NOTICES.md)
+
+## Homepage and account entry
+
+`/` is the customer-facing homepage, with feature explanations, FAQs and account calls to action. It follows the existing Career Atlas cover: slate surfaces, editorial typography, thin rules, numbered rows and Freezing Blue accents. **Start your workspace** opens `/account/?view=signup`; **Sign in** opens `/account/`. The homepage is static HTML and remains useful without JavaScript; a small module reuses the product's terrain renderer for a labelled, keyboard-accessible illustrative skill comparison. No demo profile or browser workspace is initialized just by visiting the homepage.
+
+Customer accounts require the public service configuration described in [customer accounts](docs/customer-accounts.md). If that service is unavailable, account entry offers a route back to the homepage or the demo. The homepage explains the current boundary between synced account fields and browser-local dashboard activity.
 
 ## Explore the demo
 
-Choose a student on the landing page, review their profile and select **Show my recommendations**.
+Open `/demo/`, choose a student, review their profile and select **Show my recommendations**. Moving the demo to this route preserves existing browser progress on the same site origin.
 
 | Demo profile | Starting focus | Example skills |
 | --- | --- | --- |
@@ -87,7 +93,8 @@ The app uses native browser APIs and ES modules, with no frontend framework. The
 
 | File or directory | Responsibility |
 | --- | --- |
-| [`dist/index.html`](dist/index.html) | Page entry point, metadata, stylesheet and module loading. |
+| [`dist/index.html`](dist/index.html), [`dist/home.css`](dist/home.css), [`dist/home.mjs`](dist/home.mjs) | Business homepage, responsive Atlas presentation and interactive illustrative skill comparison. |
+| [`dist/demo/index.html`](dist/demo/index.html) | Demo entry point, with asset URLs rooted at the site origin. |
 | [`dist/app.mjs`](dist/app.mjs) | Navigation, page rendering, dialogs, event handling, profile persistence and exports. |
 | [`dist/core.mjs`](dist/core.mjs) | Matching, eligibility notes, draft templates, state helpers and text/URL safeguards. |
 | [`dist/workspace-backup.mjs`](dist/workspace-backup.mjs) | JSON export, backup validation and profile-specific storage writes. |

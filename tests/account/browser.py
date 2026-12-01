@@ -59,18 +59,19 @@ def run():
             # Keep the test entirely within the synthetic service, including the demo's optional fonts.
             for context in (desktop, mobile):
                 context.route(re.compile(r"^https?://(?!" + re.escape(service.url.split("//")[1]) + r"/)"), lambda r: r.abort())
-            page.goto(service.url)
+            page.goto(service.url + '/demo/')
             page.get_by_role("button", name="Explore as Alex").click()
             # The demo chooser persists the profile on onboarding. Plant a distinct old progress value as well.
             demo_key = "hydra-stack-demo-v1:alex"
             demo_record = '{"profile":{"id":"alex"},"leads":{},"drafts":{"fixture":"demo-only-marker"}}'
             page.evaluate("([k,v]) => localStorage.setItem(k,v)", [demo_key, demo_record])
             page.goto(service.url)
-            page.get_by_role("link", name="Open my customer workspace").click()
-            status(page, "Sign in")
+            page.get_by_role("link", name="Start your workspace", exact=True).first.click()
+            status(page, "Create your account")
             layout(page, 1440)
-            passed("desktop landing → account, 1440 × 900, no horizontal overflow")
-            page.get_by_role("button", name="Create an account").click()
+            assert page.get_by_label("Password", exact=True).get_attribute("autocomplete") == "new-password"
+            assert page.get_by_label("Password", exact=True).get_attribute("minlength") == "8"
+            passed("business homepage → signup, 1440 × 900, no horizontal overflow")
             page.get_by_label("Email", exact=True).fill(A)
             page.get_by_label("Password", exact=True).fill(PASSWORD)
             page.get_by_role("button", name="Sign up", exact=True).click()
@@ -92,7 +93,7 @@ def run():
             expect(page.get_by_label("Next step")).to_have_value("A next step")
             passed("confirmed signup opened onboarding and the first save opened the dashboard")
             phone.goto(service.url)
-            phone.get_by_role("link", name="Open my customer workspace").click()
+            phone.get_by_role("link", name="Sign in", exact=True).first.click()
             sign_in(phone, A, "wrong-password")
             status(phone, "Request unsuccessful")
             expect(phone.locator("#dashboard")).to_be_hidden()

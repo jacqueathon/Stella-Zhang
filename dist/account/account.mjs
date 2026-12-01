@@ -10,7 +10,7 @@ const fields = 'display_name,career_goal,next_step,revision';
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let closing = false;
-let creating = false;
+let creating = new URLSearchParams(location.search).get('view') === 'signup';
 let mounted = false;
 let dashboardOwner;
 const requestedView = new URLSearchParams(location.search).get('view');
@@ -69,10 +69,11 @@ function clearPrivate() {
   workspaceBusy(false);
 }
 
-function signedOut(message = 'Sign in to access your saved career goal and next step.') {
+function signedOut(message) {
   clearPrivate();
   closing = false;
-  show('credentials', message);
+  credentialMode();
+  show('credentials', message ?? (creating ? 'Create your account to start your career workspace.' : 'Sign in to access your saved career goal and next step.'));
   loginBusy(false);
 }
 
@@ -239,14 +240,18 @@ byId('logout').onclick = async () => {
     status('Sign-out could not be confirmed. Retry sign out.');
   }
 };
-byId('mode').onclick = () => {
-  creating = !creating;
+function credentialMode() {
+  byId('account-title').textContent = creating ? 'Create your account' : 'Welcome back';
   byId('submit-login').textContent = creating ? 'Sign up' : 'Sign in';
   byId('mode').textContent = creating ? 'Use existing account' : 'Create an account';
   login.elements.password.autocomplete = creating ? 'new-password' : 'current-password';
   login.elements.password.minLength = creating ? 8 : 1;
+}
+byId('mode').onclick = () => {
+  creating = !creating;
+  credentialMode();
   login.elements.password.value = '';
-  status(creating ? 'Create your customer account.' : 'Sign in to your account.');
+  status(creating ? 'Create your account to start your career workspace.' : 'Sign in to your account.');
   login.elements.email.focus();
 };
 
@@ -338,7 +343,7 @@ function emailLink(type, hash) {
 
 async function start() {
   const fragment = new URLSearchParams(location.hash.slice(1));
-  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace'].includes(requestedView)));
+  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup'].includes(requestedView)));
   if (hasLink) history.replaceState(null, '', location.pathname);
   try {
     const { url, key } = publicSettings(projectUrl, publicKey);
@@ -367,7 +372,11 @@ async function start() {
     }
     client = makeClient({ auth: { detectSessionInUrl: false, persistSession: true, autoRefreshToken: true } });
     client.auth.onAuthStateChange(authChanged);
-  } catch { show(null, 'Customer accounts are unavailable here. You can still explore the demo profiles.'); }
+  } catch {
+    byId('account-title').textContent = 'Accounts are unavailable here';
+    show(null, 'We couldn’t connect to the account service. Please try again later. You can explore the product in the meantime.');
+    byId('account-fallback').hidden = false;
+  }
 }
 // A mail link can also land in the already-open account tab.
 window.addEventListener('hashchange', () => { if (location.hash) location.reload(); });
