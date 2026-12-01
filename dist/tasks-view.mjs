@@ -18,7 +18,7 @@ export function taskRows(tasks, {compact = false, today = localDay()} = {}) {
 export function taskWidget(tasks) {
   const today = localDay();
   const counts = taskCounts(tasks, today), next = selectTasks(tasks, 'open', '', today).slice(0, 3);
-  return `<section class="panel task-widget" aria-labelledby="taskWidgetHeading"><div class="section-heading"><div><p class="eyebrow">YOUR NEXT SMALL WIN</p><h2 id="taskWidgetHeading">Next on your list</h2><p class="subtitle">${counts.open ? `${counts.open} open · ${counts.today} due today${counts.overdue ? ` · ${counts.overdue} overdue` : ''}` : 'Make room for one useful next step.'}</p></div><button class="text-button" data-action="nav" data-view="tasks">Open to-do list →</button></div>${next.length ? taskRows(next, {compact:true, today}) : `<p class="subtitle">${tasks.length ? 'All caught up. Your completed tasks are saved in your list.' : 'Add a task for coursework, an application or anything you want to move forward.'}</p>`}</section>`;
+  return `<section class="panel task-widget" aria-labelledby="taskWidgetHeading"><div class="section-heading"><div><p class="eyebrow">FOLLOW-UPS</p><h2 id="taskWidgetHeading">Next on your list</h2><p class="subtitle">${counts.open ? `${counts.open} open · ${counts.today} due today${counts.overdue ? ` · ${counts.overdue} overdue` : ''}` : 'No open tasks.'}</p></div><button class="text-button" data-action="nav" data-view="tasks">Open to-do list →</button></div>${next.length ? taskRows(next, {compact:true, today}) : `<p class="subtitle">${tasks.length ? 'All caught up. Your completed tasks are saved in your list.' : 'Add a deadline or a reminder to follow up on a saved role.'}</p>`}</section>`;
 }
 
 export function taskStorageNote(persistent) {
