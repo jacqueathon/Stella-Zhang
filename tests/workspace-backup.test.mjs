@@ -101,8 +101,13 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   const board = {innerHTML: ''};
   const progressCount = {textContent: ''};
   const clearProgress = {disabled: true};
+  // Conversation plans on My progress render into these elements.
+  const stub = () => ({innerHTML: '', textContent: '', hidden: false, disabled: false, dataset: {},
+    classList: {add() {}, remove() {}, toggle() {}}, setAttribute() {}, focus() {}, addEventListener() {},
+    querySelector: () => null, querySelectorAll: () => []});
   const elements = {'#app': app, '#main': main, '#modal': dialog, '#toast': toast,
-    '#progressBoard': board, '#progressCount': progressCount, '#clearProgress': clearProgress};
+    '#progressBoard': board, '#progressCount': progressCount, '#clearProgress': clearProgress,
+    '#meetingFilters': stub(), '#meetingResultStatus': stub(), '#meetingRows': stub()};
   const document = {
     querySelector: selector => elements[selector],
     addEventListener(event, fn) {
@@ -115,17 +120,50 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   const key = storageKey(alex.id);
   const otherKey = storageKey(maya.id);
   const stored = new Map([[key, JSON.stringify(starting)], [otherKey, JSON.stringify(initialState(maya))]]);
+  // The demo keeps old Local Storage data read-only and commits changes to IndexedDB.
+  const records = new Map();
   const writes = [];
   let unavailable = false;
   const storage = {
-    getItem: key => stored.get(key),
-    setItem(key, value) {
-      if (unavailable) throw new DOMException('Storage full', 'QuotaExceededError');
-      writes.push(key);
-      stored.set(key, value);
+    getItem: key => stored.get(key) ?? null,
+    setItem: () => assert.fail('Local Storage is read-only once workspaces use IndexedDB'),
+  };
+  const indexedDB = {
+    open() {
+      const request = {};
+      queueMicrotask(() => {
+        request.result = {transaction() {
+          const transaction = {
+            abort() { queueMicrotask(() => transaction.onabort?.()); transaction.aborted = true; },
+            objectStore: () => ({
+              get(id) {
+                const get = {};
+                queueMicrotask(() => {
+                  get.result = structuredClone(records.get(id));
+                  get.onsuccess();
+                  if (transaction.aborted) return;
+                  queueMicrotask(() => transaction.failed ? transaction.onabort() : transaction.oncomplete());
+                });
+                return get;
+              },
+              put(value, id) {
+                if (unavailable) { transaction.failed = true; transaction.error = new DOMException('Storage full', 'QuotaExceededError'); return; }
+                writes.push(id);
+                records.set(id, structuredClone(value));
+              },
+            }),
+          };
+          return transaction;
+        }};
+        request.onsuccess();
+      });
+      return request;
     },
   };
-  const globals = {document, localStorage: storage, window: {scrollTo() {}}, fetch: async () => ({ok: false})};
+  // A single-tab stand-in for the Web Locks API.
+  const navigator = {locks: {request: (name, run) => Promise.resolve().then(run)}};
+  const globals = {document, localStorage: storage, indexedDB, navigator, BroadcastChannel: undefined,
+    window: {scrollTo() {}, addEventListener() {}}, fetch: async () => ({ok: false})};
   const descriptors = Object.fromEntries(Object.keys(globals).map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, {configurable: true, value});
   t.after(() => {
@@ -136,7 +174,12 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   });
   t.mock.timers.enable({apis: ['setTimeout']});
   await import('../dist/app.mjs');
-  const click = (action, data = {}) => handlers.get('click')[0]({target: {closest: () => ({dataset: {action, ...data}})}});
+  // Navigation and saves are asynchronous, so let queued storage work finish after each action.
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const click = async (action, data = {}) => {
+    await handlers.get('click')[0]({target: {closest: () => ({dataset: {action, ...data}})}});
+    await settle();
+  };
   const select = async (workspace, fileName = 'synthetic.json') => {
     const contents = exportWorkspace(workspace, exportedAt);
     const input = {
@@ -144,6 +187,7 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
       files: [{name: fileName, size: Buffer.byteLength(contents), text: async () => contents}],
     };
     for (const handler of handlers.get('change')) await handler({target: input});
+    await settle();
   };
 
   await click('choose', {id: alex.id});
@@ -159,14 +203,14 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   assert.match(dialog.innerHTML, /Tasks: 1/);
   assert.deepEqual(writes, []);
   await click('close');
-  assert.deepEqual(JSON.parse(stored.get(key)), starting);
+  assert.equal(records.size, 0);
 
   await click('restore');
   await select(fixture());
   unavailable = true;
   await click('confirm-restore');
   assert.match(error.textContent, /current progress is still available/);
-  assert.deepEqual(JSON.parse(stored.get(key)), starting);
+  assert.equal(records.size, 0);
   assert.match(board.innerHTML, /Starting lead/);
   assert.doesNotMatch(board.innerHTML, /Test employer/);
   assert.equal(dialog.open, true);
@@ -177,7 +221,8 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   assert.equal(dialog.open, false);
   assert.match(board.innerHTML, /Test employer/);
   assert.match(toast.textContent, /Workspace restored/);
-  assert.deepEqual(JSON.parse(stored.get(key)), fixture());
+  assert.deepEqual(records.get(alex.id).state, fixture());
+  assert.equal(records.has(maya.id), false);
   assert.deepEqual(JSON.parse(stored.get(otherKey)), initialState(maya));
-  assert.deepEqual(writes, [key]);
+  assert.deepEqual(writes, [alex.id]);
 });
