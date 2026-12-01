@@ -93,6 +93,7 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
     get innerHTML() { return this.html; },
     showModal() { this.open = true; },
     close() { this.open = false; },
+    addEventListener() {},
     querySelector(selector) { return selector === '#restoreError' ? error : focusTarget; },
   };
   const toast = {classList: {add() {}, remove() {}}};

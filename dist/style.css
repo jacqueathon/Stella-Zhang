@@ -62,3 +62,6 @@
 .progress-search { margin-top: 22px; }
 .progress-search > label { font-weight: 600; }
 .progress-search .filter-bar { margin: 6px 0; }
+
+.event-filters { margin-bottom: 16px; flex-wrap: wrap; }
+#eventResults [hidden] { display: none; }
