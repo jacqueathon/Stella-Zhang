@@ -6,6 +6,7 @@ import {eventStatus,nextLocalMidnight} from './events.mjs';
 import {localDay,normalizeTasks,saveTask,toggleTask,deleteTask} from './tasks.mjs';
 import {taskPage,taskWidget,taskEditForm} from './tasks-view.mjs';
 import {exportWorkspace,maxBackupBytes,readWorkspaceBackup,restoreWorkspaceBackup} from './workspace-backup.mjs';
+import {filterContacts} from './contacts.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
@@ -17,6 +18,7 @@ const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=
 let current=null,state=null,view='home',jobTab='jobs',networkTab='people',capital={net:null,error:'',ui:{industry:'',company:'',demo:false}},query='',region='',savedOnly=false,atlas=null,atlasError=false,toastTimer;
 let cache={},storageFailed=false,taskFilter='open';
 let eventFilter='all',eventDayTimer,eventDetailTrigger;
+let contactsSavedOnly=false;
 let intelCompany='Experian',intelTab='overview';
 let pendingRestore=null,backupRead=0;
 function loadState(id){if(cache[id])return cache[id];let s=initialState(profiles.find(p=>p.id===id));try{const old=JSON.parse(localStorage.getItem(storageKey(id))||'null');if(old&&old.profile?.id===id&&old.leads&&typeof old.leads==='object'){s={...s,...old,profile:{...s.profile,...old.profile},meetings:Array.isArray(old.meetings)?old.meetings:[],drafts:old.drafts||{}};if(!Array.isArray(s.profile.skills))s.profile.skills=[];}}catch{}s.tasks=normalizeTasks(s.tasks);cache[id]=s;return s;}
@@ -35,13 +37,73 @@ function shell(){const p=state.profile;app.innerHTML=`<aside class="sidebar">${b
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · saved on this device · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
-function renderPage(){const main=$('#main');if(!main)return;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='progress')renderProgressBoard();updateEventList();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
+function renderPage(){const main=$('#main');if(!main)return;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='progress')renderProgressBoard();updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;return heading(`A little closer, ${esc(p.name.split(' ')[0])}.`,`Let’s turn your ${esc(p.focus.toLowerCase())} goals into your next move.`,'YOUR CAREER, COMING TOGETHER',`<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`<section class="hero"><div class="hero-copy"><p class="eyebrow">GOOD THINGS START WITH A NEXT STEP</p><h2>Your ambition.<br>A clearer way forward.</h2><p>Discover opportunities that connect your experience to the future you’re building.</p><button class="btn light" data-action="nav" data-view="jobs">Explore your opportunities ${icon('arrow')}</button></div><div class="hero-art" aria-hidden="true"><svg viewBox="0 0 240 200"><g fill="none" stroke="#94bc9029"><ellipse cx="120" cy="100" rx="96" ry="77"/><ellipse cx="120" cy="100" rx="73" ry="54"/><ellipse cx="120" cy="100" rx="45" ry="33"/><path d="M24 100h192M120 23v154" stroke-dasharray="3 6"/></g><path d="M45 135q60-12 75-35t73-54M120 100l63 48M120 100 70 44" stroke="#8ea5c6" stroke-width="1.4" stroke-dasharray="3 4" fill="none"/><g fill="#21344e" stroke="#6f839f"><rect x="99" y="78" width="44" height="44" rx="12"/><rect x="25" y="115" width="38" height="38" rx="10"/><rect x="174" y="27" width="38" height="38" rx="10"/><rect x="165" y="130" width="38" height="38" rx="10"/><rect x="51" y="25" width="38" height="38" rx="10"/></g><g fill="none" stroke="#bed0e9" stroke-width="1.5"><path d="M111 108v-7h20v7m-10-20a5 5 0 1 0 0 10 5 5 0 0 0 0-10M35 128h18v13H35zm5 0v-3h8v3M184 38h18v16h-18zm5 0v-3h8v3M61 35h18v17H61zm4 0v-4m10 0v4M175 141h18v15h-18zm4 0v-4h10v4"/></g><g fill="#aec6e8"><circle cx="133" cy="29" r="3"/><circle cx="210" cy="105" r="3"/><circle cx="80" cy="167" r="3"/></g></svg></div><aside class="next-step"><span class="step-icon">${icon('target')}</span><p class="eyebrow">A GOOD PLACE TO START</p><h3>${n?'Keep the conversation moving':'Find a role worth exploring'}</h3><p>${n?'Review your saved leads and choose one small action for today.':'Compare the requirements with your experience. Save a role to plan your next step.'}</p><button class="text-button" data-action="nav" data-view="${n?'progress':'jobs'}">${n?'Open my progress':'Browse matched roles'} ${icon('arrow')}</button></aside></section><div class="stats">${[[n,'Saved opportunities','bookmark'],[people.length,'People to explore','people'],[atlas?Object.keys(atlas.companies).length:'—','Company insights','layers'],[state.meetings.length,'Meeting plans','calendar']].map(([n,label,i])=>`<div class="stat"><span class="stat-icon">${icon(i)}</span><div><strong>${n}</strong><small>${label}</small></div></div>`).join('')}</div>${taskWidget(state.tasks)}<section><div class="section-heading"><div><div class="section-title-line"><h2>A few possibilities for you</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs">View all ${icon('arrow')}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section><div class="below"><section><div class="section-heading"><h2>Start with a conversation</h2><button class="text-button" data-action="nav" data-view="network">Your network ${icon('arrow')}</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('arrow')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights ${icon('arrow')}</button></div></section></div>`;}
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3>${esc(j.title)}</h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div><div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">Explore role ${icon('arrow')}</button></div></article>`;}
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));return heading('Find your kind of opportunity.','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS')+`<div class="tabs"><button data-action="jobtab" data-tab="jobs" class="${jobTab==='jobs'?'active':''}">Job opportunities</button><button data-action="jobtab" data-tab="companies" class="${jobTab==='companies'?'active':''}">Company insights <span class="new-label">ATLAS.ai</span></button></div>${jobTab==='companies'?companyList():`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`}`;}
 function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const names=Object.keys(atlas.companies).filter(n=>!query||n.toLowerCase().includes(query.toLowerCase()));if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(atlas,{company:intelCompany,tab:intelTab,query,profile:state.profile,saved:!!state.leads['company:'+intelCompany]});}
 function suggestPeople(){const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
-function networkPage(){return heading('The right people. A real conversation.','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div>${networkTab==='people'?`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="Search people, companies or locations" aria-label="Search people"></label></div><div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div><div class="grid-3 people-grid">${suggestPeople().filter(p=>!query||`${p.name} ${p.company} ${p.city}`.toLowerCase().includes(query.toLowerCase())).map(p=>`<article class="card contact-card"><div class="card-top"><div class="contact-identity">${avatar(p)}${companyLogo(p.company)}</div>${saveButton(p.id,'person')}</div><h3 class="contact-name">${esc(p.name)}</h3><p class="role contact-role">${esc(p.title)}<br><strong>${esc(p.company)}</strong></p><div class="company-line">${icon('pin')} ${esc(p.city)}</div><div class="tags">${pill(p.focus,'muted')}</div><div class="match-reason">${icon('people')}<span>${esc(p.relationship)} · Hiring link unconfirmed</span></div><div class="contact-links">${safeUrl(p.sourceUrl).startsWith('https://www.linkedin.com/in/')?`<a class="btn linkedin-button" href="${esc(safeUrl(p.sourceUrl))}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(p.name)} on LinkedIn">LinkedIn ${icon('arrow')}</a>`:''}</div><div class="card-footer"><small>Snapshot · 28 Oct 2026</small><button class="text-button" data-action="person" data-id="${p.id}">Plan a conversation ${icon('arrow')}</button></div></article>`).join('')||'<div class="empty result-none">No people match this search.</div>'}</div>`:networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('The right people. A real conversation.','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function contactCard(person){
+  const url = safeUrl(person.sourceUrl);
+  const linkedin = url.startsWith('https://www.linkedin.com/in/')
+    ? `<a class="btn linkedin-button" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(person.name)} on LinkedIn">LinkedIn ${icon('arrow')}</a>`
+    : '';
+  return `<article class="card contact-card">
+    <div class="card-top"><div class="contact-identity">${avatar(person)}${companyLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
+    <h3 class="contact-name">${esc(person.name)}</h3>
+    <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
+    <div class="company-line">${icon('pin')} ${esc(person.city)}</div>
+    <div class="tags">${pill(person.focus,'muted')}</div>
+    <div class="match-reason">${icon('people')}<span>${esc(person.relationship)} · Hiring link unconfirmed</span></div>
+    <div class="contact-links">${linkedin}</div>
+    <div class="card-footer"><small>Snapshot · 28 Oct 2026</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
+  </article>`;
+}
+function priorityContacts(){
+  return `<div class="filter-bar">
+    <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="Search people, companies or locations" aria-label="Search people"></label>
+    <button type="button" id="contactSavedOnly" class="btn outline" data-action="contact-saved-only" aria-pressed="false" aria-controls="contactResults" aria-describedby="contactResultStatus">${icon('bookmark')} Saved only <span aria-hidden="true"></span></button>
+  </div>
+  <div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>
+  <p id="contactResultStatus" class="visually-hidden" role="status"></p>
+  <div class="grid-3 people-grid" id="contactResults">
+    ${suggestPeople().map(contactCard).join('')}
+    <div class="empty result-none" id="contactEmpty" hidden></div>
+  </div>`;
+}
+
+function updatePriorityContacts(){
+  const grid = $('#contactResults');
+  if (!grid) return;
+  const {savedCount, visible} = filterContacts(suggestPeople(), state.leads, query, contactsSavedOnly);
+  const visibleIds = new Set(visible.map(person => person.id));
+  const toggle = $('#contactSavedOnly');
+  toggle.classList.toggle('outline', !contactsSavedOnly);
+  toggle.setAttribute('aria-pressed', String(contactsSavedOnly));
+  toggle.querySelector('span').textContent = `(${savedCount})`;
+  const focused = document.activeElement;
+  for (const card of grid.querySelectorAll('.contact-card')){
+    const bookmark = card.querySelector('.bookmark');
+    const id = bookmark.dataset.id;
+    const saved = Boolean(state.leads[id]);
+    bookmark.classList.toggle('saved', saved);
+    bookmark.setAttribute('aria-pressed', String(saved));
+    bookmark.setAttribute('aria-label', saved ? 'Remove saved lead' : 'Save lead');
+    card.hidden = !visibleIds.has(id);
+    if (card.hidden && card.contains(focused)) toggle.focus();
+  }
+  const empty = $('#contactEmpty');
+  empty.hidden = visible.length > 0;
+  if (!empty.hidden){
+    if (!contactsSavedOnly) empty.textContent = 'No people match this search. Try another name, company or location.';
+    else if (!savedCount) empty.textContent = 'No saved contacts yet. Turn off Saved only to find contacts to save.';
+    else empty.textContent = 'No saved contacts match this search. Try another search or turn off Saved only.';
+  }
+  const status = $('#contactResultStatus');
+  const message = `${visible.length} ${visible.length === 1 ? 'contact' : 'contacts'} shown. ${savedCount} saved.`;
+  if (status.textContent !== message) status.textContent = message;
+}
 const eventFilters = [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past']];
 const eventMonth = new Intl.DateTimeFormat('en-GB', {month:'short', timeZone:'UTC'});
 
@@ -245,7 +307,8 @@ function save(id,type,keep=false){
     bookmark.classList.toggle('saved',saved);
     bookmark.setAttribute('aria-pressed',String(saved));
     bookmark.setAttribute('aria-label',saved?'Remove saved lead':'Save lead');
-  }else renderPage();
+  }else if(type==='person'&&$('#contactResults'))updatePriorityContacts();
+  else renderPage();
   if(keep){
     const button = modal.querySelector('[data-action="save-detail"]');
     if(button) button.innerHTML=icon('check')+' Saved to my progress';
@@ -261,7 +324,7 @@ modal.addEventListener('close',()=>{
   eventDetailTrigger = null;
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
- if(a==='choose'){current=id;state=loadState(id);view=state.onboarded?'home':'profile';query='';taskFilter='open';eventFilter='all';render();window.scrollTo(0,0);}
+ if(a==='choose'){current=id;state=loadState(id);view=state.onboarded?'home':'profile';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;render();window.scrollTo(0,0);}
  if(a==='switch'){if(modal.open)modal.close();landing();window.scrollTo(0,0);}
  if(a==='task-filter'){taskFilter=b.dataset.filter;renderPage();$('.task-filters .active')?.focus();}
  if(a==='edit-task'){const task=state.tasks.find(t=>t.id===id);if(task)openModal('Edit your task',taskEditForm(task),'MY TO-DO LIST');}
@@ -287,6 +350,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='capital-demo'){capital={net:buildNetwork(demoConnections()),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
+ if(a==='contact-saved-only'){contactsSavedOnly=!contactsSavedOnly;updatePriorityContacts();}
  if(a==='capital-company'){capital.ui={...capital.ui,company:b.dataset.key};renderPage();}
  if(a==='event-filter'){
    eventFilter=b.dataset.filter;
@@ -310,9 +374,15 @@ document.addEventListener('change',e=>{
   if(e.target.id==='backupFile')return previewBackup(e.target);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.user-small'))navigate('profile');});
-document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e.target.value;renderProgressBoard();return;}if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;state.drafts[id]={...state.drafts[id],[kind]:e.target.value};persist();if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
+document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e.target.value;renderProgressBoard();return;}
+ if(e.target.dataset.search==='people'){
+   query=e.target.value;
+   updatePriorityContacts();
+   return;
+ }
+ if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;state.drafts[id]={...state.drafts[id],[kind]:e.target.value};persist();if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
 document.addEventListener('change',async e=>{if(e.target.id==='intelCompany'){intelCompany=e.target.value;renderPage();document.getElementById('intelCompany')?.focus({preventScroll:true});}if(e.target.id==='region'){region=e.target.value;renderPage();}if(e.target.dataset.stage){const id=e.target.dataset.stage;state.leads[id].stage=e.target.value;persist();renderProgressBoard();$(`[data-stage="${CSS.escape(id)}"]`).focus();toast('Progress updated by you');}if(e.target.dataset.referral){state.leads[e.target.dataset.referral].referral=e.target.value;persist();toast('Referral status recorded by you');}if(e.target.id==='resumeFile'){const f=e.target.files[0];if(!f)return;if(f.size>100000||!f.name.toLowerCase().endsWith('.txt')){toast('Choose a plain-text .txt file under 100 KB.');e.target.value='';return;}$('#resumeNotes').value=(await f.text()).slice(0,15000);toast('Text imported. Save your profile to keep it.');}});
-document.addEventListener('submit',e=>{if(!['profileForm','meetingForm','notesForm'].includes(e.target.id))return;e.preventDefault();const values=Object.fromEntries(new FormData(e.target));if(e.target.id==='profileForm'){const skills=values.skills.split(',').map(s=>s.trim()).filter(Boolean).slice(0,20);state.profile={...state.profile,...values,name:values.name.trim()||state.profile.name,skills};state.profile.initials=state.profile.name.split(/\s+/).map(s=>s[0]).slice(0,2).join('');state.onboarded=true;persist();navigate('home');toast('Profile saved. Your recommendations are ready.');}if(e.target.id==='meetingForm'){const id=e.target.dataset.id||`meeting-${Date.now()}`;const m={id,...values};state.meetings=state.meetings.filter(m=>m.id!==id);state.meetings.push(m);persist();modal.close();renderPage();toast('Conversation plan saved. No invitation sent.');}if(e.target.id==='notesForm'){const id=e.target.dataset.id;state.leads[id].notes=values.notes;persist();modal.close();renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(id)}"]`)||$('#progressSearch')).focus();toast('Next step saved');}});
+document.addEventListener('submit',e=>{if(!['profileForm','meetingForm','notesForm'].includes(e.target.id))return;e.preventDefault();const values=Object.fromEntries(new FormData(e.target));if(e.target.id==='profileForm'){const skills=values.skills.split(',').map(s=>s.trim()).filter(Boolean).slice(0,20);state.profile={...state.profile,...values,name:values.name.trim()||state.profile.name,skills};state.profile.initials=state.profile.name.split(/\s+/).map(s=>s[0]).slice(0,2).join('');state.onboarded=true;persist();navigate('home');toast('Profile saved. Your recommendations are ready.');}if(e.target.id==='meetingForm'){const id=e.target.dataset.id||`meeting-${Date.now()}`;const m={id,...values};state.meetings=state.meetings.filter(m=>m.id!==id);state.meetings.push(m);persist();modal.close();if(!$('#contactResults'))renderPage();toast('Conversation plan saved. No invitation sent.');}if(e.target.id==='notesForm'){const id=e.target.dataset.id;state.leads[id].notes=values.notes;persist();modal.close();renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(id)}"]`)||$('#progressSearch')).focus();toast('Next step saved');}});
 document.addEventListener('change',e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle;

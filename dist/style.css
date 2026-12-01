@@ -65,3 +65,5 @@
 
 .event-filters { margin-bottom: 16px; flex-wrap: wrap; }
 #eventResults [hidden] { display: none; }
+
+#contactResults [hidden] { display: none; }
