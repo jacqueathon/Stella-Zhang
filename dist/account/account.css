@@ -13,3 +13,15 @@ button { background: #17584f; border: 1px solid #17584f; color: white; border-ra
 :focus-visible { outline: 3px solid #92641e; outline-offset: 3px }
 button:disabled { opacity: .65; cursor: wait }
 [hidden] { display: none !important }
+
+/* Shared Cobalt & Ice palette; account behavior stays separate from the demo. */
+body { background: var(--bg); color: var(--ink); }
+main { width: min(calc(100% - 32px), 40rem); margin: 3rem auto; padding: clamp(1.5rem,5vw,3rem); background: white; border: 1px solid var(--line); border-radius: 18px; }
+a,.brand { color: var(--primary); }
+h1 { font-weight: 550; letter-spacing: -.045em; }
+input,textarea { border-color: #b9c7df; border-radius: 9px; min-height: 44px; padding: .75rem; }
+button { background: var(--primary); border-color: var(--primary); border-radius: 9px; min-height: 44px; }
+.secondary { background: var(--soft); color: var(--primary); border-color: var(--line); }
+:focus-visible { outline-color: var(--primary); }
+#status { color: var(--muted); }
+@media(max-width:540px) { main { margin: 1rem auto; } }

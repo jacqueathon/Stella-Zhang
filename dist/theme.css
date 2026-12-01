@@ -1,0 +1,18 @@
+/* Cobalt & Ice — shared palette for the demo and customer entry point. */
+:root {
+  color-scheme: light;
+  --ink: #172744;
+  --muted: #62718b;
+  --primary: #2448a6;
+  --teal: var(--primary);
+  --navy: var(--primary);
+  --accent: #c3dcff;
+  --accent-ink: #19375a;
+  --lime: var(--accent);
+  --bg: #f1f5fc;
+  --white: #fff;
+  --line: #dce4f3;
+  --soft: #e6eefc;
+  --hover: #e9f0fb;
+  --radius: 16px;
+}
