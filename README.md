@@ -45,6 +45,10 @@ Outreach drafts are prepared for you to review and copy. The app does not send m
 
 Hydra Stack is a static application. HTML, CSS, JavaScript modules and bundled research files are served to the browser, where the interface, matching rules and workspace state run. The demo is browser-only. The separate [customer workspace](docs/customer-accounts.md) uses Supabase Auth and Postgres when configured.
 
+### Interface
+
+The Cobalt & Ice interface pairs a cobalt accent with light surfaces. The overview puts opportunities beside the next open tasks; saved progress cards show their next-step notes. Desktop navigation becomes a five-item bottom bar on smaller screens, with My profile in the header. Detail dialogs become full-screen on mobile. Page and panel transitions respect the device’s reduced-motion preference. The demo and customer entry page share the palette but keep separate account and storage behavior.
+
 ### Profile-based matching
 
 Job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). The ranking considers:
@@ -90,7 +94,7 @@ The app uses native browser APIs and ES modules, with no frontend framework. The
 | [`dist/tasks.mjs`](dist/tasks.mjs) | Task validation, normalization, updates, filtering, sorting and counts. |
 | [`dist/tasks-view.mjs`](dist/tasks-view.mjs) | To-do page, task rows, edit form and home dashboard preview. |
 | [`dist/data.mjs`](dist/data.mjs) and [`dist/atlas-data.json`](dist/atlas-data.json) | Bundled demo data and attributed research snapshots. |
-| [`dist/style.css`](dist/style.css) | Shared visual design and responsive layouts. |
+| [`dist/style.css`](dist/style.css), [`dist/theme.css`](dist/theme.css), [`dist/cobalt-ice.css`](dist/cobalt-ice.css) | Base component styles, shared Cobalt & Ice color tokens, and the responsive presentation layer. Feature styles load before the theme overrides. |
 | [`dist/company-logos.mjs`](dist/company-logos.mjs) | Employer-domain logo mapping and initials fallback. |
 | [`tests/`](tests/) | Node tests for core behavior and task management. |
 | [`docs/team/`](docs/team/) | Shared AI session prompts, handoff template and task handoffs. |
