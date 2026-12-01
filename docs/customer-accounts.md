@@ -1,12 +1,12 @@
 # Hydra Stack customer accounts
 
-From the landing page choose **Open my customer workspace**. A confirmed account can save one career goal and one next step. Another browser can sign in to the same account and read those values. The three fictional profiles and their tasks, leads, drafts and exports continue to use demo storage. Account setup starts with empty fields and creates a database row only on the first explicit save.
+Choose **Open my customer workspace** on the landing page. Confirming a new email opens setup for a display name, career goal and optional next step. Saving opens the existing dashboard. Returning customers go straight to their dashboard. Its account menu opens the workspace editor, password-reset settings or sign-out. Accounts created before display names were introduced use their existing account name or email prefix until they save a name. The three workspace fields sync across devices. Tasks, leads and other dashboard activity use per-profile browser storage.
 
 ## Connect a staging environment
 
 1. Use a team-authorized Supabase staging project and an isolated Vercel preview. Record their project identifiers and the stable HTTPS preview origin. Set the Supabase Site URL and allow the exact callback URL `https://YOUR-STAGING-HOST/account/`, including its trailing slash. Configure the preview so the synthetic testers can open callback links. Vercel Deployment Protection controls access to deployments. Supabase Auth supplies customer identity.
 2. Enable Email/password and Confirm Email in Supabase Auth. Configure a mail sender permitted to deliver to your synthetic inboxes. In the **Confirm signup** template use `<a href="{{ .RedirectTo }}#type=email&amp;token_hash={{ .TokenHash }}">Confirm email</a>`. In **Reset password** use `<a href="{{ .RedirectTo }}#type=recovery&amp;token_hash={{ .TokenHash }}">Reset password</a>`. The app sends its own account URL as the redirect. The fragment keeps the one-time hash out of HTTP request paths. The customer must continue from the page before the SDK redeems it. Disable mail-provider link tracking that rewrites these links. Default Supabase confirmation URLs use a different callback flow.
-3. As a database migration administrator, apply `supabase/migrations/202611240001_customer_workspaces.sql` once. Expose the `public` schema through the Supabase Data API and confirm that the migration grants are effective. The application uses the browser's authenticated role for reads and writes. Owner ID defaults to `auth.uid()`. Policies check it on reads, inserts and updates. Clients can write only the two text columns. The database assigns a new revision on every update.
+3. As a database migration administrator, apply `supabase/migrations/202611240001_customer_workspaces.sql` followed by `supabase/migrations/202612010001_workspace_display_name.sql` before deploying the updated account UI. Expose the `public` schema through the Supabase Data API and confirm that the migration grants are effective. The application uses the browser's authenticated role for reads and writes. Owner ID defaults to `auth.uid()`. Policies check it on reads, inserts and updates. Clients can write only the workspace text columns. The database assigns a new revision on every update.
 4. In Vercel's **Preview** environment, configure only the following two **public** values for the build. The build publishes these values in static assets. Keep privileged keys, database passwords and mail credentials outside this configuration.
 
    ```dotenv
@@ -40,6 +40,7 @@ For SQL, create a **fresh disposable PostgreSQL database with an isolated role c
 psql "$DISPOSABLE_DB_URL" -X -v ON_ERROR_STOP=1 \
   -f tests/account/local-auth-fixture.sql \
   -f supabase/migrations/202611240001_customer_workspaces.sql \
+  -f supabase/migrations/202612010001_workspace_display_name.sql \
   -f tests/account/rls.sql
 ```
 
