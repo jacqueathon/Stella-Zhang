@@ -96,7 +96,12 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
     querySelector(selector) { return selector === '#restoreError' ? error : focusTarget; },
   };
   const toast = {classList: {add() {}, remove() {}}};
-  const elements = {'#app': app, '#main': main, '#modal': dialog, '#toast': toast};
+  // My progress renders its cards into #progressBoard (see the My Progress search).
+  const board = {innerHTML: ''};
+  const progressCount = {textContent: ''};
+  const clearProgress = {disabled: true};
+  const elements = {'#app': app, '#main': main, '#modal': dialog, '#toast': toast,
+    '#progressBoard': board, '#progressCount': progressCount, '#clearProgress': clearProgress};
   const document = {
     querySelector: selector => elements[selector],
     addEventListener(event, fn) {
@@ -161,15 +166,15 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   await click('confirm-restore');
   assert.match(error.textContent, /current progress is still available/);
   assert.deepEqual(JSON.parse(stored.get(key)), starting);
-  assert.match(main.innerHTML, /Starting lead/);
-  assert.doesNotMatch(main.innerHTML, /Test employer/);
+  assert.match(board.innerHTML, /Starting lead/);
+  assert.doesNotMatch(board.innerHTML, /Test employer/);
   assert.equal(dialog.open, true);
   assert.deepEqual(writes, []);
 
   unavailable = false;
   await click('confirm-restore');
   assert.equal(dialog.open, false);
-  assert.match(main.innerHTML, /Test employer/);
+  assert.match(board.innerHTML, /Test employer/);
   assert.match(toast.textContent, /Workspace restored/);
   assert.deepEqual(JSON.parse(stored.get(key)), fixture());
   assert.deepEqual(JSON.parse(stored.get(otherKey)), initialState(maya));

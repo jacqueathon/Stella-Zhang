@@ -58,3 +58,7 @@
   .page-heading:has(>.progress-actions){flex-wrap:wrap;gap:12px}
   .progress-actions{flex-wrap:wrap;justify-content:flex-start}
 }
+
+.progress-search { margin-top: 22px; }
+.progress-search > label { font-weight: 600; }
+.progress-search .filter-bar { margin: 6px 0; }
