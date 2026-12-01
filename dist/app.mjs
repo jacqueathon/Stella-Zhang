@@ -28,7 +28,9 @@ let pendingRestore=null,backupRead=0;
 let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
-const workspace=createWorkspaceStore(id=>profiles.find(p=>p.id===id),()=>localStorage,navigator.locks,
+let customer = null;
+const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
+const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
   createWorkspaceDatabase(globalThis.indexedDB),{
     onCommit:id=>workspaceUpdates?.postMessage(id),
     onSessionOnly(id){
@@ -115,14 +117,20 @@ function landing(){
   </div>`;
 }
 const navs=[['home','home','For you'],['jobs','jobs','Jobs & companies'],['network','people','My network'],['tasks','check','To-do list'],['progress','progress','My progress'],['profile','user','My profile']];
-function shell(){const p=state.profile;app.innerHTML=`<aside class="sidebar">${brand()}<div class="workspace-label">YOUR WORKSPACE</div><nav class="nav" aria-label="Main navigation">${navs.map(([id,ico,label])=>`<button data-action="nav" data-view="${id}" aria-label="${label}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(ico)}<span class="nav-long">${label}</span><span class="nav-short" aria-hidden="true">${({home:'Home',jobs:'Explore',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span>${id==='jobs'?'<span class="nav-badge">ATLAS</span>':''}</button>`).join('')}</nav><div class="sidebar-note"><span class="spark">${icon('spark')}</span><strong>Small steps. Real momentum.</strong><p>Save a role. Start a conversation. Make your next move count.</p><button class="text-button" data-action="nav" data-view="progress">See your next steps ${icon('arrow')}</button></div><div class="sidebar-bottom"><button class="help" data-action="about">${icon('info')} About this demo</button><button class="help" data-action="switch">${icon('logout')} Switch student profile</button><div class="user-small" role="button" tabindex="0" data-action="nav" data-view="profile">${avatar(p)}<div><span class="name">${esc(p.name)}</span><small>${esc(p.degree)}</small></div></div></div></aside><div class="shell"><header class="topbar"><div class="breadcrumbs">Your workspace <span>/</span> <strong>${navs.find(n=>n[0]===view)?.[2]}</strong></div><div class="mobile-brand brand"><img src="logo.svg" alt="">hydrastack</div><div class="top-actions"><button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span></div></header><main id="main" class="main"></main></div>`;renderPage();}
+function accountMenu(p) {
+  return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
+    <a href="/account/?view=workspace">My workspace</a><a href="/account/?view=settings">Account settings</a>
+    <button type="button" data-action="account-logout">Sign out</button></div></details>`;
+}
+function shell(){if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<aside class="sidebar">${brand()}<div class="workspace-label">YOUR WORKSPACE</div><nav class="nav" aria-label="Main navigation">${navs.map(([id,ico,label])=>`<button data-action="nav" data-view="${id}" aria-label="${label}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(ico)}<span class="nav-long">${label}</span><span class="nav-short" aria-hidden="true">${({home:'Home',jobs:'Explore',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span>${id==='jobs'?'<span class="nav-badge">ATLAS</span>':''}</button>`).join('')}</nav><div class="sidebar-note"><span class="spark">${icon('spark')}</span><strong>Small steps. Real momentum.</strong><p>Save a role. Start a conversation. Make your next move count.</p><button class="text-button" data-action="nav" data-view="progress">See your next steps ${icon('arrow')}</button></div><div class="sidebar-bottom"><button class="help" data-action="about">${icon('info')} About this demo</button>${customer ? '' : `<button class="help" data-action="switch">${icon('logout')} Switch student profile</button>`}<div class="user-small" role="button" tabindex="0" data-action="nav" data-view="profile">${avatar(p)}<div><span class="name">${esc(p.name)}</span><small>${esc(p.degree)}</small></div></div></div></aside><div class="shell"><header class="topbar"><div class="breadcrumbs">Your workspace <span>/</span> <strong>${navs.find(n=>n[0]===view)?.[2]}</strong></div><div class="mobile-brand brand"><img src="logo.svg" alt="">hydrastack</div><div class="top-actions">${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><main id="main" class="main"></main></div>`;renderPage();}
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
-function footer(){return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
+function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
 function renderPage(){const main=$('#main');if(!main)return;if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
-  return heading(`Make your next move, ${esc(p.name.split(' ')[0])}.`,`Your ${esc(p.focus.toLowerCase())} goals. One useful step at a time.`,'YOUR CAREER, COMING TOGETHER',`<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
+  return heading(`Make your next move, ${esc(p.name.split(' ')[0])}.`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} goals. One useful step at a time.`,'YOUR CAREER, COMING TOGETHER',`<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
+    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}
     <div class="overview-grid">
       <section class="hero"><div class="hero-copy"><p class="eyebrow">A LITTLE DIRECTION GOES A LONG WAY</p><h2>${n?'Keep the<br>momentum going.':'Your ambition.<br>A clearer way forward.'}</h2><p>${n?'Your saved opportunities are a starting point. Pick one, plan a conversation and make it your next small win.':'Discover opportunities that connect your experience to the future you’re building.'}</p><button class="btn light" data-action="nav" data-view="${n?'progress':'jobs'}">${n?'Open my progress':'Explore your opportunities'}</button></div><div class="hero-orbits" aria-hidden="true"></div></section>
       ${taskWidget(state.tasks)}
@@ -405,7 +413,7 @@ modal.addEventListener('close',()=>{
 function profilePage(){const p=state.profile;return heading(state.onboarded?'Make this space yours.':`Let’s get to know you, ${esc(p.name.split(' ')[0])}.`,'Your experience, interests and goals shape what you see next.','YOUR CAREER PROFILE',`<button class="btn outline" data-action="switch">Switch profile</button>`)+`${!state.onboarded?'<div class="onboarding-steps"><span>1 · Select profile</span> → <b>2 · Review career profile</b> → <span>3 · Explore recommendations</span></div>':''}<div class="profile-layout"><aside class="panel profile-summary">${avatar(p,'big')}<h2>${esc(p.name)}</h2>${pill('FICTIONAL DEMO STUDENT','muted')}<p>${esc(p.degree)}<br>${esc(p.university)}</p><div class="profile-complete"><span style="width:${p.goal&&p.skills.length?100:60}%"></span></div><p>Ready to explore<br><small>Switch profiles to compare career paths</small></p><div class="tags" style="justify-content:center">${p.skills.map(s=>pill(s)).join('')}</div></aside><form class="panel" id="profileForm"><div class="form-heading"><h3>Your direction</h3><p>Edit the sample profile to see how recommendations change.</p></div><div class="form-grid"><label>Full name<input name="name" required maxlength="70" value="${esc(p.name)}"></label><label>University<input name="university" required maxlength="90" value="${esc(p.university)}"></label><label>Degree / programme<input name="degree" required maxlength="90" value="${esc(p.degree)}"></label><label>Graduation month<input name="graduation" type="month" required value="${esc(p.graduation)}"></label><label>Career focus<select name="focus">${['Marketing & growth','Data & analytics','Finance & business'].map(v=>`<option ${v===p.focus?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label>Preferred location<select name="location">${['Orange County','Inland Empire','Los Angeles County'].map(v=>`<option ${v===p.location?'selected':''}>${v}</option>`).join('')}</select></label><label class="full">Skills, separated by commas<input name="skills" maxlength="400" value="${esc(p.skills.join(', '))}"></label><label class="full">Experience<textarea name="experience" maxlength="2000">${esc(p.experience)}</textarea></label><label class="full">What are you working towards?<textarea name="goal" maxlength="1000">${esc(p.goal)}</textarea></label><label class="full">Availability<input name="availability" maxlength="150" value="${esc(p.availability)}"></label><label class="full">Résumé notes<textarea id="resumeNotes" name="resume" maxlength="15000" placeholder="Paste relevant experience or import a plain-text résumé. Stored only in this browser.">${esc(p.resume)}</textarea></label></div><label class="import-file">${icon('download')} Import résumé text<input id="resumeFile" type="file" accept=".txt,text/plain"></label><p class="subtitle">Text import only in this demo. Update the skills and focus fields to change matching. No résumé is uploaded or analysed by an AI service.</p><div class="form-actions"><button type="button" class="btn quiet" data-action="reset">Reset this demo profile</button><button type="submit" class="btn">${state.onboarded?'Save profile':'Show my recommendations'} ${icon('arrow')}</button></div></form></div>`;}
 function openModal(title,body,eyebrow='HYDRA STACK',descriptionId){pendingProfileSwitch=null;pendingRestore=null;uiVersion++;if(descriptionId)modal.setAttribute('aria-describedby',descriptionId);else modal.removeAttribute('aria-describedby');modal.innerHTML=`<div class="modal-header"><div><p class="eyebrow">${esc(eyebrow)}</p><h2 id="modalTitle">${esc(title)}</h2></div><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function openBackupPicker(){
-  const demoProfile=profiles.find(profile=>profile.id===current);
+  const demoProfile=profileFor(current);
   openModal('Restore a progress backup',`
     <p>Choose a Hydra Stack JSON export for ${esc(demoProfile.name)}. You can review it before replacing this workspace.</p>
     <label class="import-file">Progress backup (.json)<input id="backupFile" type="file" accept=".json,application/json" autofocus></label>
@@ -435,7 +443,7 @@ async function previewBackup(input){
     return;
   }
   if(request!==backupRead || !modal.open || !input.isConnected || current!==profileId)return;
-  const demoProfile=profiles.find(profile=>profile.id===profileId);
+  const demoProfile=profileFor(profileId);
   let backup;
   try{
     backup=readWorkspaceBackup(json,demoProfile);
@@ -488,6 +496,7 @@ function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>
 function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Alex, Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. ATLAS.ai preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
 async function loadAtlas(){atlasError=false;try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}catch{atlasError=true;}if(current&&(view==='home'||view==='jobs'))renderPage();}
 async function navigate(to,snapshot){
+  if (customer && to === 'profile') { location.assign('/account/?view=workspace'); return; }
   const id=current,version=++uiVersion;
   deferredTaskRefresh=false;
   const latest=snapshot??await workspace.read(id);
@@ -603,6 +612,7 @@ modal.addEventListener('close',()=>{
   eventDetailTrigger = null;
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
+ if(a==='account-logout')document.getElementById('logout').click();
  if(a==='choose'){
    const version=++uiVersion,latest=await workspace.read(id);
    if(uiVersion!==version)return;
@@ -817,7 +827,20 @@ document.addEventListener('submit',async e=>{
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-landing();loadAtlas();
+export async function mountCustomer(id, values) {
+  const version = ++uiVersion;
+  customer = {id: 'account-' + id, name: values.display_name, goal: values.career_goal,
+    nextStep: values.next_step, skills: [], focus: 'Career exploration', degree: '', university: '',
+    graduation: '', experience: '', availability: '', resume: '', location: '', colour: 'teal'};
+  current = customer.id;
+  const latest = await workspace.read(current);
+  if (version !== uiVersion) return;
+  state = {...latest, profile: customer};
+  view = 'home';
+  shell();
+  loadAtlas();
+}
+if (!$('#account-panel')) { landing(); loadAtlas(); }
 
 
 

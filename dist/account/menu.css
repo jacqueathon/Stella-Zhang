@@ -1,0 +1,7 @@
+.customer-menu { position: relative; color: var(--ink); }
+.customer-menu summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; list-style: none; }
+.customer-menu summary::-webkit-details-marker { display: none; }
+.customer-menu summary span:not(.avatar) { max-width: min(40vw, 18rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.customer-menu > div { position: absolute; z-index: 20; top: calc(100% + .5rem); right: 0; min-width: 11rem; padding: .35rem; background: white; border: 1px solid var(--line); border-radius: .6rem; box-shadow: 0 .5rem 1.5rem #13243d22; }
+.customer-menu a, .customer-menu button { display: block; width: 100%; padding: .65rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.customer-menu a:hover, .customer-menu button:hover { background: var(--soft); }

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en-GB"><head><base href="/">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#2448A6">
 <title>Customer workspace · Hydra Stack</title>
 <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/account/account.css">
-</head><body><main>
+<link rel="stylesheet" media="not all" data-dashboard-style href="/style.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/intel.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/intel-original.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/social-capital.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/theme.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/cobalt-ice.css"><link rel="stylesheet" href="/account/menu.css"></head><body><main id="account-panel">
 <a href="/">← Hydra Stack demo profiles</a><p class="brand">Hydra Stack</p>
-<h1>Customer workspace</h1>
+<h1 id="account-title">Customer workspace</h1>
 <p id="status" role="status" aria-live="polite">Connecting to your account…</p>
 <section id="credentials" hidden>
 <form id="login"><label>Email<input name="email" type="email" autocomplete="username" required></label>
@@ -17,9 +17,11 @@
 <form id="verify" hidden><button>Continue from email</button></form>
 <form id="recovery" hidden><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button>Update password</button></form>
 <section id="account" hidden><p id="identity"></p>
-<form id="workspace" hidden><label>Career goal<textarea name="career_goal" maxlength="500" rows="3"></textarea></label>
+<form id="workspace" hidden><label>Your name<input name="display_name" autocomplete="name" maxlength="70" required></label><label>Career goal<textarea name="career_goal" required maxlength="500" rows="3"></textarea></label>
 <label>Next step<textarea name="next_step" maxlength="500" rows="3"></textarea></label><button>Save workspace</button></form>
+<div id="settings" hidden><button id="settings-reset">Send password reset email</button></div>
+<a id="back-dashboard" href="/account/" hidden>Back to dashboard</a>
 <button id="reload" class="secondary" hidden>Reload saved workspace</button>
 <button id="logout" class="secondary">Sign out</button></section>
 <noscript>Enable JavaScript to access your account.</noscript>
-</main><script type="module" src="/account/account.mjs"></script></body></html>
+</main><div id="dashboard" hidden><div id="app"></div><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="toast" role="status"></div></div><script type="module" src="/account/account.mjs"></script></body></html>

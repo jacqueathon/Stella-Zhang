@@ -6,11 +6,34 @@ const status = message => { byId('status').textContent = message; };
 const login = byId('login');
 const workspace = byId('workspace');
 const sections = ['credentials', 'verify', 'recovery', 'account'];
-const fields = 'career_goal,next_step,revision';
+const fields = 'display_name,career_goal,next_step,revision';
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let closing = false;
 let creating = false;
+let mounted = false;
+let dashboardOwner;
+const requestedView = new URLSearchParams(location.search).get('view');
+const displayName = user => user.user_metadata?.display_name || user.email?.split('@')[0] || 'My account';
+
+function dashboardVisible(visible) {
+  byId('account-panel').hidden = visible;
+  byId('dashboard').hidden = !visible;
+  document.querySelector('link[href="/account/account.css"]').disabled = visible;
+  for (const sheet of document.querySelectorAll('[data-dashboard-style]')) sheet.media = visible ? 'all' : 'not all';
+}
+
+async function openDashboard(values, ticket) {
+  const { mountCustomer } = await import('../app.mjs');
+  if (ticket !== generation) return;
+  dashboardOwner = session.user.id;
+  mounted = true;
+  await mountCustomer(session.user.id, values);
+  if (ticket !== generation) return;
+  dashboardVisible(true);
+  document.title = 'Dashboard · Hydra Stack';
+}
+
 
 function show(section, message) {
   for (const id of sections) byId(id).hidden = id !== section;
@@ -23,6 +46,16 @@ function workspaceBusy(busy) {
 
 function clearPrivate() {
   generation++;
+  dashboardVisible(false);
+  if (mounted) {
+    byId('modal').close();
+    byId('modal').replaceChildren();
+    byId('toast').textContent = '';
+    byId('app').replaceChildren();
+    mounted = false;
+  }
+  byId('settings').hidden = byId('back-dashboard').hidden = true;
+  byId('account-title').textContent = 'Customer workspace';
   clearTimeout(expiryTimer);
   session = null;
   dataClient = dataToken = null;
@@ -66,6 +99,11 @@ function authChanged(event, next) {
   if (next.user.id === session?.user.id) {
     session = next;
     setExpiry();
+    return;
+  }
+  if (dashboardOwner && dashboardOwner !== next.user.id) {
+    clearPrivate();
+    location.replace('/account/');
     return;
   }
   clearPrivate();
@@ -116,6 +154,19 @@ async function loadWorkspace() {
     if (error) throw error;
     revision = data?.revision ?? null;
     for (const name of ['career_goal', 'next_step']) workspace.elements[name].value = data?.[name] ?? '';
+    workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : '');
+    if (data && requestedView !== 'workspace' && requestedView !== 'settings') {
+      await openDashboard({...data, display_name: workspace.elements.display_name.value}, ticket);
+      return;
+    }
+    byId('back-dashboard').hidden = !data;
+    if (data && requestedView === 'settings') {
+      byId('account-title').textContent = 'Account settings';
+      byId('settings').hidden = false;
+      status('Manage your sign-in details.');
+      return;
+    }
+    byId('account-title').textContent = data ? 'My workspace' : 'Set up your workspace';
     workspace.hidden = false;
     status(data ? 'Your saved workspace.' : 'Your workspace is empty. Add your first goal and next step.');
   } catch {
@@ -134,6 +185,12 @@ workspace.onsubmit = async event => {
   const ticket = generation;
   const { access_token: token, user } = session;
   const values = Object.fromEntries(new FormData(workspace));
+  values.display_name = values.display_name.trim();
+  values.career_goal = values.career_goal.trim();
+  if (!values.display_name || !values.career_goal) {
+    status('Enter your name and career goal.');
+    return;
+  }
   workspaceBusy(true);
   byId('reload').hidden = true;
   status('Saving…');
@@ -150,7 +207,7 @@ workspace.onsubmit = async event => {
     }
     if (error || !data) throw new Error('Unconfirmed write');
     revision = data.revision;
-    status('Workspace saved.');
+    location.replace('/account/');
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
@@ -221,6 +278,13 @@ async function credentialsAction(action) {
 login.onsubmit = e => { e.preventDefault(); credentialsAction(creating ? 'signup' : 'signin'); };
 byId('reset').onclick = () => { if (login.elements.email.reportValidity()) credentialsAction('reset'); };
 
+byId('settings-reset').onclick = async () => {
+  if (!session) return;
+  const ticket = generation;
+  const { error } = await client.auth.resetPasswordForEmail(session.user.email, { redirectTo: callbackUrl });
+  if (ticket === generation) status(error ? 'Could not send the reset email. Try again.' : 'Check your email for the password reset link.');
+};
+
 function emailLink(type, hash) {
   // This client's link session is memory-only and isolated from an existing
   // customer's persisted session. No workspace requests run on this path.
@@ -241,7 +305,19 @@ function emailLink(type, hash) {
       const { data, error } = await temporary.auth.verifyOtp({ type, token_hash: hash });
       if (error || !data.session) throw new Error();
       hash = null;
-      if (type === 'email') return finish('Email confirmed. You can sign in.');
+      if (type === 'email') {
+        const persistent = makeClient({ auth: { detectSessionInUrl: false } });
+        const {data: existing, error: readError} = await persistent.auth.getSession();
+        if (readError || (existing.session && existing.session.user.id !== data.session.user.id)) {
+          return finish('Email confirmed. Sign out of the other account to continue.');
+        }
+        const {error: sessionError} = await persistent.auth.setSession({
+          access_token: data.session.access_token, refresh_token: data.session.refresh_token
+        });
+        if (sessionError) return finish('Email confirmed. Sign in to continue.');
+        location.replace(callbackUrl);
+        return;
+      }
       show('recovery', 'Choose a new password.');
       byId('recovery').elements.password.focus();
     } catch { finish('This email link could not be verified. Request a fresh link.'); }
@@ -262,7 +338,7 @@ function emailLink(type, hash) {
 
 async function start() {
   const fragment = new URLSearchParams(location.hash.slice(1));
-  const hasLink = Boolean(location.hash || location.search);
+  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace'].includes(requestedView)));
   if (hasLink) history.replaceState(null, '', location.pathname);
   try {
     const { url, key } = publicSettings(projectUrl, publicKey);

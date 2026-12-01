@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser import A, B, PASSWORD, launch, sign_in, status
+from browser import A, B, PASSWORD, launch, sign_in, status, edit_workspace
 from fixture import Service
 
 TABLE = "**/rest/v1/customer_workspaces*"
@@ -29,7 +29,7 @@ class RefreshRejection(unittest.TestCase):
         self.addCleanup(self.context.close)
         self.page = self.context.pages[0]
         self.url = service.url + "/account/"
-        self.page.goto(self.url)
+        self.page.goto(self.url + "?view=workspace")
         sign_in(self.page, A)
         status(self.page, "Your saved workspace")
         self.step = self.page.get_by_label("Next step")
@@ -118,7 +118,7 @@ class RefreshRejection(unittest.TestCase):
         writes = self.service.writes
         with self.page.expect_request(lambda req: req.method == "PATCH") as retry:
             self.save.click()
-        status(self.page, "Workspace saved")
+        edit_workspace(self.page)
         self.assertTrue(retry.value.header_value("authorization") == token)
         self.assertEqual(self.service.writes, writes + 1)
         self.page.reload()
