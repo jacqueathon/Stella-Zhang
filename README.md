@@ -47,7 +47,7 @@ Hydra Stack is a static application. HTML, CSS, JavaScript modules and bundled r
 
 ### Interface
 
-The Cobalt & Ice interface pairs a cobalt accent with light surfaces. The overview puts opportunities beside the next open tasks; saved progress cards show their next-step notes. Desktop navigation becomes a five-item bottom bar on smaller screens, with My profile in the header. Detail dialogs become full-screen on mobile. Page and panel transitions respect the device’s reduced-motion preference. The demo and customer entry page share the palette but keep separate account and storage behavior.
+The Career Atlas interface uses Ghost White reading surfaces, Cool Gray structure and Freezing Blue selections. Six labelled destination icons identify the overview, jobs, network, tasks, progress board and profile; desktop counts reflect saved leads, open tasks and listed skills. On smaller screens, all six destinations remain in a fixed bottom bar with larger touch targets and compact labels. The overview puts opportunities beside the next open tasks; saved progress cards show their next-step notes. Detail dialogs become full-screen on mobile. Page and panel transitions respect the device’s reduced-motion preference. The demo and customer entry page keep separate account and storage behavior.
 
 ### Profile-based matching
 
