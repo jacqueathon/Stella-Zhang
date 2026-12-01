@@ -1,1 +1,69 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#343943"><meta name="description" content="Hydra Stack brings your career profile, opportunities, professional network and next steps into one student workspace."><title>Hydra Stack · Your next chapter</title><link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="intel.css"><link rel="stylesheet" href="intel-original.css"><link rel="stylesheet" href="social-capital.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="cobalt-ice.css"><link rel="stylesheet" href="/atlas-design.css"></head><body><a href="#main" class="skip">Skip to content</a><div id="app"></div><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="toast" role="status" aria-live="polite"></div><script type="module" src="app.mjs"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#393f49">
+  <meta name="description" content="HydraStack brings career research, professional connections and practical next steps into one personal workspace for students and early-career professionals.">
+  <meta property="og:title" content="HydraStack · Your personal Career Atlas">
+  <meta property="og:description" content="Research a role. Prepare a conversation. Plan your next step.">
+  <meta property="og:type" content="website">
+  <title>HydraStack · Your personal Career Atlas</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/home.css">
+  <script type="module" src="/home.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="wrap">
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="wordmark" href="/" aria-label="HydraStack home"><img src="/logo.svg" alt="" width="36" height="36"><span>hydrastack</span></a>
+      <div class="nav-links"><a href="#product">The workspace</a><a href="#questions">Questions</a><a class="sign-in" href="/account/">Sign in <span aria-hidden="true">↗</span></a></div>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <section class="cover" aria-labelledby="hero-title">
+      <div>
+        <p class="folio">HYDRASTACK &nbsp;/&nbsp; YOUR CAREER WORKSPACE</p>
+        <h1 id="hero-title">Career<br><i>Atlas.</i></h1>
+        <p class="standfirst">Trace a path from a skill you have to a role, a person and a next step.</p>
+        <p class="cover-description">Research opportunities, prepare conversations and keep track of what comes next. A personal workspace for students and early-career professionals.</p>
+        <div class="cover-actions"><a class="primary-link" href="/account/?view=signup">Start your workspace <span aria-hidden="true">↗</span></a><a class="plain-link" href="/demo/">Explore the demo <span aria-hidden="true">↗</span></a></div>
+      </div>
+      <figure class="career-plate" aria-labelledby="plate-title">
+        <div class="plate-id">FIG. 01 &nbsp;/&nbsp; FROM SKILLS TO A ROLE</div>
+        <div class="plate-heading"><h2 id="plate-title">Product analyst</h2><span>An example comparison</span></div>
+        <p class="plate-description">See where your skills connect to a role, and what you could work on next.</p>
+        <div id="skill-terrain"></div>
+        <ul class="skill-list" aria-label="Example role skills">
+          <li><button type="button" data-skill="0" data-caption="SQL · Listed in this example profile" data-matched="true" data-label="SQL" aria-pressed="false" disabled>SQL<small>Listed skill</small></button></li>
+          <li><button type="button" data-skill="1" data-caption="Research · Listed in this example profile" data-matched="true" data-label="Research" aria-pressed="false" disabled>Research<small>Listed skill</small></button></li>
+          <li><button type="button" data-skill="2" data-caption="Tableau · Not yet listed in this example profile" data-matched="false" data-label="Tableau" aria-pressed="false" disabled>Tableau<small>To explore</small></button></li>
+        </ul>
+        <p class="sample-caption" aria-live="polite">Two listed skills. One area to explore.</p>
+        <figcaption class="plate-foot">Illustrative comparison, not a job listing. Raised contours show listed skills; the flat section shows a skill to explore.</figcaption>
+      </figure>
+    </section>
+    <section class="product-index" id="product" aria-labelledby="product-title">
+      <div class="index-cap"><h2 id="product-title">Inside your workspace</h2><span>01 — 03</span></div>
+      <div class="product-rows">
+        <article class="product-row"><span class="route-number" aria-hidden="true">01</span><h3>Research a role</h3><p>Explore opportunities and company research. Compare the requirements with your skills, check the sources and save the leads you want to pursue.</p></article>
+        <article class="product-row"><span class="route-number" aria-hidden="true">02</span><h3>Prepare a conversation</h3><p>Find relevant people and plan what to ask. Keep your research and outreach drafts together, ready to review before you reach out.</p></article>
+        <article class="product-row"><span class="route-number" aria-hidden="true">03</span><h3>Follow through</h3><p>Give each lead a next step. Set a task, add a deadline and update your progress as applications and conversations move forward.</p></article>
+      </div>
+    </section>
+    <aside class="entry-note"><p>Start with your own career goal, or look around a sample workspace first.</p><a class="plain-link" href="/demo/">Explore the interactive demo <span aria-hidden="true">↗</span></a></aside>
+    <section class="questions" id="questions" aria-labelledby="faq-title">
+      <div><p class="folio">BEFORE YOU BEGIN</p><h2 id="faq-title">A few practical details.</h2></div>
+      <div class="faq-list">
+        <details><summary>How do I get started?<span aria-hidden="true">+</span></summary><p><a href="/account/?view=signup">Create an account</a>, set your career goal and choose a next step. You can also <a href="/demo/">explore a fictional student workspace</a> before signing up.</p></details>
+        <details><summary>Are the opportunities updated live?<span aria-hidden="true">+</span></summary><p>The current collection contains dated research snapshots. Each role and company insight includes context to help you investigate further. Check the original source for current availability and requirements.</p></details>
+        <details><summary>What is saved to my account?<span aria-hidden="true">+</span></summary><p>Your name, career goal and main next step sync to your account. Dashboard activity, including tasks and saved leads, currently stays in the browser where you create it. Use Export progress to keep a backup.</p></details>
+        <details><summary>Does HydraStack reach out or apply for me?<span aria-hidden="true">+</span></summary><p>You stay in control. HydraStack helps you organize research and prepare drafts. You review and send your own messages, submit applications and arrange conversations.</p></details>
+      </div>
+    </section>
+    <section class="closing" aria-labelledby="closing-title"><div><h2 id="closing-title">Your own starting point.</h2><p>Create a workspace around the career you want to explore.</p></div><a class="primary-link" href="/account/?view=signup">Start your workspace <span aria-hidden="true">↗</span></a></section>
+  </main>
+  <footer class="site-footer wrap"><span>HYDRASTACK &nbsp;/&nbsp; CAREER ATLAS</span><span>© 2026 &nbsp; STELLA ZHANG TEAM</span></footer>
+</body>
+</html>
