@@ -67,3 +67,7 @@
 #eventResults [hidden] { display: none; }
 
 #contactResults [hidden] { display: none; }
+
+.meeting-filters { flex-wrap: wrap; }
+.meeting-empty { margin-top: 14px; }
+.meeting-row > div { min-width: 0; overflow-wrap: anywhere; }

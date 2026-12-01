@@ -7,6 +7,7 @@ import {localDay,normalizeTasks,saveTask,toggleTask,deleteTask} from './tasks.mj
 import {taskPage,taskWidget,taskEditForm} from './tasks-view.mjs';
 import {exportWorkspace,maxBackupBytes,readWorkspaceBackup,restoreWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
+import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
@@ -19,6 +20,7 @@ let current=null,state=null,view='home',jobTab='jobs',networkTab='people',capita
 let cache={},storageFailed=false,taskFilter='open';
 let eventFilter='all',eventDayTimer,eventDetailTrigger;
 let contactsSavedOnly=false;
+let meetingFilter='all';
 let intelCompany='Experian',intelTab='overview';
 let pendingRestore=null,backupRead=0;
 function loadState(id){if(cache[id])return cache[id];let s=initialState(profiles.find(p=>p.id===id));try{const old=JSON.parse(localStorage.getItem(storageKey(id))||'null');if(old&&old.profile?.id===id&&old.leads&&typeof old.leads==='object'){s={...s,...old,profile:{...s.profile,...old.profile},meetings:Array.isArray(old.meetings)?old.meetings:[],drafts:old.drafts||{}};if(!Array.isArray(s.profile.skills))s.profile.skills=[];}}catch{}s.tasks=normalizeTasks(s.tasks);cache[id]=s;return s;}
@@ -37,7 +39,7 @@ function shell(){const p=state.profile;app.innerHTML=`<aside class="sidebar">${b
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · saved on this device · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
-function renderPage(){const main=$('#main');if(!main)return;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='progress')renderProgressBoard();updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
+function renderPage(){const main=$('#main');if(!main)return;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;return heading(`A little closer, ${esc(p.name.split(' ')[0])}.`,`Let’s turn your ${esc(p.focus.toLowerCase())} goals into your next move.`,'YOUR CAREER, COMING TOGETHER',`<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`<section class="hero"><div class="hero-copy"><p class="eyebrow">GOOD THINGS START WITH A NEXT STEP</p><h2>Your ambition.<br>A clearer way forward.</h2><p>Discover opportunities that connect your experience to the future you’re building.</p><button class="btn light" data-action="nav" data-view="jobs">Explore your opportunities ${icon('arrow')}</button></div><div class="hero-art" aria-hidden="true"><svg viewBox="0 0 240 200"><g fill="none" stroke="#94bc9029"><ellipse cx="120" cy="100" rx="96" ry="77"/><ellipse cx="120" cy="100" rx="73" ry="54"/><ellipse cx="120" cy="100" rx="45" ry="33"/><path d="M24 100h192M120 23v154" stroke-dasharray="3 6"/></g><path d="M45 135q60-12 75-35t73-54M120 100l63 48M120 100 70 44" stroke="#8ea5c6" stroke-width="1.4" stroke-dasharray="3 4" fill="none"/><g fill="#21344e" stroke="#6f839f"><rect x="99" y="78" width="44" height="44" rx="12"/><rect x="25" y="115" width="38" height="38" rx="10"/><rect x="174" y="27" width="38" height="38" rx="10"/><rect x="165" y="130" width="38" height="38" rx="10"/><rect x="51" y="25" width="38" height="38" rx="10"/></g><g fill="none" stroke="#bed0e9" stroke-width="1.5"><path d="M111 108v-7h20v7m-10-20a5 5 0 1 0 0 10 5 5 0 0 0 0-10M35 128h18v13H35zm5 0v-3h8v3M184 38h18v16h-18zm5 0v-3h8v3M61 35h18v17H61zm4 0v-4m10 0v4M175 141h18v15h-18zm4 0v-4h10v4"/></g><g fill="#aec6e8"><circle cx="133" cy="29" r="3"/><circle cx="210" cy="105" r="3"/><circle cx="80" cy="167" r="3"/></g></svg></div><aside class="next-step"><span class="step-icon">${icon('target')}</span><p class="eyebrow">A GOOD PLACE TO START</p><h3>${n?'Keep the conversation moving':'Find a role worth exploring'}</h3><p>${n?'Review your saved leads and choose one small action for today.':'Compare the requirements with your experience. Save a role to plan your next step.'}</p><button class="text-button" data-action="nav" data-view="${n?'progress':'jobs'}">${n?'Open my progress':'Browse matched roles'} ${icon('arrow')}</button></aside></section><div class="stats">${[[n,'Saved opportunities','bookmark'],[people.length,'People to explore','people'],[atlas?Object.keys(atlas.companies).length:'—','Company insights','layers'],[state.meetings.length,'Meeting plans','calendar']].map(([n,label,i])=>`<div class="stat"><span class="stat-icon">${icon(i)}</span><div><strong>${n}</strong><small>${label}</small></div></div>`).join('')}</div>${taskWidget(state.tasks)}<section><div class="section-heading"><div><div class="section-title-line"><h2>A few possibilities for you</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs">View all ${icon('arrow')}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section><div class="below"><section><div class="section-heading"><h2>Start with a conversation</h2><button class="text-button" data-action="nav" data-view="network">Your network ${icon('arrow')}</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('arrow')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights ${icon('arrow')}</button></div></section></div>`;}
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3>${esc(j.title)}</h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div><div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">Explore role ${icon('arrow')}</button></div></article>`;}
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));return heading('Find your kind of opportunity.','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS')+`<div class="tabs"><button data-action="jobtab" data-tab="jobs" class="${jobTab==='jobs'?'active':''}">Job opportunities</button><button data-action="jobtab" data-tab="companies" class="${jobTab==='companies'?'active':''}">Company insights <span class="new-label">ATLAS.ai</span></button></div>${jobTab==='companies'?companyList():`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`}`;}
@@ -210,7 +212,67 @@ function renderProgressBoard() {
 function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions"><button class="btn outline" data-action="export">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>Progress belongs to ${esc(state.profile.name)} and stays in this browser. Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div><div class="progress-search"><label for="progressSearch">Search saved items</label>
 <div class="filter-bar"><div class="search-wrap">${icon('search')}<input id="progressSearch" type="search" value="${esc(query)}" placeholder="Title, name, company, type or next step" aria-controls="progressBoard"></div>
 <button id="clearProgress" class="btn outline" data-action="clear-progress">Clear search</button></div>
-<p class="facts" role="status" id="progressCount"></p></div><div class="pipeline" id="progressBoard"></div><section class="panel meeting-list"><div class="section-heading"><h2>Conversation plans</h2><button class="text-button" data-action="meeting">${icon('plus')} Add a plan</button></div>${state.meetings.length?state.meetings.map(m=>`<div class="meeting-row"><div><strong>${esc(m.person)}</strong><small>${esc(m.topic)} · ${m.date?date(m.date):'Date not set'} · ${esc(m.status)}</small></div><button class="icon-button" data-action="edit-meeting" data-id="${esc(m.id)}" aria-label="Edit meeting plan">${icon('arrow')}</button></div>`).join(''):'<p class="subtitle">No conversations planned yet. Start with a person and a question. A plan does not send an invitation.</p>'}</section>`;}
+<p class="facts" role="status" id="progressCount"></p></div><div class="pipeline" id="progressBoard"></div>${meetingPlans()}`;}
+
+const meetingFilters = [['all', 'All'], ['active', 'Active'], ['completed', 'Completed']];
+
+function meetingPlans(){
+  return `<section class="panel meeting-list">
+    <div class="section-heading"><h2>Conversation plans</h2><button id="addMeetingPlan" class="text-button" data-action="meeting">${icon('plus')} Add a plan</button></div>
+    <div class="tabs meeting-filters" id="meetingFilters" role="group" aria-label="Conversation plan status">
+      ${meetingFilters.map(([value,label])=>`<button type="button" data-action="meeting-filter" data-filter="${value}" aria-pressed="false" aria-controls="meetingRows">${label} <span></span></button>`).join('')}
+    </div>
+    <p class="visually-hidden" id="meetingResultStatus" role="status"></p>
+    <div id="meetingRows"></div>
+  </section>`;
+}
+
+function meetingRow(meeting){
+  const proposed = meeting.date ? date(meeting.date) : 'Date not set';
+  return `<div class="meeting-row">
+    <div><strong>${esc(meeting.person)}</strong><small>${esc(meeting.topic)} · ${proposed} · ${esc(meeting.status)}</small></div>
+    <button class="icon-button" data-action="edit-meeting" data-id="${esc(meeting.id)}" aria-label="Edit meeting plan for ${esc(meeting.person)}">${icon('arrow')}</button>
+  </div>`;
+}
+
+function renderMeetingPlans(){
+  const {counts, visible} = filterMeetings(state.meetings, meetingFilter);
+  for (const button of $('#meetingFilters').querySelectorAll('button')){
+    const key = button.dataset.filter;
+    const selected = key === meetingFilter;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    button.querySelector('span').textContent = counts[key];
+  }
+  const empty = {
+    all: 'No conversations planned yet. Start with a person and a question. A plan does not send an invitation.',
+    active: 'No active conversation plans. Add a plan or choose All to review your plans.',
+    completed: 'No completed conversation plans. Mark a plan Completed when you’re done, or choose All to review your plans.'
+  };
+  $('#meetingRows').innerHTML = visible.length ? visible.map(meetingRow).join('') : `<p class="meeting-empty subtitle">${empty[meetingFilter]}</p>`;
+  const status = $('#meetingResultStatus');
+  const message = `${visible.length} conversation ${visible.length === 1 ? 'plan' : 'plans'} shown.`;
+  if (status.textContent !== message) status.textContent = message;
+}
+
+function saveMeetingPlan(form,values){
+  const editedId = form.dataset.id;
+  const id = editedId || `meeting-${Date.now()}`;
+  state.meetings = state.meetings.filter(meeting => meeting.id !== id);
+  state.meetings.push({id,...values});
+  persist();
+  modal.close();
+  if(view === 'progress'){
+    renderMeetingPlans();
+    const focusTarget = editedId
+      ? $(`#meetingRows [data-id="${CSS.escape(editedId)}"]`) || $('#meetingFilters .active')
+      : $('#addMeetingPlan');
+    focusTarget.focus();
+  }else if(!$('#contactResults')){
+    renderPage();
+  }
+  toast('Conversation plan saved. No invitation sent.');
+}
 function profilePage(){const p=state.profile;return heading(state.onboarded?'Make this space yours.':`Let’s get to know you, ${esc(p.name.split(' ')[0])}.`,'Your experience, interests and goals shape what you see next.','YOUR CAREER PROFILE',`<button class="btn outline" data-action="switch">Switch profile</button>`)+`${!state.onboarded?'<div class="onboarding-steps"><span>1 · Select profile</span> → <b>2 · Review career profile</b> → <span>3 · Explore recommendations</span></div>':''}<div class="profile-layout"><aside class="panel profile-summary">${avatar(p,'big')}<h2>${esc(p.name)}</h2>${pill('FICTIONAL DEMO STUDENT','muted')}<p>${esc(p.degree)}<br>${esc(p.university)}</p><div class="profile-complete"><span style="width:${p.goal&&p.skills.length?100:60}%"></span></div><p>Ready to explore<br><small>Switch profiles to compare career paths</small></p><div class="tags" style="justify-content:center">${p.skills.map(s=>pill(s)).join('')}</div></aside><form class="panel" id="profileForm"><div class="form-heading"><h3>Your direction</h3><p>Edit the sample profile to see how recommendations change.</p></div><div class="form-grid"><label>Full name<input name="name" required maxlength="70" value="${esc(p.name)}"></label><label>University<input name="university" required maxlength="90" value="${esc(p.university)}"></label><label>Degree / programme<input name="degree" required maxlength="90" value="${esc(p.degree)}"></label><label>Graduation month<input name="graduation" type="month" required value="${esc(p.graduation)}"></label><label>Career focus<select name="focus">${['Marketing & growth','Data & analytics','Finance & business'].map(v=>`<option ${v===p.focus?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label>Preferred location<select name="location">${['Orange County','Inland Empire','Los Angeles County'].map(v=>`<option ${v===p.location?'selected':''}>${v}</option>`).join('')}</select></label><label class="full">Skills, separated by commas<input name="skills" maxlength="400" value="${esc(p.skills.join(', '))}"></label><label class="full">Experience<textarea name="experience" maxlength="2000">${esc(p.experience)}</textarea></label><label class="full">What are you working towards?<textarea name="goal" maxlength="1000">${esc(p.goal)}</textarea></label><label class="full">Availability<input name="availability" maxlength="150" value="${esc(p.availability)}"></label><label class="full">Résumé notes<textarea id="resumeNotes" name="resume" maxlength="15000" placeholder="Paste relevant experience or import a plain-text résumé. Stored only in this browser.">${esc(p.resume)}</textarea></label></div><label class="import-file">${icon('download')} Import résumé text<input id="resumeFile" type="file" accept=".txt,text/plain"></label><p class="subtitle">Text import only in this demo. Update the skills and focus fields to change matching. No résumé is uploaded or analysed by an AI service.</p><div class="form-actions"><button type="button" class="btn quiet" data-action="reset">Reset this demo profile</button><button type="submit" class="btn">${state.onboarded?'Save profile':'Show my recommendations'} ${icon('arrow')}</button></div></form></div>`;}
 function openModal(title,body,eyebrow='HYDRA STACK'){pendingRestore=null;modal.innerHTML=`<div class="modal-header"><div><p class="eyebrow">${esc(eyebrow)}</p><h2 id="modalTitle">${esc(title)}</h2></div><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function openBackupPicker(){
@@ -324,7 +386,7 @@ modal.addEventListener('close',()=>{
   eventDetailTrigger = null;
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
- if(a==='choose'){current=id;state=loadState(id);view=state.onboarded?'home':'profile';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;render();window.scrollTo(0,0);}
+ if(a==='choose'){current=id;state=loadState(id);view=state.onboarded?'home':'profile';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;meetingFilter='all';render();window.scrollTo(0,0);}
  if(a==='switch'){if(modal.open)modal.close();landing();window.scrollTo(0,0);}
  if(a==='task-filter'){taskFilter=b.dataset.filter;renderPage();$('.task-filters .active')?.focus();}
  if(a==='edit-task'){const task=state.tasks.find(t=>t.id===id);if(task)openModal('Edit your task',taskEditForm(task),'MY TO-DO LIST');}
@@ -361,6 +423,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='clear-progress'){query='';const input=$('#progressSearch');input.value='';renderProgressBoard();input.focus();}
  if(a==='meeting')meetingForm(id);
  if(a==='edit-meeting')meetingForm('',id);
+ if(a==='meeting-filter'){
+   meetingFilter=b.dataset.filter;
+   renderMeetingPlans();
+ }
  if(a==='reload-atlas')loadAtlas();
  if(a==='copy'){const el=$('#'+b.dataset.target);try{await navigator.clipboard.writeText(el.value);toast('Draft copied. Review before sending.');}catch{el.select();toast('Select and copy this draft using your keyboard.');}}
  if(a==='lead-notes'){const r=record(id);openModal('Your next step',`<form id="notesForm" data-id="${esc(id)}"><p>${esc(r.title||r.name)}</p><label class="facts" for="leadNotes">What will you do next?</label><textarea id="leadNotes" name="notes" class="draft-area" maxlength="2000">${esc(state.leads[id].notes||'')}</textarea><div class="form-actions"><button class="btn">Save next step</button></div></form>`,'MY PROGRESS');}
@@ -382,7 +448,7 @@ document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e
  }
  if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;state.drafts[id]={...state.drafts[id],[kind]:e.target.value};persist();if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
 document.addEventListener('change',async e=>{if(e.target.id==='intelCompany'){intelCompany=e.target.value;renderPage();document.getElementById('intelCompany')?.focus({preventScroll:true});}if(e.target.id==='region'){region=e.target.value;renderPage();}if(e.target.dataset.stage){const id=e.target.dataset.stage;state.leads[id].stage=e.target.value;persist();renderProgressBoard();$(`[data-stage="${CSS.escape(id)}"]`).focus();toast('Progress updated by you');}if(e.target.dataset.referral){state.leads[e.target.dataset.referral].referral=e.target.value;persist();toast('Referral status recorded by you');}if(e.target.id==='resumeFile'){const f=e.target.files[0];if(!f)return;if(f.size>100000||!f.name.toLowerCase().endsWith('.txt')){toast('Choose a plain-text .txt file under 100 KB.');e.target.value='';return;}$('#resumeNotes').value=(await f.text()).slice(0,15000);toast('Text imported. Save your profile to keep it.');}});
-document.addEventListener('submit',e=>{if(!['profileForm','meetingForm','notesForm'].includes(e.target.id))return;e.preventDefault();const values=Object.fromEntries(new FormData(e.target));if(e.target.id==='profileForm'){const skills=values.skills.split(',').map(s=>s.trim()).filter(Boolean).slice(0,20);state.profile={...state.profile,...values,name:values.name.trim()||state.profile.name,skills};state.profile.initials=state.profile.name.split(/\s+/).map(s=>s[0]).slice(0,2).join('');state.onboarded=true;persist();navigate('home');toast('Profile saved. Your recommendations are ready.');}if(e.target.id==='meetingForm'){const id=e.target.dataset.id||`meeting-${Date.now()}`;const m={id,...values};state.meetings=state.meetings.filter(m=>m.id!==id);state.meetings.push(m);persist();modal.close();if(!$('#contactResults'))renderPage();toast('Conversation plan saved. No invitation sent.');}if(e.target.id==='notesForm'){const id=e.target.dataset.id;state.leads[id].notes=values.notes;persist();modal.close();renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(id)}"]`)||$('#progressSearch')).focus();toast('Next step saved');}});
+document.addEventListener('submit',e=>{if(!['profileForm','meetingForm','notesForm'].includes(e.target.id))return;e.preventDefault();const values=Object.fromEntries(new FormData(e.target));if(e.target.id==='profileForm'){const skills=values.skills.split(',').map(s=>s.trim()).filter(Boolean).slice(0,20);state.profile={...state.profile,...values,name:values.name.trim()||state.profile.name,skills};state.profile.initials=state.profile.name.split(/\s+/).map(s=>s[0]).slice(0,2).join('');state.onboarded=true;persist();navigate('home');toast('Profile saved. Your recommendations are ready.');}if(e.target.id==='meetingForm')saveMeetingPlan(e.target,values);if(e.target.id==='notesForm'){const id=e.target.dataset.id;state.leads[id].notes=values.notes;persist();modal.close();renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(id)}"]`)||$('#progressSearch')).focus();toast('Next step saved');}});
 document.addEventListener('change',e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle;
