@@ -71,3 +71,8 @@
 .meeting-filters { flex-wrap: wrap; }
 .meeting-empty { margin-top: 14px; }
 .meeting-row > div { min-width: 0; overflow-wrap: anywhere; }
+
+.pipeline .column-head { font-family: inherit; letter-spacing: normal; }
+.lead-card-actions { display: flex; flex-wrap: wrap; gap: 9px 12px; margin-top: 10px; }
+.lead-card-actions .text-button { max-width: none; text-align: left; }
+.pipeline .column-head:focus { outline: 3px solid #5778a6; outline-offset: 3px; }

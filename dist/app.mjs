@@ -245,7 +245,11 @@ function progressCard({ id, item, lead }) {
     <button class="text-button" data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>
     <label><span class="visually-hidden">Stage for ${esc(title)}</span><select data-stage="${esc(id)}">${progressStages.map(stage=>`<option ${stage===lead.stage?'selected':''}>${stage}</option>`).join('')}</select></label>
     ${item.type==='person'?`<label><span class="visually-hidden">Referral status for ${esc(item.name)}</span><select data-referral="${esc(id)}">${['No referral discussed','Conversation planned','Advice received','Referral offered','Referral submitted'].map(v=>`<option ${lead.referral===v?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
-    <button class="text-button" style="margin-top:10px" data-action="lead-notes" data-id="${esc(id)}">${lead.notes?'Edit next step':'Add next step'}</button><div style="margin-top:8px"><button class="text-button" type="button" data-action="lead-to-task" data-id="${esc(id)}" aria-label="Add to To-do — ${esc(title)}">Add to To-do</button></div></article>`;
+    <div class="lead-card-actions">
+    <button class="text-button" data-action="lead-notes" data-id="${esc(id)}">${lead.notes?'Edit next step':'Add next step'}</button>
+    <button class="text-button" type="button" data-action="lead-to-task" data-id="${esc(id)}" aria-label="Add to To-do — ${esc(title)}">Add to To-do</button>
+    <button class="text-button" data-action="remove-lead" data-id="${esc(id)}" aria-label="Remove from progress — ${esc(title)}">Remove from progress</button>
+  </div></article>`;
 }
 function renderProgressBoard() {
   const groups = groupProgress(state.leads, record, query);
@@ -256,7 +260,7 @@ function renderProgressBoard() {
     count += entries.length;
     const empty = filtering ? 'No matches in this stage.' :
       stage === 'Saved' ? 'Save a role, person, company or event to begin.' : 'Your next chapter is still taking shape.';
-    columns.push(`<section class="column"><div class="column-head">${stage}<span>${entries.length}</span></div>${entries.map(progressCard).join('') || `<div class="empty">${empty}</div>`}</section>`);
+    columns.push(`<section class="column"><h2 class="column-head" data-progress-stage="${esc(stage)}" tabindex="-1">${stage}<span>${entries.length}</span></h2>${entries.map(progressCard).join('') || `<div class="empty">${empty}</div>`}</section>`);
   }
   $('#progressBoard').innerHTML = columns.join('');
   $('#progressCount').textContent = filtering && !count ? 'No saved items match. Try another search or clear the search.' :
@@ -330,7 +334,7 @@ async function saveMeetingPlan(form,values){
   toast('Conversation plan saved. No invitation sent.');
 }
 function profilePage(){const p=state.profile;return heading(state.onboarded?'Make this space yours.':`Let’s get to know you, ${esc(p.name.split(' ')[0])}.`,'Your experience, interests and goals shape what you see next.','YOUR CAREER PROFILE',`<button class="btn outline" data-action="switch">Switch profile</button>`)+`${!state.onboarded?'<div class="onboarding-steps"><span>1 · Select profile</span> → <b>2 · Review career profile</b> → <span>3 · Explore recommendations</span></div>':''}<div class="profile-layout"><aside class="panel profile-summary">${avatar(p,'big')}<h2>${esc(p.name)}</h2>${pill('FICTIONAL DEMO STUDENT','muted')}<p>${esc(p.degree)}<br>${esc(p.university)}</p><div class="profile-complete"><span style="width:${p.goal&&p.skills.length?100:60}%"></span></div><p>Ready to explore<br><small>Switch profiles to compare career paths</small></p><div class="tags" style="justify-content:center">${p.skills.map(s=>pill(s)).join('')}</div></aside><form class="panel" id="profileForm"><div class="form-heading"><h3>Your direction</h3><p>Edit the sample profile to see how recommendations change.</p></div><div class="form-grid"><label>Full name<input name="name" required maxlength="70" value="${esc(p.name)}"></label><label>University<input name="university" required maxlength="90" value="${esc(p.university)}"></label><label>Degree / programme<input name="degree" required maxlength="90" value="${esc(p.degree)}"></label><label>Graduation month<input name="graduation" type="month" required value="${esc(p.graduation)}"></label><label>Career focus<select name="focus">${['Marketing & growth','Data & analytics','Finance & business'].map(v=>`<option ${v===p.focus?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label>Preferred location<select name="location">${['Orange County','Inland Empire','Los Angeles County'].map(v=>`<option ${v===p.location?'selected':''}>${v}</option>`).join('')}</select></label><label class="full">Skills, separated by commas<input name="skills" maxlength="400" value="${esc(p.skills.join(', '))}"></label><label class="full">Experience<textarea name="experience" maxlength="2000">${esc(p.experience)}</textarea></label><label class="full">What are you working towards?<textarea name="goal" maxlength="1000">${esc(p.goal)}</textarea></label><label class="full">Availability<input name="availability" maxlength="150" value="${esc(p.availability)}"></label><label class="full">Résumé notes<textarea id="resumeNotes" name="resume" maxlength="15000" placeholder="Paste relevant experience or import a plain-text résumé. Stored only in this browser.">${esc(p.resume)}</textarea></label></div><label class="import-file">${icon('download')} Import résumé text<input id="resumeFile" type="file" accept=".txt,text/plain"></label><p class="subtitle">Text import only in this demo. Update the skills and focus fields to change matching. No résumé is uploaded or analysed by an AI service.</p><div class="form-actions"><button type="button" class="btn quiet" data-action="reset">Reset this demo profile</button><button type="submit" class="btn">${state.onboarded?'Save profile':'Show my recommendations'} ${icon('arrow')}</button></div></form></div>`;}
-function openModal(title,body,eyebrow='HYDRA STACK'){pendingRestore=null;uiVersion++;modal.innerHTML=`<div class="modal-header"><div><p class="eyebrow">${esc(eyebrow)}</p><h2 id="modalTitle">${esc(title)}</h2></div><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
+function openModal(title,body,eyebrow='HYDRA STACK',descriptionId){pendingRestore=null;uiVersion++;if(descriptionId)modal.setAttribute('aria-describedby',descriptionId);else modal.removeAttribute('aria-describedby');modal.innerHTML=`<div class="modal-header"><div><p class="eyebrow">${esc(eyebrow)}</p><h2 id="modalTitle">${esc(title)}</h2></div><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function openBackupPicker(){
   const demoProfile=profiles.find(profile=>profile.id===current);
   openModal('Restore a progress backup',`
@@ -423,6 +427,71 @@ async function navigate(to,snapshot){
   if(modal.open)modal.close();
   render();window.scrollTo({top:0,behavior:'instant'});
 }
+let leadRemoval=null;
+function leadRemovalButton(id){
+  return $(`.pipeline [data-action="remove-lead"][data-id="${CSS.escape(id)}"]`);
+}
+function confirmLeadRemoval(id,trigger){
+  const item=record(id), lead=state.leads[id];
+  if(!item || !lead) return;
+  trigger.focus({preventScroll:true});
+  openModal(`Remove ${item.name || item.title} from progress?`, `
+    <p id="leadRemovalDescription">Only this item’s saved progress record will be removed, including its stage, referral status and next-step note. You can save the item again from its original section.</p>
+    <p id="leadRemovalStatus" role="status" tabindex="-1"></p>
+    <div class="modal-actions">
+      <button class="btn outline" type="button" data-action="close" autofocus>Cancel</button>
+      <button class="btn" type="button" data-action="confirm-remove-lead" data-id="${esc(id)}" data-stage-name="${esc(lead.stage)}" data-saved-at="${esc(lead.savedAt)}">Remove from progress</button>
+    </div>`, 'MY PROGRESS', 'leadRemovalDescription');
+}
+async function removeLead(button){
+  if(leadRemoval) return;
+  const {id,stageName,savedAt}=button.dataset;
+  const request={committing:false};
+  leadRemoval=request;
+  const status=$('#leadRemovalStatus');
+  const dismissButtons=[...modal.querySelectorAll('[data-action="close"]')];
+  button.disabled=true;
+  status.textContent='Waiting to remove this lead. You can still cancel.';
+  modal.querySelector('.modal-actions [data-action="close"]')?.focus();
+  let outcome, result;
+  try{
+    result=await writeWorkspace(next=>{
+      // Another tab may hold the workspace lock. If the dialog was cancelled meanwhile, change nothing.
+      if(!modal.open || !modal.contains(button)) return false;
+      request.committing=true;
+      status.textContent='Removing this lead…';
+      for(const control of dismissButtons) control.disabled=true;
+      status.focus();
+      const lead=next.leads[id];
+      if(!lead || (lead.savedAt ?? '')!==savedAt){ outcome={changed:true}; return false; }
+      const stage=lead.stage;
+      const ids=Object.keys(next.leads).filter(key=>record(key) && next.leads[key].stage===stage);
+      const index=ids.indexOf(id);
+      outcome={stage,neighbor:ids[index+1] ?? ids[index-1]};
+      delete next.leads[id];
+    });
+  }catch{
+    if(modal.open && modal.contains(button)){
+      status.textContent='The lead could not be removed. Try again or cancel.';
+      for(const control of dismissButtons) control.disabled=false;
+      button.disabled=false;
+      button.focus();
+    }
+    return;
+  }finally{
+    if(leadRemoval===request) leadRemoval=null;
+  }
+  if(!outcome) return; // Cancelled before the change was applied.
+  if(modal.open && modal.contains(button)) modal.close();
+  if(!result.ownsView) return;
+  if(view==='progress' && $('#progressBoard')){
+    renderProgressBoard();
+    const {stage=stageName,neighbor}=outcome;
+    const target=(neighbor && leadRemovalButton(neighbor)) || $(`[data-progress-stage="${CSS.escape(stage)}"]`);
+    target?.focus();
+  }
+  toast(result.changed?'Removed from your saved leads':'This saved lead has already changed.');
+}
 async function saveLead(button){
   const {action,id,type}=button.dataset;
   const detail=action==='save-detail';
@@ -482,7 +551,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(ownsView&&modal.open){modal.close();renderPage();$('#taskForm input[name="title"]')?.focus();toast(changed?'Task deleted':'This task is no longer available.');}
  }
  if(a==='nav')navigate(b.dataset.view);
- if(a==='close'&&!modal.querySelector('#leadTaskForm[data-saving]')){uiVersion++;modal.close();}
+ if(a==='close'&&!modal.querySelector('#leadTaskForm[data-saving]')&&!leadRemoval?.committing){uiVersion++;modal.close();}
+ if(a==='remove-lead')confirmLeadRemoval(id,b);
+ if(a==='confirm-remove-lead'&&modal.open&&modal.contains(b))await removeLead(b);
  if(a==='about')about();
  if(a==='job')jobDetail(id);
  if(a==='person')personDetail(id);
@@ -604,7 +675,7 @@ document.addEventListener('change',async e=>{
  else toast(completed?'Task completed':'Task reopened');
 });
 modal.addEventListener('cancel',e=>{
- if(modal.querySelector('#leadTaskForm[data-saving]'))e.preventDefault();
+ if(modal.querySelector('#leadTaskForm[data-saving]')||leadRemoval?.committing)e.preventDefault();
  else uiVersion++;
 });
 document.addEventListener('submit',async e=>{
