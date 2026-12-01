@@ -1,19 +1,33 @@
-import {skillProfile} from './atlas-plate.mjs';
 import {progressStages} from './progress.mjs';
-const path=(d,i)=>'<path style="--slice:'+i+'" d="'+d+'"/>';
-const dot=(x,y,r,filled=false)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(filled?'currentColor':'none')+'"/>';
-const line=(x,y,X,Y,i)=>path('M'+x+' '+y+'L'+X+' '+Y,i);
-export function stations(state,jobs,people,first,visibleStages){
- const leads=state.leads, tasks=state.tasks||[], done=tasks.filter(t=>t.completed).length;
- const skills=state.profile.skills, tags=skillProfile(first,state.profile),matched=tags.filter(t=>t.matched).length;
- const stages=progressStages.map(s=>visibleStages.get(s)?.length||0);
- const savedPeople=people.filter(p=>leads[p.id]).length, savedJobs=jobs.filter(j=>leads[j.id]).length;
- const values=[
- [matched+'/'+tags.length+' tags','Skills matching the first suggested role',tags.flatMap((t,i)=>Array.from({length:6},(_,k)=>{const dx=64/tags.length,x=15+i*dx,y=42+k;return path('M'+x+' '+y+'q'+dx/2+' '+(t.matched?-45:0)+' '+dx+' 0',k+i)})).join('')],
- [savedJobs+' saved',savedJobs+' saved of '+jobs.length+' research roles',jobs.map((j,i)=>'<path style="--slice:'+i+'" fill="'+(leads[j.id]?'currentColor':'none')+'" d="M'+(15+i*25/Math.max(1,jobs.length-1))+' '+(38-i*12/Math.max(1,jobs.length-1))+'l16 -20 30 4 -16 20Z"/>').join('')],
- [savedPeople+' saved',savedPeople+' saved contacts of '+people.length,people.map((p,i)=>{const a=i*2*Math.PI/people.length,x=(48+28*Math.cos(a)).toFixed(1),y=(29+15*Math.sin(a)).toFixed(1);return (leads[p.id]?line(48,29,x,y,i):'')+dot(x,y,2.6,!!leads[p.id])}).join('')+dot(48,29,4,true)],
- [(tasks.length-done)+' open',done+' completed of '+tasks.length+' tasks',Array.from({length:7},(_,i)=>'<ellipse cx="48" cy="'+(24+i*1.4)+'" rx="28" ry="12"/>').join('')+(tasks.length?'<ellipse cx="48" cy="24" rx="28" ry="12" pathLength="100" stroke-width="4" stroke-dasharray="'+(done/tasks.length*100)+' 100"/>':'')],
- [stages.reduce((a,b)=>a+b,0)+(stages.reduce((a,b)=>a+b,0)===1?' lead':' leads'),progressStages.map((s,i)=>s+': '+stages[i]).join(', '),stages.map((v,i)=>{const x=11+i*18,h=v*28/Math.max(1,...stages);return path('M'+x+' 43l8 -4 9 4 -8 4Z M'+x+' 43v-'+h+'l8 -4 9 4v'+h+' M'+x+' '+(43-h)+'l9 4 8 -4 M'+(x+9)+' '+(47-h)+'v'+h,i)}).join('')],
- [skills.length+' skills','One spoke per listed profile skill',skills.map((_,i)=>{const a=(i/(Math.max(1,skills.length)))*2*Math.PI,x=(48+26*Math.cos(a)).toFixed(2),y=(29+17*Math.sin(a)).toFixed(2);return line(48,29,x,y,i)+dot(x,y,3)}).join('')+dot(48,29,5,true)]
- ];return values.map(([brief,detail,body])=>({brief,detail,figure:'<svg class="instrument" aria-hidden="true" viewBox="0 0 96 60"><g>'+body+'</g></svg>'}));
+
+// Stable destination icons stay recognizable even when a workspace is empty.
+// Live workspace counts are presented separately from the icons.
+const symbols = [
+  '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12c5 3 13 3 18 0M10 13v3h4v-3"/>',
+  '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 4v2"/>',
+  '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m-3 8 1 1 2-2M13 8h4M13 15h4"/>',
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5.5 8h1M11.5 8h1M11.5 12h1M17.5 8h1"/>',
+  '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
+];
+
+export function stations(state, jobs, people, visibleStages) {
+  const leads = state.leads, tasks = state.tasks || [];
+  const done = tasks.filter(task => task.completed).length;
+  const stages = progressStages.map(stage => visibleStages.get(stage)?.length || 0);
+  const savedPeople = people.filter(person => leads[person.id]).length;
+  const savedJobs = jobs.filter(job => leads[job.id]).length;
+  const total = stages.reduce((sum, count) => sum + count, 0);
+  const values = [
+    ['Your overview', 'Suggested roles, people and your next steps'],
+    [savedJobs + ' saved', savedJobs + ' saved of ' + jobs.length + ' research roles'],
+    [savedPeople + ' saved', savedPeople + ' saved of ' + people.length + ' contacts to explore'],
+    [(tasks.length - done) + ' open', done + ' completed of ' + tasks.length + ' tasks'],
+    [total + (total === 1 ? ' lead' : ' leads'), progressStages.map((stage, i) => stage + ': ' + stages[i]).join(', ')],
+    [state.profile.skills.length + ' skills', 'Your background, skills and career goals']
+  ];
+  return values.map(([brief, detail], index) => ({
+    brief, detail,
+    figure: '<svg class="instrument" aria-hidden="true" viewBox="0 0 24 24">' + symbols[index] + '</svg>'
+  }));
 }
