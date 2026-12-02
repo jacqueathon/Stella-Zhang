@@ -22,7 +22,8 @@ class RefreshRejection(unittest.TestCase):
         for email in (A, B):
             user = service.signup(email, PASSWORD)
             service.confirmed.add(email)
-            service.rows[user["id"]] = dict(career_goal=email, next_step="saved", revision=user["id"])
+            service.rows[user["id"]] = dict(career_goal=email, next_step="saved", revision=user["id"],
+                career_focus="Data & analytics", skills="SQL, Tableau", preferred_location="", graduation_month="")
         profile = self.enterContext(TemporaryDirectory())
         driver = self.enterContext(sync_playwright())
         self.context = launch(driver, profile, 1440, 900)

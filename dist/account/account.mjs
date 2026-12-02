@@ -1,12 +1,13 @@
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
+import { matchingFields } from './profile.mjs';
 
 const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
 const login = byId('login');
 const workspace = byId('workspace');
 const sections = ['credentials', 'verify', 'recovery', 'account'];
-const fields = 'display_name,career_goal,next_step,revision';
+const fields = 'display_name,career_goal,next_step,career_focus,preferred_location,graduation_month,skills,revision';
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let closing = false;
@@ -154,7 +155,8 @@ async function loadWorkspace() {
     }
     if (error) throw error;
     revision = data?.revision ?? null;
-    for (const name of ['career_goal', 'next_step']) workspace.elements[name].value = data?.[name] ?? '';
+    for (const name of ['career_goal', 'next_step', 'career_focus', 'preferred_location', 'graduation_month', 'skills'])
+      workspace.elements[name].value = data?.[name] ?? '';
     workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : '');
     if (data && requestedView !== 'workspace' && requestedView !== 'settings') {
       await openDashboard({...data, display_name: workspace.elements.display_name.value}, ticket);
@@ -192,6 +194,8 @@ workspace.onsubmit = async event => {
     status('Enter your name and career goal.');
     return;
   }
+  try { Object.assign(values, matchingFields(values)); }
+  catch (error) { status(error.message); return; }
   workspaceBusy(true);
   byId('reload').hidden = true;
   status('Saving…');

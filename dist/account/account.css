@@ -20,6 +20,7 @@ main { width: min(calc(100% - 32px), 40rem); margin: 3rem auto; padding: clamp(1
 a,.brand { color: var(--primary); }
 h1 { font-weight: 550; letter-spacing: -.045em; }
 input,textarea { border-color: #b9c7df; border-radius: 9px; min-height: 44px; padding: .75rem; }
+select { display: block; width: 100%; margin-top: .3rem; border: 1px solid #b9c7df; border-radius: 9px; min-height: 44px; padding: .75rem; background: white; color: inherit; font: inherit; }
 button { background: var(--primary); border-color: var(--primary); border-radius: 9px; min-height: 44px; }
 .secondary { background: var(--soft); color: var(--primary); border-color: var(--line); }
 :focus-visible { outline-color: var(--primary); }

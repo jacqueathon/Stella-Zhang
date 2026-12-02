@@ -16,9 +16,16 @@ end $$;
 
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000a';
-insert into public.customer_workspaces (career_goal,next_step) values ('A goal','A step');
+insert into public.customer_workspaces (career_goal,next_step,career_focus,skills,preferred_location,graduation_month)
+  values ('A goal','A step','Data & analytics','SQL, Tableau','Orange County','2027-08');
 do $$ begin
   assert (select owner_id = auth.uid() and career_goal = 'A goal' from public.customer_workspaces);
+  assert (select career_focus = 'Data & analytics' and skills = 'SQL, Tableau' and graduation_month = '2027-08'
+    from public.customer_workspaces);
+  begin update public.customer_workspaces set career_focus='fabricated';
+    raise exception 'unsupported focus accepted'; exception when check_violation then null; end;
+  begin update public.customer_workspaces set graduation_month='2027-13';
+    raise exception 'invalid graduation month accepted'; exception when check_violation then null; end;
   begin insert into public.customer_workspaces (owner_id,career_goal,next_step)
     values ('00000000-0000-4000-8000-00000000000b','forged','x');
     raise exception 'explicit owner INSERT succeeded'; exception when insufficient_privilege then null; end;
@@ -31,10 +38,11 @@ end $$;
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000b';
 do $$ begin
   assert not exists (select from public.customer_workspaces), 'B saw A';
-  update public.customer_workspaces set next_step='forged' where owner_id='00000000-0000-4000-8000-00000000000a';
+  update public.customer_workspaces set skills='forged' where owner_id='00000000-0000-4000-8000-00000000000a';
   assert not found, 'B updated A';
 end $$;
-insert into public.customer_workspaces (career_goal,next_step) values ('B goal','B step');
+insert into public.customer_workspaces (career_goal,next_step,career_focus,skills)
+  values ('B goal','B step','Finance & business','Excel, Forecasting');
 do $$ declare prior uuid; begin
   select revision into strict prior from public.customer_workspaces;
   update public.customer_workspaces set next_step='B revised' where revision=prior;
@@ -48,6 +56,7 @@ set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000a';
 do $$ begin
   assert (select count(*)=1 from public.customer_workspaces);
   assert (select next_step='A step' from public.customer_workspaces);
+  assert (select skills='SQL, Tableau' from public.customer_workspaces);
   assert not exists (select from public.customer_workspaces where owner_id='00000000-0000-4000-8000-00000000000b');
   update public.customer_workspaces set next_step='forged' where owner_id='00000000-0000-4000-8000-00000000000b';
   assert not found, 'A updated B';
