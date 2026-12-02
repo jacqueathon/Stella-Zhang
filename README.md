@@ -12,7 +12,7 @@ Developed by the **Stella Zhang team**, the project combines ideas and research 
 
 `/` is the customer-facing homepage, with feature explanations, FAQs and account calls to action. It follows the existing Career Atlas cover: slate surfaces, editorial typography, thin rules, numbered rows and Freezing Blue accents. **Start your workspace** opens `/account/?view=signup`; **Sign in** opens `/account/`. The homepage is static HTML and remains useful without JavaScript; a small module reuses the product's terrain renderer for a labelled, keyboard-accessible illustrative skill comparison. No demo profile or browser workspace is initialized just by visiting the homepage.
 
-Customer accounts require the public service configuration described in [customer accounts](docs/customer-accounts.md). If that service is unavailable, account entry offers a route back to the homepage or the demo. The homepage explains the current boundary between synced account fields and browser-local dashboard activity.
+Customer accounts require the public service configuration and matching-field migration described in [customer accounts](docs/customer-accounts.md). If that service is unavailable, account entry offers a route back to the homepage or the demo. After confirmation, customers enter a name, career goal, focus and skills; preferred location, graduation month and next step are optional. These workspace fields sync to the account and inform the same transparent job ranking used in the demo. Tasks and leads stay in the current browser. The homepage explains that storage boundary.
 
 ## Explore the demo
 
@@ -57,7 +57,7 @@ The Career Atlas interface uses Ghost White reading surfaces, Cool Gray structur
 
 ### Profile-based matching
 
-Job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). The ranking considers:
+Job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). Customer inputs are saved in Supabase and mapped to the same ranking profile; previously created accounts need to add skills and focus to personalize their results. The ranking considers:
 
 - Overlap between the profile's skills and a job's tags.
 - Career-focus alignment and preferred region.

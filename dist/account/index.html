@@ -19,6 +19,11 @@
 <form id="recovery" hidden><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button>Update password</button></form>
 <section id="account" hidden><p id="identity"></p>
 <form id="workspace" hidden><label>Your name<input name="display_name" autocomplete="name" maxlength="70" required></label><label>Career goal<textarea name="career_goal" required maxlength="500" rows="3"></textarea></label>
+<p>Tell us what you're exploring. Your focus, skills and location determine the order of the research leads below. Check each source before applying.</p>
+<label>Career focus<select name="career_focus" required><option value="">Choose a focus</option><option>Marketing &amp; growth</option><option>Data &amp; analytics</option><option>Finance &amp; business</option></select></label>
+<label>Skills (comma separated)<input name="skills" maxlength="400" required placeholder="For example: SQL, Excel, Tableau"></label>
+<label>Preferred location<select name="preferred_location"><option value="">Any location</option><option>Orange County</option><option>Inland Empire</option><option>Los Angeles County</option></select></label>
+<label>Graduation month (optional)<input name="graduation_month" type="month"></label>
 <label>Next step<textarea name="next_step" maxlength="500" rows="3"></textarea></label><button>Save workspace</button></form>
 <div id="settings" hidden><button id="settings-reset">Send password reset email</button></div>
 <a id="back-dashboard" href="/account/" hidden>Back to dashboard</a>

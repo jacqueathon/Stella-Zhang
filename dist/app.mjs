@@ -13,6 +13,7 @@ import {exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-ba
 import {filterContacts} from './contacts.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
+import {customerProfile} from './account/profile.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
 import {readAny} from './zip.mjs';
@@ -841,9 +842,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
 export async function mountCustomer(id, values) {
   const version = ++uiVersion;
-  customer = {id: 'account-' + id, name: values.display_name, goal: values.career_goal,
-    nextStep: values.next_step, skills: [], focus: 'Career exploration', degree: '', university: '',
-    graduation: '', experience: '', availability: '', resume: '', location: '', colour: 'teal'};
+  customer = customerProfile(id, values);
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;
