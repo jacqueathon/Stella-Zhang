@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {readWorkspace, matchingColumns, basicWorkspace} from '../dist/account/workspace-store.mjs';
+import {matchingFields} from '../dist/account/profile.mjs';
 
 // Run the production entry controller with an isolated DOM and account service.
 // Only module imports and import.meta.url are supplied by this harness.
@@ -9,7 +11,7 @@ const source = (await readFile(new URL('../dist/account/account.mjs', import.met
   .replace(/^import .*;\r?\n/gm, '')
   .replaceAll('import.meta.url', JSON.stringify('http://localhost/account/account.mjs'));
 
-async function openEntry(search = '', hash = '', configured = true) {
+async function openEntry(search = '', hash = '', configured = true, dataService) {
   const elements = new Map(), calls = [];
   const control = () => ({hidden: true, textContent: '', value: '', disabled: false, focus() {}, after() {}});
   const element = id => {
@@ -21,7 +23,10 @@ async function openEntry(search = '', hash = '', configured = true) {
   login.elements = Object.assign(fields, Object.fromEntries(fields.map(field => [field.name, field])));
   login.reset = () => fields.forEach(field => { field.value = ''; });
   const workspace = element('workspace');
-  workspace.elements = []; workspace.reset = () => {};
+  const workspaceFields = ['display_name', 'career_goal', 'next_step', ...matchingColumns]
+    .map(name => Object.assign(control(), {name}));
+  workspace.elements = Object.assign(workspaceFields, Object.fromEntries(workspaceFields.map(field => [field.name, field])));
+  workspace.reset = () => workspaceFields.forEach(field => { field.value = ''; });
   element('recovery').reset = () => {};
   const document = {
     getElementById: element,
@@ -31,23 +36,62 @@ async function openEntry(search = '', hash = '', configured = true) {
     head: {append(script) { queueMicrotask(() => script.onload()); }}
   };
   const client = {auth: {
-    onAuthStateChange(callback) { queueMicrotask(() => callback('INITIAL_SESSION', null)); },
+    onAuthStateChange(callback) { queueMicrotask(() => callback('INITIAL_SESSION', dataService ? {
+      user: {id: 'owner-a', email: 'a@example.test'}, access_token: 'test-token', expires_at: Date.now()/1000 + 3600
+    } : null)); },
     async signUp(value) { calls.push({action: 'signup', value}); return {}; },
     async signInWithPassword(value) { calls.push({action: 'signin', value}); return {}; }
   }};
-  const location = {search, hash, pathname: '/account/'};
+  if (dataService) client.from = dataService;
+  const location = {search, hash, pathname: '/account/', replace(path) { calls.push({action: 'redirect', path}); }};
   const context = {
-    document, location, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask,
+    document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
+    readWorkspace, matchingColumns, basicWorkspace, matchingFields,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
     publicSettings() { if (!configured) throw new Error('No public settings'); return {url:'http://localhost', key:'sb_publishable_fixture'}; },
     history: {replaceState() {}}, crypto: {randomUUID: () => 'fixture'},
     window: {addEventListener() {}, supabase: {createClient: () => client}},
-    FormData: class { constructor(form) { this.values = form.elements.map(({name,value}) => [name,value]); } [Symbol.iterator]() { return this.values[Symbol.iterator](); } }
+    FormData: class { constructor(form) { this.values = form.elements.filter(field => !field.disabled).map(({name,value}) => [name,value]); } [Symbol.iterator]() { return this.values[Symbol.iterator](); } }
   };
   vm.runInNewContext(source, context);
   await new Promise(resolve => setImmediate(resolve));
   return {element, login, calls};
 }
+
+test('legacy account controller loads and saves basic fields without submitting missing matching columns', async () => {
+  for (const existing of [false, true]) {
+    const writes = [], reads = [];
+    const saved = {display_name: 'Synthetic', career_goal: 'Research', next_step: 'Prepare', revision: 'r1'};
+    const service = () => ({
+      select(fields) {
+        reads.push(fields);
+        return {eq: () => ({maybeSingle: async () => fields.includes('skills')
+          ? {status: 400, error: {code: '42703', message: 'column customer_workspaces.skills does not exist'}}
+          : {status: 200, data: existing ? saved : null, error: null}})};
+      },
+      insert(values) { writes.push({method: 'insert', values}); return this.write(); },
+      update(values) { writes.push({method: 'update', values}); return this.write(); },
+      write() { return {eq() {return this;}, select() {return this;}, maybeSingle: async () => ({status: 200, data: {revision: 'r2'}})}; }
+    });
+    const {element, calls} = await openEntry('?view=workspace', '', true, service);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(element('workspace').hidden, false);
+    assert.equal(element('matching-fields').hidden, true);
+    assert.equal(element('matching-notice').hidden, false);
+    const controls = element('workspace').elements;
+    for (const name of matchingColumns) assert.equal(controls[name].disabled, true);
+    controls.display_name.value = 'Synthetic';
+    controls.career_goal.value = 'Updated goal';
+    controls.next_step.value = 'Prepare';
+    await element('workspace').onsubmit({preventDefault() {}});
+    assert.equal(reads.length, 2);
+    assert.equal(writes[0].method, existing ? 'update' : 'insert');
+    assert.deepEqual(JSON.parse(JSON.stringify(writes[0].values)), {
+      display_name: 'Synthetic', career_goal: 'Updated goal', next_step: 'Prepare'
+    });
+    assert.equal(calls.at(-1).path, '/account/');
+  }
+});
 
 test('homepage signup link opens signup mode and submits to signup, not sign-in', async () => {
   const {element, login, calls} = await openEntry('?view=signup');

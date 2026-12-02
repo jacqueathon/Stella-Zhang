@@ -1,13 +1,14 @@
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
 import { matchingFields } from './profile.mjs';
+import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
 
 const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
 const login = byId('login');
 const workspace = byId('workspace');
 const sections = ['credentials', 'verify', 'recovery', 'account'];
-const fields = 'display_name,career_goal,next_step,career_focus,preferred_location,graduation_month,skills,revision';
+let matchingAvailable = true;
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let closing = false;
@@ -43,6 +44,7 @@ function show(section, message) {
 
 function workspaceBusy(busy) {
   for (const control of workspace.elements) control.disabled = busy;
+  if (!matchingAvailable) for (const name of matchingColumns) workspace.elements[name].disabled = true;
 }
 
 function clearPrivate() {
@@ -61,6 +63,9 @@ function clearPrivate() {
   session = null;
   dataClient = dataToken = null;
   revision = undefined; // A successful empty read alone permits an insert.
+  matchingAvailable = true;
+  byId('matching-fields').hidden = false;
+  byId('matching-notice').hidden = true;
   workspace.reset();
   workspace.hidden = true;
   byId('reload').hidden = true;
@@ -144,7 +149,8 @@ async function loadWorkspace() {
   byId('reload').hidden = true;
   status('Loading your workspace…');
   try {
-    const { data, error, status: code } = await table(token).select(fields).eq('owner_id', user.id).maybeSingle();
+    const { data, error, status: code, matchingAvailable: available } = await readWorkspace(
+      () => table(token), user.id, () => ticket === generation);
     if (ticket !== generation) return;
     if (code === 401) {
       if (token === session.access_token) return rejectSession();
@@ -154,6 +160,9 @@ async function loadWorkspace() {
       return;
     }
     if (error) throw error;
+    matchingAvailable = available;
+    byId('matching-fields').hidden = !available;
+    byId('matching-notice').hidden = available;
     revision = data?.revision ?? null;
     for (const name of ['career_goal', 'next_step', 'career_focus', 'preferred_location', 'graduation_month', 'skills'])
       workspace.elements[name].value = data?.[name] ?? '';
@@ -187,14 +196,17 @@ workspace.onsubmit = async event => {
   if (!session || revision === undefined || workspace.hidden) return;
   const ticket = generation;
   const { access_token: token, user } = session;
-  const values = Object.fromEntries(new FormData(workspace));
+  let values = Object.fromEntries(new FormData(workspace));
   values.display_name = values.display_name.trim();
   values.career_goal = values.career_goal.trim();
   if (!values.display_name || !values.career_goal) {
     status('Enter your name and career goal.');
     return;
   }
-  try { Object.assign(values, matchingFields(values)); }
+  try {
+    if (matchingAvailable) Object.assign(values, matchingFields(values));
+    else values = basicWorkspace(values);
+  }
   catch (error) { status(error.message); return; }
   workspaceBusy(true);
   byId('reload').hidden = true;
