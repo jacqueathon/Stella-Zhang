@@ -6,7 +6,7 @@ Hydra Stack helps students organize the work behind a career search: understandi
 
 Developed by the **Stella Zhang team**, the project combines ideas and research from Zal Career Command, ATLAS.ai and Brian Uong's BDashh. The public homepage introduces the business and leads into customer accounts. A separate interactive demo contains three fictional student workspaces.
 
-[Open HydraStack](https://hydrastack2.vercel.app/) · [Explore the demo](https://hydrastack2.vercel.app/demo/) · [Contribution guide](CONTRIBUTING.md) · [Source acknowledgements](THIRD-PARTY-NOTICES.md)
+[Open HydraStack](https://hydrastack.vercel.app/) · [Explore the demo](https://hydrastack.vercel.app/demo/) · [Contribution guide](CONTRIBUTING.md) · [Source acknowledgements](THIRD-PARTY-NOTICES.md)
 
 ## Homepage and account entry
 
