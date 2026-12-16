@@ -902,4 +902,12 @@ document.addEventListener('change',async e=>{
  }catch(err){capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
 });
 // Mind map startup sequence, drag-to-pan and its corner controls.
-installNetworkMapMotion({document,window:globalThis.window});
+installNetworkMapMotion({document,window:globalThis.window,rerender:()=>{
+  // Replay / Reset: draw the map from scratch so it comes back whole and plays its intro.
+  const map=$('#contactMap');
+  if(!map)return;
+  mapExpanded=null;mapCollapsed.clear();
+  const holder=document.createElement('div');
+  map.replaceWith(holder);
+  holder.outerHTML=networkMap();
+}});

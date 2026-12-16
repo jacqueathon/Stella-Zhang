@@ -8,7 +8,7 @@
 // After that the canvas can be dragged to pan. "Replay intro" and "Recenter" sit in
 // the corner. Nothing here changes saved data. Installed once by app.mjs.
 
-import {mapPan, introTitle} from './network-map.mjs';
+import {mapPan, mapEdits, mapSize, introTitle, curve, resetMapEdits} from './network-map.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
@@ -37,12 +37,13 @@ export function springFrames(spring, frame) {
 const lerp = (a, b, p) => a + (b - a) * p;
 const center = r => ({x: r.left + r.width / 2, y: r.top + r.height / 2});
 
-export function installNetworkMapMotion({document: doc, window: win}) {
+export function installNetworkMapMotion({document: doc, window: win, rerender}) {
   // Without a DOM observer (for example in the app-level tests) there is nothing to animate.
   if (!doc?.addEventListener) return {play() {}};
   const reduced = () => win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const narrow = () => win?.matchMedia?.('(max-width: 760px)').matches;
   const running = new WeakMap();
+  let swallowClick = false;
 
   // --- Startup sequence -----------------------------------------------------
   function play(canvas, {replay = false} = {}) {
@@ -184,7 +185,13 @@ export function installNetworkMapMotion({document: doc, window: win}) {
     const control = e.target.closest?.('[data-action="map-replay"], [data-action="map-recenter"]');
     const canvas = typeof control?.closest === 'function' ? control.closest('.netmap-canvas') : null;
     if (!canvas || !['map-replay', 'map-recenter'].includes(control.dataset?.action)) return;
-    if (control.dataset.action === 'map-replay') return play(canvas, {replay: true});
+    if (control.dataset.action === 'map-replay') {
+      // Restore removed industries, put every node back and replay the startup spin.
+      running.get(canvas)?.cancel();
+      resetMapEdits();
+      if (rerender) return rerender();
+      return play(canvas, {replay: true});
+    }
     running.get(canvas)?.cancel();
     mapPan.x = 0; mapPan.y = 0;
     const stage = canvas.querySelector('.netmap-stage');
@@ -192,15 +199,163 @@ export function installNetworkMapMotion({document: doc, window: win}) {
     stage.style.transform = 'translate(0px,0px)';
   });
 
+  // --- Drag industries, trash zone ------------------------------------------
+  // First-level nodes (industries) move with the pointer; the curve to the root and the
+  // curves to their people are recomputed on every move. Dropping one on the trash can
+  // pulls it, its people and its links in, then hides it for this session.
+  const toUnits = (stage, clientX, clientY) => {
+    const r = stage.getBoundingClientRect();
+    return {x: (clientX - r.left) * mapSize.width / r.width, y: (clientY - r.top) * mapSize.height / r.height};
+  };
+  const rootPoint = () => ({x: mapSize.width / 2, y: mapSize.height / 2});
+  const pct = (v, total) => `${(v / total * 100).toFixed(3)}%`;
+  const pieces = (stage, branch) => {
+    const industry = branch.dataset.industry;
+    const group = stage.querySelector(`#${CSS.escape(branch.getAttribute('aria-controls'))}`);
+    const people = [...(group?.querySelectorAll('.netmap-person-wrap') || [])];
+    return {
+      industry, group, people,
+      rootLink: stage.querySelector(`[data-link-branch="${CSS.escape(industry)}"]`),
+      leafLinks: people.map(p => stage.querySelector(`[data-link-for="${CSS.escape(p.dataset.personId)}"]`)),
+    };
+  };
+  function placeBranch(stage, branch, x, y, parts = pieces(stage, branch)) {
+    branch.dataset.x = x; branch.dataset.y = y;
+    branch.style.left = pct(x, mapSize.width);
+    branch.style.top = pct(y, mapSize.height);
+    parts.rootLink?.setAttribute('d', curve(rootPoint(), {x, y}));
+    parts.people.forEach((p, i) => parts.leafLinks[i]?.setAttribute('d', curve({x, y}, {x: +p.dataset.x, y: +p.dataset.y})));
+  }
+  const overTrash = (trash, e, node) => {
+    const t = trash.getBoundingClientRect();
+    const pad = 14;
+    const inside = e.clientX > t.left - pad && e.clientX < t.right + pad && e.clientY > t.top - pad && e.clientY < t.bottom + pad;
+    if (inside) return true;
+    const n = node.getBoundingClientRect();
+    return !(n.right < t.left || n.left > t.right || n.bottom < t.top || n.top > t.bottom);
+  };
+  function announce(canvas, text) {
+    const status = canvas.querySelector('#netmapStatus');
+    if (status) status.textContent = text;
+  }
+
+  function trashBranch(canvas, branch) {
+    const stage = canvas.querySelector('.netmap-stage');
+    const trash = canvas.querySelector('.netmap-trash');
+    const parts = pieces(stage, branch);
+    const t = trash.getBoundingClientRect();
+    const target = toUnits(stage, t.left + t.width / 2, t.top + t.height / 2);
+    const startBranch = {x: +branch.dataset.x, y: +branch.dataset.y};
+    const startPeople = parts.people.map(p => ({x: +p.dataset.x, y: +p.dataset.y}));
+    const finish = () => {
+      mapEdits.removed.add(parts.industry);
+      mapEdits.positions.delete(parts.industry);
+      for (const el of [branch, parts.group, parts.rootLink, ...parts.leafLinks]) el?.remove();
+      trash.classList.remove('is-armed', 'is-swallowing');
+      canvas.classList.remove('is-node-front');
+      announce(canvas, `${parts.industry} removed from the map. Replay / Reset brings it back.`);
+      if (!stage.querySelector('.netmap-branch') && !canvas.querySelector('.netmap-empty')) {
+        canvas.insertAdjacentHTML('beforeend', '<p class="netmap-empty">Every industry is in the trash. Use Replay / Reset to bring them back.</p>');
+      }
+      const next = stage.querySelector('.netmap-branch');
+      if (doc.activeElement === doc.body || !doc.activeElement?.isConnected) (next || canvas.querySelector('[data-action="map-replay"]'))?.focus({preventScroll: true});
+    };
+    trash.classList.add('is-swallowing');
+    canvas.classList.add('is-node-front');
+    if (reduced()) return finish();
+    // Pull the industry, its people and their curves into the can together.
+    const duration = 460, t0 = performance.now();
+    const ease = p => p * p * (2.4 * p - 1.4); // back-in: a small wind-up, then in
+    const frame = now => {
+      const p = Math.min(1, (now - t0) / duration);
+      const k = Math.max(0, ease(p));
+      const bx = lerp(startBranch.x, target.x, k), by = lerp(startBranch.y, target.y, k);
+      branch.style.left = pct(bx, mapSize.width); branch.style.top = pct(by, mapSize.height);
+      branch.style.transform = `translate(-50%,-50%) scale(${lerp(.86, .08, k)})`;
+      branch.style.opacity = String(1 - k * .9);
+      parts.rootLink?.setAttribute('d', curve(rootPoint(), {x: bx, y: by}));
+      if (parts.rootLink) parts.rootLink.style.opacity = String(1 - k);
+      parts.people.forEach((wrap, i) => {
+        const px = lerp(startPeople[i].x, target.x, k), py = lerp(startPeople[i].y, target.y, k);
+        wrap.style.left = pct(px, mapSize.width); wrap.style.top = pct(py, mapSize.height);
+        wrap.style.transform = `translate(-50%,-50%) scale(${lerp(1, .05, k)})`;
+        wrap.style.opacity = String(1 - k);
+        parts.leafLinks[i]?.setAttribute('d', curve({x: bx, y: by}, {x: px, y: py}));
+        if (parts.leafLinks[i]) parts.leafLinks[i].style.opacity = String(1 - k);
+      });
+      if (p < 1) win.requestAnimationFrame(frame); else finish();
+    };
+    win.requestAnimationFrame(frame);
+  }
+
+  let nodeDrag = null;
+  doc.addEventListener('pointerdown', e => {
+    const branch = e.target.closest?.('.netmap-branch');
+    const canvas = branch?.closest('.netmap-canvas');
+    if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
+    const stage = canvas.querySelector('.netmap-stage');
+    nodeDrag = {canvas, stage, branch, trash: canvas.querySelector('.netmap-trash'), id: e.pointerId, sx: e.clientX, sy: e.clientY,
+      ox: +branch.dataset.x, oy: +branch.dataset.y, moved: false, armed: false, parts: pieces(stage, branch)};
+  }, true);
+  doc.addEventListener('pointermove', e => {
+    const d = nodeDrag;
+    if (!d || e.pointerId !== d.id) return;
+    const r = d.stage.getBoundingClientRect();
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    if (!d.moved) {
+      d.moved = true;
+      d.canvas.classList.add('is-dragging-node', 'is-node-front');
+      d.branch.classList.add('is-dragging');
+      d.canvas.setPointerCapture?.(e.pointerId);
+      const tip = doc.getElementById('netmapTip');
+      if (tip) tip.hidden = true;
+    }
+    // Map units, kept on the canvas so the node can't be lost off the edge.
+    const x = Math.max(40, Math.min(mapSize.width - 40, d.ox + dx * mapSize.width / r.width));
+    const y = Math.max(24, Math.min(mapSize.height - 24, d.oy + dy * mapSize.height / r.height));
+    placeBranch(d.stage, d.branch, x, y, d.parts);
+    const armed = overTrash(d.trash, e, d.branch);
+    if (armed !== d.armed) {
+      d.armed = armed;
+      d.trash.classList.toggle('is-armed', armed);
+      d.branch.classList.toggle('is-doomed', armed);
+    }
+  });
+  const endNodeDrag = e => {
+    const d = nodeDrag;
+    if (!d || (e && e.pointerId !== d.id)) return;
+    nodeDrag = null;
+    d.canvas.classList.remove('is-dragging-node');
+    d.branch.classList.remove('is-dragging', 'is-doomed');
+    if (!d.moved) return;
+    if (!(d.armed && e?.type === 'pointerup')) d.canvas.classList.remove('is-node-front');
+    swallowClick = true; setTimeout(() => { swallowClick = false; }, 0);
+    if (d.armed && e?.type === 'pointerup') return trashBranch(d.canvas, d.branch);
+    d.trash.classList.remove('is-armed');
+    mapEdits.positions.set(d.parts.industry, {x: +d.branch.dataset.x, y: +d.branch.dataset.y});
+  };
+  doc.addEventListener('pointerup', endNodeDrag);
+  doc.addEventListener('pointercancel', endNodeDrag);
+  // Keyboard: Delete or Backspace on a focused industry sends it to the trash.
+  doc.addEventListener('keydown', e => {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const branch = e.target.closest?.('.netmap-branch');
+    const canvas = branch?.closest('.netmap-canvas');
+    if (!canvas || canvas.classList.contains('is-animating')) return;
+    e.preventDefault();
+    trashBranch(canvas, branch);
+  });
+
   // --- Drag to pan ----------------------------------------------------------
   // A drag can start on the background or on a node; if the pointer moves more than a
   // few pixels it is a pan, and the click that follows is swallowed so it doesn't open
   // or fold anything. Expanded cards, the summary window and the controls never pan.
-  let drag = null, swallowClick = false;
+  let drag = null;
   doc.addEventListener('pointerdown', e => {
     const canvas = e.target.closest?.('.netmap-canvas');
     if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
-    if (e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, a, input')) return;
+    if (e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, .netmap-branch, a, input')) return;
     drag = {canvas, stage: canvas.querySelector('.netmap-stage'), x: e.clientX, y: e.clientY, ox: mapPan.x, oy: mapPan.y, moved: false, id: e.pointerId};
   });
   doc.addEventListener('pointermove', e => {

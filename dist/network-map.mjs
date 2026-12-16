@@ -11,6 +11,18 @@ const unknownIndustry = 'Other industries';
 // branch, searching, expanding a card) and reset by Recenter or Replay intro.
 export const mapPan = {x: 0, y: 0};
 
+// Changes the person makes to the map itself, for this session only: industries they
+// dragged somewhere else (map units) and industries they dropped in the trash. Nothing
+// here touches saved contacts; Replay / Reset clears it.
+export const mapEdits = {positions: new Map(), removed: new Set()};
+
+export function resetMapEdits() {
+  mapEdits.positions.clear();
+  mapEdits.removed.clear();
+  mapPan.x = 0;
+  mapPan.y = 0;
+}
+
 export function industryOf(person) {
   return String(person.industry || '').trim() || unknownIndustry;
 }
@@ -56,7 +68,8 @@ export function mapLayout(people, {width = mapSize.width, height = mapSize.heigh
         y: clamp(y + Math.sin(angle) * leafRadius.y + perp.y * offset, 36, height - 36),
       };
     });
-    return {industry: group.industry, angle, x, y, leaves};
+    const moved = mapEdits.positions.get(group.industry);
+    return {industry: group.industry, angle, x: moved?.x ?? x, y: moved?.y ?? y, leaves};
   });
   return {width, height, center, branches};
 }
@@ -67,7 +80,7 @@ function clamp(value, min, max) {
 
 const pct = (value, total) => `${((value / total) * 100).toFixed(3)}%`;
 
-function curve(from, to) {
+export function curve(from, to) {
   const mx = (from.x + to.x) / 2;
   const my = (from.y + to.y) / 2;
   // Bow each link slightly so the map reads as branches, not spokes.
@@ -92,11 +105,13 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
   nodes.push(`<div class="netmap-node netmap-you" style="left:${pct(center.x, width)};top:${pct(center.y, height)}">
     <span class="netmap-you-badge" aria-hidden="true">${esc(you)}</span><span class="netmap-you-label">${fullName ? `<span class="netmap-you-name">${esc(fullName)}</span>` : ''}You</span></div>`);
 
-  for (const branch of layout.branches) {
+  const shown = layout.branches.filter(branch => !mapEdits.removed.has(branch.industry));
+  for (const branch of shown) {
     const isCollapsed = collapsed.has(branch.industry);
     const branchId = `netmap-branch-${slug(branch.industry)}`;
     lines.push(`<path class="netmap-link netmap-link-branch" data-link-branch="${esc(branch.industry)}" d="${curve(center, branch)}"/>`);
     nodes.push(`<button type="button" class="netmap-node netmap-branch${isCollapsed ? ' is-collapsed' : ''}" data-action="map-branch" data-industry="${esc(branch.industry)}"
+      data-x="${branch.x.toFixed(1)}" data-y="${branch.y.toFixed(1)}" aria-keyshortcuts="Delete"
       aria-expanded="${!isCollapsed}" aria-controls="${branchId}" style="left:${pct(branch.x, width)};top:${pct(branch.y, height)}">
       <span>${esc(branch.industry)}</span><small>${branch.leaves.length} ${branch.leaves.length === 1 ? 'lead' : 'leads'}</small></button>`);
     const leafMarkup = [];
@@ -112,16 +127,19 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
 
   const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">Hover or tab to a person for a summary. Click a person to expand their lead card, or an industry to fold its branch. Drag to move around the map.</p>
+    <p class="netmap-help">Hover or tab to a person for a summary. Click a person to expand their lead card, or an industry to fold its branch. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.</p>
     <div class="netmap-canvas"${intro ? ' data-intro="pending"' : ''}>
       <div class="netmap-stage" style="transform:translate(${mapPan.x}px,${mapPan.y}px)">
         <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
         ${nodes.join('')}
       </div>
+      ${shown.length ? '' : '<p class="netmap-empty">Every industry is in the trash. Use Replay / Reset to bring them back.</p>'}
       ${intro ? title : ''}
+      <div class="netmap-trash" aria-hidden="true">${trashIcon}</div>
+      <p class="visually-hidden" id="netmapStatus" role="status"></p>
       <div class="netmap-controls">
         <button type="button" class="netmap-control" data-action="map-recenter" title="Move the map back to the centre">Recenter</button>
-        <button type="button" class="netmap-control" data-action="map-replay">${'\u21bb'} Replay intro</button>
+        <button type="button" class="netmap-control" data-action="map-replay" title="Restore removed industries, reset positions and replay the intro">${'\u21bb'} Replay / Reset</button>
       </div>
       <div class="netmap-tip" id="netmapTip" role="tooltip" hidden></div>
     </div>
@@ -137,13 +155,18 @@ export function introTitle(name, initials, esc) {
     <small>Your network</small><span class="netmap-title-name">${letters}</span></div>`;
 }
 
+// Trash can with a separate lid so it can open while a node hovers over it.
+const trashIcon = `<svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <g class="netmap-trash-lid"><path d="M9 13h30"/><path d="M19 13V9.5A2.5 2.5 0 0 1 21.5 7h5A2.5 2.5 0 0 1 29 9.5V13"/></g>
+  <path d="M12 17l2.2 21.2A3 3 0 0 0 17.2 41h13.6a3 3 0 0 0 3-2.8L36 17"/><path d="M20.5 23v11M27.5 23v11"/></svg>`;
+
 function personNode({person, x, y}, {width, height, leads, expanded, dimmed, helpers}) {
   const {esc, avatar} = helpers;
   const saved = Boolean(leads[person.id]);
   const side = x > width / 2 ? 'left' : 'right';
   const vertical = y > height * 0.62 ? 'up' : y < height * 0.3 ? 'down' : 'middle';
   return `<div class="netmap-person-wrap${expanded ? ' is-expanded' : ''}${dimmed ? ' is-dimmed' : ''}" data-person-id="${esc(person.id)}"
-      style="left:${pct(x, width)};top:${pct(y, height)}">
+      data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" style="left:${pct(x, width)};top:${pct(y, height)}">
     <button type="button" class="netmap-node netmap-person${saved ? ' is-saved' : ''}" data-action="map-person" data-id="${esc(person.id)}"
       aria-expanded="${expanded}" aria-controls="netmap-card-${esc(person.id)}" ${dimmed ? 'aria-hidden="true" tabindex="-1"' : ''}>
       ${avatar(person)}<span class="netmap-person-name">${esc(person.name)}</span>

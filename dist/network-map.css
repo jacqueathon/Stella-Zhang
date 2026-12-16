@@ -33,6 +33,26 @@
 .netmap-title i { display: inline-block; overflow: hidden; font-style: normal; vertical-align: top; }
 .netmap-title.is-spinning .netmap-title-name { gap: 0; color: var(--primary); transition: gap .35s, color .35s; }
 
+/* Dragging industries and the trash zone */
+.netmap-branch { touch-action: none; }
+.netmap-branch.is-dragging { z-index: 7; cursor: grabbing; box-shadow: 0 14px 34px #315b7740; transition: transform .15s, opacity .15s; }
+.netmap-branch.is-doomed { transform: translate(-50%, -50%) scale(.72); opacity: .82; border-color: #c4373a; background: #fff1f1; color: #9b2125; box-shadow: 0 10px 26px #c4373a44; }
+.netmap-canvas.is-dragging-node { cursor: grabbing; }
+/* While an industry is dragged or pulled into the trash, the map sits in front of the can so the node stays visible over it. */
+.netmap-canvas.is-node-front .netmap-stage { z-index: 9; }
+.netmap-canvas.is-node-front .netmap-link:not(.netmap-link-branch) { opacity: .45; }
+.netmap-trash { position: absolute; left: 50%; bottom: 16px; z-index: 8; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: #fff; color: var(--muted); opacity: .4; transform: translateX(-50%) scale(1); pointer-events: none;
+  transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3), background .2s, color .2s, box-shadow .2s, border-color .2s; }
+.netmap-trash-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform .2s cubic-bezier(.2,.9,.3,1.4); }
+.is-dragging-node .netmap-trash { opacity: 1; transform: translateX(-50%) scale(1.1); color: #c4373a; border-color: #e8a2a3; background: #fff1f1; box-shadow: 0 0 0 6px #e5484d1f, 0 8px 24px #c4373a33; }
+.netmap-trash.is-armed { color: #fff; background: #d93d42; border-color: #d93d42; transform: translateX(-50%) scale(1.22); box-shadow: 0 0 0 10px #e5484d33, 0 10px 30px #c4373a66; animation: netmap-shake .32s ease-in-out infinite; }
+.netmap-trash.is-armed .netmap-trash-lid { transform: translate(-2px, -3px) rotate(-24deg); }
+.netmap-trash.is-swallowing { opacity: 1; color: #fff; background: #d93d42; border-color: #d93d42; animation: netmap-gulp .5s ease-in-out; }
+@keyframes netmap-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
+@keyframes netmap-gulp { 0% { transform: translateX(-50%) scale(1.22); } 60% { transform: translateX(-50%) scale(1.32); } 100% { transform: translateX(-50%) scale(1); } }
+.netmap-empty { position: absolute; left: 50%; top: calc(50% + 74px); z-index: 4; width: min(320px, 80%); margin: 0; transform: translateX(-50%); color: var(--muted); font-size: .85rem; text-align: center; }
+
 /* Corner controls */
 .netmap-controls { position: absolute; right: 12px; top: 12px; z-index: 9; display: flex; gap: 6px; }
 .netmap-control { min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: #ffffffd9; color: var(--muted); font-size: .76rem; font-weight: 700; cursor: pointer; backdrop-filter: blur(4px); }
@@ -93,6 +113,7 @@
 @media (prefers-reduced-motion: reduce) {
   .netmap-tip, .netmap-card { animation: none; }
   .netmap-title { display: none; }
+  .netmap-trash, .netmap-trash.is-armed { animation: none; transition: none; }
   .netmap-person, .netmap-person-wrap, .netmap-link { transition: none; }
 }
 
@@ -102,6 +123,7 @@
   .netmap-stage { position: static; display: flex; flex-direction: column; gap: 10px; transform: none !important; }
   .netmap-title-name { font-size: 2rem; }
   .netmap-controls { right: 10px; top: 10px; }
+  .netmap-trash, .netmap-empty { display: none; }
   .netmap-lines, .netmap-tip { display: none !important; }
   .netmap-node, .netmap-person-wrap { position: static; transform: none; }
   .netmap-you { display: flex; align-items: center; gap: 10px; }

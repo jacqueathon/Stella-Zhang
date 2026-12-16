@@ -50,7 +50,7 @@ test('clicking a person expands only that lead; folded branches hide their peopl
   assert.match(html, />JC</);
   const folded = renderNetworkMap({people, profile: {name: 'Jordan Cheng'}, collapsed: new Set(['Video games']), helpers});
   assert.doesNotMatch(folded, /data-id="crystal-mora"/);
-  assert.match(folded, /data-industry="Video games"\s+aria-expanded="false"/);
+  assert.match(folded, /data-industry="Video games"[^>]*aria-expanded="false"/);
 });
 
 test('people filtered out by search or Saved only are dimmed and skipped by keyboard', () => {
@@ -80,4 +80,23 @@ test('the intro title keeps each initial separate from the letters that fold awa
   assert.match(html, /<b>J<\/b><i>ordan<\/i>/);
   assert.match(html, /<b>&lt;<\/b><i>Cheng&gt;<\/i>/);
   assert.match(html, /Your network/);
+});
+
+test('moved industries keep their new spot, removed ones leave the map until reset', async () => {
+  const {mapEdits, resetMapEdits, mapLayout: layoutAgain} = await import('../dist/network-map.mjs');
+  resetMapEdits();
+  mapEdits.positions.set('Medical devices', {x: 123, y: 456});
+  mapEdits.removed.add('Video games');
+  const moved = layoutAgain(people).branches.find(b => b.industry === 'Medical devices');
+  assert.deepEqual([moved.x, moved.y], [123, 456]);
+  const html = renderNetworkMap({people, profile: {}, helpers});
+  assert.doesNotMatch(html, /data-industry="Video games"/);
+  assert.doesNotMatch(html, /data-id="crystal-mora"/);
+  assert.match(html, /data-industry="Medical devices"\s+data-x="123.0" data-y="456.0"/);
+  assert.match(html, /class="netmap-trash"/);
+  for (const b of layoutAgain(people).branches) if (b.industry !== 'Video games') mapEdits.removed.add(b.industry);
+  assert.match(renderNetworkMap({people, profile: {}, helpers}), /Every industry is in the trash/);
+  resetMapEdits();
+  assert.equal(mapEdits.removed.size + mapEdits.positions.size, 0);
+  assert.match(renderNetworkMap({people, profile: {}, helpers}), /data-industry="Video games"/);
 });
