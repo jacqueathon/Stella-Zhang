@@ -14,11 +14,12 @@ export const mapPan = {x: 0, y: 0};
 // Changes the person makes to the map itself, for this session only: industries they
 // dragged somewhere else (map units) and industries they dropped in the trash. Nothing
 // here touches saved contacts; Replay / Reset clears it.
-export const mapEdits = {positions: new Map(), removed: new Set()};
+export const mapEdits = {positions: new Map(), removed: new Set(), people: new Map()};
 
 export function resetMapEdits() {
   mapEdits.positions.clear();
   mapEdits.removed.clear();
+  mapEdits.people.clear();
   mapPan.x = 0;
   mapPan.y = 0;
 }
@@ -69,6 +70,9 @@ export function mapLayout(people, {width = mapSize.width, height = mapSize.heigh
       };
     });
     const moved = mapEdits.positions.get(group.industry);
+    if (moved) for (const leaf of leaves) { leaf.x += moved.x - x; leaf.y += moved.y - y; }
+    // People dragged on their own, or pushed aside by another node, keep that spot.
+    for (const leaf of leaves) { const spot = mapEdits.people.get(leaf.person.id); if (spot) { leaf.x = spot.x; leaf.y = spot.y; } }
     return {industry: group.industry, angle, x: moved?.x ?? x, y: moved?.y ?? y, leaves};
   });
   return {width, height, center, branches};

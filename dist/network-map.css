@@ -38,6 +38,14 @@
 .netmap-branch.is-dragging { z-index: 7; cursor: grabbing; box-shadow: 0 14px 34px #315b7740; transition: transform .15s, opacity .15s; }
 .netmap-branch.is-doomed { transform: translate(-50%, -50%) scale(.72); opacity: .82; border-color: #c4373a; background: #fff1f1; color: #9b2125; box-shadow: 0 10px 26px #c4373a44; }
 .netmap-canvas.is-dragging-node { cursor: grabbing; }
+/* Press-and-hold: the node lifts slightly to show it's ready to drag. */
+.netmap-branch.is-held, .netmap-person.is-held { transform: translate(-50%, -50%) scale(1.07); box-shadow: 0 12px 28px #315b7738; cursor: grabbing; }
+.netmap-person.is-held { transform: scale(1.07); }
+.netmap-person-wrap.is-dragging { z-index: 7; }
+.netmap-person-wrap.is-dragging > .netmap-person { transform: scale(1.06); border-color: var(--primary); box-shadow: 0 14px 34px #315b7740; cursor: grabbing; }
+.netmap-branch, .netmap-person { touch-action: none; }
+/* Links carry their own width (tapered by distance) from the physics module. */
+.netmap-link { transition: opacity .2s; }
 /* While an industry is dragged or pulled into the trash, the map sits in front of the can so the node stays visible over it. */
 .netmap-canvas.is-node-front .netmap-stage { z-index: 9; }
 .netmap-canvas.is-node-front .netmap-link:not(.netmap-link-branch) { opacity: .45; }
