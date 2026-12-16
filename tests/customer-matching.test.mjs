@@ -40,3 +40,14 @@ test('matching fields validate blank and oversized input without silently discar
     {career_focus:'Data & analytics',skills:'SQL',preferred_location:'Anywhere'}
   ]) assert.throws(() => matchingFields(fields));
 });
+
+test('graduation month accepts the ways people type it where there is no month picker', () => {
+  const month = value => matchingFields({career_focus:'Data & analytics', skills:'SQL', graduation_month:value}).graduation_month;
+  for (const [typed, stored] of [
+    ['2027-06','2027-06'], ['2027-6','2027-06'], [' 2027/06 ','2027-06'], ['6/2027','2027-06'], ['06-2027','2027-06'],
+    ['June 2027','2027-06'], ['Jun 2027','2027-06'], ['june, 2027','2027-06'], ['Sept. 2027','2027-09'], ['2027 May','2027-05'], ['','']
+  ]) assert.equal(month(typed), stored, typed);
+  assert.throws(() => month('May'), /Add the year/);
+  for (const bad of ['2027-13', '13/2027', 'Ma 2027', 'Mayo 2027', 'soon', '1999-06', '2027'])
+    assert.throws(() => month(bad), /year and month/, bad);
+});
