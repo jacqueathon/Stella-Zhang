@@ -1,0 +1,90 @@
+/* Network mind map (Priority contacts → Mind map). Uses the shared theme variables. */
+.netmap-switch { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--white, #fff); }
+.netmap-switch button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+.netmap-switch button:hover { background: var(--hover); color: var(--ink); }
+.netmap-switch button.active { background: var(--primary); color: #fff; }
+
+.netmap { margin: 6px 0 22px; }
+.netmap-help { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
+.netmap-canvas { position: relative; width: 100%; aspect-ratio: 1000 / 660; min-height: 520px; border: 1px solid var(--line); border-radius: 16px;
+  background: radial-gradient(circle at 50% 50%, #e4f3ff 0, transparent 46%), linear-gradient(var(--white, #fff), var(--soft, #eef1f5)); overflow: visible; }
+.netmap-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.netmap-link { fill: none; stroke: var(--cool, #89919e); stroke-width: 1.6; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke; transition: opacity .2s; }
+.netmap-link-branch { stroke: var(--primary); stroke-width: 2.6; opacity: .55; }
+.netmap-link.is-dimmed { opacity: .15; }
+
+.netmap-node { position: absolute; transform: translate(-50%, -50%); }
+.netmap-leaves { display: contents; }
+.netmap-you { display: grid; place-items: center; gap: 4px; z-index: 2; }
+.netmap-you-badge { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 1.35rem; letter-spacing: .02em; box-shadow: 0 0 0 8px #a6dcff66, 0 10px 26px #2133441f; }
+.netmap-you-label { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+.netmap-branch { display: grid; gap: 1px; z-index: 2; padding: 9px 14px; max-width: 170px; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--white, #fff); color: var(--ink);
+  font-weight: 700; font-size: .84rem; text-align: center; line-height: 1.2; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.netmap-branch small { color: var(--muted); font-weight: 600; font-size: .7rem; }
+.netmap-branch:hover { background: var(--accent-soft, #e4f3ff); box-shadow: 0 4px 14px #315b7722; }
+.netmap-branch.is-collapsed { border-style: dashed; background: var(--soft); }
+.netmap-branch.is-collapsed small::after { content: ' · folded'; }
+
+.netmap-person-wrap { position: absolute; transform: translate(-50%, -50%); z-index: 3; transition: opacity .2s; }
+.netmap-person-wrap.is-expanded { z-index: 6; }
+.netmap-person-wrap.is-dimmed { opacity: .28; }
+.netmap-person-wrap .netmap-node { position: relative; transform: none; }
+.netmap-person { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--white, #fff);
+  color: var(--ink); font-weight: 600; font-size: .84rem; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px #262c3512; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.netmap-person .avatar { width: 32px; height: 32px; font-size: .72rem; flex: none; }
+.netmap-person:hover, .netmap-person:focus-visible, .is-expanded > .netmap-person { transform: scale(1.06); border-color: var(--primary); box-shadow: 0 8px 22px #315b7730; }
+.is-expanded > .netmap-person { background: var(--primary); color: #fff; }
+.netmap-person.is-saved { border-color: var(--primary); }
+.netmap-saved-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px #fff; }
+.is-expanded .netmap-saved-dot { background: #a6dcff; }
+
+/* Hover / focus summary window */
+.netmap-tip { position: absolute; z-index: 10; width: 290px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  box-shadow: 0 16px 40px #262c3529; font-size: .82rem; animation: netmap-pop .14s ease-out; }
+.netmap-tip dl { display: grid; gap: 7px; margin: 0; }
+.netmap-tip div { display: grid; grid-template-columns: 104px 1fr; gap: 8px; }
+.netmap-tip dt { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+.netmap-tip dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.netmap-tip a { color: var(--primary); }
+@keyframes netmap-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Expanded lead card */
+.netmap-card { position: absolute; width: 290px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 20px 48px #262c3533; text-align: left; animation: netmap-pop .16s ease-out; }
+.netmap-card-right { left: calc(100% + 12px); }
+.netmap-card-left { right: calc(100% + 12px); }
+.netmap-card-middle { top: 50%; transform: translateY(-50%); }
+.netmap-card-down { top: -10px; }
+.netmap-card-up { bottom: -10px; }
+.netmap-card-middle { animation: none; }
+.netmap-card-top { display: flex; align-items: center; gap: 8px; }
+.netmap-card-top .bookmark { margin-left: auto; }
+.netmap-close { width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--soft); color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.netmap-close:hover { background: var(--hover); }
+.netmap-card h3 { margin: 10px 0 2px; font-size: 1.05rem; }
+.netmap-card-role { margin: 0 0 6px; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.netmap-card-role strong { color: var(--ink); }
+.netmap-card-meta { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; color: var(--muted); font-size: .8rem; }
+.netmap-card-meta .icon { width: 15px; height: 15px; }
+.netmap-card-focus { margin: 0 0 6px; }
+.netmap-card-note { margin: 0 0 12px; color: var(--muted); font-size: .78rem; }
+.netmap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.netmap-card-actions .btn { min-height: 38px; padding: 8px 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .netmap-tip, .netmap-card { animation: none; }
+  .netmap-person, .netmap-person-wrap, .netmap-link { transition: none; }
+}
+
+/* Phones and narrow windows: the same tree, stacked as a list grouped by industry. */
+@media (max-width: 760px) {
+  .netmap-canvas { aspect-ratio: auto; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .netmap-lines, .netmap-tip { display: none !important; }
+  .netmap-node, .netmap-person-wrap { position: static; transform: none; }
+  .netmap-you { display: flex; align-items: center; gap: 10px; }
+  .netmap-you-badge { width: 48px; height: 48px; font-size: 1rem; box-shadow: 0 0 0 5px #a6dcff66; }
+  .netmap-branch { align-self: flex-start; max-width: none; margin-top: 6px; }
+  .netmap-leaves { display: flex; flex-direction: column; gap: 8px; padding-left: 18px; border-left: 2px solid var(--line); margin-left: 16px; }
+  .netmap-person { white-space: normal; }
+  .netmap-card { position: static; transform: none; width: auto; margin-top: 8px; }
+}
