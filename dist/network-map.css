@@ -1,0 +1,143 @@
+/* Network mind map (Priority contacts → Mind map). Uses the shared theme variables. */
+.netmap-switch { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--white, #fff); }
+.netmap-switch button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+.netmap-switch button:hover { background: var(--hover); color: var(--ink); }
+.netmap-switch button.active { background: var(--primary); color: #fff; }
+
+.netmap { margin: 6px 0 22px; }
+.netmap-help { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
+.netmap-canvas { position: relative; width: 100%; aspect-ratio: 1000 / 660; min-height: 520px; border: 1px solid var(--line); border-radius: 16px;
+  background: radial-gradient(circle at 50% 50%, #e4f3ff 0, transparent 46%), linear-gradient(var(--white, #fff), var(--soft, #eef1f5)); overflow: hidden;
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.netmap-stage { position: absolute; inset: 0; will-change: transform; }
+.netmap-canvas.is-panning { cursor: grabbing; }
+.netmap-canvas.is-panning .netmap-person, .netmap-canvas.is-panning .netmap-branch { cursor: grabbing; }
+.netmap-canvas.is-animating .netmap-stage { pointer-events: none; }
+.netmap-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.netmap-link { fill: none; stroke: var(--cool, #89919e); stroke-width: 1.6; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke; transition: opacity .2s; }
+.netmap-link-branch { stroke: var(--primary); stroke-width: 2.6; opacity: .55; }
+.netmap-link.is-dimmed { opacity: .15; }
+
+.netmap-node { position: absolute; transform: translate(-50%, -50%); }
+.netmap-leaves { display: contents; }
+.netmap-you { display: grid; place-items: center; gap: 4px; z-index: 2; }
+.netmap-you-badge { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 1.35rem; letter-spacing: .02em; box-shadow: 0 0 0 8px #a6dcff66, 0 10px 26px #2133441f; }
+.netmap-you-label { display: grid; justify-items: center; gap: 2px; font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.netmap-you-name { font-size: .95rem; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
+
+/* Startup title: the profile name, which spins down into the initials node. */
+.netmap-title { position: absolute; left: 50%; top: 50%; z-index: 8; display: grid; justify-items: center; gap: 6px; transform: translate(-50%, -50%); pointer-events: none; transform-origin: center; }
+.netmap-title small { color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .02em; }
+.netmap-title-name { display: flex; gap: .32em; color: var(--ink); font-size: clamp(2rem, 4.6vw, 3.25rem); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
+.netmap-title-word { display: inline-flex; }
+.netmap-title i { display: inline-block; overflow: hidden; font-style: normal; vertical-align: top; }
+.netmap-title.is-spinning .netmap-title-name { gap: 0; color: var(--primary); transition: gap .35s, color .35s; }
+
+/* Dragging industries and the trash zone */
+.netmap-branch { touch-action: none; }
+.netmap-branch.is-dragging { z-index: 7; cursor: grabbing; box-shadow: 0 14px 34px #315b7740; transition: transform .15s, opacity .15s; }
+.netmap-branch.is-doomed { transform: translate(-50%, -50%) scale(.72); opacity: .82; border-color: #c4373a; background: #fff1f1; color: #9b2125; box-shadow: 0 10px 26px #c4373a44; }
+.netmap-canvas.is-dragging-node { cursor: grabbing; }
+/* Press-and-hold: the node lifts slightly to show it's ready to drag. */
+.netmap-branch.is-held, .netmap-person.is-held { transform: translate(-50%, -50%) scale(1.07); box-shadow: 0 12px 28px #315b7738; cursor: grabbing; }
+.netmap-person.is-held { transform: scale(1.07); }
+.netmap-person-wrap.is-dragging { z-index: 7; }
+.netmap-person-wrap.is-dragging > .netmap-person { transform: scale(1.06); border-color: var(--primary); box-shadow: 0 14px 34px #315b7740; cursor: grabbing; }
+.netmap-branch, .netmap-person { touch-action: none; }
+/* Links carry their own width (tapered by distance) from the physics module. */
+.netmap-link { transition: opacity .2s; }
+/* While an industry is dragged or pulled into the trash, the map sits in front of the can so the node stays visible over it. */
+.netmap-canvas.is-node-front .netmap-stage { z-index: 9; }
+.netmap-canvas.is-node-front .netmap-link:not(.netmap-link-branch) { opacity: .45; }
+.netmap-trash { position: absolute; left: 50%; bottom: 16px; z-index: 8; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: #fff; color: var(--muted); opacity: .4; transform: translateX(-50%) scale(1); pointer-events: none;
+  transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3), background .2s, color .2s, box-shadow .2s, border-color .2s; }
+.netmap-trash-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform .2s cubic-bezier(.2,.9,.3,1.4); }
+.is-dragging-node .netmap-trash { opacity: 1; transform: translateX(-50%) scale(1.1); color: #c4373a; border-color: #e8a2a3; background: #fff1f1; box-shadow: 0 0 0 6px #e5484d1f, 0 8px 24px #c4373a33; }
+.netmap-trash.is-armed { color: #fff; background: #d93d42; border-color: #d93d42; transform: translateX(-50%) scale(1.22); box-shadow: 0 0 0 10px #e5484d33, 0 10px 30px #c4373a66; animation: netmap-shake .32s ease-in-out infinite; }
+.netmap-trash.is-armed .netmap-trash-lid { transform: translate(-2px, -3px) rotate(-24deg); }
+.netmap-trash.is-swallowing { opacity: 1; color: #fff; background: #d93d42; border-color: #d93d42; animation: netmap-gulp .5s ease-in-out; }
+@keyframes netmap-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
+@keyframes netmap-gulp { 0% { transform: translateX(-50%) scale(1.22); } 60% { transform: translateX(-50%) scale(1.32); } 100% { transform: translateX(-50%) scale(1); } }
+.netmap-empty { position: absolute; left: 50%; top: calc(50% + 74px); z-index: 4; width: min(320px, 80%); margin: 0; transform: translateX(-50%); color: var(--muted); font-size: .85rem; text-align: center; }
+
+/* Corner controls */
+.netmap-controls { position: absolute; right: 12px; top: 12px; z-index: 9; display: flex; gap: 6px; }
+.netmap-control { min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: #ffffffd9; color: var(--muted); font-size: .76rem; font-weight: 700; cursor: pointer; backdrop-filter: blur(4px); }
+.netmap-control:hover { color: var(--ink); border-color: var(--primary); background: #fff; }
+
+.netmap-branch { display: grid; gap: 1px; z-index: 2; padding: 9px 14px; max-width: 170px; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--white, #fff); color: var(--ink);
+  font-weight: 700; font-size: .84rem; text-align: center; line-height: 1.2; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.netmap-branch small { color: var(--muted); font-weight: 600; font-size: .7rem; }
+.netmap-branch:hover { background: var(--accent-soft, #e4f3ff); box-shadow: 0 4px 14px #315b7722; }
+.netmap-branch.is-collapsed { border-style: dashed; background: var(--soft); }
+.netmap-branch.is-collapsed small::after { content: ' · folded'; }
+
+.netmap-person-wrap { position: absolute; transform: translate(-50%, -50%); z-index: 3; transition: opacity .2s; }
+.netmap-person-wrap.is-expanded { z-index: 6; }
+.netmap-person-wrap.is-dimmed { opacity: .28; }
+.netmap-person-wrap .netmap-node { position: relative; transform: none; }
+.netmap-person { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--white, #fff);
+  color: var(--ink); font-weight: 600; font-size: .84rem; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px #262c3512; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.netmap-person .avatar { width: 32px; height: 32px; font-size: .72rem; flex: none; }
+.netmap-person:hover, .netmap-person:focus-visible, .is-expanded > .netmap-person { transform: scale(1.06); border-color: var(--primary); box-shadow: 0 8px 22px #315b7730; }
+.is-expanded > .netmap-person { background: var(--primary); color: #fff; }
+.netmap-person.is-saved { border-color: var(--primary); }
+.netmap-saved-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px #fff; }
+.is-expanded .netmap-saved-dot { background: #a6dcff; }
+
+/* Hover / focus summary window */
+.netmap-tip { position: absolute; z-index: 10; width: 290px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  box-shadow: 0 16px 40px #262c3529; font-size: .82rem; animation: netmap-pop .14s ease-out; }
+.netmap-tip dl { display: grid; gap: 7px; margin: 0; }
+.netmap-tip div { display: grid; grid-template-columns: 104px 1fr; gap: 8px; }
+.netmap-tip dt { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+.netmap-tip dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.netmap-tip a { color: var(--primary); }
+@keyframes netmap-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Expanded lead card */
+.netmap-card { position: absolute; width: 290px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 20px 48px #262c3533; text-align: left; animation: netmap-pop .16s ease-out; }
+.netmap-card-right { left: calc(100% + 12px); }
+.netmap-card-left { right: calc(100% + 12px); }
+.netmap-card-middle { top: 50%; transform: translateY(-50%); }
+.netmap-card-down { top: -10px; }
+.netmap-card-up { bottom: -10px; }
+.netmap-card-middle { animation: none; }
+.netmap-card-top { display: flex; align-items: center; gap: 8px; }
+.netmap-card-top .bookmark { margin-left: auto; }
+.netmap-close { width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--soft); color: var(--ink); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.netmap-close:hover { background: var(--hover); }
+.netmap-card h3 { margin: 10px 0 2px; font-size: 1.05rem; }
+.netmap-card-role { margin: 0 0 6px; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.netmap-card-role strong { color: var(--ink); }
+.netmap-card-meta { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; color: var(--muted); font-size: .8rem; }
+.netmap-card-meta .icon { width: 15px; height: 15px; }
+.netmap-card-focus { margin: 0 0 6px; }
+.netmap-card-note { margin: 0 0 12px; color: var(--muted); font-size: .78rem; }
+.netmap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.netmap-card-actions .btn { min-height: 38px; padding: 8px 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .netmap-tip, .netmap-card { animation: none; }
+  .netmap-title { display: none; }
+  .netmap-trash, .netmap-trash.is-armed { animation: none; transition: none; }
+  .netmap-person, .netmap-person-wrap, .netmap-link { transition: none; }
+}
+
+/* Phones and narrow windows: the same tree, stacked as a list grouped by industry. */
+@media (max-width: 760px) {
+  .netmap-canvas { aspect-ratio: auto; min-height: 0; padding: 52px 14px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; touch-action: auto; }
+  .netmap-stage { position: static; display: flex; flex-direction: column; gap: 10px; transform: none !important; }
+  .netmap-title-name { font-size: 2rem; }
+  .netmap-controls { right: 10px; top: 10px; }
+  .netmap-trash, .netmap-empty { display: none; }
+  .netmap-lines, .netmap-tip { display: none !important; }
+  .netmap-node, .netmap-person-wrap { position: static; transform: none; }
+  .netmap-you { display: flex; align-items: center; gap: 10px; }
+  .netmap-you-badge { width: 48px; height: 48px; font-size: 1rem; box-shadow: 0 0 0 5px #a6dcff66; }
+  .netmap-branch { align-self: flex-start; max-width: none; margin-top: 6px; }
+  .netmap-leaves { display: flex; flex-direction: column; gap: 8px; padding-left: 18px; border-left: 2px solid var(--line); margin-left: 16px; }
+  .netmap-person { white-space: normal; }
+  .netmap-card { position: static; transform: none; width: auto; margin-top: 8px; }
+}

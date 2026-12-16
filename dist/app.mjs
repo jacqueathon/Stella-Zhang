@@ -5,12 +5,15 @@ import {groupProgress,progressStages} from './progress.mjs';
 import {renderIntel,renderEvidence,intelTabs} from './intel.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
+installNetworkMapTips({document,findPerson:id=>people.find(person=>person.id===id),helpers:{esc,safeUrl}});
 import {eventStatus,nextLocalMidnight} from './events.mjs';
 import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
+import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
+import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {customerProfile} from './account/profile.mjs';
@@ -26,6 +29,8 @@ let taskFilter='open',renderedTaskState;
 let uiVersion=0, pendingTaskForms=0, deferredTaskRefresh=false;
 let eventFilter='all',eventDayTimer,eventDetailTrigger;
 let contactsSavedOnly=false;
+// Priority contacts layout: 'cards' (default) or 'map'. Map state is per session only.
+let contactView='cards',mapExpanded=null;const mapCollapsed=new Set();
 let meetingFilter='all';
 let intelCompany='Experian',intelTab='overview';
 let pendingRestore=null,backupRead=0;
@@ -167,14 +172,38 @@ function priorityContacts(){
     <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="Search people, companies or locations" aria-label="Search people"></label>
     <button type="button" id="contactSavedOnly" class="btn outline" data-action="contact-saved-only" aria-pressed="false" aria-controls="contactResults" aria-describedby="contactResultStatus">${icon('bookmark')} Saved only <span aria-hidden="true"></span></button>
   </div>
+  <div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>
   <div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>
   <p id="contactResultStatus" class="visually-hidden" role="status"></p>
-  <div class="grid-3 people-grid" id="contactResults">
+  ${contactView==='map'?networkMap():''}
+  <div class="grid-3 people-grid" id="contactResults"${contactView==='map'?' hidden':''}>
     ${suggestPeople().map(contactCard).join('')}
     <div class="empty result-none" id="contactEmpty" hidden></div>
   </div>`;
 }
 
+function networkMap(){
+  const list=suggestPeople();
+  const {visible}=filterContacts(list,state.leads,query,contactsSavedOnly);
+  return renderNetworkMap({people:list,profile:state.profile,leads:state.leads,expandedId:mapExpanded,collapsed:mapCollapsed,
+    visibleIds:new Set(visible.map(person=>person.id)),helpers:{esc,safeUrl,avatar,companyLogo,saveButton,icon}});
+}
+// Redraws only the mind map and puts focus back on the control that had it.
+function refreshNetworkMap(){
+  const map=$('#contactMap');
+  if(!map)return;
+  // A map that was just inserted already reflects the current filters; redrawing it now
+  // would cancel its startup sequence before it begins.
+  if(map.querySelector('[data-intro="pending"]'))return;
+  const active=document.activeElement;
+  const key=active?.closest?.('#contactMap')&&active.dataset?{action:active.dataset.action,id:active.dataset.id,industry:active.dataset.industry}:null;
+  map.outerHTML=networkMap();
+  if(key){
+    const selector=key.industry?`#contactMap [data-action="map-branch"][data-industry="${CSS.escape(key.industry)}"]`
+      :`#contactMap [data-action="${CSS.escape(key.action||'')}"][data-id="${CSS.escape(key.id||'')}"]`;
+    ($(selector)||$(`#contactMap .netmap-person[data-id="${CSS.escape(key.id||'')}"]`))?.focus({preventScroll:true});
+  }
+}
 function updatePriorityContacts(){
   const grid = $('#contactResults');
   if (!grid) return;
@@ -195,6 +224,7 @@ function updatePriorityContacts(){
     card.hidden = !visibleIds.has(id);
     if (card.hidden && card.contains(focused)) toggle.focus();
   }
+  refreshNetworkMap();
   const empty = $('#contactEmpty');
   empty.hidden = visible.length > 0;
   if (!empty.hidden){
@@ -661,6 +691,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='save'||a==='save-detail')saveLead(b);
  if(a==='jobtab'){jobTab=b.dataset.tab;query='';renderPage();}
  if(a==='atlas'){jobTab='companies';navigate('jobs');}
+ if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
+ if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
+ if(a==='map-branch'){const industry=b.dataset.industry;if(mapCollapsed.has(industry))mapCollapsed.delete(industry);else mapCollapsed.add(industry);refreshNetworkMap();return;}
  if(a==='networktab'){networkTab=b.dataset.tab;query='';renderPage();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
  if(a==='capital-demo'){capital={net:buildNetwork(demoConnections()),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
@@ -868,3 +901,13 @@ document.addEventListener('change',async e=>{
   renderPage();toast(`${raw.length} connections read on this device`);
  }catch(err){capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
 });
+// Mind map startup sequence, drag-to-pan and its corner controls.
+installNetworkMapMotion({document,window:globalThis.window,rerender:()=>{
+  // Replay / Reset: draw the map from scratch so it comes back whole and plays its intro.
+  const map=$('#contactMap');
+  if(!map)return;
+  mapExpanded=null;mapCollapsed.clear();
+  const holder=document.createElement('div');
+  map.replaceWith(holder);
+  holder.outerHTML=networkMap();
+}});
