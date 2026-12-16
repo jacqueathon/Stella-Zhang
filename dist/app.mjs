@@ -13,6 +13,7 @@ import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
 import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
+import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {customerProfile} from './account/profile.mjs';
@@ -191,6 +192,9 @@ function networkMap(){
 function refreshNetworkMap(){
   const map=$('#contactMap');
   if(!map)return;
+  // A map that was just inserted already reflects the current filters; redrawing it now
+  // would cancel its startup sequence before it begins.
+  if(map.querySelector('[data-intro="pending"]'))return;
   const active=document.activeElement;
   const key=active?.closest?.('#contactMap')&&active.dataset?{action:active.dataset.action,id:active.dataset.id,industry:active.dataset.industry}:null;
   map.outerHTML=networkMap();
@@ -897,3 +901,5 @@ document.addEventListener('change',async e=>{
   renderPage();toast(`${raw.length} connections read on this device`);
  }catch(err){capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
 });
+// Mind map startup sequence, drag-to-pan and its corner controls.
+installNetworkMapMotion({document,window:globalThis.window});

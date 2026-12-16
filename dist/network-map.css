@@ -7,7 +7,12 @@
 .netmap { margin: 6px 0 22px; }
 .netmap-help { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
 .netmap-canvas { position: relative; width: 100%; aspect-ratio: 1000 / 660; min-height: 520px; border: 1px solid var(--line); border-radius: 16px;
-  background: radial-gradient(circle at 50% 50%, #e4f3ff 0, transparent 46%), linear-gradient(var(--white, #fff), var(--soft, #eef1f5)); overflow: visible; }
+  background: radial-gradient(circle at 50% 50%, #e4f3ff 0, transparent 46%), linear-gradient(var(--white, #fff), var(--soft, #eef1f5)); overflow: hidden;
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.netmap-stage { position: absolute; inset: 0; will-change: transform; }
+.netmap-canvas.is-panning { cursor: grabbing; }
+.netmap-canvas.is-panning .netmap-person, .netmap-canvas.is-panning .netmap-branch { cursor: grabbing; }
+.netmap-canvas.is-animating .netmap-stage { pointer-events: none; }
 .netmap-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .netmap-link { fill: none; stroke: var(--cool, #89919e); stroke-width: 1.6; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke; transition: opacity .2s; }
 .netmap-link-branch { stroke: var(--primary); stroke-width: 2.6; opacity: .55; }
@@ -17,7 +22,21 @@
 .netmap-leaves { display: contents; }
 .netmap-you { display: grid; place-items: center; gap: 4px; z-index: 2; }
 .netmap-you-badge { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 1.35rem; letter-spacing: .02em; box-shadow: 0 0 0 8px #a6dcff66, 0 10px 26px #2133441f; }
-.netmap-you-label { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.netmap-you-label { display: grid; justify-items: center; gap: 2px; font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.netmap-you-name { font-size: .95rem; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
+
+/* Startup title: the profile name, which spins down into the initials node. */
+.netmap-title { position: absolute; left: 50%; top: 50%; z-index: 8; display: grid; justify-items: center; gap: 6px; transform: translate(-50%, -50%); pointer-events: none; transform-origin: center; }
+.netmap-title small { color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .02em; }
+.netmap-title-name { display: flex; gap: .32em; color: var(--ink); font-size: clamp(2rem, 4.6vw, 3.25rem); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; }
+.netmap-title-word { display: inline-flex; }
+.netmap-title i { display: inline-block; overflow: hidden; font-style: normal; vertical-align: top; }
+.netmap-title.is-spinning .netmap-title-name { gap: 0; color: var(--primary); transition: gap .35s, color .35s; }
+
+/* Corner controls */
+.netmap-controls { position: absolute; right: 12px; top: 12px; z-index: 9; display: flex; gap: 6px; }
+.netmap-control { min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: #ffffffd9; color: var(--muted); font-size: .76rem; font-weight: 700; cursor: pointer; backdrop-filter: blur(4px); }
+.netmap-control:hover { color: var(--ink); border-color: var(--primary); background: #fff; }
 
 .netmap-branch { display: grid; gap: 1px; z-index: 2; padding: 9px 14px; max-width: 170px; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--white, #fff); color: var(--ink);
   font-weight: 700; font-size: .84rem; text-align: center; line-height: 1.2; cursor: pointer; transition: background .15s, box-shadow .15s; }
@@ -73,12 +92,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .netmap-tip, .netmap-card { animation: none; }
+  .netmap-title { display: none; }
   .netmap-person, .netmap-person-wrap, .netmap-link { transition: none; }
 }
 
 /* Phones and narrow windows: the same tree, stacked as a list grouped by industry. */
 @media (max-width: 760px) {
-  .netmap-canvas { aspect-ratio: auto; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .netmap-canvas { aspect-ratio: auto; min-height: 0; padding: 52px 14px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; touch-action: auto; }
+  .netmap-stage { position: static; display: flex; flex-direction: column; gap: 10px; transform: none !important; }
+  .netmap-title-name { font-size: 2rem; }
+  .netmap-controls { right: 10px; top: 10px; }
   .netmap-lines, .netmap-tip { display: none !important; }
   .netmap-node, .netmap-person-wrap { position: static; transform: none; }
   .netmap-you { display: flex; align-items: center; gap: 10px; }

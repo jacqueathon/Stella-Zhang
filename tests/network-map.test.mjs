@@ -60,3 +60,24 @@ test('people filtered out by search or Saved only are dimmed and skipped by keyb
   assert.match(html, /data-id="julio-sandez"\s+aria-expanded="false" aria-controls="netmap-card-julio-sandez" aria-hidden="true" tabindex="-1"/);
   assert.doesNotMatch(html, /is-dimmed" data-person-id="noelle-clark"/);
 });
+
+test('spring curve starts at 0, overshoots, and settles exactly at 1', async () => {
+  const {springCurve, springFrames} = await import('../dist/network-map-motion.mjs');
+  const s = springCurve({stiffness: 120, damping: 13});
+  assert.equal(s.values[0], 0);
+  assert.equal(s.values.at(-1), 1);
+  assert.ok(Math.max(...s.values) > 1.01, 'a lively spring overshoots');
+  assert.ok(s.duration > 400 && s.duration < 2500);
+  const frames = springFrames(s, p => ({rotate: `${360 * p}deg`}));
+  assert.equal(frames[0].offset, 0);
+  assert.equal(frames.at(-1).offset, 1);
+  assert.equal(frames.at(-1).rotate, '360deg');
+});
+
+test('the intro title keeps each initial separate from the letters that fold away', async () => {
+  const {introTitle} = await import('../dist/network-map.mjs');
+  const html = introTitle('Jordan <Cheng>', 'JC', esc);
+  assert.match(html, /<b>J<\/b><i>ordan<\/i>/);
+  assert.match(html, /<b>&lt;<\/b><i>Cheng&gt;<\/i>/);
+  assert.match(html, /Your network/);
+});

@@ -7,6 +7,10 @@ export const mapSize = {width: 1000, height: 660};
 
 const unknownIndustry = 'Other industries';
 
+// Where the person has dragged the map to. Kept between re-renders (folding a
+// branch, searching, expanding a card) and reset by Recenter or Replay intro.
+export const mapPan = {x: 0, y: 0};
+
 export function industryOf(person) {
   return String(person.industry || '').trim() || unknownIndustry;
 }
@@ -80,13 +84,18 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
   const lines = [];
   const nodes = [];
   const you = profile?.initials || String(profile?.name || 'You').split(' ').map(part => part[0]).slice(0, 2).join('');
+  const fullName = String(profile?.name || '').trim();
+  // The startup sequence plays when the map first appears (switching to Mind map or
+  // opening Network with it selected), not when it re-renders for a fold, search or card.
+  const intro = typeof document !== 'undefined' && !document.getElementById('contactMap');
+  if (intro) { mapPan.x = 0; mapPan.y = 0; }
   nodes.push(`<div class="netmap-node netmap-you" style="left:${pct(center.x, width)};top:${pct(center.y, height)}">
-    <span class="netmap-you-badge" aria-hidden="true">${esc(you)}</span><span class="netmap-you-label">You</span></div>`);
+    <span class="netmap-you-badge" aria-hidden="true">${esc(you)}</span><span class="netmap-you-label">${fullName ? `<span class="netmap-you-name">${esc(fullName)}</span>` : ''}You</span></div>`);
 
   for (const branch of layout.branches) {
     const isCollapsed = collapsed.has(branch.industry);
     const branchId = `netmap-branch-${slug(branch.industry)}`;
-    lines.push(`<path class="netmap-link netmap-link-branch" d="${curve(center, branch)}"/>`);
+    lines.push(`<path class="netmap-link netmap-link-branch" data-link-branch="${esc(branch.industry)}" d="${curve(center, branch)}"/>`);
     nodes.push(`<button type="button" class="netmap-node netmap-branch${isCollapsed ? ' is-collapsed' : ''}" data-action="map-branch" data-industry="${esc(branch.industry)}"
       aria-expanded="${!isCollapsed}" aria-controls="${branchId}" style="left:${pct(branch.x, width)};top:${pct(branch.y, height)}">
       <span>${esc(branch.industry)}</span><small>${branch.leaves.length} ${branch.leaves.length === 1 ? 'lead' : 'leads'}</small></button>`);
@@ -101,14 +110,31 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
     nodes.push(`<div class="netmap-leaves" id="${branchId}" role="group" aria-label="${esc(branch.industry)} leads">${leafMarkup.join('')}</div>`);
   }
 
+  const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">Hover or tab to a person for a summary. Click a person to expand their lead card, or an industry to fold its branch.</p>
-    <div class="netmap-canvas">
-      <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
-      ${nodes.join('')}
+    <p class="netmap-help">Hover or tab to a person for a summary. Click a person to expand their lead card, or an industry to fold its branch. Drag to move around the map.</p>
+    <div class="netmap-canvas"${intro ? ' data-intro="pending"' : ''}>
+      <div class="netmap-stage" style="transform:translate(${mapPan.x}px,${mapPan.y}px)">
+        <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
+        ${nodes.join('')}
+      </div>
+      ${intro ? title : ''}
+      <div class="netmap-controls">
+        <button type="button" class="netmap-control" data-action="map-recenter" title="Move the map back to the centre">Recenter</button>
+        <button type="button" class="netmap-control" data-action="map-replay">${'\u21bb'} Replay intro</button>
+      </div>
       <div class="netmap-tip" id="netmapTip" role="tooltip" hidden></div>
     </div>
   </section>`;
+}
+
+// The startup title: the profile name, built so that every letter after the first
+// of each word can fold away, leaving only the initials for the centre node.
+export function introTitle(name, initials, esc) {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  const letters = words.map(word => `<span class="netmap-title-word"><b>${esc(word[0])}</b><i>${esc(word.slice(1))}</i></span>`).join('');
+  return `<div class="netmap-title" aria-hidden="true" data-initials="${esc(initials)}">
+    <small>Your network</small><span class="netmap-title-name">${letters}</span></div>`;
 }
 
 function personNode({person, x, y}, {width, height, leads, expanded, dimmed, helpers}) {
