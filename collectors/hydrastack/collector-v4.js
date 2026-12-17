@@ -286,7 +286,7 @@ async function fetchLever(board) {
       job.categories?.location ||
       job.categories?.allLocations?.join('; ') ||
       '',
-    description: job.descriptionPlain || '',
+    description: require('./descriptions.cjs').lever(job),
     source_url: job.hostedUrl,
     employment_type: job.categories?.commitment || null
   }));
@@ -314,7 +314,7 @@ async function fetchAshby(board) {
       external_id: String(job.id || job.jobUrl),
       title: job.title,
       location: job.location || '',
-      description: job.descriptionPlain || '',
+      description: require('./descriptions.cjs').ashby(job),
       source_url: job.jobUrl,
       employment_type: job.employmentType || null
     }));
@@ -702,7 +702,11 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().then(async () => {
+  if (SAVE && process.env.HYDRA_AI_MODEL && !process.exitCode) {
+    await require('./analyse-jobs.cjs').run(db);
+  }
+}).catch(error => {
   console.error('Fatal error:', error.message);
   process.exitCode = 1;
 });

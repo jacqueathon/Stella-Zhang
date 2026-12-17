@@ -36,3 +36,18 @@ The uploader sends batches of 50 and compares each stored row with its input. Th
 ## Collect jobs
 
 Use `node collector-v5-local.cjs` for a preview via collector-v4.js. This reads enabled, verified collector_sources. Only use `node collector-v5-local.cjs --save` when authorised to update companies, collector_runs, jobs, job_source_records and job_snapshots. This is separate from archiving discovery. No command here automatically approves newly discovered feeds.
+
+## V6 job intelligence
+
+The existing collector-v5-local.cjs --save command delegates to collector-v4.js. Keep those names for the existing schedule. Use both npm ci commands above, including v52 for the HTML parser. The database archives revisions and extracts keyword evidence even without a model. The enhanced Lever adapter only fills missing sections on a fresh collection. Never run both old and new scheduled copies.
+
+For optional local LLM processing, install Ollama on the collector host, choose a local instruction model that supports structured output and a 16K context, and check its exact installed name with ollama list. Use a local-only model and disable Ollama cloud features. Use the same Windows account as the scheduled collector. Keep the following settings in the local .env alongside the server credentials, replacing the example tag with the installed name.
+
+```dotenv
+HYDRA_AI_MODEL=qwen3:4b
+HYDRA_AI_BATCH=1
+```
+
+Test one real revision with node analyse-jobs.cjs. This writes evidence to Supabase. Confirm the employer text, extracted fields and timing in career_feed.job_versions before increasing the batch (1–100 per run, default 5). With these settings a successful --save run also processes up to one batch. To process a backlog run the standalone worker again. No job seeker profile is sent to the model. The worker only sends the cleaned listing to the loopback endpoint. Unknown or malformed output fails validation. Exact excerpts can still be misclassified or incomplete, especially with long postings. The site also shows the original cleaned posting for comparison.
+
+Claims expire after 15 minutes. After four unsuccessful claims inspect attempts and retry_after in the private table before resetting the affected attempt counts as an administrator. A model error ends the current batch with a non-zero exit code. Jobs already saved remain intact. Removing HYDRA_AI_MODEL turns off automatic LLM processing.

@@ -21,3 +21,17 @@
   #job-feed a {grid-column:2}
   #job-feed .feed-pages {font-size:.82rem;gap:8px}
 }
+#job-feed li {display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px 16px}
+#job-feed details {grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
+#job-feed summary {cursor:pointer;color:#17547d;font-size:.9rem;font-weight:650;padding:8px 0}
+#job-feed .detail-hint {font-weight:400;color:var(--muted)}
+#job-feed .job-insight {margin:8px 0;padding:16px 20px;border-left:3px solid #437993;background:var(--soft)}
+#job-feed .job-insight section {margin:18px 0 0}
+#job-feed h4 {margin:0 0 6px;font-size:.96rem}
+#job-feed .job-insight p {white-space:pre-line;color:var(--ink);line-height:1.6}
+#job-feed .term {display:inline-block;background:#dcecef;color:#13455a;border-radius:6px;padding:4px 9px;margin:2px 6px 3px 0;font-size:.85rem}
+@media(max-width:620px){
+ #job-feed li {grid-template-columns:44px minmax(0,1fr);gap:4px 10px}
+ #job-feed details {grid-column:1/-1}
+ #job-feed .job-insight {padding:12px}
+}
