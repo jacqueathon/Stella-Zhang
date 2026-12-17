@@ -3,6 +3,7 @@ import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
 import {groupProgress,progressStages} from './progress.mjs';
 import {renderIntel,renderEvidence,intelTabs} from './intel.mjs';
+import {mountFeed} from './job-feed.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>people.find(person=>person.id===id),helpers:{esc,safeUrl}});
@@ -41,8 +42,10 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+let readFeed, stopFeed;
 let careerIndex, activeSearch;
 export function clearResearch() {
+  stopFeed?.(); stopFeed = readFeed = undefined;
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
@@ -172,7 +175,10 @@ function shell(){if(customer)state={...state,profile:customer};const p=state.pro
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
-function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
+function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  stopFeed?.();
+  stopFeed = customer && view==='jobs' && jobTab==='feed' ? mountFeed($('#job-feed'),readFeed) : undefined;
+  if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
   return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? '' : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
@@ -191,10 +197,11 @@ function jobCard(j){return `<article class="card"><div class="card-top">${compan
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
   const title=customer ? heading('Jobs & companies','Search current openings or browse previous research.','CAREER ATLAS / JOBS')
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
-  const tabs=customer ? [['live','Live matches'],['jobs','Archive'],['companies','Companies']]
+  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies']]
     : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>']];
   const menu='<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
+  if (jobTab==='feed' && customer) return title+menu+'<section id="job-feed" aria-label="Collected jobs"></section>';
   if (jobTab==='live' && customer) return title+menu+'<section id="live-careers" aria-live="polite">'+careerContent()+'</section>';
   if (jobTab==='companies') return title+menu+(customer&&atlas?'<div class="coach-actions">'+coachButton('companies')+'</div>':'')+companyList();
   return title+menu+`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`;}
@@ -576,7 +583,7 @@ function companyDetail(name){if(!atlas?.companies[name])return;intelCompany=name
 function eventDetail(id){const e=events.find(e=>e.id===id);if(!e)return;openModal(e.title,`<div class="detail-grid">${[['Date',date(e.date)],['Time',e.time],['Venue',`${e.venue}, ${e.city}`],['Admission',e.price]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div><p>${esc(e.description)}</p><div class="notice amber">${icon('info')} ${esc(e.caution)}</div><h3>Make it useful for you</h3><p>Prepare a short introduction about your ${esc(state.profile.focus.toLowerCase())} interests. Ask a speaker or attendee which skill they use most in their work. Record any agreed follow-up afterwards.</p><p class="facts">Snapshot checked ${date(e.lastChecked)}. Saved does not mean registered or attended.</p>${sourceLink(e.sourceUrl,'Source supporting this event')}<div class="modal-actions">${sourceBtn(e.url,'Check organiser & availability')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="event" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save event'}</button></div>`,'IN-PERSON NETWORKING');}
 function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>m.id===meetingId),p=people.find(p=>p.id===personId);openModal(old?'Edit your conversation plan':'Make room for a conversation',`<form id="meetingForm" data-id="${esc(meetingId)}"><p>A personal plan only. No invitation or calendar booking will be sent.</p><div class="form-grid"><label class="full">Who would you like to speak with?<input name="person" required maxlength="120" value="${esc(old?.person||p?.name||'')}"></label><label class="full">What would you like to learn?<textarea name="topic" required maxlength="1000">${esc(old?.topic||'')}</textarea></label><label>Proposed date<input name="date" type="date" value="${esc(old?.date||'')}"></label><label>Plan status<select name="status">${['Idea only','Ready to ask','Invitation sent by me','Confirmed by both parties','Completed'].map(s=>`<option ${old?.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div><div class="form-actions"><button class="btn" type="submit">Save conversation plan</button></div></form>`,'MEETING & MENTORSHIP');}
 function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Alex, Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. ATLAS.ai preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
-async function loadAtlas(){atlasError=false;try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}catch{atlasError=true;}if(current&&(view==='home'||view==='jobs'))renderPage();}
+async function loadAtlas(){atlasError=false;try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}catch{atlasError=true;}if(current&&(view==='home'||(view==='jobs'&&jobTab!=='feed')))renderPage();}
 async function navigate(to,snapshot){
   if (customer && to === 'profile') { location.assign('/account/?view=workspace'); return; }
   const oldRunner=$('.deck-axis span'),trackWidth=oldRunner?.parentElement?.getBoundingClientRect().width||0;
@@ -947,9 +954,10 @@ document.addEventListener('submit',async e=>{
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs) {
   const version = ++uiVersion;
   clearResearch();
+  readFeed = fetchJobs;
   customer = customerProfile(id, values);
   current = customer.id;
   const latest = await workspace.read(current);

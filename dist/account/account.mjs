@@ -33,7 +33,8 @@ async function openDashboard(values, ticket) {
   clearResearch = dashboard.clearResearch;
   dashboardOwner = session.user.id;
   mounted = true;
-  await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs');
+  await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs',
+    (filters, signal) => client.rpc('explore_jobs', filters).abortSignal(signal));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
