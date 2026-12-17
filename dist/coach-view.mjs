@@ -1,0 +1,152 @@
+import {escapeHtml as e,safeUrl} from './core.mjs';
+import {careerPaths,compareRole,direction,loadCareerModel,nextSteps,outreach,relevant,skillPatterns} from './career-coach.mjs';
+import {recommend} from './career-research.mjs';
+import {evidenceFor} from './intel.mjs';
+
+const labels = {
+  paths:'Explore career paths', compare:'Compare a job description', role:'Prepare for this role',
+  companies:'Search company evidence', contacts:'Find relevant contacts', conversation:'Prepare talking points',
+  plan:'Plan my next steps',patterns:'Compare skills across matches'
+};
+
+export function coachButton(tool,id='') {
+  return `<button type="button" class="btn outline coach-button" data-action="coach" data-tool="${tool}" data-id="${e(id)}"><span aria-hidden="true">✧</span> ${labels[tool]}</button>`;
+}
+
+const card=body=>`<article class="coach-card">${body}</article>`;
+const note=text=>`<p class="facts">${e(text)}</p>`;
+const tags=items=>`<div class="coach-tags">${items.map(x=>'<span>'+e(x)+'</span>').join('')}</div>`;
+const reason=overlap=>note(overlap.length?'Shared terms · '+overlap.slice(0,5).join(', '):'Related language in the search model');
+const task=title=>`<button class="btn outline small" data-action="coach-task" data-title="${e(title)}">Review task</button>`;
+const empty=note('No close match in this collection. Try a specific role, skill or topic.');
+const source=(url,label)=>safeUrl(url)?`<a href="${e(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${e(label)} ↗</a>`:'';
+const draft=(id,label,value)=>`<label>${label}<textarea autocomplete="off" id="${id}" rows="4" class="draft-area">${e(value)}</textarea></label>
+  <button class="btn outline small" data-action="copy" data-target="${id}">Copy ${label.toLowerCase()}</button>`;
+
+function renderPaths(model,p) {
+  const results=careerPaths(model,p);
+  return note('These career paths and practice projects come from a curated library. Check live matches for open jobs.') +
+    (results.map(item=>card(`<h3>${e(item.title)}</h3>${reason(item.overlap)}
+      ${item.topicsToExplore.length?'<strong>Topics to explore</strong>'+tags(item.topicsToExplore):''}
+      <p>${e(item.project)}</p>${task(item.project)}`)).join('') || empty);
+}
+
+function renderPlan(model,{profile,state,record}) {
+  const {queue,ideas}=nextSteps(model,profile,state,record);
+  return '<h3>Open tasks</h3>'+note('Deadlines come first, then priority. The model uses your goals to break ties.')+
+    (queue.map(({task:t,timing,overlap})=>card(`<strong>${e(t.title)}</strong>
+      ${note(timing+' · '+t.priority+' priority')}${overlap.length?reason(overlap):''}
+      <button class="text-button" data-action="edit-task" data-id="${e(t.id)}">Edit task</button>`)).join('') || note('No open tasks.'))+
+    '<h3>Suggested next steps</h3>'+note('Review a suggestion to set its deadline and priority. Nothing is added automatically.')+
+    (ideas.map(({title,why})=>card(`${note(why)}<p>${e(title)}</p>${task(title)}`)).join('') ||
+      note('Save a lead or add a career goal for more suggestions.'));
+}
+
+function renderPatterns(model,{profile,careerIndex}) {
+  const jobs=careerIndex?recommend(careerIndex,profile).map(match=>match.job):[];
+  if (jobs.length<2) return note('Refresh matches to compare at least two current postings.');
+  const groups=skillPatterns(model,profile,jobs);
+  return note('Terms mentioned in at least two of your '+jobs.length+' current matches. Open a posting to check how the employer uses each skill.')+
+    (groups.map(({skill,listed,sources})=>card(`
+      <h3>${e(skill)} · ${sources.length} of ${jobs.length}</h3>
+      ${note(listed?'In your skills list':'Not listed on your profile')}
+      ${sources.map(j=>source(j.url,j.company+' · '+j.title)).join('')}
+      ${task((listed?'Prepare a project example showing ':'Review job requirements for ')+skill)}`)).join('') ||
+      note('No repeated terms found in the available skill vocabulary.'));
+}
+
+function renderContacts(model,{profile,people,jobs}) {
+  const options=people.map(person=>({person,roles:jobs.filter(j=>j.company===person.company)}));
+  const ranked=relevant(model,direction(profile),options,({person:x,roles})=>
+    [x.focus,x.title,x.industry,x.company,...roles.flatMap(j=>[j.title,...j.tags])].join(' '));
+  return note('Based on public profiles and archived roles at the same employer. An employer match does not establish who handles an opening.')+
+    (ranked.map(({item:{person:x,roles},overlap})=>card(`<h3>${e(x.name)}</h3><p>${e(x.title)} · ${e(x.company)}</p>
+      ${tags([x.focus,x.industry])}${roles.length?note('Archived role · '+roles[0].title):''}${reason(overlap)}${coachButton('conversation',x.id)}
+      <button class="text-button" data-action="person" data-id="${e(x.id)}">Contact details</button>`)).join('')||empty);
+}
+
+function renderConversation(model,{profile,person}) {
+  const {note:message,follow,questions}=outreach(model,profile,person);
+  return `<h3>${e(person.name)} · ${e(person.company)}</h3>
+    ${note('Contact snapshot · '+person.lastChecked+' · Verify their current role first.')}
+    ${source(person.sourceUrl,'Check public profile')}
+    <h3>Questions to consider</h3><ol>${questions.map(q=>'<li>'+e(q)+'</li>').join('')}</ol>
+    ${note('These editable templates are temporary. They never replace saved notes or send messages.')}
+    ${draft('coach-intro','Connection note',message)}
+    ${draft('coach-follow','Follow-up after acceptance',follow)}`;
+}
+
+function roleComparison(root,model,{profile,job}) {
+  const posting=job && [job.title, job.requirements, job.excerpt, ...(job.tags||[])].filter(Boolean).join(' ');
+  root.innerHTML=`<form autocomplete="off">
+    ${job?`<h3>${e(job.title)} · ${e(job.company)}</h3>${source(job.url,'Employer posting')}
+      ${note(job.lastChecked?'Archived role · '+job.lastChecked:'Board checked '+job.checked.slice(0,10))}`
+      :'<label>Job description<textarea required name="posting" maxlength="18000" rows="6" placeholder="Paste a title and the responsibilities or requirements"></textarea></label>'}
+    <label>Résumé or project examples (optional)<textarea name="resume" maxlength="12000" rows="3" placeholder="Add examples without contact details"></textarea></label>
+    ${note('Uses your profile and this text in the current tab. Pasted text is discarded on close.')}
+    <button class="btn">${job?'Update comparison':'Compare with my profile'}</button></form>
+    <div class="coach-results" aria-live="polite"></div>`;
+  const form=root.querySelector('form'),results=root.querySelector('.coach-results');
+  const run=()=>{
+    const text=posting||form.elements.posting.value.trim();
+    if(!text) { results.innerHTML=note('Enter a job description.'); return; }
+    const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value);
+    results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}
+      <h3>Topics to check</h3>${gaps.length?tags(gaps):note('No additional terms recognized.')}
+      ${note('These are terms in the text. Check the original requirements before treating a term as a skill gap.')}
+      <h3>Examples you could discuss</h3>
+      ${proof.length?proof.map(s=>card(e(s))).join(''):note('Add a project describing what you did and the result.')}
+      <h3>Practice question</h3><p>${e(question)}</p>
+      ${task('Prepare an interview example for '+(job?.title||known[0]||gaps[0]||'this role').slice(0,115))}`;
+  };
+  form.onsubmit=event=>{event.preventDefault();run();};
+  if(job) run();
+}
+
+function companySearch(root,model,{profile,atlas,company}) {
+  if (!atlas) {root.innerHTML=note('Wait for company research to load or retry the company tab.');return;}
+  const all=Object.keys(atlas.companies);
+  root.innerHTML=`<form autocomplete="off">
+    <label>Research scope<select name="scope"><option value="">All companies</option>
+    ${all.map(name=>`<option ${name===company?'selected':''}>${e(name)}</option>`).join('')}</select></label>
+    <label>Topic or question<input name="topic" maxlength="240" placeholder="Which internships mention analytics?"></label>
+    ${note('Leave the topic blank to rank sources by your profile. Archive dated '+atlas.asOf+'.')}
+    <button class="btn">Search evidence</button></form><div class="coach-results" aria-live="polite"></div>`;
+  const form=root.querySelector('form'),results=root.querySelector('.coach-results');
+  function run(){
+    const topic=form.elements.topic.value.trim()||direction(profile);
+    const scope=form.elements.scope.value;
+    const items=scope?evidenceFor(atlas,scope):atlas.evidence;
+    const matches=relevant(model,topic,items,x=>x.fact,4);
+    results.innerHTML=matches.map(({item,overlap})=>card(`
+      ${note(item.id+' · Checked '+(item.observed||'date unknown'))}<p>${e(item.fact)}</p>
+      ${item.limitation?note('Limit · '+item.limitation):''}${reason(overlap)}
+      ${source(item.url,'Read source')}`)).join('')||empty;
+  }
+  form.onsubmit=event=>{event.preventDefault();run();};
+  form.elements.scope.onchange=run;
+  run();
+}
+
+export async function openCoach(tool,context,openModal,modal) {
+  if(!Object.hasOwn(labels,tool))return;
+  openModal(labels[tool],'<div class="coach"><div class="coach-content">Loading the matching model…</div>'+
+    note('Ranked locally with a model trained on job postings. Review suggestions against the original sources.')+'</div>',
+    'CAREER ATLAS / LOCAL AI');
+  const root=modal.querySelector('.coach-content');
+  try {
+    const model=await loadCareerModel();
+    if (!root.isConnected || !modal.open) return;
+    switch(tool) {
+      case 'paths': root.innerHTML=renderPaths(model,context.profile);break;
+      case 'patterns': root.innerHTML=renderPatterns(model,context);break;
+      case 'plan': root.innerHTML=renderPlan(model,context);break;
+      case 'contacts': root.innerHTML=renderContacts(model,context);break;
+      case 'conversation': root.innerHTML=renderConversation(model,context);break;
+      case 'companies': companySearch(root,model,context);break;
+      case 'role': case 'compare': roleComparison(root,model,context);break;
+    }
+  } catch {
+    if (root.isConnected) root.textContent='This tool could not load. Close it and try again. Your work is unchanged.';
+  }
+}

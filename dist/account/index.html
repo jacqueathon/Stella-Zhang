@@ -5,7 +5,9 @@
 <title>Customer workspace · Hydra Stack</title>
 <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/account/account.css">
 <link rel="stylesheet" media="not all" data-dashboard-style href="/style.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/intel.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/intel-original.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/social-capital.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/network-map.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/theme.css"><link rel="stylesheet" media="not all" data-dashboard-style href="/cobalt-ice.css"><link rel="stylesheet" href="/account/menu.css"><link rel="stylesheet" href="/atlas-design.css"></head><body><main id="account-panel">
-<a href="/">← Back to HydraStack</a><p class="brand">HydraStack</p>
+<a id="back-home" href="/" hidden>← Back to HydraStack</a>
+<a id="back-dashboard" href="/account/" hidden>← Back to dashboard</a>
+<p class="brand">HydraStack</p>
 <h1 id="account-title">Customer workspace</h1>
 <p id="status" role="status" aria-live="polite">Connecting to your account…</p>
 <p id="account-fallback" hidden><a href="/demo/">Explore the interactive demo →</a></p>
@@ -18,16 +20,55 @@
 <form id="verify" hidden><button>Continue from email</button></form>
 <form id="recovery" hidden><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button>Update password</button></form>
 <section id="account" hidden><p id="identity"></p>
-<form id="workspace" hidden><label>Your name<input name="display_name" autocomplete="name" maxlength="70" required></label><label>Career goal<textarea name="career_goal" required maxlength="500" rows="3"></textarea></label>
-<p id="matching-notice" hidden>Personalized matching is temporarily unavailable. You can still save your name, career goal and next step.</p>
-<div id="matching-fields"><p>Tell us what you're exploring. Your focus, skills and location determine the order of the research leads below. Check each source before applying.</p>
-<label>Career focus<select name="career_focus" required><option value="">Choose a focus</option><option>Marketing &amp; growth</option><option>Data &amp; analytics</option><option>Finance &amp; business</option></select></label>
-<label>Skills (comma separated)<input name="skills" maxlength="400" required placeholder="For example: SQL, Excel, Tableau"></label>
-<label>Preferred location<select name="preferred_location"><option value="">Any location</option><option>Orange County</option><option>Inland Empire</option><option>Los Angeles County</option></select></label>
-<label>Graduation month (optional)<input name="graduation_month" type="month" placeholder="YYYY-MM, for example 2027-06" autocomplete="off"></label></div>
-<label>Next step<textarea name="next_step" maxlength="500" rows="3"></textarea></label><button>Save workspace</button></form>
+<form id="workspace" hidden>
+  <p id="matching-notice" hidden>Personalized matching is temporarily unavailable. You can still save your name, career goal and next step.</p>
+  <section class="profile-group">
+    <h2><span>01</span> Your direction</h2>
+    <label>Your name<input name="display_name" autocomplete="name" maxlength="70" required></label>
+    <label>Career goal<textarea name="career_goal" required maxlength="500" rows="2" placeholder="I want to build accessible software for healthcare teams."></textarea></label>
+    <div id="matching-fields" class="profile-grid">
+      <label>Career focus<select name="career_focus" aria-label="Career focus" required><option value="">Choose a focus</option></select></label>
+      <label data-expanded>Target job titles<input name="target_roles" maxlength="200" placeholder="UX researcher, product designer"></label>
+      <label class="wide" id="custom-focus" hidden>Your field of interest<input name="custom_focus" maxlength="100" placeholder="For example, biomedical illustration"></label>
+      <label data-expanded class="wide">Industries you’re interested in<input name="industries" maxlength="160" placeholder="Healthcare, education, clean energy"></label>
+    </div>
+  </section>
+  <div id="matching-details">
+    <section class="profile-group">
+      <h2><span>02</span> What you bring</h2>
+      <div class="profile-grid">
+        <label data-expanded>Degree or field of study<input name="degree" maxlength="120" placeholder="BS in Computer Science"></label>
+        <label>Graduation month (optional)<input name="graduation_month" type="month" placeholder="YYYY-MM, for example 2027-06" autocomplete="off"></label>
+      </div>
+      <label>Skills (comma separated)<input name="skills" maxlength="400" required placeholder="Python, user interviews, Figma"></label>
+      <p class="field-help">Include up to 20 skills you want to use on the job.</p>
+      <label data-expanded>Experience and projects<textarea name="experience" rows="3" maxlength="800" placeholder="Describe a class project, internship, volunteer role or tool you used and what you accomplished."></textarea></label>
+      <details id="skill-tools" data-expanded>
+        <summary>Find skills in my experience or résumé</summary>
+        <label>Optional résumé excerpt<textarea id="skill-source" rows="3" maxlength="12000" autocomplete="off" placeholder="Paste project or work examples without contact details"></textarea></label>
+        <p class="field-help">Checks the experience above and this excerpt on your device. The excerpt is never saved to your account. Only add skills you can demonstrate.</p>
+        <button type="button" class="secondary" id="skill-scan">Suggest skills</button>
+        <div id="skill-results" aria-live="polite"></div>
+      </details>
+    </section>
+    <section class="profile-group">
+      <h2><span>03</span> Your ideal role</h2>
+      <div class="profile-grid">
+        <label data-expanded>Opportunity type<select name="opportunity_type"><option value="">Open to any type</option></select></label>
+        <label data-expanded>Work arrangement<select name="work_mode"><option value="">Flexible</option></select></label>
+        <label>Preferred location<select name="preferred_location"><option value="">Any location</option></select></label>
+        <label data-expanded>Available to start<input name="start_month" type="month" placeholder="YYYY-MM"></label>
+        <label class="wide" id="custom-location" hidden>Cities or regions<input name="custom_location" maxlength="180" placeholder="Seattle, Portland, San Francisco"></label>
+      </div>
+      <p class="field-help">Preferences guide ranking. Check each employer’s requirements and start dates.</p>
+    </section>
+  </div>
+  <label>Next step<textarea name="next_step" maxlength="500" rows="2" placeholder="A personal reminder, like updating my portfolio"></textarea></label>
+  <p class="field-help">Your profile saves to your account. Job searches run in your browser without sending these answers to employers.</p>
+  <p id="profile-error" role="alert" hidden></p>
+  <button>Save workspace</button>
+</form>
 <div id="settings" hidden><button id="settings-reset">Send password reset email</button></div>
-<a id="back-dashboard" href="/account/" hidden>Back to dashboard</a>
 <button id="reload" class="secondary" hidden>Reload saved workspace</button>
 <button id="logout" class="secondary">Sign out</button></section>
 <noscript>Enable JavaScript to access your account.</noscript>

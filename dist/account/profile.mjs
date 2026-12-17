@@ -1,4 +1,16 @@
-export const careerFocuses = ['Marketing & growth', 'Data & analytics', 'Finance & business'];
+export const careerFocuses = [
+  'Marketing & growth', 'Data & analytics', 'Finance & business',
+  'Accounting & audit', 'Architecture & construction', 'Arts, media & entertainment',
+  'Biology & life sciences', 'Consulting & strategy', 'Cybersecurity', 'Design & user experience',
+  'Education & teaching', 'Engineering & manufacturing', 'Environment & sustainability',
+  'Government & public policy', 'Healthcare & nursing', 'Human resources', 'Law & compliance',
+  'Nonprofit & social services', 'Operations & supply chain', 'Product management',
+  'Research & academia', 'Sales & partnerships', 'Software & technology', 'Skilled trades',
+  'Career exploration'
+];
+export const opportunityTypes = ['Internship', 'Co-op', 'New graduate', 'Entry level', 'Part-time', 'Full-time', 'Experienced'];
+export const workModes = ['On-site', 'Hybrid', 'Remote'];
+export const preferenceColumns = ['target_roles','industries','degree','experience','opportunity_type','work_mode','start_month'];
 export const preferredLocations = ['Orange County', 'Inland Empire', 'Los Angeles County'];
 
 export function parseSkills(value) {
@@ -34,15 +46,30 @@ export function parseGraduationMonth(value) {
   return result;
 }
 
-export function matchingFields(values) {
-  const career_focus = String(values.career_focus ?? '').trim();
-  const preferred_location = String(values.preferred_location ?? '').trim();
+function field(value, limit) {
+  const text = String(value ?? '').trim();
+  if (text.length > limit) throw new Error('Shorten the entry to ' + limit + ' characters.');
+  return text;
+}
+
+export function matchingFields(values, expanded = true) {
+  const career_focus = field(values.career_focus === 'other' ? values.custom_focus : values.career_focus, 100);
+  const preferred_location = field(values.preferred_location === 'other' ? values.custom_location : values.preferred_location, 180);
   const skills = parseSkills(values.skills);
-  if (!careerFocuses.includes(career_focus)) throw new Error('Choose a career focus.');
+  if (!career_focus || (!expanded && !careerFocuses.slice(0,3).includes(career_focus))) throw new Error('Choose or enter a career focus.');
   if (!skills.length || skills.join(', ').length > 400) throw new Error('Enter at least one skill, up to 400 characters total.');
-  if (preferred_location && !preferredLocations.includes(preferred_location)) throw new Error('Choose a listed location or Any location.');
+  if (!expanded && preferred_location && !preferredLocations.includes(preferred_location)) throw new Error('Choose a listed location or Any location.');
   const graduation_month = parseGraduationMonth(values.graduation_month);
-  return { career_focus, preferred_location, graduation_month, skills: skills.join(', ') };
+  const fields = { career_focus, preferred_location, graduation_month, skills: skills.join(', ') };
+  if (!expanded) return fields;
+  const {opportunity_type = '', work_mode = ''} = values;
+  if (opportunity_type && !opportunityTypes.includes(opportunity_type)) throw new Error('Choose a listed opportunity type.');
+  if (work_mode && !workModes.includes(work_mode)) throw new Error('Choose a listed work arrangement.');
+  let start_month;
+  try { start_month = parseGraduationMonth(values.start_month); }
+  catch { throw new Error('Enter your available start month and year, for example 2027-06.'); }
+  return {...fields, target_roles:field(values.target_roles,200), industries:field(values.industries,160),
+    degree:field(values.degree,120), experience:field(values.experience,800), opportunity_type, work_mode, start_month};
 }
 
 export function customerProfile(id, values) {
@@ -50,9 +77,10 @@ export function customerProfile(id, values) {
   let skills;
   try { skills = parseSkills(values.skills); } catch { skills = []; }
   return { id: 'account-' + id, name: values.display_name, goal: values.career_goal,
-    nextStep: values.next_step, skills,
-    focus: careerFocuses.includes(values.career_focus) ? values.career_focus : 'Career exploration',
-    degree: '', university: '', graduation: values.graduation_month || '',
-    experience: '', availability: '', resume: '',
-    location: preferredLocations.includes(values.preferred_location) ? values.preferred_location : '', colour: 'teal' };
+    nextStep: values.next_step, skills, focus: values.career_focus || 'Career exploration',
+    degree: values.degree || '', university: '', graduation: values.graduation_month || '',
+    experience: values.experience || '', availability: values.start_month || '', resume: '',
+    roles: values.target_roles || '', industries: values.industries || '',
+    opportunity: values.opportunity_type || '', mode: values.work_mode || '',
+    location: values.preferred_location || '', colour: 'teal' };
 }

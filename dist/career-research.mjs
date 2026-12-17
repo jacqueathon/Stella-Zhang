@@ -10,9 +10,11 @@ const senior = /\b(senior|sr|director|principal|staff|head of|vp|lead|manager|ch
 const starter = /\b(intern(ship)?|graduate|junior|entry.level|early career|associate)\b/i;
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g,c => '&#' + c.charCodeAt(0) + ';');
 const date = value => new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+export const monthLabel = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+  ? new Date(value+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}) : value;
 const sources = new Set(['harbingermotors','robinhood','figma','discord','reddit','rocketlab','thetradedesk','doordashusa']);
 
-function encode(model, text) {
+export function encode(model, text) {
   const vector = [];
   const counts = new Map();
   for (const token of words(text)) counts.set(token, (counts.get(token)||0)+1);
@@ -82,6 +84,8 @@ export async function searchBoards(model,profile,get=fetch,signal) {
       .replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').slice(0,6500).toLowerCase();
     const tokens=' '+words(job.title+' '+body).join(' ')+' ';
     detail.skills=model.skills.filter(s=>tokens.includes(' '+s+' '));
+    detail.signals=postingSignals(detail,body);
+    detail.excerpt=body;
     detail.v=encode(model,(job.title+' ').repeat(8)+detail.skills.join(' ')+' '+body);
     return detail;
   });
@@ -106,47 +110,83 @@ function valid(job, now) {
   } catch {return false;}
 }
 
+// Use explicit posting language for preferences. Missing evidence never disqualifies a role.
+function postingSignals(job,body='') {
+  const headline=job.title+' '+job.location;
+  const text=headline+' '+body;
+  const signals=new Set();
+  if (/\bintern(ship)?s?\b/i.test(job.title)) signals.add('Internship');
+  if (/\bco[- ]?op\b/i.test(job.title)) signals.add('Co-op');
+  if (/\b(new grad(uate)?|university grad(uate)?|recent grad(uate)?)\b/i.test(job.title)) signals.add('New graduate');
+  if (/\b(junior|entry.level|early career)\b/i.test(job.title) || signals.has('New graduate')) signals.add('Entry level');
+  if (senior.test(job.title)) signals.add('Experienced');
+  for (const [label,pattern] of [['Part-time',/\bpart[- ]time\b/i],['Full-time',/\bfull[- ]time\b/i]]) {
+    if (pattern.test(text)) signals.add(label);
+  }
+  const modeText=headline+' '+body.replace(/\b(?:not|no|non)[ -](?:a |fully )?remote\b/gi,'');
+  if (/\bhybrid\b/i.test(modeText)) signals.add('Hybrid');
+  else if (/\bremote\b/i.test(headline) || /\b(fully remote|remote[- ]first|remote (role|position))\b/i.test(modeText)) signals.add('Remote');
+  else if (/\bon[- ]?site\b/i.test(modeText)) signals.add('On-site');
+  return [...signals];
+}
+
 export function recommend(index, profile, now=Date.now(), limit=6) {
   const goal = profile.goal || '', skills = (profile.skills || []).map(s=>s.toLowerCase().trim()).filter(Boolean);
   const focus = profile.focus==='Career exploration' ? '' : profile.focus;
-  const interests = [...new Set(words(goal).filter(w=>!filler.has(w)))];
+  const targets = [...new Set(words(profile.roles).filter(w=>!filler.has(w)))];
+  const interests = [...new Set(words(goal).filter(w=>!filler.has(w) && !targets.includes(w)))];
+  const industries = words(profile.industries).filter(w=>!filler.has(w));
   const focusWords = words(focus).filter(w=>!filler.has(w));
   const vector = [];
-  for (const [tokens,weight] of [[interests,3],[focusWords,1], [words(skills.join(' ')),1.7]]) {
+  for (const [tokens,weight] of [[targets,4],[interests,3],[focusWords,1],[industries,1.4],
+      [words(skills.join(' ')),1.7],[words(profile.degree),0.8],[words(profile.experience),0.25]]) {
     for (const token of new Set(tokens)) {
       const projection = index.terms[token];
       if (Array.isArray(projection)) projection.forEach((v,i)=>vector[i]=(vector[i]||0)+v*weight);
     }
   }
   const norm = Math.hypot(...vector);
-  const preferred = (profile.location||'').trim().toLowerCase();
+  const preferred = (profile.location||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
   const candidates = [];
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
     const title = new Set(words(job.title));
+    const target = targets.filter(w=>title.has(w));
     const overlap = interests.filter(w=>title.has(w));
     const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
-    const local = preferred && (regions[preferred]?.test(job.location) || job.location.toLowerCase().includes(preferred));
+    const location=' '+words(job.location).join(' ')+' ';
+    const local = preferred.some(area=>Object.hasOwn(regions,area) ? regions[area].test(job.location)
+      : words(area).length && location.includes(' '+words(area).join(' ')+' '));
+    const signals=job.signals || postingSignals(job,job.excerpt);
+    const typeMatch=signals.includes(profile.opportunity), modeMatch=signals.includes(profile.mode);
     const related = focusWords.filter(w=>title.has(w));
     const similarity = norm && job.v.length ? vector.reduce((sum,v,i)=>sum+v*job.v[i],0)/(norm*10000) : 0;
     const early = starter.test(job.title), experienced = senior.test(job.title);
-    const wantsEarly = starter.test(goal) || Boolean(profile.graduation);
-    if (!overlap.length && !shared.length && !related.length && similarity < 0.46) continue;
-    if (interests.length && !overlap.length && !related.length && similarity < 0.2 && shared.length<2) continue;
-    const score = similarity*5 + 2.2*overlap.length + 0.9*related.length + Math.min(shared.length,4)*1.15
-      + (local?2:0) + (wantsEarly && early?2:0) - (experienced && !senior.test(goal)?(wantsEarly?4:1.5):0);
+    const wantsEarly = profile.opportunity!=='Experienced' &&
+      (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
+    if (!target.length && !overlap.length && !shared.length && !related.length && similarity < 0.46) continue;
+    if ((interests.length || targets.length) && !target.length && !overlap.length && !related.length && similarity < 0.2 && shared.length<2) continue;
+    const score = similarity*5 + 3.5*target.length + 2.2*overlap.length + 0.9*related.length + Math.min(shared.length,4)*1.15
+      + (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0)
+      - (experienced && !typeMatch && !senior.test(goal)?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
     const reasons = [];
+    if (target.length) reasons.push('Target title terms: '+target.join(', '));
     if (overlap.length) reasons.push('Goal terms in title: '+overlap.join(', '));
     if (shared.length) reasons.push('Skills mentioned: '+shared.join(', '));
-    if (related.length && !overlap.length) reasons.push('Focus in title: '+related.join(', '));
+    if (related.length && !overlap.length && !target.length) reasons.push('Focus in title: '+related.join(', '));
     if (!reasons.length) reasons.push('Related posting language. No direct title or skill match.');
     if (local) reasons.push('Preferred area listed');
-    if (early) reasons.push('Early-career wording in title');
+    if (typeMatch) reasons.push('Role wording: '+profile.opportunity);
+    if (modeMatch) reasons.push('Work arrangement mentioned: '+profile.mode);
+    if (early && !typeMatch) reasons.push('Early-career wording in title');
     const cautions = [];
     if (experienced) cautions.push('Check seniority and experience requirements.');
-    if (preferred && !local) cautions.push('Preferred location not confirmed.');
-    if (profile.graduation && early) cautions.push('Check the graduation window for '+profile.graduation+'.');
+    if (preferred.length && !local) cautions.push('Preferred location not confirmed.');
+    if (profile.mode && !modeMatch) cautions.push('Check whether '+profile.mode.toLowerCase()+' work is available.');
+    if (profile.opportunity && !typeMatch) cautions.push('Confirm role type: '+profile.opportunity+'.');
+    if (profile.availability) cautions.push('Confirm a start date from '+monthLabel(profile.availability)+'.');
+    if (profile.graduation && early) cautions.push('Check the graduation window for '+monthLabel(profile.graduation)+'.');
     candidates.push({job,score,reasons,cautions});
   }
   candidates.sort((a,b)=>b.score-a.score || String(b.job.published||'').localeCompare(String(a.job.published||'')));
@@ -163,7 +203,7 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
   return selected;
 }
 
-export function researchPanel(index,profile,now=Date.now()) {
+export function researchPanel(index,profile,now=Date.now(),withCoach=false) {
   const e=escapeText;
   if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
   const results=recommend(index,profile,now);
@@ -176,9 +216,11 @@ export function researchPanel(index,profile,now=Date.now()) {
     <p class="eyebrow">${e(job.company)}</p><h3>${e(job.title)}</h3><p>${e(job.location)}</p>
     <p>${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small>
-    <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a></article>`).join('');
+    <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
+    ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}</article>`).join('');
   return `<section class="career-research"><p class="eyebrow">CAREER ATLAS / EMPLOYER BOARDS</p>
   <h2>Openings for your goals</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
+  ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
   ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'}
   <details><summary>Sources and coverage</summary><ul>${index.sources.map(s=>`<li>${e(s.company)} · ${s.checked?e(date(s.checked))+' · '+e(s.count)+' listed':'no data'}${s.error?' · refresh failed':''}</li>`).join('')}</ul>
   <p>Ranked by similarity to posting text, title and skill matches, location and career stage. Coverage is limited to these boards. A listing is evidence of publication, not a guarantee of eligibility or hiring.</p></details></section>`;

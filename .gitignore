@@ -10,3 +10,4 @@ dist/account/supabase.js
 .research-cache/
 dist/research-preview.html
 __pycache__/
+supabase/.temp/

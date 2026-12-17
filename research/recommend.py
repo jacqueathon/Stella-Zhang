@@ -15,7 +15,7 @@ def shortlist(profile, index):
     import fs from 'node:fs';
     import {recommend} from './dist/career-research.mjs';
     const input=JSON.parse(fs.readFileSync(0,'utf8'));
-    process.stdout.write(JSON.stringify(recommend(input.index,input.query).map(({job:{v,...job},reasons,cautions})=>
+    process.stdout.write(JSON.stringify(recommend(input.index,input.query).map(({job:{v,excerpt,...job},reasons,cautions})=>
       ({...job,reasons,cautions}))));
     """
     skills = profile.get("skills", [])
@@ -23,7 +23,9 @@ def shortlist(profile, index):
         skills = skills.split(",")
     query = {k:profile.get(k, profile.get(alias, "")) for k, alias in
              [("goal","career_goal"),("focus","career_focus"),("location","preferred_location"),
-              ("graduation","graduation_month")]}
+              ("graduation","graduation_month"),("roles","target_roles"),("industries","industries"),
+              ("degree","degree"),("experience","experience"),("mode","work_mode"),
+              ("opportunity","opportunity_type"),("availability","start_month")]}
     query["skills"] = skills
     result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT,
                             input=json.dumps(dict(query=query,index=index)), capture_output=True, text=True,
@@ -55,7 +57,10 @@ def recommend(profile):
     rows, sources = collect()
     if not any(s["checked"] for s in sources):
         raise RuntimeError("No recent boards available")
-    candidates = shortlist(profile, train(rows, sources))
+    index = train(rows, sources)
+    for job, row in zip(index["jobs"], rows):
+        job["excerpt"] = row["description"][:6500]
+    candidates = shortlist(profile, index)
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = [item for item in pool.map(recheck, candidates) if item]
     return {"matches": results, "unconfirmed": len(candidates)-len(results), "sources": sources}

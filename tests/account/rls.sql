@@ -22,8 +22,14 @@ do $$ begin
   assert (select owner_id = auth.uid() and career_goal = 'A goal' from public.customer_workspaces);
   assert (select career_focus = 'Data & analytics' and skills = 'SQL, Tableau' and graduation_month = '2027-08'
     from public.customer_workspaces);
-  begin update public.customer_workspaces set career_focus='fabricated';
-    raise exception 'unsupported focus accepted'; exception when check_violation then null; end;
+  update public.customer_workspaces set career_focus='Computational linguistics', preferred_location='Seattle, Portland',
+    target_roles='Research assistant', industries='Education', degree='Linguistics', experience='Speech analysis',
+    opportunity_type='Internship', work_mode='Hybrid', start_month='2027-06';
+  assert (select career_focus='Computational linguistics' and start_month='2027-06' from public.customer_workspaces);
+  begin update public.customer_workspaces set career_focus=repeat('x',101);
+    raise exception 'oversized focus accepted'; exception when check_violation then null; end;
+  begin update public.customer_workspaces set work_mode='invalid';
+    raise exception 'invalid work mode accepted'; exception when check_violation then null; end;
   begin update public.customer_workspaces set graduation_month='2027-13';
     raise exception 'invalid graduation month accepted'; exception when check_violation then null; end;
   begin insert into public.customer_workspaces (owner_id,career_goal,next_step)

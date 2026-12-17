@@ -37,8 +37,24 @@ test('matching fields validate blank and oversized input without silently discar
     {career_focus:'Data & analytics',skills:'X'.repeat(41)},
     {career_focus:'Data & analytics',skills:Array.from({length:21},(_,i)=>`Skill${i}`).join(',')},
     {career_focus:'Data & analytics',skills:'SQL',graduation_month:'2027-13'},
-    {career_focus:'Data & analytics',skills:'SQL',preferred_location:'Anywhere'}
+    {career_focus:'Data & analytics',skills:'SQL',preferred_location:'x'.repeat(181)},
+    {career_focus:'other',custom_focus:' ',skills:'SQL'},
+    {career_focus:'Engineering',skills:'SQL',work_mode:'Invalid'},
+    {career_focus:'Engineering',skills:'SQL',start_month:'2027-23'}
   ]) assert.throws(() => matchingFields(fields));
+});
+
+test('custom student preferences survive storage and legacy writes only use supported columns',()=>{
+  const fields=matchingFields({career_focus:'other',custom_focus:'Game art',skills:'Blender, Unity',
+    preferred_location:'other',custom_location:'Seattle, Irvine',opportunity_type:'Internship',
+    degree:'Animation',target_roles:'3D artist',industries:'Games',work_mode:'Hybrid',
+    experience:'Built game environments',start_month:'June 2027'});
+  const p=customerProfile('a',{...details,...fields});
+  assert.deepEqual([p.focus,p.location,p.mode,p.roles,p.industries,p.availability,p.degree,p.experience,p.opportunity],
+    ['Game art','Seattle, Irvine','Hybrid','3D artist','Games','2027-06','Animation','Built game environments','Internship']);
+  assert.throws(()=>matchingFields(fields,false));
+  assert.deepEqual(Object.keys(matchingFields({career_focus:'Data & analytics',skills:'SQL'},false)),
+    ['career_focus','preferred_location','graduation_month','skills']);
 });
 
 test('graduation month accepts the ways people type it where there is no month picker', () => {

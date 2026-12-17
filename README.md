@@ -55,9 +55,24 @@ Hydra Stack is a static application. HTML, CSS, JavaScript modules and bundled r
 
 The Career Atlas interface uses Ghost White reading surfaces, Cool Gray structure and Freezing Blue selections. Six labelled destination icons identify the overview, jobs, network, tasks, progress board and profile; desktop counts reflect saved leads, open tasks and listed skills. On smaller screens, all six destinations remain in a fixed bottom bar with larger touch targets and compact labels. The overview puts opportunities beside the next open tasks; saved progress cards show their next-step notes. Detail dialogs become full-screen on mobile. Page and panel transitions respect the device’s reduced-motion preference. The demo and customer entry page keep separate account and storage behavior.
 
+### On-demand assistance for signed-in students
+
+| Section | What the student can do |
+| --- | --- |
+| For you | Explore related career paths and choose a practice project. |
+| My workspace | Find skills mentioned in experience or a pasted résumé excerpt, then select which ones to add. |
+| Jobs | Compare a pasted job description, prepare for an individual role or compare recurring skills across current matches. |
+| Companies | Search dated ATLAS evidence by topic or profile and inspect the source and its limitations. |
+| Network | Find contacts by area of work and employer context. Prepare questions and optional editable outreach drafts. |
+| To-do and Progress | Prioritize existing tasks and review suggestions based on goals, saved leads and practice projects. |
+
+The browser loads a Python-trained semantic model on demand. It combines similarity with direct keyword matches. The practice library, skill vocabulary and conversation templates are curated. Nothing sends messages, applies to jobs or changes task status automatically. Pasted comparison text stays in the current tab. See the [student tools handoff](docs/team/handoffs/brian-student-job-preferences.md) for coverage and rollout.
+
 ### Profile-based matching
 
-Signed-in customers can choose **Find matching jobs** to search ten employer boards on demand. The browser uses a Python-trained semantic model and the saved profile to rank current openings, then checks each shortlisted job against its individual employer record. No API key or scheduled job is required for search. See [on-demand research](docs/team/handoffs/brian-live-career-research.md) for model training, the standalone preview and CLI.
+Signed-in customers can open **Jobs → Live matches** or use the shortcut on **For you**. Choose **Find matching jobs** to check ten employer boards and **Refresh matches** for a fresh lookup. Editing preferences from Jobs returns to the same section. Searches run only on request. The browser uses a Python-trained model to rank openings, then checks each shortlisted job against its employer record. No search API key is needed. See [on-demand research](docs/team/handoffs/brian-live-career-research.md) for training and the CLI.
+
+Students can choose from 25 focuses or enter a custom field, add target roles and industries, describe their studies and projects, and indicate timing, work arrangement, opportunity type and preferred locations. Matching uses these as preferences. Start dates and graduation eligibility still need confirmation with the employer. See [account setup](docs/customer-accounts.md) for database requirements.
 
 The demo and archived job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). Customer inputs are saved in Supabase and mapped to the same ranking profile. Previously created accounts need to add skills and focus to personalize their results. The ranking considers:
 
@@ -65,7 +80,7 @@ The demo and archived job suggestions use transparent rules in [`dist/core.mjs`]
 - Career-focus alignment and preferred region.
 - Stated start timing and a role-specific graduation-window check where implemented.
 
-The interface explains relevant skill overlaps and surfaces eligibility cautions. Rankings are a starting point for research, not a hiring probability or comprehensive eligibility assessment. Changing skills and career focus changes the suggestions; experience and résumé notes are retained for reference rather than parsed for matching.
+The interface explains relevant skill overlaps and surfaces eligibility cautions. Rankings help prioritize research and cannot establish hiring probability or eligibility. Demo résumé notes remain for reference only. Signed-in students can request a comparison using their saved experience and optional pasted text.
 
 Suggested contacts prioritize employers appearing among the student's top-ranked roles. Connection and follow-up drafts use templates populated from the selected profile and contact information. No live language model or paid AI API is called by the app.
 
@@ -158,7 +173,7 @@ A ChatGPT Sites copy is a separate publication. GitHub changes do not automatica
 
 ## Current scope
 
-The published demo uses fictional data. The optional customer route supports account-owned career goals and next steps across devices. Demo features remain browser-local. The project has no live feed updater, AI provider integration, PDF/résumé parsing, calendar integration or scheduled reminders.
+The published demo uses fictional data. The optional customer route syncs career profiles across devices. Live searches and local model tools run on request. The project has no automatic feed updates, external AI provider, PDF parsing, calendar integration or scheduled reminders.
 
 Résumé import accepts plain-text `.txt` files for reference. Meeting plans and referral statuses are records entered by the user; they do not verify a booking or referral. Public contact records do not establish mentorship availability or hiring authority. Avoid entering sensitive personal records into demo profiles.
 

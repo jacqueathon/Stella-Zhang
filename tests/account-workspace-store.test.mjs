@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readWorkspace, matchingColumns, basicWorkspace} from '../dist/account/workspace-store.mjs';
+import {preferenceColumns} from '../dist/account/profile.mjs';
 
 const missing = name => ({status: 400, error: {code: '42703', message: `column customer_workspaces.${name} does not exist`}});
 function service(responses) {
@@ -32,7 +33,21 @@ test('migrated database retains matching data without a fallback', async () => {
   const result = await readWorkspace(db.table, 'owner-a');
   assert.equal(result.data, data);
   assert.equal(result.matchingAvailable, true);
+  assert.equal(result.expanded,true);
   assert.equal(db.calls.length, 1);
+});
+
+test('missing detailed columns retain existing matching fields without changing owners',async()=>{
+  for(const column of preferenceColumns) {
+    const data={career_focus:'Data & analytics',skills:'Python',revision:'r1'};
+    const db=service([missing(column),{data,status:200,error:null}]);
+    const result=await readWorkspace(db.table,'owner-a');
+    assert.equal(result.expanded,false);
+    assert.equal(result.matchingAvailable,true);
+    assert.equal(result.data,data);
+    assert.equal(db.calls[1].value,'owner-a');
+    assert.ok(!db.calls[1].fields.includes(column));
+  }
 });
 
 test('auth, permissions, unrelated columns and stale reads never trigger a fallback', async () => {
