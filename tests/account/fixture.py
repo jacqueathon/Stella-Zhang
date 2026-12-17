@@ -27,7 +27,12 @@ class Service(ThreadingHTTPServer):
         build = Path(self.assets.name)
         shutil.copytree(ROOT / "dist", build / "dist")
         shutil.copytree(ROOT / "scripts", build / "scripts")
-        (build / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+        # Copy only the SDK used by the build, without requiring symlink privileges on Windows.
+        modules = Path(os.getenv("TEST_NODE_MODULES", ROOT / "node_modules"))
+        sdk = Path("@supabase/supabase-js/dist/umd/supabase.js")
+        target = build / "node_modules" / sdk
+        target.parent.mkdir(parents=True)
+        shutil.copyfile(modules / sdk, target)
         subprocess.run(["node", "scripts/build-account.mjs"], cwd=build, check=True,
                        env={**os.environ, "SUPABASE_URL": self.url, "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_fixture"})
         self.users, self.passwords, self.rows, self.tokens, self.links = {}, {}, {}, {}, {}

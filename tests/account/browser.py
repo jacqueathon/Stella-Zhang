@@ -51,7 +51,7 @@ def run():
     service.confirmed.add(B)
     base = service.url + "/account/"
     try:
-        with sync_playwright() as p, TemporaryDirectory() as d1, TemporaryDirectory() as d2:
+        with TemporaryDirectory() as d1, TemporaryDirectory() as d2, sync_playwright() as p:
             desktop = launch(p, d1, 1440, 900)
             mobile = launch(p, d2, 390, 844)
             print("Browser", desktop.pages[0].evaluate("navigator.userAgent"), flush=True)
@@ -93,6 +93,13 @@ def run():
             page.get_by_role("button", name="Save workspace").click()
             expect(page.locator(".home-jobs")).to_contain_text("Assistant Brand Manager")
             edit_workspace(page)
+            expect(page.locator("#back-home")).to_be_hidden()
+            page.get_by_role("link", name="Back to dashboard").click()
+            expect(page).to_have_url(base)
+            expect(page.locator(".customer-menu summary")).to_contain_text("Jacqueathon")
+            expect(page.locator("#credentials")).to_be_hidden()
+            edit_workspace(page)
+            passed("workspace return link preserved the signed-in account")
             page.reload()
             status(page, "Your saved workspace")
             expect(page.get_by_label("Next step")).to_have_value("A next step")
@@ -251,8 +258,8 @@ def run():
             phone.route("**/account/config.mjs", lambda r: r.fulfill(
                 content_type="text/javascript", body="export const projectUrl='', publicKey='';"))
             phone.reload()
-            status(phone, "Customer accounts are unavailable")
-            phone.get_by_role("link", name="Hydra Stack demo profiles").click()
+            expect(phone.locator("#account-title")).to_contain_text("Accounts are unavailable here")
+            phone.get_by_role("link", name="Explore the interactive demo").click()
             expect(phone.get_by_role("button", name="Explore as Alex")).to_be_visible()
             passed("unconfigured customer route closed safely; original demo remained accessible")
             mobile.close()

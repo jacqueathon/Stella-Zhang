@@ -1,6 +1,6 @@
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
-import { matchingFields } from './profile.mjs';
+import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
 import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
 
 const byId = id => document.getElementById(id);
@@ -9,6 +9,7 @@ const login = byId('login');
 const workspace = byId('workspace');
 const sections = ['credentials', 'verify', 'recovery', 'account'];
 let matchingAvailable = true;
+let expanded = false;
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let closing = false;
@@ -16,6 +17,7 @@ let creating = new URLSearchParams(location.search).get('view') === 'signup';
 let mounted = false;
 let dashboardOwner, clearResearch;
 const requestedView = new URLSearchParams(location.search).get('view');
+const returnToJobs = new URLSearchParams(location.search).get('from') === 'jobs';
 const displayName = user => user.user_metadata?.display_name || user.email?.split('@')[0] || 'My account';
 
 function dashboardVisible(visible) {
@@ -31,7 +33,7 @@ async function openDashboard(values, ticket) {
   clearResearch = dashboard.clearResearch;
   dashboardOwner = session.user.id;
   mounted = true;
-  await dashboard.mountCustomer(session.user.id, values);
+  await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs');
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -39,13 +41,51 @@ async function openDashboard(values, ticket) {
 
 
 function show(section, message) {
+  byId('back-home').hidden = section === 'account' || Boolean(session);
   for (const id of sections) byId(id).hidden = id !== section;
   status(message);
+}
+
+function showPreferences(data) {
+  const fields = workspace.elements;
+  const choices = (control, options, custom = false) => {
+    control.length = 1;
+    for (const value of options) control.add(new Option(value, value));
+    if (custom) control.add(new Option('Other — enter your own', 'other'));
+  };
+  choices(fields.career_focus, expanded ? careerFocuses : careerFocuses.slice(0,3), expanded);
+  choices(fields.preferred_location, preferredLocations, expanded);
+  for (const label of workspace.querySelectorAll('[data-expanded]')) label.hidden = !expanded;
+  if (expanded) {
+    choices(fields.opportunity_type, opportunityTypes);
+    choices(fields.work_mode, workModes);
+    for (const name of preferenceColumns) fields[name].value = data?.[name] ?? '';
+  }
+  for (const [name, custom, container] of [['career_focus','custom_focus','custom-focus'],
+                                         ['preferred_location','custom_location','custom-location']]) {
+    const value = data?.[name] ?? '';
+    const select = fields[name];
+    select.value = value;
+    const other = expanded && value && (!select.value || value === 'other');
+    if (other) select.value = 'other';
+    fields[custom].value = other ? value : '';
+    select.onchange = () => {
+      const visible = select.value === 'other';
+      byId(container).hidden = !visible;
+      fields[custom].required = visible;
+      fields[custom].disabled = !visible;
+    };
+    select.onchange();
+  }
 }
 
 function workspaceBusy(busy) {
   for (const control of workspace.elements) control.disabled = busy;
   if (!matchingAvailable) for (const name of matchingColumns) workspace.elements[name].disabled = true;
+  if (!expanded) for (const name of preferenceColumns) workspace.elements[name].disabled = true;
+  for (const name of ['custom_focus','custom_location']) {
+    workspace.elements[name].disabled = busy || !matchingAvailable || !workspace.elements[name].required;
+  }
 }
 
 function clearPrivate() {
@@ -66,9 +106,13 @@ function clearPrivate() {
   dataClient = dataToken = null;
   revision = undefined; // A successful empty read alone permits an insert.
   matchingAvailable = true;
+  expanded = false;
+  byId('profile-error').hidden = true;
   byId('matching-fields').hidden = false;
   byId('matching-notice').hidden = true;
   workspace.reset();
+  byId('skill-results').textContent = '';
+  byId('skill-tools').open = false;
   workspace.hidden = true;
   byId('reload').hidden = true;
   byId('identity').textContent = '';
@@ -151,7 +195,7 @@ async function loadWorkspace() {
   byId('reload').hidden = true;
   status('Loading your workspace…');
   try {
-    const { data, error, status: code, matchingAvailable: available } = await readWorkspace(
+    const { data, error, status: code, matchingAvailable: available, expanded: detailed } = await readWorkspace(
       () => table(token), user.id, () => ticket === generation);
     if (ticket !== generation) return;
     if (code === 401) {
@@ -163,10 +207,16 @@ async function loadWorkspace() {
     }
     if (error) throw error;
     matchingAvailable = available;
+    expanded = detailed;
+    byId('matching-details').hidden = !available;
+    byId('profile-error').hidden = true;
     byId('matching-fields').hidden = !available;
     byId('matching-notice').hidden = available;
     revision = data?.revision ?? null;
-    for (const name of ['career_goal', 'next_step', 'career_focus', 'preferred_location', 'graduation_month', 'skills'])
+    if (available) showPreferences(data);
+    byId('skill-source').value = '';
+    byId('skill-results').textContent = '';
+    for (const name of ['career_goal', 'next_step', 'graduation_month', 'skills'])
       workspace.elements[name].value = data?.[name] ?? '';
     workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : '');
     if (data && requestedView !== 'workspace' && requestedView !== 'settings') {
@@ -174,15 +224,21 @@ async function loadWorkspace() {
       return;
     }
     byId('back-dashboard').hidden = !data;
+    if (returnToJobs) {
+      byId('back-dashboard').href = '/account/?view=jobs';
+      byId('back-dashboard').textContent = '← Back to jobs';
+    }
     if (data && requestedView === 'settings') {
       byId('account-title').textContent = 'Account settings';
       byId('settings').hidden = false;
       status('Manage your sign-in details.');
       return;
     }
-    byId('account-title').textContent = data ? 'My workspace' : 'Set up your workspace';
+    byId('account-title').textContent = data ? 'Your career profile' : 'Set up your workspace';
     workspace.hidden = false;
-    status(data ? 'Your saved workspace.' : 'Your workspace is empty. Add your first goal and next step.');
+    status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (expanded ?
+      'Start with your name, goal, focus and skills. Everything else is optional.' :
+      available ? 'Additional preferences will be available after the workspace update.' : 'Add your name and career goal.'));
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
@@ -192,6 +248,43 @@ async function loadWorkspace() {
     if (ticket === generation) workspaceBusy(false);
   }
 }
+
+byId('skill-scan').onclick = async () => {
+  if (!session || workspace.hidden || !expanded) return;
+  const ticket = generation;
+  const output = byId('skill-results');
+  output.textContent = 'Looking for skills…';
+  try {
+    const { loadCareerModel, skillSuggestions } = await import('../career-coach.mjs');
+    const model = await loadCareerModel();
+    if (ticket !== generation || !session || workspace.hidden) return;
+    const fields = workspace.elements;
+    const profile = {goal:fields.career_goal.value, roles:fields.target_roles.value,
+      focus:fields.custom_focus.required ? fields.custom_focus.value : fields.career_focus.value,
+      skills:fields.skills.value.split(',').map(s=>s.trim()).filter(Boolean)};
+    const matches = skillSuggestions(model, profile, fields.experience.value+'\n'+byId('skill-source').value);
+    output.textContent = matches.length ? 'Select a skill to add it to your draft.' : 'No new skills recognized. You can enter skills directly above.';
+    for (const skill of matches) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '+ '+skill;
+      button.onclick = () => {
+        const skills = fields.skills.value.split(',').map(s=>s.trim()).filter(Boolean);
+        if (!skills.some(s=>s.toLowerCase() === skill.toLowerCase())) skills.push(skill);
+        if (skills.length > 20 || skills.join(', ').length > 400) {
+          output.textContent = 'The skills list is full. Remove a skill before adding more.';
+          return;
+        }
+        fields.skills.value = skills.join(', ');
+        button.remove();
+        if (!output.children.length) output.textContent = 'Skills added to your draft. Save your workspace to keep them.';
+      };
+      output.append(button);
+    }
+  } catch {
+    if (ticket === generation) output.textContent = 'Suggestions are unavailable. You can still enter skills above.';
+  }
+};
 
 workspace.onsubmit = async event => {
   event.preventDefault();
@@ -206,10 +299,14 @@ workspace.onsubmit = async event => {
     return;
   }
   try {
-    if (matchingAvailable) Object.assign(values, matchingFields(values));
-    else values = basicWorkspace(values);
+    byId('profile-error').hidden = true;
+    values = {...basicWorkspace(values), ...(matchingAvailable ? matchingFields(values, expanded) : {})};
   }
-  catch (error) { status(error.message); return; }
+  catch (error) {
+    byId('profile-error').textContent = error.message;
+    byId('profile-error').hidden = false;
+    return;
+  }
   workspaceBusy(true);
   byId('reload').hidden = true;
   status('Saving…');
@@ -226,7 +323,7 @@ workspace.onsubmit = async event => {
     }
     if (error || !data) throw new Error('Unconfirmed write');
     revision = data.revision;
-    location.replace('/account/');
+    location.replace(returnToJobs ? '/account/?view=jobs' : '/account/');
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
@@ -361,7 +458,7 @@ function emailLink(type, hash) {
 
 async function start() {
   const fragment = new URLSearchParams(location.hash.slice(1));
-  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup'].includes(requestedView)));
+  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup', 'jobs'].includes(requestedView)));
   if (hasLink) history.replaceState(null, '', location.pathname);
   try {
     const { url, key } = publicSettings(projectUrl, publicKey);

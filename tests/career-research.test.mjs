@@ -65,6 +65,19 @@ test('an exact title match still counts when the title has no learned vector',()
   const jobs=[job(5,'Quant',[])];
   assert.equal(recommend({...data,jobs},{goal:'finance quant'},now).length,1);
 });
+test('target titles, custom cities, opportunity and work mode rerank roles with visible evidence',()=>{
+  const jobs=[{...job(1,'Data Analyst',[]),location:'Miami'},
+    {...job(2,'Data Analyst Intern',[]),location:'Seattle, WA · Remote'},
+    {...job(3,'Data Engineer',[]),company:'Example',location:'Irvine'}];
+  const index={...data,jobs};
+  const p={goal:'Data',roles:'Analyst',location:'Portland, Seattle',mode:'Remote',opportunity:'Internship',availability:'2027-05'};
+  const [best,second]=recommend(index,p,now);
+  assert.equal(best.job.id,'figma:2');
+  assert.match(best.reasons.join(' '),/Target title terms: analyst.*Preferred area.*Internship.*Remote/);
+  assert.match(best.cautions.join(' '),/May 2027/);
+  assert.match(second.cautions.join(' '),/Preferred location not confirmed/);
+  assert.equal(recommend(index,{goal:'Data',roles:'Engineer'},now)[0].job.id,'figma:3');
+});
 test('cancelling a search stops further employer requests',async()=>{
   const controller=new AbortController();
   const model={terms:{},boards:{figma:'Figma',sofi:'SoFi',reddit:'Reddit',discord:'Discord',airbnb:'Airbnb'}};

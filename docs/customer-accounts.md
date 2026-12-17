@@ -1,12 +1,14 @@
 # Hydra Stack customer accounts
 
-Choose **Start your workspace** on the business homepage to open account creation directly, or **Sign in** for an existing account. The `/account/?view=signup` route selects the signup form; email-confirmation and password-recovery fragments still take precedence. Confirming a new email opens setup for a display name, career goal, career focus and comma-separated skills, plus optional preferred location, graduation month and next step. Saving opens the existing dashboard. Returning customers go straight to their dashboard. Its account menu opens the workspace editor, password-reset settings or sign-out. Accounts created before display names were introduced use their existing account name or email prefix until they save a name. The seven workspace fields sync across devices. Older accounts with no focus or skills keep a generic research order until they edit and save their workspace. Tasks, leads and other dashboard activity use per-profile browser storage. The separate `/demo/` page remains available without an account; account-service failures include a link to it.
+Choose **Start your workspace** on the homepage to create an account or **Sign in** to open a saved dashboard. The profile editor groups questions by career direction, experience and job preferences. It requires a name, career goal, focus and skills. Students can choose a focus or enter their own. Optional details include target titles, industries, degree, graduation month, projects and experience, opportunity type, work arrangement, locations, earliest start month and a personal next step. Profile fields sync to the account. Tasks and saved leads use browser storage.
+
+**Jobs → Live matches** opens the on-demand search. **Edit search preferences** returns to Jobs after saving or choosing **Back to jobs**. The regular **My workspace** and **Account settings** pages offer **Back to dashboard**. Only the signed-out entry page links back to the public homepage during normal sign-in. The separate [demo](/demo/) remains available without an account.
 
 ## Connect a staging environment
 
 1. Use a team-authorized Supabase staging project and an isolated Vercel preview. Record their project identifiers and the stable HTTPS preview origin. Set the Supabase Site URL and allow the exact callback URL `https://YOUR-STAGING-HOST/account/`, including its trailing slash. Configure the preview so the synthetic testers can open callback links. Vercel Deployment Protection controls access to deployments. Supabase Auth supplies customer identity.
 2. Enable Email/password and Confirm Email in Supabase Auth. Configure a mail sender permitted to deliver to your synthetic inboxes. In the **Confirm signup** template use `<a href="{{ .RedirectTo }}#type=email&amp;token_hash={{ .TokenHash }}">Confirm email</a>`. In **Reset password** use `<a href="{{ .RedirectTo }}#type=recovery&amp;token_hash={{ .TokenHash }}">Reset password</a>`. The app sends its own account URL as the redirect. The fragment keeps the one-time hash out of HTTP request paths. The customer must continue from the page before the SDK redeems it. Disable mail-provider link tracking that rewrites these links. Default Supabase confirmation URLs use a different callback flow.
-3. As a database migration administrator, apply `supabase/migrations/202611240001_customer_workspaces.sql`, `supabase/migrations/202612010001_workspace_display_name.sql`, then `supabase/migrations/202612020001_workspace_matching.sql` **before deploying the matching account UI**. Deploying the UI first will make account reads fail until the columns exist. Expose the `public` schema through the Supabase Data API and confirm that the migration grants are effective. The application uses the browser's authenticated role for reads and writes. Owner ID defaults to `auth.uid()`. Policies check it on reads, inserts and updates. Clients can write only the workspace text columns. The database assigns a new revision on every update.
+3. Apply all files in `supabase/migrations/` in filename order before rollout. The detailed profile requires `20261217031812_student_job_preferences.sql`. This widens career and location choices and adds seven optional columns with empty defaults. Existing ownership policies and revision checks still apply. Authenticated clients can write only the granted profile columns. Expose the public schema through the Data API and check the column grants.
 4. In Vercel's **Preview** environment, configure only the following two **public** values for the build. The build publishes these values in static assets. Keep privileged keys, database passwords and mail credentials outside this configuration.
 
    ```dotenv
@@ -18,6 +20,8 @@ Choose **Start your workspace** on the business homepage to open account creatio
 6. In staging test signup, actual email delivery, confirmation, recovery, expiry, sign-out and independent sign-ins with two synthetic accounts. Verify that anonymous requests fail and each signed-in account can read and update only its own row. Check the preview URL, redirect allowlist, mail templates, confirmed email redirect, effective migration and the deployed asset revision together.
 
 ## Persistence and failure behavior
+
+If the student profile migration is pending, a missing preference column triggers a read of the prior matching fields. The editor shows only the supported options and excludes newer fields from writes. Authentication failures and unrelated errors never authorize a fallback write.
 
 If the matching migration is missing, the account page retries a read of the basic workspace fields only after Supabase reports a missing matching column. Existing customers can open their dashboard and new customers can save a name, career goal and next step. The editor explains that personalized matching is temporarily unavailable and hides those inputs; saves omit the unsupported columns. Authentication, permission and unrelated schema failures do not trigger this fallback. Apply `202612020001_workspace_matching.sql` to enable matching, then reload the account page. A successful read remains required before any save.
 
@@ -43,6 +47,8 @@ psql "$DISPOSABLE_DB_URL" -X -v ON_ERROR_STOP=1 \
   -f tests/account/local-auth-fixture.sql \
   -f supabase/migrations/202611240001_customer_workspaces.sql \
   -f supabase/migrations/202612010001_workspace_display_name.sql \
+  -f supabase/migrations/202612020001_workspace_matching.sql \
+  -f supabase/migrations/20261217031812_student_job_preferences.sql \
   -f tests/account/rls.sql
 ```
 
