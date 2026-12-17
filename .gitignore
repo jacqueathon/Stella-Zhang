@@ -7,3 +7,6 @@ node_modules/
 source-reference/
 .DS_Store
 dist/account/supabase.js
+.research-cache/
+dist/research-preview.html
+__pycache__/

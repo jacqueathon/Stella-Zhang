@@ -17,6 +17,7 @@ import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {customerProfile} from './account/profile.mjs';
+import {researchPanel,searchBoards} from './career-research.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
 import {readAny} from './zip.mjs';
@@ -38,6 +39,33 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+let careerIndex, activeSearch;
+export function clearResearch() {
+  activeSearch?.abort();
+  activeSearch=null;
+  careerIndex=undefined;
+}
+async function refreshResearch() {
+  if (!customer || activeSearch) return;
+  const controller = activeSearch = new AbortController();
+  const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(45000)]);
+  const owner=customer;
+  const update=()=>{const panel=document.getElementById('live-careers');if(panel && customer===owner)panel.innerHTML=careerContent();};
+  update();
+  try {
+    const response = await fetch('/career-model.json', {signal});
+    if (!response.ok) throw Error();
+    const data = await searchBoards(await response.json(),owner,fetch,signal);
+    if(activeSearch===controller) careerIndex=data;
+  } catch { if(activeSearch===controller) careerIndex=null; }
+  finally { if(activeSearch===controller) {activeSearch=null;update();} }
+}
+function careerContent() {
+  try {
+    return '<button class="btn" type="button" data-action="refresh-careers" '+(activeSearch?'disabled>Checking employer boards…':'>Find matching jobs')+'</button>' +
+      (careerIndex === undefined ? '<p class="subtitle">Search current employer listings using your saved goal, skills and location. Search runs in your browser without sending your profile to employers.</p>' : researchPanel(careerIndex,customer));
+  } catch { return researchPanel(null,customer); }
+}
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
   createWorkspaceDatabase(globalThis.indexedDB),{
@@ -136,8 +164,9 @@ function footer(){if(customer)return '<footer class="footer">Your workspace deta
 function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
-  return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',`<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
+  return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? '' : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
     ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}
+    ${customer ? '<div id="live-careers" aria-live="polite">'+careerContent()+'</div><p class="eyebrow">ARCHIVED RESEARCH · NOV 2026</p>' : ''}
     <div class="overview-grid">
       <section class="hero atlas-feature"><div class="hero-copy"><p class="eyebrow">${n?'YOUR RESEARCH':'FIRST ROLE TO RESEARCH'}</p><h2>${n?`${n} saved ${n===1?'lead':'leads'}`:esc(ranked[0]?.company||'Explore roles')}</h2><p>${n?'Review stages and next steps in your saved leads.':esc(ranked[0]?.title||'Browse the research snapshot.')}</p><button class="btn light" data-action="${n||!ranked.length?'nav':'job'}" data-view="${n?'progress':'jobs'}" data-id="${esc(ranked[0]?.id||'')}">${n?'Open my progress':ranked.length?'Read role brief':'Explore roles'} ↗</button></div><figure class="feature-map" aria-label="First suggested role: skill overlap">${skillTerrain(ranked[0],p,n>0)}</figure></section>
       ${taskWidget(state.tasks)}
@@ -656,6 +685,10 @@ modal.addEventListener('close',()=>{
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
  if(a==='account-logout')document.getElementById('logout').click();
+ if(a==='refresh-careers' && customer && !activeSearch){
+   await refreshResearch();
+   return;
+ }
  if(a==='choose'){
    const version=++uiVersion,latest=await workspace.read(id);
    if(uiVersion!==version)return;
@@ -875,6 +908,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
 export async function mountCustomer(id, values) {
   const version = ++uiVersion;
+  clearResearch();
   customer = customerProfile(id, values);
   current = customer.id;
   const latest = await workspace.read(current);

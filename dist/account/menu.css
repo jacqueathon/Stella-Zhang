@@ -1,4 +1,10 @@
 .customer-menu { position: relative; color: var(--ink); }
+#live-careers { margin-block: 1.5rem 2.5rem; }
+#live-careers .research-card { display:flex; flex-direction:column; gap:.6rem; padding:1.2rem; overflow-wrap:anywhere; }
+#live-careers .research-card small { margin-top:auto; }
+#live-careers .grid-3 { margin-block:1rem; }
+#live-careers summary { cursor:pointer; }
+#live-careers .career-research { margin-top:1rem; }
 .customer-menu summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; list-style: none; }
 .customer-menu summary::-webkit-details-marker { display: none; }
 .customer-menu summary span:not(.avatar) { max-width: min(40vw, 18rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
