@@ -1,3 +1,4 @@
+import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
 
@@ -20,6 +21,7 @@ export function listing(job) {
     </div>
     <a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer"
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div></details>` : ''}
   </li>`;
 }
 
@@ -45,6 +47,7 @@ export function mountFeed(root, read) {
   const pages = root.querySelector('.feed-pages');
   const [prev,next] = pages.querySelectorAll('button');
   let params = {keywords:'',place:'',company:'',page_number:1};
+  let stopDetails;
   let request, timer, last = 0, disposed = false;
 
   async function update(clear = false) {
@@ -73,6 +76,8 @@ export function mountFeed(root, read) {
       select.length = 1;
       for (const name of new Set([...employers,selected].filter(Boolean))) select.add(new Option(name,name));
       select.value = selected;
+      stopDetails?.();
+      stopDetails=installDetails(results,read);
       results.innerHTML = rows.map(listing).join('');
       status.textContent = total ? total.toLocaleString('en-US')+' '+(total===1?'job':'jobs')+' · Newest first' : 'No jobs found. Try clearing the filters.';
       note.textContent = 'Latest observation: '+when(updated)+' · Refreshes every 4 hours. Check availability with the employer.';
@@ -109,6 +114,7 @@ export function mountFeed(root, read) {
   update();
   return () => {
     disposed = true;
+    stopDetails?.();
     request?.abort();
     clearTimeout(timer);
     document.removeEventListener('visibilitychange',resume);
