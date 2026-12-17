@@ -46,9 +46,19 @@ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const url=`http://127.0.0.1:${server.address().port}/account/`;
 let browser;
 try {
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL});
   for(const [width,height] of [[1440,900],[390,844]]) {
     const a=await browser.newContext({viewport:{width,height}});
+    const requests=[];
+    const posting={id:17,title:'Marketing Associate',location:{name:'Irvine, CA'},
+      absolute_url:'https://job-boards.greenhouse.io/figma/jobs/17'};
+    await a.route('https://boards-api.greenhouse.io/**',route=>{
+      const path=new URL(route.request().url()).pathname;
+      requests.push(path);
+      const json=path.endsWith('/figma/jobs/17') ? {...posting,content:'Plan marketing campaigns.'}
+        : {jobs:path.endsWith('/figma/jobs')?[posting]:[]};
+      return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+    });
     await a.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const first=await a.newPage(); await first.goto(url);
     await first.getByText('Your workspace is empty').waitFor();
@@ -61,6 +71,14 @@ try {
     await first.getByRole('button',{name:'Save workspace'}).click();
     await first.locator('.home-jobs').getByText('Assistant Brand Manager', {exact:false}).waitFor();
     assert.match(await first.locator('.home-jobs').innerText(),/overlaps with your profile/);
+    assert.equal(requests.length,0);
+    await first.getByRole('button',{name:'Find matching jobs'}).click();
+    const results=first.locator('#live-careers');
+    await results.getByText('Marketing Associate',{exact:true}).waitFor();
+    assert.equal(requests.length,11);
+    assert.equal(requests.at(-1),'/v1/boards/figma/jobs/17');
+    assert.equal(await results.getByRole('link').getAttribute('href'),posting.absolute_url);
+    assert.match(await results.innerText(),/Skills mentioned: marketing, campaigns/i);
     const second=await browser.newContext({viewport:{width,height}});
     await second.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const reload=await second.newPage(); await reload.goto(url);
@@ -83,7 +101,7 @@ try {
     assert.notEqual(rows.get('a').skills,rows.get('b').skills);
     assert.match(await first.locator('.home-jobs').innerText(),/Snapshot/);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
-    console.log('PASS',width+'x'+height,'A/B personalized ranking, A cross-context reload, B isolation, source date, layout');
+    console.log('PASS',width+'x'+height,'on-demand search, posting verification, A/B personalized ranking, A cross-context reload, B isolation, source date, layout');
     await a.close(); await second.close(); await b.close();
     rows.clear();
   }

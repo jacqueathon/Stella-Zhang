@@ -57,7 +57,9 @@ The Career Atlas interface uses Ghost White reading surfaces, Cool Gray structur
 
 ### Profile-based matching
 
-Job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). Customer inputs are saved in Supabase and mapped to the same ranking profile; previously created accounts need to add skills and focus to personalize their results. The ranking considers:
+Signed-in customers can choose **Find matching jobs** to search ten employer boards on demand. The browser uses a Python-trained semantic model and the saved profile to rank current openings, then checks each shortlisted job against its individual employer record. No API key or scheduled job is required for search. See [on-demand research](docs/team/handoffs/brian-live-career-research.md) for model training, the standalone preview and CLI.
+
+The demo and archived job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). Customer inputs are saved in Supabase and mapped to the same ranking profile. Previously created accounts need to add skills and focus to personalize their results. The ranking considers:
 
 - Overlap between the profile's skills and a job's tags.
 - Career-focus alignment and preferred region.

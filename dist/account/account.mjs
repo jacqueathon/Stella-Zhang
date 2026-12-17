@@ -14,7 +14,7 @@ let generation = 0;
 let closing = false;
 let creating = new URLSearchParams(location.search).get('view') === 'signup';
 let mounted = false;
-let dashboardOwner;
+let dashboardOwner, clearResearch;
 const requestedView = new URLSearchParams(location.search).get('view');
 const displayName = user => user.user_metadata?.display_name || user.email?.split('@')[0] || 'My account';
 
@@ -26,11 +26,12 @@ function dashboardVisible(visible) {
 }
 
 async function openDashboard(values, ticket) {
-  const { mountCustomer } = await import('../app.mjs');
+  const dashboard = await import('../app.mjs');
   if (ticket !== generation) return;
+  clearResearch = dashboard.clearResearch;
   dashboardOwner = session.user.id;
   mounted = true;
-  await mountCustomer(session.user.id, values);
+  await dashboard.mountCustomer(session.user.id, values);
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -49,6 +50,7 @@ function workspaceBusy(busy) {
 
 function clearPrivate() {
   generation++;
+  clearResearch?.();
   dashboardVisible(false);
   if (mounted) {
     byId('modal').close();

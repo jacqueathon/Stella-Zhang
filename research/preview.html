@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>HydraStack · Job research</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8fb;color:#202d3d;font:16px/1.55 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:5px solid #202d3d;padding:18px 0}
+h1,h2,h3{font:600 2rem/1.1 Georgia,serif;letter-spacing:-.03em;margin:12px 0}h1{font-size:clamp(2.5rem,6vw,4rem)}h3{font-size:1.5rem}
+form,.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}form{margin:28px 0 36px;padding:22px;background:#e9eff7;border-radius:12px}
+label{font-weight:600;font-size:.9rem}input,select,button{display:block;font:inherit;width:100%;border:1px solid #abbaca;background:white;color:inherit;padding:12px;border-radius:6px;margin-top:6px;min-height:48px}
+button{cursor:pointer;background:#163f73;color:white;border:0;font-weight:600;align-self:end}
+.eyebrow,header{font-size:.79rem;letter-spacing:.08em;font-weight:700;color:#235188}small,.subtitle{color:#526378}
+.panel{background:white;border:1px solid #d5deea;border-radius:12px;padding:20px;overflow-wrap:anywhere;display:flex;flex-direction:column}
+.panel p{margin:5px 0 10px}.panel small{margin-top:auto}.text-button{display:block;margin-top:12px;color:#125496;font-weight:650}
+details{margin:24px 0}summary{cursor:pointer}a{color:#22578d}@media(max-width:800px){form,.grid-3{grid-template-columns:1fr}main{padding:18px}header{flex-wrap:wrap}}
+</style></head><body><main><header>HYDRASTACK / LOCAL RESEARCH <span id="coverage"></span></header>
+<h1>Find your next role</h1><p>Try a career goal and the skills you want to use. Your entries stay in this tab. The example is editable.</p>
+<form id="profile"><label>Career goal<input name="goal" required maxlength="500" value="Business analyst consultant"></label>
+<label>Skills, separated by commas<input name="skills" maxlength="400" value="SQL, Excel, Tableau"></label>
+<label>Preferred location<input name="location" maxlength="100" placeholder="City or county"></label>
+<label>Career focus<select name="focus"><option value="">Any focus</option><option>Data &amp; analytics</option><option>Marketing &amp; growth</option><option>Finance &amp; business</option></select></label>
+<label>Graduation month (optional)<input type="month" name="graduation"></label><button>Find matching jobs ↗</button></form>
+<div id="results" aria-live="polite"></div></main>
+<script type="application/json" id="index">__CAREER_DATA__</script>
+<script type="module">
+__CAREER_CODE__
+const data=JSON.parse(document.querySelector('#index').textContent);
+const form=document.querySelector('#profile');
+document.querySelector('#coverage').textContent=Object.keys(data.boards).length+' EMPLOYER BOARDS';
+async function showResults(){
+ const button=form.querySelector('button'), results=document.querySelector('#results');
+ if(button.disabled)return;
+ const p=Object.fromEntries(new FormData(form));
+ p.skills=p.skills.split(',');
+ for(const field of form.elements)field.disabled=true;
+ results.textContent='Checking employer boards and verifying individual postings…';
+ try {
+   const index=await searchBoards(data,p,fetch,AbortSignal.timeout(45000));
+   results.innerHTML=researchPanel(index,p);
+ } catch {results.innerHTML=researchPanel(null,p);}
+ finally {for(const field of form.elements)field.disabled=false;}
+}
+form.addEventListener('input',()=>{document.querySelector('#results').textContent=''});
+form.addEventListener('submit',e=>{e.preventDefault();showResults()});
+</script></body></html>
