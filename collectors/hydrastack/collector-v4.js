@@ -1,0 +1,708 @@
+
+'use strict';
+
+// =============================================
+// HYDRASTACK COLLECTOR v4.0
+// Greenhouse + Lever + Ashby
+// Supabase-driven employer registry
+//
+// Preview:
+//   node collector-v4.js
+//
+// Preview all locations:
+//   node collector-v4.js --all-regions
+//
+// Save OC/LA jobs:
+//   node collector-v4.js --save
+// =============================================
+
+require('dotenv').config();
+
+const crypto = require('node:crypto');
+const { createClient } = require('@supabase/supabase-js');
+
+const SAVE = process.argv.includes('--save');
+const ALL_REGIONS = process.argv.includes('--all-regions');
+
+const BATCH_SIZE = 100;
+const REQUEST_DELAY_MS = 1200;
+
+const URL = process.env.SUPABASE_URL;
+const KEY = process.env.SUPABASE_SECRET_KEY;
+
+if (!URL || !KEY) {
+  console.error('Missing Supabase credentials in .env');
+  process.exit(1);
+}
+
+const db = createClient(URL, KEY, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false
+  }
+});
+
+// =============================================
+// 1. LOCATION FILTER
+// =============================================
+
+const LOCAL_CITIES = [
+  'Irvine',
+  'Costa Mesa',
+  'Newport Beach',
+  'Santa Ana',
+  'Anaheim',
+  'Orange County',
+  'Huntington Beach',
+  'Tustin',
+  'Lake Forest',
+  'Aliso Viejo',
+  'Laguna Hills',
+  'Laguna Niguel',
+  'Mission Viejo',
+  'Fullerton',
+  'Brea',
+  'Cypress',
+  'Foothill Ranch',
+  'Los Angeles',
+  'Santa Monica',
+  'Culver City',
+  'El Segundo',
+  'Torrance',
+  'Long Beach',
+  'Pasadena',
+  'Glendale',
+  'Burbank',
+  'Beverly Hills',
+  'Marina del Rey',
+  'Manhattan Beach',
+  'Hawthorne',
+  'Inglewood',
+  'Playa Vista',
+  'West Hollywood',
+  'Woodland Hills',
+  'Calabasas',
+  'Carson',
+  'Gardena'
+];
+
+function isLocal(location) {
+  const value = String(location || '').toLowerCase();
+
+  // Match complete city names, not substrings
+  const safe = value.replace(/[^a-z0-9]+/g, ' ');
+
+  return LOCAL_CITIES.some(city => {
+    const target = city.toLowerCase();
+    const normalised = target.replace(/[^a-z0-9]+/g, ' ');
+
+    return (` ${safe} `).includes(` ${normalised} `);
+  });
+}
+
+function isRemote(location) {
+  return /\bremote\b/i.test(location || '');
+}
+
+// =============================================
+// 2. CAREER CLASSIFICATION
+// =============================================
+
+const TRACKS = [
+  {
+    name: 'Business Analytics',
+    regex: /business analyst|business intelligence|insights analyst|analytics analyst/i
+  },
+  {
+    name: 'Data & AI',
+    regex: /data analyst|data scientist|data engineer|machine learning|analytics engineer/i
+  },
+  {
+    name: 'Marketing Analytics',
+    regex: /marketing analyst|marketing analytics|growth analyst|customer insights|market research/i
+  },
+  {
+    name: 'Finance',
+    regex: /financial analyst|finance analyst|FP&A|investment analyst|pricing analyst|risk analyst/i
+  },
+  {
+    name: 'Consulting & Strategy',
+    regex: /consultant|consulting|corporate strategy|strategy analyst/i
+  },
+  {
+    name: 'Operations & Supply Chain',
+    regex: /operations analyst|supply chain|logistics analyst|procurement analyst|business operations/i
+  },
+  {
+    name: 'Product Analytics',
+    regex: /product analyst|product analytics|product operations|product insights/i
+  }
+];
+
+function classifyJob(job) {
+  const title = String(job.title || '');
+
+  const tracks = TRACKS
+    .filter(item => item.regex.test(title))
+    .map(item => item.name);
+
+  let seniority = 'unknown';
+
+  if (/intern|internship|co-op/i.test(title)) {
+    seniority = 'internship';
+  } else if (/director|principal|vice president|chief|head of|staff/i.test(title)) {
+    seniority = 'senior';
+  } else if (/senior|manager|lead|sr\./i.test(title)) {
+    seniority = 'experienced';
+  } else if (/analyst|associate|junior|graduate|coordinator|specialist/i.test(title)) {
+    seniority = 'early_career';
+  }
+
+  let relevance = 'low';
+
+  if (tracks.length > 0) {
+    relevance =
+      ['internship', 'early_career'].includes(seniority)
+        ? 'high'
+        : 'possible';
+  }
+
+  return {
+    msba_tracks: tracks,
+    msba_relevance: relevance,
+    seniority,
+    classification_version: 1
+  };
+}
+
+// =============================================
+// 3. UTILITIES
+// =============================================
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function check(result, action) {
+  if (result.error) {
+    throw new Error(`${action}: ${result.error.message}`);
+  }
+
+  return result.data;
+}
+
+function hashJob(job) {
+  const content = JSON.stringify([
+    job.title,
+    job.location,
+    job.description
+  ]);
+
+  return crypto
+    .createHash('sha256')
+    .update(content)
+    .digest('hex');
+}
+
+async function getJSON(url) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'application/json'
+    },
+    signal: AbortSignal.timeout(30000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// =============================================
+// 4. GREENHOUSE ADAPTER
+// =============================================
+
+async function fetchGreenhouse(board) {
+  const token = encodeURIComponent(board);
+
+  const data = await getJSON(
+    `https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true`
+  );
+
+  if (!Array.isArray(data.jobs)) {
+    throw new Error('Invalid Greenhouse response');
+  }
+
+  return data.jobs.map(job => ({
+    provider: 'greenhouse',
+    external_id: String(job.id),
+    title: job.title,
+    location: job.location?.name || '',
+    description: job.content || '',
+    source_url: job.absolute_url,
+    employment_type: null
+  }));
+}
+
+// =============================================
+// 5. LEVER ADAPTER
+// =============================================
+
+async function fetchLever(board) {
+  const token = encodeURIComponent(board);
+  const all = [];
+
+  let skip = 0;
+  const limit = 100;
+
+  while (true) {
+    const data = await getJSON(
+      `https://api.lever.co/v0/postings/${token}?mode=json&skip=${skip}&limit=${limit}`
+    );
+
+    if (!Array.isArray(data)) {
+      throw new Error('Invalid Lever response');
+    }
+
+    all.push(...data);
+
+    if (data.length < limit) break;
+
+    skip += data.length;
+
+    if (skip >= 10000) {
+      throw new Error('Lever safety pagination limit reached');
+    }
+
+    await sleep(250);
+  }
+
+  return all.map(job => ({
+    provider: 'lever',
+    external_id: String(job.id),
+    title: job.text,
+    location:
+      job.categories?.location ||
+      job.categories?.allLocations?.join('; ') ||
+      '',
+    description: job.descriptionPlain || '',
+    source_url: job.hostedUrl,
+    employment_type: job.categories?.commitment || null
+  }));
+}
+
+// =============================================
+// 6. ASHBY ADAPTER
+// =============================================
+
+async function fetchAshby(board) {
+  const token = encodeURIComponent(board);
+
+  const data = await getJSON(
+    `https://api.ashbyhq.com/posting-api/job-board/${token}?includeCompensation=true`
+  );
+
+  if (!Array.isArray(data.jobs)) {
+    throw new Error('Invalid Ashby response');
+  }
+
+  return data.jobs
+    .filter(job => job.isListed !== false)
+    .map(job => ({
+      provider: 'ashby',
+      external_id: String(job.id || job.jobUrl),
+      title: job.title,
+      location: job.location || '',
+      description: job.descriptionPlain || '',
+      source_url: job.jobUrl,
+      employment_type: job.employmentType || null
+    }));
+}
+
+// =============================================
+// 7. AUTOMATIC ADAPTER SELECTION
+// =============================================
+
+async function fetchFromProvider(source) {
+  switch (source.provider) {
+    case 'greenhouse':
+      return fetchGreenhouse(source.board_token);
+
+    case 'lever':
+      return fetchLever(source.board_token);
+
+    case 'ashby':
+      return fetchAshby(source.board_token);
+
+    default:
+      throw new Error(
+        `Unsupported provider: ${source.provider}`
+      );
+  }
+}
+
+// =============================================
+// 8. LOAD EMPLOYER REGISTRY
+// =============================================
+
+async function loadSources() {
+  const sources = check(
+    await db
+      .from('collector_sources')
+      .select('*')
+      .eq('enabled', true)
+      .eq('validation_status', 'verified')
+      .order('employer_name'),
+    'Load employer sources'
+  );
+
+  return sources;
+}
+
+// =============================================
+// 9. FIND OR CREATE COMPANY
+// =============================================
+
+async function getCompanyId(source) {
+  const existing = check(
+    await db
+      .from('companies')
+      .select('id')
+      .eq('website', source.company_website)
+      .limit(1),
+    'Find company'
+  );
+
+  if (existing.length > 0) {
+    return existing[0].id;
+  }
+
+  const company = check(
+    await db
+      .from('companies')
+      .insert({
+        name: source.employer_name,
+        website: source.company_website,
+        industry: source.industry,
+        career_page_url: source.board_url
+      })
+      .select('id')
+      .single(),
+    'Create company'
+  );
+
+  return company.id;
+}
+
+// =============================================
+// 10. READ EXISTING COMPANY JOBS
+// =============================================
+
+async function getExistingJobs(companyId) {
+  const all = [];
+  let start = 0;
+
+  while (true) {
+    const page = check(
+      await db
+        .from('jobs')
+        .select(
+          'id,source_url,description_hash,last_changed_at,is_active'
+        )
+        .eq('company_id', companyId)
+        .order('id')
+        .range(start, start + 499),
+      'Read existing jobs'
+    );
+
+    all.push(...page);
+
+    if (page.length < 500) break;
+
+    start += page.length;
+  }
+
+  return new Map(
+    all.map(job => [job.source_url, job])
+  );
+}
+
+// =============================================
+// 11. SAVE COMPANY JOBS
+// =============================================
+
+async function saveJobs(source, jobs, totalFeedJobs) {
+  const companyId = await getCompanyId(source);
+  const now = new Date().toISOString();
+
+  const previousJobs = await getExistingJobs(companyId);
+
+  const uniqueJobs = Array.from(
+    new Map(
+      jobs.map(job => [job.source_url, job])
+    ).values()
+  );
+
+  // Each source run is logged separately
+  const run = check(
+    await db
+      .from('collector_runs')
+      .insert({
+        company_id: companyId,
+        source_type: source.provider,
+        status: 'running',
+        total_feed_jobs: totalFeedJobs,
+        local_jobs: uniqueJobs.length
+      })
+      .select('id')
+      .single(),
+    'Create collection run'
+  );
+
+  let savedCount = 0;
+
+  try {
+    for (
+      let start = 0;
+      start < uniqueJobs.length;
+      start += BATCH_SIZE
+    ) {
+      const batch = uniqueJobs.slice(
+        start,
+        start + BATCH_SIZE
+      );
+
+      const records = batch.map(job => {
+        const previous = previousJobs.get(job.source_url);
+        const hash = hashJob(job);
+
+        const changed =
+          !previous ||
+          previous.description_hash !== hash ||
+          !previous.is_active;
+
+        return {
+          company_id: companyId,
+          title: job.title,
+          location: job.location,
+          description: job.description,
+          source_url: job.source_url,
+          source_job_id: job.external_id,
+          employment_type: job.employment_type,
+          description_hash: hash,
+          last_seen_at: now,
+          last_changed_at: changed
+            ? now
+            : previous.last_changed_at || now,
+          is_active: true,
+          inactive_since: null,
+          ...classifyJob(job)
+        };
+      });
+
+      const saved = check(
+        await db
+          .from('jobs')
+          .upsert(records, {
+            onConflict: 'source_url'
+          })
+          .select(
+            'id,title,location,description_hash,msba_tracks,msba_relevance,seniority'
+          ),
+        'Save jobs'
+      );
+
+      // Record original source attribution
+      const sources = saved.map((job, index) => ({
+        job_id: job.id,
+        provider: batch[index].provider,
+        source_url: batch[index].source_url,
+        external_id: batch[index].external_id,
+        attribution_url: batch[index].source_url,
+        capture_method: 'public_api',
+        permission_status: 'verified',
+        last_seen_at: now,
+        last_status: 'observed'
+      }));
+
+      check(
+        await db
+          .from('job_source_records')
+          .upsert(sources, {
+            onConflict: 'source_url'
+          }),
+        'Save source records'
+      );
+
+      // Historical observation per job
+      const snapshots = saved.map(job => ({
+        run_id: run.id,
+        job_id: job.id,
+        observed_at: now,
+        title: job.title,
+        location: job.location,
+        description_hash: job.description_hash,
+        msba_tracks: job.msba_tracks,
+        msba_relevance: job.msba_relevance,
+        seniority: job.seniority,
+        is_active: true
+      }));
+
+      check(
+        await db
+          .from('job_snapshots')
+          .insert(snapshots),
+        'Save historical snapshots'
+      );
+
+      savedCount += saved.length;
+    }
+
+    check(
+      await db
+        .from('collector_runs')
+        .update({
+          status: 'success',
+          finished_at: new Date().toISOString(),
+          records_written: savedCount
+        })
+        .eq('id', run.id),
+      'Complete collection run'
+    );
+
+    return savedCount;
+
+  } catch (error) {
+    await db
+      .from('collector_runs')
+      .update({
+        status: 'failed',
+        finished_at: new Date().toISOString(),
+        error_message: error.message
+      })
+      .eq('id', run.id);
+
+    throw error;
+  }
+}
+
+// =============================================
+// 12. MAIN COLLECTOR
+// =============================================
+
+async function main() {
+  console.log('====================================');
+  console.log(' HYDRASTACK COLLECTOR v4.0');
+  console.log('====================================');
+
+  console.log(
+    'Mode:',
+    SAVE ? 'SAVE TO DATABASE' : 'PREVIEW ONLY'
+  );
+
+  console.log(
+    'Region:',
+    ALL_REGIONS ? 'ALL LOCATIONS' : 'ORANGE COUNTY + LA'
+  );
+
+  const sources = await loadSources();
+
+  console.log('Enabled employer sources:', sources.length);
+
+  let totalJobs = 0;
+  let localJobs = 0;
+  let savedJobs = 0;
+  let failed = 0;
+
+  for (const source of sources) {
+    console.log('\n------------------------------------');
+    console.log('Employer:', source.employer_name);
+    console.log('Provider:', source.provider);
+
+    try {
+      const all = await fetchFromProvider(source);
+
+      // Reject malformed records
+      const valid = all.filter(job =>
+        job.title &&
+        job.source_url &&
+        job.external_id
+      );
+
+      const selected = valid.filter(job =>
+        ALL_REGIONS ||
+        source.region_filter === 'all' ||
+        isLocal(job.location)
+      );
+
+      totalJobs += valid.length;
+      localJobs += selected.length;
+
+      console.log('Total jobs:', valid.length);
+      console.log('Selected jobs:', selected.length);
+
+      console.log(
+        'Remote-only listings in feed:',
+        valid.filter(job => isRemote(job.location)).length
+      );
+
+      const high = selected.filter(
+        job => classifyJob(job).msba_relevance === 'high'
+      ).length;
+
+      console.log('High MSBA relevance:', high);
+
+      // Show first 5 results
+      for (const job of selected.slice(0, 5)) {
+        console.log(
+          `  - ${job.title} | ${job.location}`
+        );
+      }
+
+      if (SAVE && selected.length > 0) {
+        const written = await saveJobs(
+          source,
+          selected,
+          all.length
+        );
+
+        savedJobs += written;
+
+        console.log('Saved/updated:', written);
+      }
+
+    } catch (error) {
+      failed++;
+      console.error(
+        'Collection failed:',
+        error.message
+      );
+    }
+
+    await sleep(REQUEST_DELAY_MS);
+  }
+
+  console.log('\n====================================');
+  console.log(' HYDRASTACK COLLECTION SUMMARY');
+  console.log('====================================');
+
+  console.log('Employers checked:', sources.length);
+  console.log('Valid job postings:', totalJobs);
+  console.log('Selected jobs:', localJobs);
+  console.log('Saved/updated:', savedJobs);
+  console.log('Failed sources:', failed);
+
+  if (!SAVE) {
+    console.log('Preview completed. No data written.');
+  }
+
+  if (failed > 0) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch(error => {
+  console.error('Fatal error:', error.message);
+  process.exitCode = 1;
+});
