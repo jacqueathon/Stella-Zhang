@@ -11,8 +11,10 @@ function plain(html) {
 
 function lever(job) {
   const salary = job.salaryRange;
+  const period = {'per-hour-wage':'per hour','per-year-salary':'per year'}[salary?.interval] || salary?.interval;
+  const amount = salary?.min === salary?.max ? salary?.min : salary.min+' – '+salary.max;
   const range = salary && [salary.min,salary.max].every(Number.isFinite)
-    ? [salary.currency, salary.min+' – '+salary.max, salary.interval].filter(Boolean).join(' ') : '';
+    ? [salary.currency, amount, period].filter(Boolean).join(' ') : '';
   const sections = [
     job.descriptionPlain || plain(job.description),
     ...(job.lists || []).flatMap(section=>[plain(section.text),plain(section.content)]),
