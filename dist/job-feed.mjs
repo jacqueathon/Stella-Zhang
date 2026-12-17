@@ -95,7 +95,7 @@ export function mountFeed(root, read) {
     update(true);
   }
   form.onsubmit = event => { event.preventDefault(); search(); };
-  form.onreset = () => queueMicrotask(search);
+  form.onreset = () => setTimeout(search, 0);
   root.querySelector('.feed-bar button').onclick = () => update();
   function page(delta) {
     params = {...params,page_number:params.page_number+delta};
