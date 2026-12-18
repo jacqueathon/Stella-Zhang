@@ -11,7 +11,11 @@ const when = value => value && Number.isFinite(Date.parse(value)) ? date.format(
 function listingUrl(job) {
   let url;
   try { url = new URL(job?.url); } catch { return ''; }
-  if (url.protocol !== 'https:' || url.username || url.password || !boards.has(url.host)) return '';
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return '';
+  const smart = url.host === 'jobs.smartrecruiters.com' && /^\/[\w-]+\/\d+(-[^/]+)?$/.test(url.pathname);
+  const workday = /^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/.test(url.host) &&
+    /^\/(en-US\/)?[\w-]+\/job\/.+$/.test(url.pathname);
+  if (!boards.has(url.host) && !(smart || workday)) return '';
   return url.href;
 }
 
