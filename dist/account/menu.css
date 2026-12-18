@@ -39,8 +39,8 @@
 .job-search-controls button:disabled { cursor:wait; opacity:.75; }
 @media(max-width:700px) {
   .jobs-shortcut,.job-search-header { flex-direction:column; align-items:stretch; gap:.85rem; }
-  .job-tabs.tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
-  .job-tabs.tabs button { font-size:.86rem; padding:.75rem .2rem; white-space:normal; min-height:44px; }
+  :is(.job-tabs,.network-tabs).tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  :is(.job-tabs,.network-tabs).tabs button { font-size:.86rem; padding:.75rem .2rem; white-space:normal; min-height:44px; }
   #live-careers .grid-3 { grid-template-columns:minmax(0,1fr); }
 }
 @media(min-width:520px) and (max-width:700px) {
@@ -48,7 +48,7 @@
 }
 .customer-menu summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; list-style: none; }
 .customer-menu summary::-webkit-details-marker { display: none; }
-.customer-menu summary span:not(.avatar) { max-width: min(40vw, 18rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.customer-menu summary span:not(.avatar) { max-width: clamp(3rem, 100vw - 16rem, min(40vw, 18rem)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .customer-menu > div { position: absolute; z-index: 20; top: calc(100% + .5rem); right: 0; min-width: 11rem; padding: .35rem; background: white; border: 1px solid var(--line); border-radius: .6rem; box-shadow: 0 .5rem 1.5rem #13243d22; }
 .customer-menu a, .customer-menu button { display: block; width: 100%; padding: .65rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .customer-menu a:hover, .customer-menu button:hover { background: var(--soft); }

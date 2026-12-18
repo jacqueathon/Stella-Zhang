@@ -42,7 +42,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
       <button type="submit" class="btn">Search</button>
       <button type="reset" class="btn outline">Clear</button>
     </form>
-    <div class="feed-bar"><div><strong role="status"></strong><p></p></div>
+    <div class="feed-bar"><div><strong role="status" tabindex="-1"></strong><p></p></div>
       <button type="button" class="btn outline">Refresh</button></div>
     <ul></ul>
     <div class="feed-pages" hidden><button class="btn outline">Previous</button>
@@ -146,7 +146,8 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   function page(delta) {
     params = {...params,page_number:params.page_number+delta};
     update(true);
-    root.scrollIntoView({block:'start'});
+    status.focus({preventScroll:true});
+    status.scrollIntoView({block:'center'});
   }
   prev.onclick = () => page(-1);
   next.onclick = () => page(1);

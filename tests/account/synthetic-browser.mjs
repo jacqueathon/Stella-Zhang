@@ -83,6 +83,8 @@ try {
     });
     await a.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const first=await a.newPage(); await first.goto(url);
+    const errors=[];
+    first.on('pageerror',error=>errors.push(error.message));
     await first.getByText('Your workspace is empty').waitFor();
     await first.getByLabel('Your name').fill('Alex Synthetic');
     await first.getByLabel('Career goal').fill('Marketing');
@@ -124,7 +126,17 @@ try {
     assert.equal(new URL(first.url()).pathname,'/account/');
     assert.match(await first.locator('.customer-menu summary').innerText(),/Alex Synthetic/);
     assert.equal(await first.locator('#credentials').isVisible(),false);
+    await first.getByRole('button',{name:'Browse archive'}).click();
+    await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
+    assert.equal(await first.getByRole('button',{name:'Archive',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(requests.length,0);
     await first.getByRole('button',{name:'My network'}).click();
+    for(const name of ['Events','Mentorship','Social Capital','Priority contacts']) {
+      const tab=first.locator('.network-tabs').getByRole('button',{name});
+      await tab.press('Enter');
+      assert.equal(await tab.getAttribute('aria-pressed'),'true');
+      assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+    }
     await first.getByRole('button',{name:'Find relevant contacts'}).click();
     await dialog.getByRole('button',{name:'Prepare talking points'}).first().click();
     assert.match(await dialog.getByLabel('Connection note').inputValue(),/Marketing Associate/);
@@ -167,14 +179,19 @@ try {
     const search=feed.getByRole('searchbox',{name:'Role or company'});
     const place=feed.getByRole('searchbox',{name:'Location'});
     const employer=feed.getByRole('combobox',{name:'Employer'});
-    await explore.click();
+    await explore.press('Enter');
     await feed.getByText('Page 1 of 2').waitFor();
+    assert.equal(await explore.evaluate(el=>el===document.activeElement),true);
     await search.fill('Marketing');
+    await explore.click();
+    assert.equal(await search.inputValue(),'Marketing');
+    assert.equal(feedCalls.length,1);
     await place.fill('Irvine');
     await employer.selectOption('Studio');
     await feed.getByRole('button',{name:'Search',exact:true}).click();
     await feed.getByRole('button',{name:'Next'}).click();
     await feed.getByText('Page 2 of 2').waitFor();
+    assert.equal(await feed.getByRole('status').evaluate(el=>el===document.activeElement),true);
     await first.getByRole('button',{name:'Live matches'}).click();
     await explore.click();
     await feed.getByText('Page 2 of 2').waitFor();
@@ -279,6 +296,7 @@ try {
     await first.getByRole('button',{name:'Sign out'}).click();
     await first.getByRole('link',{name:'Back to HydraStack'}).waitFor();
     assert.equal(await first.locator('#back-dashboard').isVisible(),false);
+    assert.deepEqual(errors,[]);
     console.log('PASS',width+'x'+height,'signed-in return links, explicit sign-out, custom profile, on-demand search and refresh, posting verification, A/B account isolation, layout');
     await a.close(); await second.close(); await b.close();
     rows.clear();
