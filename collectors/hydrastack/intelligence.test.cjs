@@ -33,3 +33,10 @@ test('worker uses a leased revision, saves once, stops on empty queue',async()=>
   assert.equal(saved,1);
   assert.equal(calls,2);
 });
+
+test('Lever preserves untitled HTML sections and a single hourly rate',()=>{
+  const text=lever({descriptionPlain:'Intro', lists:[{text:'',content:'<h4>Requirements</h4><div>Onsite</div>'}],
+    salaryRange:{currency:'USD',min:27,max:27,interval:'per-hour-wage'},additionalPlain:'Closing'});
+  assert.equal(text,'Intro\n\nRequirements\nOnsite\n\nUSD 27 per hour\n\nClosing');
+  assert.equal(lever({descriptionPlain:'Intro'}),'Intro');
+});
