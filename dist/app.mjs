@@ -42,10 +42,11 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-let readFeed, stopFeed;
+let readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
   stopFeed?.(); stopFeed = readFeed = undefined;
+  feedSearch = undefined;
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
@@ -175,9 +176,14 @@ function shell(){if(customer)state={...state,profile:customer};const p=state.pro
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
+function prepareCollectedJob(job) {
+  if (!customer || view!=='jobs' || jobTab!=='feed') return;
+  return openCoach('role',{profile:customer,job},openModal,modal);
+}
 function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   stopFeed?.();
-  stopFeed = customer && view==='jobs' && jobTab==='feed' ? mountFeed($('#job-feed'),readFeed) : undefined;
+  stopFeed = customer && view==='jobs' && jobTab==='feed'
+    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob) : undefined;
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
@@ -958,6 +964,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs) {
   const version = ++uiVersion;
   clearResearch();
   readFeed = fetchJobs;
+  feedSearch = {};
   customer = customerProfile(id, values);
   current = customer.id;
   const latest = await workspace.read(current);
