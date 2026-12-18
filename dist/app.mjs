@@ -42,10 +42,11 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-let readFeed, stopFeed;
+let readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
   stopFeed?.(); stopFeed = readFeed = undefined;
+  feedSearch = undefined;
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
@@ -175,9 +176,14 @@ function shell(){if(customer)state={...state,profile:customer};const p=state.pro
 function render(){if(!current)return landing();shell();}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
+function prepareCollectedJob(job) {
+  if (!customer || view!=='jobs' || jobTab!=='feed') return;
+  return openCoach('role',{profile:customer,job},openModal,modal);
+}
 function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   stopFeed?.();
-  stopFeed = customer && view==='jobs' && jobTab==='feed' ? mountFeed($('#job-feed'),readFeed) : undefined;
+  stopFeed = customer && view==='jobs' && jobTab==='feed'
+    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob) : undefined;
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
@@ -190,7 +196,7 @@ function home(){
       ${taskWidget(state.tasks)}
     </div>
     <div class="stats">${[[n,'Saved opportunities','bookmark'],[people.length,'People to explore','people'],[atlas?Object.keys(atlas.companies).length:'—','Company insights','layers'],[state.meetings.length,'Meeting plans','calendar']].map(([n,label,i])=>`<div class="stat"><span class="stat-icon">${icon(i)}</span><div><strong>${n}</strong><small>${label}</small></div></div>`).join('')}</div>
-    <section><div class="section-heading"><div><div class="section-title-line"><h2>Roles to research</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs">View all roles</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section>
+    <section><div class="section-heading"><div><div class="section-title-line"><h2>Roles to research</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs" data-tab="jobs">${customer?'Browse archive':'View all roles'}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section>
     <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
 }
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3>${esc(j.title)}</h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div><div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">Explore role ${icon('arrow')}</button></div></article>`;}
@@ -207,7 +213,7 @@ function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`
   return title+menu+`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`;}
 function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const names=Object.keys(atlas.companies).filter(n=>!query||n.toLowerCase().includes(query.toLowerCase()));if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(atlas,{company:intelCompany,tab:intelTab,query,profile:state.profile,saved:!!state.leads['company:'+intelCompany]});}
 function suggestPeople(){const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
 function contactCard(person){
   const url = safeUrl(person.sourceUrl);
   const linkedin = url.startsWith('https://www.linkedin.com/in/')
@@ -752,7 +758,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(ownsView&&modal.open){modal.close();renderPage();$('#taskForm input[name="title"]')?.focus();toast(changed?'Task deleted':'This task is no longer available.');}
  }
  if(a==='nav'){
-   if(customer && b.dataset.view==='jobs') jobTab='live';
+   if(customer && b.dataset.view==='jobs') jobTab=b.dataset.tab==='jobs'?'jobs':'live';
    navigate(b.dataset.view);
  }
  if(a==='close'&&!modal.querySelector('#leadTaskForm[data-saving]')&&!leadRemoval?.committing){uiVersion++;modal.close();}
@@ -770,7 +776,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    eventDetail(id);
  }
  if(a==='save'||a==='save-detail')saveLead(b);
- if(a==='jobtab'){jobTab=b.dataset.tab;query='';renderPage();}
+ if(a==='jobtab' && jobTab!==b.dataset.tab){
+   jobTab=b.dataset.tab;
+   query='';
+   renderPage();
+   $('.job-tabs .active')?.focus({preventScroll:true});
+ }
  if(a==='atlas'){jobTab='companies';navigate('jobs');}
  if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
@@ -958,6 +969,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs) {
   const version = ++uiVersion;
   clearResearch();
   readFeed = fetchJobs;
+  feedSearch = {};
   customer = customerProfile(id, values);
   current = customer.id;
   const latest = await workspace.read(current);

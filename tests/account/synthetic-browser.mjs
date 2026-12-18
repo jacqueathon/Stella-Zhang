@@ -22,6 +22,10 @@ const mockSdk = `window.supabase = {createClient() {
   }
   return {auth:{onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',localStorage.getItem('signed-out')?null:session))},
     async signOut(){localStorage.setItem('signed-out','true');return {error:null}}},
+    rpc(name,params){return {async abortSignal(signal){
+      const response=await fetch('/__rpc/'+name,{method:'POST',body:JSON.stringify(params),signal});
+      return response.json();
+    }}},
     from(){return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
 }};`;
 const server = createServer(async (req,res) => {
@@ -51,6 +55,21 @@ try {
   for(const [width,height] of [[1440,900],[390,844]]) {
     const a=await browser.newContext({viewport:{width,height}});
     const requests=[];
+    const feedCalls=[];
+    let failRefresh=false;
+    await a.route('**/__rpc/*',route=>{
+      const req=route.request(),params=JSON.parse(req.postData());
+      const name=req.url().split('/').pop();
+      feedCalls.push({name,params});
+      if(name==='explore_job_detail') return route.fulfill({json:{data:{
+        description:'Create marketing campaigns using Tableau and Python.',
+        facts:{skills:['tableau','python']}}}});
+      if(failRefresh) return route.fulfill({json:{error:'Test failure'}});
+      const page=params.page_number;
+      const row={id:'id-'+page,title:'Marketing analyst '+page,employer:'Studio',location:'Irvine',
+        url:'https://jobs.lever.co/studio/'+page,observed:'2026-12-18T12:00:00Z'};
+      return route.fulfill({json:{data:{rows:[row],employers:['Studio'],total:21,updated:row.observed}}});
+    });
     const posting={id:17,title:'Marketing Associate',location:{name:'Irvine, CA'},
       absolute_url:'https://job-boards.greenhouse.io/figma/jobs/17'};
     const secondRole={...posting,id:18,title:'Marketing Analyst',absolute_url:'https://job-boards.greenhouse.io/figma/jobs/18'};
@@ -64,6 +83,8 @@ try {
     });
     await a.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const first=await a.newPage(); await first.goto(url);
+    const errors=[];
+    first.on('pageerror',error=>errors.push(error.message));
     await first.getByText('Your workspace is empty').waitFor();
     await first.getByLabel('Your name').fill('Alex Synthetic');
     await first.getByLabel('Career goal').fill('Marketing');
@@ -105,7 +126,17 @@ try {
     assert.equal(new URL(first.url()).pathname,'/account/');
     assert.match(await first.locator('.customer-menu summary').innerText(),/Alex Synthetic/);
     assert.equal(await first.locator('#credentials').isVisible(),false);
+    await first.getByRole('button',{name:'Browse archive'}).click();
+    await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
+    assert.equal(await first.getByRole('button',{name:'Archive',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(requests.length,0);
     await first.getByRole('button',{name:'My network'}).click();
+    for(const name of ['Events','Mentorship','Social Capital','Priority contacts']) {
+      const tab=first.locator('.network-tabs').getByRole('button',{name});
+      await tab.press('Enter');
+      assert.equal(await tab.getAttribute('aria-pressed'),'true');
+      assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+    }
     await first.getByRole('button',{name:'Find relevant contacts'}).click();
     await dialog.getByRole('button',{name:'Prepare talking points'}).first().click();
     assert.match(await dialog.getByLabel('Connection note').inputValue(),/Marketing Associate/);
@@ -142,6 +173,57 @@ try {
     assert.equal(requests.length,24);
     assert.match(await results.innerText(),/Last checked/);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+    assert.equal(feedCalls.length,0);
+    const explore=first.getByRole('button',{name:'Explore jobs',exact:true});
+    const feed=first.locator('#job-feed');
+    const search=feed.getByRole('searchbox',{name:'Role or company'});
+    const place=feed.getByRole('searchbox',{name:'Location'});
+    const employer=feed.getByRole('combobox',{name:'Employer'});
+    await explore.press('Enter');
+    await feed.getByText('Page 1 of 2').waitFor();
+    assert.equal(await explore.evaluate(el=>el===document.activeElement),true);
+    await search.fill('Marketing');
+    await explore.click();
+    assert.equal(await search.inputValue(),'Marketing');
+    assert.equal(feedCalls.length,1);
+    await place.fill('Irvine');
+    await employer.selectOption('Studio');
+    await feed.getByRole('button',{name:'Search',exact:true}).click();
+    await feed.getByRole('button',{name:'Next'}).click();
+    await feed.getByText('Page 2 of 2').waitFor();
+    assert.equal(await feed.getByRole('status').evaluate(el=>el===document.activeElement),true);
+    await first.getByRole('button',{name:'Live matches'}).click();
+    await explore.click();
+    await feed.getByText('Page 2 of 2').waitFor();
+    assert.deepEqual(feedCalls.at(-1),{name:'explore_jobs',params:{keywords:'Marketing',place:'Irvine',company:'Studio',page_number:2}});
+    assert.deepEqual(await Promise.all([search.inputValue(),place.inputValue(),employer.inputValue()]),['Marketing','Irvine','Studio']);
+    assert.ok(feedCalls.every(c=>c.name==='explore_jobs'));
+    await feed.locator('summary').click();
+    const prepare=feed.getByRole('button',{name:'Prepare for this role'});
+    await prepare.click();
+    await dialog.getByText('Practice question').waitFor();
+    assert.match(await dialog.innerText(),/Collected listing/);
+    assert.match(await dialog.innerText(),/Tableau/);
+    assert.match(await dialog.innerText(),/Python/);
+    assert.equal(await dialog.getByRole('link',{name:'Employer posting'}).getAttribute('href'),'https://jobs.lever.co/studio/2');
+    assert.deepEqual(feedCalls.at(-1),{name:'explore_job_detail',params:{listing_id:'id-2'}});
+    assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,1);
+    await closeTool();
+    const refresh=feed.getByRole('button',{name:'Refresh'});
+    failRefresh=true;
+    await refresh.click();
+    await feed.getByText(/Refresh failed/).waitFor();
+    assert.equal(await prepare.isVisible(),true);
+    failRefresh=false;
+    await refresh.click();
+    await feed.getByText(/Newest first/).waitFor();
+    await prepare.waitFor();
+    assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,2);
+    assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+    await feed.getByRole('button',{name:'Clear'}).click();
+    await feed.getByText('Page 1 of 2').waitFor();
+    assert.deepEqual(feedCalls.at(-1).params,{keywords:'',place:'',company:'',page_number:1});
+    assert.equal(requests.length,24);
     await first.getByRole('button',{name:'Archive',exact:true}).click();
     await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
     await first.getByRole('button',{name:'Companies',exact:true}).click();
@@ -214,6 +296,7 @@ try {
     await first.getByRole('button',{name:'Sign out'}).click();
     await first.getByRole('link',{name:'Back to HydraStack'}).waitFor();
     assert.equal(await first.locator('#back-dashboard').isVisible(),false);
+    assert.deepEqual(errors,[]);
     console.log('PASS',width+'x'+height,'signed-in return links, explicit sign-out, custom profile, on-demand search and refresh, posting verification, A/B account isolation, layout');
     await a.close(); await second.close(); await b.close();
     rows.clear();

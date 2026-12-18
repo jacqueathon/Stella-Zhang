@@ -72,6 +72,8 @@ The browser loads a Python-trained semantic model on demand. It combines similar
 
 Signed-in customers can open **Jobs → Live matches** or use the shortcut on **For you**. Choose **Find matching jobs** to check ten employer boards and **Refresh matches** for a fresh lookup. Editing preferences from Jobs returns to the same section. Searches run only on request. The browser uses a Python-trained model to rank openings, then checks each shortlisted job against its employer record. No search API key is needed. See [on-demand research](docs/team/handoffs/brian-live-career-research.md) for training and the CLI.
 
+**Jobs → Explore jobs** searches listings from the [separate employer collector](collectors/hydrastack/README.md) by title, employer and location. The tab reloads stored listings every four hours while visible. A refresh reads the database without triggering an employer crawl. Submitted filters and the current page stay in memory until a reload or sign-out. Open **Job details** to review the collected text, then choose **Prepare for this role** for a local profile comparison. The last observation describes collection time. Confirm availability and requirements with the employer.
+
 Students can choose from 25 focuses or enter a custom field, add target roles and industries, describe their studies and projects, and indicate timing, work arrangement, opportunity type and preferred locations. Matching uses these as preferences. Start dates and graduation eligibility still need confirmation with the employer. See [account setup](docs/customer-accounts.md) for database requirements.
 
 The demo and archived job suggestions use transparent rules in [`dist/core.mjs`](dist/core.mjs). Customer inputs are saved in Supabase and mapped to the same ranking profile. Previously created accounts need to add skills and focus to personalize their results. The ranking considers:
@@ -173,7 +175,7 @@ A ChatGPT Sites copy is a separate publication. GitHub changes do not automatica
 
 ## Current scope
 
-The published demo uses fictional data. The optional customer route syncs career profiles across devices. Live searches and local model tools run on request. The project has no automatic feed updates, external AI provider, PDF parsing, calendar integration or scheduled reminders.
+The published demo uses fictional data. The optional customer route syncs career profiles across devices. Personalized live searches and browser model tools run on request. Explore jobs reads collected records separately, including optional excerpts from the collector's local analysis process. The project has no PDF parsing, calendar integration or scheduled reminders.
 
 Résumé import accepts plain-text `.txt` files for reference. Meeting plans and referral statuses are records entered by the user; they do not verify a booking or referral. Public contact records do not establish mentorship availability or hiring authority. Avoid entering sensitive personal records into demo profiles.
 

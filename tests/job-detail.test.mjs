@@ -19,3 +19,13 @@ test('AI excerpts are rendered as text and missing terms remain unknown',()=>{
   assert.match(html,/No explicit terms detected/);
   assert.doesNotMatch(html,/<img/);
 });
+test('partial collector data keeps the original description readable and deduplicates evidence',()=>{
+  const data={description:'Test description',facts:{skills:['sql',null],pay:' $30 per hour '},
+    analysis:{skills:['SQL',{}],pay:['$30 per hour',false],qualifications:[null]}};
+  const html=jobDetail(data,'SQL');
+  assert.equal(html.match(/\$30 per hour/g).length,1);
+  assert.match(html,/Also in your profile.*SQL/s);
+  assert.match(html,/Test description/);
+  assert.doesNotMatch(html,/\[object Object\]|false|null/);
+  assert.match(jobDetail({...data,facts:null}),/Test description/);
+});

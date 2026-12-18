@@ -8,10 +8,16 @@ const boards = new Set(['boards.greenhouse.io','job-boards.greenhouse.io','jobs.
 const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const when = value => value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : 'Unavailable';
 
-export function listing(job) {
+function listingUrl(job) {
   let url;
-  try { url = new URL(job.url); } catch { return ''; }
+  try { url = new URL(job?.url); } catch { return ''; }
   if (url.protocol !== 'https:' || url.username || url.password || !boards.has(url.host)) return '';
+  return url.href;
+}
+
+export function listing(job) {
+  const url=listingUrl(job);
+  if (!url) return '';
   return `<li>${companyLogo(job.employer, job.domain)}
     <div class="feed-copy">
       <span>${esc(job.employer)}</span>
@@ -19,13 +25,15 @@ export function listing(job) {
       <p>${esc(job.location || 'Location not listed')}</p>
       <small>Last seen ${when(job.observed)}</small>
     </div>
-    <a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer"
+    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer"
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
     ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div></details>` : ''}
   </li>`;
 }
 
-export function mountFeed(root, read) {
+// The account supplies a fresh in-memory search object on every sign-in.
+// Only submitted filters and pagination survive navigation between tabs.
+export function mountFeed(root, read, searchState = {}, prepareJob) {
   root.innerHTML = `
     <form role="search" aria-label="Search collected jobs">
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
@@ -34,7 +42,7 @@ export function mountFeed(root, read) {
       <button type="submit" class="btn">Search</button>
       <button type="reset" class="btn outline">Clear</button>
     </form>
-    <div class="feed-bar"><div><strong role="status"></strong><p></p></div>
+    <div class="feed-bar"><div><strong role="status" tabindex="-1"></strong><p></p></div>
       <button type="button" class="btn outline">Refresh</button></div>
     <ul></ul>
     <div class="feed-pages" hidden><button class="btn outline">Previous</button>
@@ -46,53 +54,82 @@ export function mountFeed(root, read) {
   const results = root.querySelector('ul');
   const pages = root.querySelector('.feed-pages');
   const [prev,next] = pages.querySelectorAll('button');
-  let params = {keywords:'',place:'',company:'',page_number:1};
+  let params = searchState.params ?? {keywords:'',place:'',company:'',page_number:1};
+  form.elements.keywords.value = params.keywords;
+  form.elements.place.value = params.place;
+  if (params.company) select.add(new Option(params.company,params.company,false,true));
   let stopDetails;
-  let request, timer, last = 0, disposed = false;
+  let request, timer, last = 0, pageCount = 1, disposed = false, loading = false;
 
   async function update(clear = false) {
     if (disposed) return;
     request?.abort();
     const controller = request = new AbortController();
+    const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+    searchState.params = params;
+    loading = true;
+    results.setAttribute('aria-busy','true');
+    prev.disabled = next.disabled = true;
     clearTimeout(timer);
     if (clear) {
+      stopDetails?.();
+      stopDetails = undefined;
       results.replaceChildren();
       note.textContent = '';
       pages.hidden = true;
     }
     status.textContent = 'Checking listings…';
     try {
-      const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
       const {data,error} = await read(params, signal);
       if (controller.signal.aborted) return;
-      if (error || !Array.isArray(data?.rows)) throw Error();
+      if (signal.aborted || error || !Array.isArray(data?.rows) || !Array.isArray(data.employers)
+          || !Number.isSafeInteger(data.total) || data.total<0) throw Error();
       const {rows,employers,total,updated} = data;
       const count = Math.max(1,Math.ceil(total/pageSize));
       if (params.page_number > count) {
-        params.page_number = count;
+        params = {...params,page_number:count};
         return update(true);
       }
       const selected = select.value;
       select.length = 1;
       for (const name of new Set([...employers,selected].filter(Boolean))) select.add(new Option(name,name));
       select.value = selected;
+      const expanded=new Set(Array.from(results.querySelectorAll('details[open]'),item=>item.dataset.job));
+      const focused=document.activeElement?.closest('#job-feed details')?.dataset.job;
       stopDetails?.();
-      stopDetails=installDetails(results,read);
       results.innerHTML = rows.map(listing).join('');
+      stopDetails=installDetails(results,read,prepareJob && ((id,description)=>{
+        // Only rendered listings have passed the employer link allowlist.
+        const row=rows.find(job=>String(job?.id)===id);
+        const url=listingUrl(row);
+        if (!disposed && url) prepareJob({
+          title:row.title,company:row.employer,url,excerpt:description,
+          collected:true,observedLabel:when(row.observed)
+        });
+      }));
+      for (const panel of results.querySelectorAll('details[data-job]')) {
+        if (expanded.has(panel.dataset.job)) panel.open=true;
+        if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});
+      }
       status.textContent = total ? total.toLocaleString('en-US')+' '+(total===1?'job':'jobs')+' · Newest first' : 'No jobs found. Try clearing the filters.';
       note.textContent = 'Latest observation: '+when(updated)+' · Refreshes every 4 hours. Check availability with the employer.';
       pages.hidden = count === 1;
-      prev.disabled = params.page_number === 1;
-      next.disabled = params.page_number === count;
+      pageCount = count;
       pages.querySelector('span').textContent = 'Page '+params.page_number+' of '+count;
-      last = Date.now();
     } catch {
       if (controller.signal.aborted) return;
       status.textContent = results.children.length ? 'Refresh failed. Showing previous results.' : 'Could not load jobs. Select Refresh to retry.';
     } finally {
-      if (!controller.signal.aborted) timer = setTimeout(() => {
-        if (!document.hidden) update();
-      },refreshMs);
+      if (!controller.signal.aborted) {
+        last = Date.now();
+        loading = false;
+        results.setAttribute('aria-busy','false');
+        prev.disabled = params.page_number === 1;
+        next.disabled = params.page_number >= pageCount;
+        timer = setTimeout(() => {
+          if (!document.hidden) update();
+        },refreshMs);
+      }
     }
   }
   function search() {
@@ -100,16 +137,21 @@ export function mountFeed(root, read) {
     update(true);
   }
   form.onsubmit = event => { event.preventDefault(); search(); };
-  form.onreset = () => setTimeout(search, 0);
+  form.onreset = event => {
+    event.preventDefault();
+    form.elements.keywords.value = form.elements.place.value = select.value = '';
+    search();
+  };
   root.querySelector('.feed-bar button').onclick = () => update();
   function page(delta) {
     params = {...params,page_number:params.page_number+delta};
     update(true);
-    root.scrollIntoView({block:'start'});
+    status.focus({preventScroll:true});
+    status.scrollIntoView({block:'center'});
   }
   prev.onclick = () => page(-1);
   next.onclick = () => page(1);
-  const resume = () => { if (!document.hidden && Date.now()-last >= refreshMs) update(); };
+  const resume = () => { if (!loading && !document.hidden && Date.now()-last >= refreshMs) update(); };
   document.addEventListener('visibilitychange', resume);
   update();
   return () => {

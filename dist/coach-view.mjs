@@ -78,9 +78,11 @@ function renderConversation(model,{profile,person}) {
 
 function roleComparison(root,model,{profile,job}) {
   const posting=job && [job.title, job.requirements, job.excerpt, ...(job.tags||[])].filter(Boolean).join(' ');
+  const provenance=job?.collected ? 'Collected listing · Last seen '+job.observedLabel+'. Confirm availability with the employer.'
+    : job?.lastChecked ? 'Archived role · '+job.lastChecked : job ? 'Board checked '+job.checked.slice(0,10) : '';
   root.innerHTML=`<form autocomplete="off">
     ${job?`<h3>${e(job.title)} · ${e(job.company)}</h3>${source(job.url,'Employer posting')}
-      ${note(job.lastChecked?'Archived role · '+job.lastChecked:'Board checked '+job.checked.slice(0,10))}`
+      ${note(provenance)}`
       :'<label>Job description<textarea required name="posting" maxlength="18000" rows="6" placeholder="Paste a title and the responsibilities or requirements"></textarea></label>'}
     <label>Résumé or project examples (optional)<textarea name="resume" maxlength="12000" rows="3" placeholder="Add examples without contact details"></textarea></label>
     ${note('Uses your profile and this text in the current tab. Pasted text is discarded on close.')}
