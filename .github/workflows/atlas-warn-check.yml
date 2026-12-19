@@ -1,0 +1,40 @@
+name: Atlas WARN source check
+on:
+  workflow_dispatch:
+  push:
+    branches: [shaun/atlas-warn]
+    paths:
+      - '.github/workflows/atlas-warn-check.yml'
+      - 'collectors/atlas/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: collectors/atlas
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test collector without project secrets
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: defusedxml==0.7.1 openpyxl==3.1.5 et-xmlfile==2.0.0
+          .venv/bin/python -m unittest -v
+      - name: Download and parse California EDD report
+        run: |
+          .venv/bin/python - <<'PY'
+          import subprocess
+          from feeds import WARN, fetch, warn
+          try:
+              data = fetch(WARN)
+          except subprocess.CalledProcessError as exc:
+              print(f"EDD download failed, curl exit {exc.returncode}", flush=True)
+              print(exc.stderr.decode(errors="replace")[:250], flush=True)
+              raise SystemExit(1)
+          list(warn(data, []))
+          print(f"Verified California WARN workbook ({len(data)} bytes)")
+          PY
