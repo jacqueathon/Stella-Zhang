@@ -43,10 +43,10 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-let readFeed, stopFeed, feedSearch;
+let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
-  stopFeed?.(); stopFeed = readFeed = undefined;
+  stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
   activeSearch=null;
@@ -770,7 +770,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='about')about();
  if(a==='job-network' && state){
    const imported=capital.owner===current && !capital.ui.demo ? capital.net?.people : null;
-   showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people]);
+   showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people],customer ? searchPeople : null);
    return;
  }
  if(a==='job')jobDetail(id);
@@ -973,10 +973,11 @@ document.addEventListener('submit',async e=>{
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople) {
   const version = ++uiVersion;
   clearResearch();
   readFeed = fetchJobs;
+  searchPeople = lookupPeople;
   feedSearch = {};
   customer = customerProfile(id, values);
   current = customer.id;

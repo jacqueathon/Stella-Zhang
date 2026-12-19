@@ -81,7 +81,7 @@ export function message({company,role,name,kind,background,topic,short}){
   }
   return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring the '+role+' role at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
-export function showNetwork(modal,openModal,job,profile,contacts){
+export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   const {employer:company,role,back}=job;
   const team=teamFor(role);
   const rows=contactsFor(company,team,contacts);
@@ -98,12 +98,15 @@ export function showNetwork(modal,openModal,job,profile,contacts){
     ${back?`<button class="text-button" data-action="job" data-id="${esc(back)}">← Back to job</button>`:''}
     <p class="coffee-role">${esc(role)}</p>
     <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
+    ${searchPeople?'<small data-budget aria-live="polite">Checking your free search allowance…</small>':''}
     <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','UCI alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
       <div data-group="${kind}"><strong>${label}</strong>
+        ${searchPeople?`<button type="button" class="btn outline" data-lookup="${kind}" aria-label="Search Atlas for ${label}" disabled>Search Atlas</button>`:''}
         <a target="_blank" rel="noopener noreferrer" aria-label="${label} on LinkedIn">LinkedIn ↗</a>
         <a target="_blank" rel="noopener noreferrer" aria-label="${label} on the web">Web ↗</a>
       </div>`).join('')}</div>
-    <small>Searches open in a new tab. Use the Current company filter on LinkedIn. Check current employer, team and education on the profile. A title alone can’t confirm who’s hiring.</small>
+    <div data-matches hidden></div>
+    <small>LinkedIn and Web links open separately and use no credits. Use the Current company filter on LinkedIn. Check current employer, team and education on the profile. A title alone can’t confirm who’s hiring.</small>
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}
@@ -133,6 +136,7 @@ export function showNetwork(modal,openModal,job,profile,contacts){
   }
   update();
   at('[data-team]').oninput=update;
+  if(searchPeople)installLookup(panel,searchPeople,company);
   function count(){
     copy.disabled=!out.value.trim();
     status.textContent=Array.from(out.value).length+' characters';
@@ -154,4 +158,62 @@ export function showNetwork(modal,openModal,job,profile,contacts){
     try{await navigator.clipboard.writeText(out.value);status.textContent='Copied';}
     catch{out.focus();out.select();status.textContent='Selected. Use your device’s copy command.';}
   };
+}
+
+export function budgetLabel(data){
+  if(data.status==='disabled')return 'Atlas search is off. LinkedIn and Web searches are still available.';
+  if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month or use the links below.';
+  if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches. Your allowance resets on '+data.reset+' UTC.';
+  if(data.status==='unavailable')return 'Atlas is unavailable. Use the links below. Reopen to check remaining searches.';
+  return data.remaining+' of 5 searches left this month, subject to the shared limit. Each Search Atlas attempt uses one, even without results. Resets '+data.reset+' UTC.';
+}
+
+function installLookup(panel,lookup,company){
+  const budget=panel.querySelector('[data-budget]'), matches=panel.querySelector('[data-matches]');
+  const buttons=panel.querySelectorAll('[data-lookup]');
+  const team=panel.querySelector('[data-team]');
+  async function run(button){
+    for(const b of buttons)b.disabled=true;
+    matches.hidden=true;
+    matches.replaceChildren();
+    if(button)budget.textContent='Looking for public profiles…';
+    let data;
+    try{
+      data=await lookup(button?{action:'search',company,kind:button.dataset.lookup,team:team.value}:{action:'quota'});
+    }catch{data={status:'unavailable'};}
+    if(!panel.isConnected)return;
+    budget.textContent=budgetLabel(data);
+    const enabled=['ready','done'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
+    for(const b of buttons)b.disabled=!enabled;
+    if(data.status!=='done')return;
+    matches.hidden=false;
+    const heading=document.createElement('h3');
+    heading.textContent=button.parentElement.querySelector('strong').textContent+' · '+company;
+    matches.append(heading);
+    const note=document.createElement('small');
+    note.textContent='No public profiles found. Try the external links.';
+    matches.append(note);
+    for(const item of data.results){
+      const url=profileLink(item.url);
+      if(!url)continue;
+      note.textContent='Public search results. Check employment and education before drafting. Results disappear when you close this window.';
+      const card=document.createElement('div'),body=document.createElement('div'),link=document.createElement('a'),summary=document.createElement('small');
+      card.className='coffee-contact';
+      link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.title;
+      summary.textContent=item.description;
+      body.append(link,summary);
+      const use=document.createElement('button');
+      use.type='button';use.className='text-button';use.textContent='Prepare draft';
+      use.onclick=()=>{
+        const name=panel.querySelector('[data-name]');
+        name.value=item.title.trim().split(/\s+/)[0].slice(0,70);
+        panel.querySelector('[data-kind]').value=button.dataset.lookup;
+        name.focus();
+      };
+      card.append(body,use);matches.append(card);
+    }
+    matches.scrollIntoView({block:'nearest'});
+  }
+  for(const b of buttons)b.onclick=()=>run(b);
+  run();
 }

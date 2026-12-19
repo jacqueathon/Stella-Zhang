@@ -38,6 +38,11 @@ async function openDashboard(values, ticket) {
       if (!filters.listing_id) return client.rpc('explore_jobs', filters).abortSignal(signal);
       const {data,error} = await client.rpc('explore_job_detail', filters).abortSignal(signal);
       return {data,error,profileSkills:values.skills};
+    }, async body=>{
+      if(ticket!==generation)throw Error('Session changed');
+      const {data,error}=await client.functions.invoke('atlas-people',{body});
+      if(error||ticket!==generation)throw Error('Search unavailable');
+      return data;
     });
   if (ticket !== generation) return;
   dashboardVisible(true);
