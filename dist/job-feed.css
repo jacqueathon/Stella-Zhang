@@ -71,24 +71,27 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
   #job-feed .feed-history {flex-basis:100%}
 }
 
-#job-feed details[data-job] {container-type:inline-size}
+#job-feed details:is([data-job],.feed-no-id) {container-type:inline-size}
 #job-feed .atlas-job-pair {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
 #job-feed .atlas-job-pair > div {min-width:0}
 @container (min-width:760px) {
   #job-feed .atlas-job-pair {grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}
-  #job-feed .atlas-job-pair > hs-dossier {grid-column:2;grid-row:1}
-  #job-feed .atlas-job-pair > div {grid-column:1;grid-row:1}
+  #job-feed .atlas-job-pair > .hiring-sidebar {grid-column:2;grid-row:1}
+  #job-feed .atlas-job-pair > :is(div,p) {grid-column:1;grid-row:1}
 }
 
 #job-feed .atlas-title {border:0;padding:0;color:inherit;text-align:left;background:transparent;font:inherit;cursor:pointer;overflow-wrap:anywhere}
 #job-feed .atlas-title:hover {text-decoration:underline}
-#job-feed details:has(> hs-dossier)>summary,#job-feed details[data-job]>summary {background:#e8f5f3;color:#103b41;border:1px solid #b6dad4;border-radius:10px;padding:12px;line-height:1.7}
+#job-feed details.feed-no-id>summary,#job-feed details[data-job]>summary {background:#e8f5f3;color:#103b41;border:1px solid #b6dad4;border-radius:10px;padding:12px;line-height:1.7}
 #job-feed .atlas-tag {display:inline-block;letter-spacing:.08em;font-size:11px;background:#11364a;color:#ffdd9a;padding:3px 8px;margin-right:5px;border-radius:6px}
 
-#job-feed .atlas-job-pair:has(> hs-dossier[hidden]) {grid-template-columns:minmax(0,1fr)}
+
+#job-feed .hiring-sidebar {display:block;min-width:0;width:100%;padding:0;margin:0;background:none;border:0;box-shadow:none}
 #job-feed hs-dossier[hidden] {display:none}
 #job-feed details > summary:not(:has(.atlas-tag)) {color:var(--ink);background:var(--soft);border-color:var(--line)}
-#job-feed .atlas-job-pair > hs-role-outlook {grid-row:1;grid-column:1/-1}
-@container (min-width:760px) {
-  #job-feed .atlas-job-pair:has(> hs-role-outlook) > :is(hs-dossier,div) {grid-row:2}
+@container (max-width:759.99px) {
+  #job-feed .atlas-job-pair > .hiring-sidebar {display:contents}
+  #job-feed .hiring-sidebar > hs-role-outlook {grid-row:1}
+  #job-feed .atlas-job-pair > :is(div,p) {grid-row:2}
+  #job-feed .hiring-sidebar > hs-dossier {grid-row:3}
 }

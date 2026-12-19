@@ -49,7 +49,7 @@ export function focusFor(p={}){
 }
 let context={};
 export function configureOutlook(profile,read){
-  context={...focusFor(profile||{}),read,cache:new Map()};
+  context={...focusFor(profile||{}),month:targetMonth(profile),read,cache:new Map()};
 }
 const norm=name=>String(name).trim().toLowerCase();
 const aliases={anduril:'anduril industries','rocket lab usa':'rocket lab'};
@@ -68,37 +68,50 @@ async function current(ctx,name){
   ctx.cache.set(name,{time:Date.now(),promise});
   return promise;
 }
+const months='January February March April May June July August September October November December'.split(' ');
 const periods=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'];
-const style=`<style>
-:host{display:block;grid-column:1/-1;min-width:0;container-type:inline-size;font:14px/1.5 system-ui;text-align:left;color:#eaf5f7;white-space:normal}
-*{box-sizing:border-box}section{padding:18px;background:linear-gradient(120deg,#102336,#15484d);border-radius:16px;margin:10px 0;overflow-wrap:anywhere}
-header,.grid{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}small{font-size:11px;letter-spacing:.09em;font-weight:700;color:#ffdc9e}
-select{max-width:100%;min-width:0;background:#153446;color:white;border:1px solid #8ab4bc;border-radius:9px;padding:8px;font:inherit}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch}
-article{background:#ffffff0e;border:1px solid #ffffff29;padding:10px;border-radius:12px}
-b{font-size:16px}span,em{display:block;color:#cbdee7;font-size:12px;font-style:normal}strong{display:block;color:#94edda;margin:6px 0}
-p{margin:9px 0}summary{cursor:pointer;color:#a2eee0}details{margin-top:10px}h3{font:600 17px/1.3 system-ui;margin:10px 0;color:white}
-@container(max-width:550px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}section{padding:12px}}
-</style>`;
-// Only reviewed, out-of-time validated forecasts for this specific function and quarter.
-// Neither surviving ads nor archive frequencies are probabilities.
-export function rating(f,year){
-  if(!f||f.year!==year||f.target!=='new-local-ad'||f.reviewed!==true||f.calibrated!==true||
-      !Number.isFinite(f.probability)||f.probability<0||f.probability>1)return 'Unrated';
-  const percent=Math.round(f.probability*100);
-  return (percent<34?'Low':percent<67?'Medium':'High')+' · '+percent+'%';
+const target='local-wave-v1';
+export function targetMonth(p){
+  if(/^2027-(0[1-9]|1[0-2])$/.test(p?.availability))return Number(p.availability.slice(5))-1;
+  if(/^2027-(0[1-9]|1[01])$/.test(p?.graduation))return Number(p.graduation.slice(5));
+  if(p?.graduation==='2026-12')return 0;
+  return -1;
 }
-export function quarterly(history,name,id,year){
+export function prepDate(month,year=2027){
+  return months[(month+9)%12]+' '+(month<3?year-1:year);
+}
+// Reject all single-vacancy, function-specific and early-career proxy forecasts.
+export function rating(f,year,q){
+  if(!f||f.year!==year||f.quarter!==q||f.target!==target||f.reviewed!==true||f.calibrated!==true||
+      !Number.isFinite(f.probability)||f.probability<0||f.probability>1)return 'Unrated';
+  const n=Math.round(f.probability*100);
+  return (n<34?'Low':n<67?'Medium':'High')+' · '+n+'%';
+}
+export function quarterly(history,name,year){
   return periods.map((period,i)=>{
-    const row=history?.[nameKey(name)]?.[id]?.[i+1];
-    const evidence=[['board','still listed'],['archive','in archive']].map(([k,label])=>{
-      const group=row?.[k];
-      return group?.count?`<em>${group.count} ${label} · ${group.years.map(esc).join(', ')}</em>`:'';
-    }).join('');
-    const estimate=rating(row?.forecast,year);
-    return `<article><b>Q${i+1}</b> <span>${period}</span><strong>${estimate}</strong>${evidence||'<em>Limited history</em>'}</article>`;
+    const forecast=history?.[nameKey(name)]?.[i+1];
+    const result=rating(forecast,year,i+1);
+    return `<article><b>Q${i+1}</b> <span>${period}</span><strong>${result}</strong></article>`;
   }).join('');
 }
+const style=`<style>
+:host{display:block;min-width:0;grid-column:1/-1;container-type:inline-size;font:14px/1.48 system-ui;text-align:left;white-space:normal;color:#edf6fb}
+*{box-sizing:border-box}section{padding:clamp(14px,4cqw,21px);background:linear-gradient(125deg,#102338,#16474c);border-radius:17px;margin:8px 0 0;overflow-wrap:anywhere}
+small{font-size:11px;font-weight:700;letter-spacing:.1em;color:#ffda97}h3{font-size:19px;line-height:1.3;margin:6px 0;color:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0 8px}
+article,.plan{background:#ffffff0c;border:1px solid #ffffff24;border-radius:12px;padding:11px}
+article[data-plan]{border-color:#92ebdc;background:#92ebdc12}
+article b{margin-right:5px}span{font-size:12px;color:#d5e5ee}strong{display:block;color:#99edda;font-size:17px;margin-top:4px}
+p{margin:6px 0}summary{cursor:pointer;color:#a6f1df}details{margin-top:10px;font-size:13px}
+.plan{margin:13px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+select{max-width:100%;min-width:0;background:#123345;color:white;font:inherit;border:1px solid #7da0ad;padding:7px;border-radius:8px}
+select:focus-visible,summary:focus-visible{outline:2px solid #ffda97;outline-offset:3px}
+.track{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0}
+.track b{max-width:44%}.track i{height:1px;flex:1;background:#92ebdc;position:relative}.track i:after{content:"";width:6px;height:6px;border:solid #92ebdc;border-width:1px 1px 0 0;position:absolute;right:0;top:-3px;transform:rotate(45deg)}
+.track span{display:block;font-weight:400}
+@container(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container(max-width:330px){article{padding:8px}article span{display:block}strong{font-size:15px}}
+</style>`;
 let history;
 if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
  customElements.define('hs-role-outlook',class extends HTMLElement{
@@ -112,24 +125,48 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     const ctx=context,name=this.getAttribute('employer');
     const root=this.attachShadow({mode:'open'});
     const year=2027;
-    let id=ctx.id??-1,source=ctx.source||'Choose your function',live,archive;
-    root.innerHTML=style+`<section><header><small>${year} · YOUR HIRING OUTLOOK</small><select aria-label="Professional function"><option value="-1">Choose a function</option>${labels.map((l,i)=>'<option value="'+i+'">'+esc(l)+'</option>').join('')}</select></header><div aria-live="polite"></div></section>`;
-    const select=root.querySelector('select');
-    select.value=String(id);
-    const draw=()=>{
+    root.innerHTML=style+`<section><small>${year} · COMPANY HIRING OUTLOOK</small>
+    <h3>When might ${esc(name)} hire across teams?</h3>
+    <span>Chance of a surge in new local listings across several job functions.</span>
+    <div class="grid" aria-live="polite">${quarterly(null,name,year)}</div>
+    <span class="note">Unrated means there is too little evidence to estimate the chance.</span>
+    <details><summary>What counts as a hiring wave?</summary>
+    <p>Our working threshold is at least 10 new local ads in a quarter and at least 25% more than the median of the previous four quarters. At least three job functions must each have two or more ads.</p>
+    <p>We use titles to estimate functions. Ads can include replacements and reposts. They cannot confirm headcount growth or your chance of an offer.</p></details>
+    <div class="plan"><label class="row"><small>PLAN YOUR SEARCH</small><select aria-label="Target opening month"><option value="-1">Pick a month</option>${months.map((m,i)=>'<option value="'+i+'">'+m+' 2027</option>').join('')}</select></label>
+    <div class="dates" aria-live="polite"></div></div>
+    <label class="row"><b>Current openings</b><select aria-label="Professional function"><option value="-1">Choose a function</option>${labels.map((l,i)=>'<option value="'+i+'">'+esc(l)+'</option>').join('')}</select></label>
+    <div class="matches" aria-live="polite"></div>
+    <span>Your function filters current listings only. The quarterly outlook covers the whole employer in OC and LA.</span></section>`;
+    const [month,role]=root.querySelectorAll('select');
+    role.value=String(ctx.id??-1);
+    month.value=String(ctx.month??-1);
+    const plan=()=>{
+      const m=Number(month.value);
+      root.querySelectorAll('article').forEach((a,i)=>a.toggleAttribute('data-plan',i===Math.floor(m/3)));
+      root.querySelector('.dates').innerHTML=m<0?'<p>Choose a target month to plan three months ahead.</p>':
+        `<div class="track"><b><span>Start preparing</span>${prepDate(m)}</b><i aria-hidden="true"></i><b><span>Target openings</span>${months[m]} 2027</b></div>
+        <span>Update your CV, contact alumni and set alerts. This three-month lead is a planning suggestion, not a predicted opening date.</span>`;
+    };
+    month.onchange=plan;plan();
+    const grid=root.querySelector('.grid');
+    history??=fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+    const display=history.then(h=>{
+      grid.innerHTML=quarterly(h,name,year);
+      if(!grid.textContent.includes('Unrated'))root.querySelector('.note').hidden=true;
+      plan();
+    });
+    let live;
+    const matches=()=>{
+      const id=Number(role.value);
       const rows=live?.titles.filter(([t])=>matchRole(t)===id);
       const total=rows?.reduce((n,x)=>n+x[1],0);
-      root.querySelector('div').innerHTML=id<0?'<p>Choose a function to see quarterly hiring patterns for this employer.</p>':
-      `<span>${source}</span><h3>Will ${esc(name)} advertise a new role in ${esc(labels[id])}?</h3>
-      <div class="grid">${quarterly(archive,name,id,year)}</div>
-      ${rows?`<p><b>${total}</b> matching title${total===1?'':'s'} in the local feed · ${esc(String(live.observed).slice(0,10))}</p>${total?'<span>'+rows.slice(0,2).map(x=>esc(x[0])).join(' · ')+'</span>':''}`:''}
-      <details><summary>How to read these quarters</summary><p>We need more complete records of new ads and quarters without ads. Missing data does not mean a low chance. Apply when a suitable role appears.</p>
-      <p>Title keywords estimate the function. “Still listed” counts ads first published in that quarter and visible on 19 Dec 2026 (2025–26 sample). The archive covers selected internships and graduate roles from 2023 to 19 Dec 2026. Both cover 17 OC and LA cities. Sources can overlap and miss closed ads. Current listings do not predict future openings or your chance of being hired.</p></details>`;
+      root.querySelector('.matches').innerHTML=id<0?'<p>Select a function to check the local feed.</p>':rows?
+        `<p><b>${total}</b> matching title${total===1?'':'s'} · ${esc(String(live.observed).slice(0,10))}</p>${total?'<p><span>'+rows.slice(0,2).map(x=>esc(x[0])).join(' · ')+'</span></p>':''}`:
+        '<p>Local title counts unavailable.</p>';
     };
-    select.onchange=()=>{id=Number(select.value);source='Your selection';draw()};
-    draw();
-    history??=fetch('/role-history.json',{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
-    await Promise.all([history.then(h=>{archive=h;draw()}),current(ctx,name).then(d=>{live=d;draw()})]);
+    role.onchange=matches;
+    await Promise.all([display,current(ctx,name).then(d=>{live=d;matches()})]);
   }
  });
 }
