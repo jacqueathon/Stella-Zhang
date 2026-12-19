@@ -1,0 +1,45 @@
+name: Atlas alternative data
+on:
+  schedule:
+    - cron: '43 13 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Save private metadata candidates
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: atlas-alternative-data
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && vars.ATLAS_COLLECTORS_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/atlas
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test feed parsers
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: defusedxml==0.7.1 openpyxl==3.1.5 et-xmlfile==2.0.0
+          .venv/bin/python -m unittest -v
+      - name: Check employer coverage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: |
+          if [[ "$SAVE" == true ]]; then
+            .venv/bin/python collect.py --save
+          else
+            .venv/bin/python collect.py
+          fi
