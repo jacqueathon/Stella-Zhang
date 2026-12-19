@@ -38,7 +38,7 @@ export function listing(job) {
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
       ${networkButton(job)}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div>${dossier(job.employer)}</details>` : ''}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : ''}
   </li>`;
 }
 

@@ -70,3 +70,12 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 @media (max-width:620px) {
   #job-feed .feed-history {flex-basis:100%}
 }
+
+#job-feed details[data-job] {container-type:inline-size}
+#job-feed .atlas-job-pair {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
+#job-feed .atlas-job-pair > div {min-width:0}
+@container (min-width:760px) {
+  #job-feed .atlas-job-pair {grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}
+  #job-feed .atlas-job-pair > hs-dossier {grid-column:2;grid-row:1}
+  #job-feed .atlas-job-pair > div {grid-column:1;grid-row:1}
+}
