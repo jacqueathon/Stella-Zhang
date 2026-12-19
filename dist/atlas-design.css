@@ -214,9 +214,8 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee .atlas-lookup:focus-visible{outline:3px solid #3674c0;outline-offset:4px}
 .coffee .atlas-lookup:disabled{background:#52647a;border-color:#52647a;box-shadow:none;cursor:default;opacity:1}
 .coffee .atlas-credit{
-  position:absolute;top:-12px;right:-7px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 6px;
-  border-radius:20px;border:1px solid #dca33d;background:linear-gradient(#fff8dc,#ffdf87);color:#553300;
-  box-shadow:0 2px 4px #55330024;font:700 13px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;
+  position:absolute;top:-8px;right:-5px;display:inline-flex;pointer-events:none;
+  filter:drop-shadow(0 1px 1px #57320040);
 }
 @container (max-width:390px){
   .coffee-search [data-group]:has([data-lookup]){grid-template-columns:1fr 1fr;gap:10px}
