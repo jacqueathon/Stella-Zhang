@@ -64,3 +64,9 @@ atlas-h1b .h1b-info {max-width:62ch;margin-top:8px;padding:4px 12px;border-left:
 atlas-h1b .h1b-info div {margin-top:6px}
 atlas-h1b .h1b-info ul,#job-feed atlas-h1b .h1b-info ul {margin:6px 0;padding:0;list-style:none}
 atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;background:none;border:0;padding:2px 0}
+
+#job-feed .feed-history {flex-basis:235px}
+#job-feed #history-help {margin:10px 0 0;font-size:.82rem}
+@media (max-width:620px) {
+  #job-feed .feed-history {flex-basis:100%}
+}
