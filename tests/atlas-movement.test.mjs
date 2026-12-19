@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {movement} from '../dist/dossier.mjs';
+const r={employer:'Anduril Industries',days:7,since:'2026-12-17T21:00Z',as_of:'2026-12-19T23:00Z',new_ids:28,disappeared:27,net:1,analyst_ids:2,comparisons:8,covered:false,prior_new_ids:null};
+const sample=movement([r,{...r,days:30}],'Anduril');
+assert.match(sample,/7 &amp; 30 DAYS · PARTIAL/);
+assert.equal(sample.split('First seen').length,2);
+assert.equal(movement([r],'Experian'),'');
+assert.equal(movement([{...r,net:'<script>'}],'Anduril'),'');
+assert.doesNotMatch(sample,/compared with/);
+assert.match(movement([{...r,covered:true,prior_new_ids:30}],'Anduril'),/down compared with 30/);

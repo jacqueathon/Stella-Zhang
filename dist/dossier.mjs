@@ -61,6 +61,50 @@ function signal(result){
     <details><summary>How is this scored?</summary><p>We count how many other tracked boards have fewer ads in our 17 OC and LA cities, divide by nine and multiply by 100. Ties do not count. Low is 0–33, medium 34–66 and high 67–100. Large employers often rank higher.</p></details>
   </div>`;
 }
+const archive={anduril:[7,10,15,42],experian:[null,null,2,1]};
+function historyCard(name){
+  const counts=archive[canonical(name)];
+  if(!Array.isArray(counts))return '';
+  return `<aside><small>EARLY CAREERS · OC &amp; LA</small>
+    <p><b>${counts.reduce((a,b)=>a+(b||0),0)} archived listings</b> for internships and graduate roles</p>
+    ${counts.map((n,i)=>`<div class="year"><span>${2023+i}</span>${n?`<meter min="0" max="${Math.max(...counts)}" value="${n}" aria-label="Archived listings for ${2023+i}"></meter><b>${n}</b>`:'<span>Unknown</span>'}</div>`).join('')}
+    <footer>SimplifyJobs archive sample through 19 Dec 2026 across 17 cities. Coverage varies by year. These counts cannot establish hiring growth.</footer></aside>`;
+}
+let trendRequest,expires=0;
+async function trends(){
+  if(Date.now()<expires)return trendRequest;
+  expires=Date.now()+300000;
+  trendRequest=(async()=>{
+    const {projectUrl,publicKey}=await import('./account/config.mjs');
+    if(!projectUrl||!publicKey)return [];
+    const response=await fetch(projectUrl+'/rest/v1/rpc/atlas_listing_trends_v53',{
+      method:'POST',credentials:'omit',headers:{apikey:publicKey,'Content-Type':'application/json'},
+      body:'{}',signal:AbortSignal.timeout(9000)
+    });
+    return response.ok?response.json():[];
+  })().catch(()=>[]);
+  return trendRequest;
+}
+export function movement(rows,name){
+  if(!Array.isArray(rows))return '';
+  const matches=rows.filter(r=>r&&canonical(r.employer)===canonical(name)&&
+    [7,30].includes(r.days)&&[r.new_ids,r.disappeared,r.analyst_ids,r.comparisons].every(n=>Number.isSafeInteger(n)&&n>=0)&&
+    r.comparisons>0&&Number.isSafeInteger(r.net)&&Date.parse(r.since)<Date.parse(r.as_of))
+    .sort((a,b)=>a.days-b.days);
+  const date=s=>new Date(s).toLocaleDateString('en-GB',{timeZone:'America/Los_Angeles',day:'numeric',month:'short',year:'numeric'});
+  return matches.map((r,i)=>{
+    const shared=matches.length===2&&matches[0].since===matches[1].since&&!matches.some(x=>x.covered);
+    if(i&&shared)return '';
+    const prior=r.prior_new_ids;
+    const trend=r.covered===true&&Number.isSafeInteger(prior)&&prior>=0?
+      `New listings are ${r.new_ids===prior?'steady':r.new_ids>prior?'up':'down'} compared with ${prior} in the previous ${r.days} days.`:'';
+    return `<aside><small>LOCAL LISTINGS · ${shared?'7 &amp; 30 DAYS':r.days+' DAYS'}${r.covered===true?'':' · PARTIAL'}</small>
+      <p>${date(r.since)} to ${date(r.as_of)} · ${r.comparisons} scan comparisons</p>
+      <div class="grid"><div class="box"><strong>${r.new_ids}</strong>First seen</div><div class="box"><strong>${r.disappeared}</strong>Disappeared</div><div class="box"><strong>${r.net>0?'+':''}${r.net}</strong>Net change</div></div>
+      <p>${r.analyst_ids} newly seen with “analyst” in the title. ${trend}</p>
+      <footer>Returning ads affect net change. A removed ad does not confirm a hire.</footer></aside>`;
+  }).join('');
+}
 const css=`<style>
 :host([hidden]){display:none}:host{display:block;min-width:0;grid-column:1/-1;container-type:inline-size;font:15px/1.5 system-ui,sans-serif;text-align:left;white-space:normal;color:#e8f1f8}
 *{box-sizing:border-box}section{margin:14px 0;background:radial-gradient(ellipse at 100% 0,#214e53,transparent 70%),#102236;border-radius:18px;padding:clamp(14px,3cqw,24px);overflow-wrap:anywhere}
@@ -71,7 +115,7 @@ h3{font-size:22px;line-height:1.25;margin:5px 0 12px;color:white}
 strong{color:#92ebdc;font-size:25px;display:block}.box{font-size:13px}aside{margin-top:10px}
 p{margin:6px 0}footer{font-size:12px;color:#cadaeb;margin-top:9px}
 summary{cursor:pointer;color:#a8f2dd;padding:10px 0}details{margin-top:6px}
-meter{display:block;width:100%;height:13px;accent-color:#78e0ce}
+.year{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;font-size:13px}meter{display:block;width:100%;height:13px;accent-color:#78e0ce}
 @container(max-width:410px){.grid{grid-template-columns:1fr}.box{display:flex;align-items:center;gap:10px;padding:6px 12px}strong{font-size:20px}}
 .signal,.forecast{padding:14px;margin:12px 0;background:#ffffff0d;border:1px solid #ffffff24;border-radius:14px}
 .score,.scale,.forecast{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
@@ -116,7 +160,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
       const employer=this.getAttribute('employer'),id=canonical(employer);
       const index=boards.findIndex(b=>canonical(b)===id);
       let outlook=index<0?signal(null)+quarters:'<div class="activity-pending" role="status">Checking local job activity…</div>';
-      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+body+'</section>'};
+      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+'<div class="movement"></div>'+historyCard(employer)+body+'</section>'};
 
       const info=analysisFor(await read('/atlas-data.json'),employer);
       if(!info)return;
@@ -129,13 +173,19 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
         <b>What to ask</b><p>${esc(c.action)}</p><footer>Earlier research may describe a different role. Check the requirements above.</footer></aside>
         ${records.length?'<details><summary>Read the evidence here</summary>'+records.map(r=>'<aside>'+esc(r.fact)+'<footer>'+esc(r.published||r.observed)+' · '+esc(r.limitation)+'</footer></aside>').join('')+'</details>':''}`;
       }
-      if(index<0){draw(research);return}
+      const update=async()=>{
+        if(!Array.isArray(archive[canonical(employer)]))return;
+        const html=movement(await trends(),employer);
+        const node=this.shadowRoot.querySelector('.movement');
+        if(node&&this.getAttribute('employer')===employer)node.innerHTML=html;
+      };
+      if(index<0){draw(research);update();return}
       draw(research);
       const live=await read('/atlas/api/boards?id='+index);
       const data=live||((await read('/atlas/snapshot.json'))||[])[index];
       const stats=counts(data,!live);
       const content=(stats||'<p>Company counts unavailable. The job details are still available.</p>')+research;
-      draw(content);
+      draw(content);update();
       const score=activityScore(await peers,index);
       const pending=this.shadowRoot.querySelector('.activity-pending');
       if(pending)pending.outerHTML=signal(score)+quarters;
