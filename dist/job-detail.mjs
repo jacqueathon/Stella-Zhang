@@ -62,7 +62,10 @@ function formatDescription(description) {
 
 export function jobDetail(data,profileSkills=[]) {
   const {description,analysis}=data;
-  const facts=data.facts || {};
+  const reviewed=Array.isArray(data.review_fields);
+  const pending=new Set(array(data.review_fields));
+  const facts=reviewed ? {} : data.facts || {};
+  const eligibility=array(data.export_requirements);
   const saved = new Set((Array.isArray(profileSkills)?profileSkills:String(profileSkills||'').split(',')).map(normal).filter(Boolean));
   const terms = [...new Set([...array(facts.skills),...array(analysis?.skills)].map(normal).filter(Boolean))];
   const matched = terms.filter(t=>saved.has(t));
@@ -72,17 +75,20 @@ export function jobDetail(data,profileSkills=[]) {
   const evidence = (title,key,empty) => {
     const source=typeof facts[key]==='string' ? facts[key].split('\n') : facts[key];
     const quotes = [...new Set([...array(analysis?.[key]),...array(source)].map(s=>s.trim()))];
+    if (pending.has(key)) empty='Under review. Check the full job description below.';
     if (!quotes.length && !empty) return '';
     return '<section><h4>'+title+'</h4>'+(quotes.length ?
-      quotes.map(q=>'<p>'+esc(q)+'</p>').join('') : '<p>'+empty+'</p>')+'</section>';
+      quotes.map(q=>'<p>'+esc(q)+'</p>').join('')+(pending.has(key)?'<p>Additional details are under review.</p>':'') : '<p>'+empty+'</p>')+'</section>';
   };
   return `<div class="job-insight">
-    <p>${analysis?'AI-selected excerpts and keyword matches':'Keyword matches from the posting'} · Check the employer’s wording below.</p>
+    <p>${reviewed?'AI-selected excerpts checked against the posting':analysis?'AI-selected excerpts and keyword matches':'Keyword matches from the posting'} · Check the employer’s wording below.</p>
     ${group('Also in your profile',matched)}
     ${group(saved.size?'Other skills mentioned':'Skills mentioned',other)}
     ${matched.length?'<p>Resume tip · If relevant, show how you used '+esc(label(matched[0]))+' in a project and quantify the result.</p>':''}
-    ${evidence('Pay mentions','pay','No pay details detected.')}
-    ${evidence('Sponsorship and work authorisation','sponsorship','No explicit terms detected. Confirm with the employer.')}
+    ${pending.has('skills')?'<p>Some skills are still under review.</p>':''}
+    ${evidence('Pay mentions','pay',reviewed?'No verified pay details. Check the posting.':'No pay details detected.')}
+    ${evidence('Sponsorship and work authorisation','sponsorship',reviewed?'No verified sponsorship information. Confirm with the employer.':'No explicit terms detected. Confirm with the employer.')}
+    ${eligibility.length?'<section><h4>Export control requirements</h4>'+eligibility.map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>':''}
     ${evidence('Work arrangement','workMode')}
     ${evidence('Responsibilities','responsibilities')}
     ${evidence('Experience and qualifications','qualifications')}
