@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {activityScore} from '../dist/dossier.mjs';
+const feeds=[1662,1,51,73,26,0,7,280,4,842].map(count=>({count,rows:[],at:new Date().toISOString()}));
+assert.equal(activityScore(feeds,0).score,100);
+assert.equal(activityScore(feeds,5).band,'Low');
+assert.equal(activityScore(feeds,2).band,'Medium');
+assert.equal(activityScore(feeds.slice(1),0),null);
+assert.equal(activityScore(feeds,0,Date.now()+86401000),null);
+assert.equal(activityScore([null,...feeds.slice(1)],2),null);
+assert.equal(activityScore([{...feeds[9]},...feeds.slice(1)],0).lower,8);

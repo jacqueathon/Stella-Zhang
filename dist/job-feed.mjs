@@ -28,17 +28,17 @@ export function listing(job) {
   return `<li>${companyLogo(job.employer, job.domain)}
     <div class="feed-copy">
       <span>${esc(job.employer)}</span>
-      <h3>${esc(job.title)}</h3>
+      <h3><button type="button" class="atlas-title">${esc(job.title)}</button></h3>
       <p>${esc(job.location || 'Location not listed')}</p>
       ${historyBadge(job.employer)}
       <small>Last seen ${when(job.observed)}</small>
     </div>
     <div class="feed-actions">
       <a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-      aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
+      aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>
       ${networkButton(job)}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : ''}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary><span class="atlas-tag">ATLAS.AI</span> Job details &amp; hiring outlook</summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : `<details><summary><span class="atlas-tag">ATLAS.AI</span> Company dossier &amp; hiring outlook</summary>${dossier(job.employer)}</details>`}
   </li>`;
 }
 
@@ -71,6 +71,14 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   const status = root.querySelector('[role=status]');
   const note = root.querySelector('.feed-bar p');
   const results = root.querySelector('ul');
+  function openDossier(event){
+    const panel=event.target.closest('.atlas-title')?.closest('li')?.querySelector('details[data-job],details:has(> hs-dossier)');
+    if(!panel)return;
+    panel.open=true;
+    panel.querySelector('summary').focus({preventScroll:true});
+    panel.querySelector('summary').scrollIntoView({block:'center'});
+  }
+  results.addEventListener('click',openDossier);
   const pages = root.querySelector('.feed-pages');
   const [prev,next] = pages.querySelectorAll('button');
   let params = searchState.params ?? {keywords:'',place:'',company:'',page_number:1};
@@ -177,6 +185,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   document.addEventListener('visibilitychange', resume);
   update();
   return () => {
+    results.removeEventListener('click',openDossier);
     disposed = true;
     stopDetails?.();
     request?.abort();

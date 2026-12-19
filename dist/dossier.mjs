@@ -17,6 +17,36 @@ function read(url){
   requests.set(url,{time:Date.now(),task});
   return task;
 }
+// A relative measure of current ad volume, never a modelled hiring probability.
+export function activityScore(feeds,index,now=Date.now()){
+  if(!Array.isArray(feeds)||feeds.length!==boards.length||!feeds[index])return null;
+  for(const f of feeds){
+    const age=now-Date.parse(f?.at);
+    if(!Number.isFinite(age)||age< -300000||age>86400000||
+       !Number.isInteger(f?.count)||f.count<0||!Array.isArray(f.rows)||f.rows.length>f.count)return null;
+  }
+  const count=feeds[index].count;
+  const lower=feeds.filter(f=>f.count<count).length;
+  const score=Math.round(100*lower/(feeds.length-1));
+  return {lower,score,band:score<34?'Low':score<67?'Medium':'High'};
+}
+const quarters=`<div class="forecast">
+  <b>2027 hiring outlook</b><span>Q1 – Q4 · Unrated</span>
+  <details><summary>Why are quarterly odds unavailable?</summary>
+  <p>We need a longer record of new local openings, including quarters with none. Missing history does not mean a low chance. Apply when you see a suitable vacancy.</p></details>
+</div>`;
+function signal(result){
+  if(!result)return '<aside><small>LOCAL JOB ACTIVITY</small><p>Unrated · No complete, recent comparison available.</p></aside>';
+  const {score,lower,band}=result;
+  return `<div class="signal"><small>LOCAL JOB ACTIVITY · ALL ROLES</small>
+    <div class="score"><strong>${band}</strong><b>${score} / 100</b></div>
+    <div class="track" aria-hidden="true"><i style="left:${score}%"></i></div>
+    <div class="scale"><span>Low</span><span>Medium</span><span>High</span></div>
+    <p>More local ads than ${lower} of 9 other employers.</p>
+    <footer>A ranking of listing volume, not a percentage chance of getting hired.</footer>
+    <details><summary>How is this scored?</summary><p>We count how many other tracked boards have fewer ads in our 17 OC and LA cities, divide by nine and multiply by 100. Ties do not count. Low is 0–33, medium 34–66 and high 67–100. Large employers often rank higher.</p></details>
+  </div>`;
+}
 const css=`<style>
 :host{display:block;min-width:0;grid-column:1/-1;container-type:inline-size;font:15px/1.5 system-ui,sans-serif;text-align:left;white-space:normal;color:#e8f1f8}
 *{box-sizing:border-box}section{margin:14px 0;background:radial-gradient(ellipse at 100% 0,#214e53,transparent 70%),#102236;border-radius:18px;padding:clamp(14px,3cqw,24px);overflow-wrap:anywhere}
@@ -29,10 +59,15 @@ p{margin:6px 0}footer{font-size:12px;color:#cadaeb;margin-top:9px}
 summary{cursor:pointer;color:#a8f2dd;padding:10px 0}details{margin-top:6px}
 meter{display:block;width:100%;height:13px;accent-color:#78e0ce}
 @container(max-width:410px){.grid{grid-template-columns:1fr}.box{display:flex;align-items:center;gap:10px;padding:6px 12px}strong{font-size:20px}}
+.signal,.forecast{padding:14px;margin:12px 0;background:#ffffff0d;border:1px solid #ffffff24;border-radius:14px}
+.score,.scale,.forecast{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.score b{font-size:21px}.track{height:7px;border-radius:9px;position:relative;margin:10px 6px;background:linear-gradient(90deg,#ffa38b 33%,transparent 33% 34%,#ffda97 34% 66%,transparent 66% 67%,#62d9b7 67%)}
+.track i{position:absolute;top:50%;width:13px;height:13px;background:white;border:3px solid #102236;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #fff}
+.scale{color:#d9e6f2;font-size:12px}.forecast span{font-size:13px;color:#ffda97}.forecast details{width:100%;margin:0}.forecast summary{font-size:13px;padding:3px 0}
 </style>`;
 const early=/\b(intern(ship)?|junior|entry.level|new grad(uate)?|early career|analyst i)\b/i;
 function counts(data,saved){
-  if(!Array.isArray(data?.rows)||!Number.isInteger(data.count)||!data.at)return '';
+  if(!Array.isArray(data?.rows)||!Number.isInteger(data.count)||typeof data.at!=='string')return '';
   const n=data.rows.length, juniors=data.rows.filter(r=>early.test(r[0])).length;
   const cities=new Map();
   for(const [,city] of data.rows)cities.set(city,(cities.get(city)||0)+1);
@@ -57,8 +92,10 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
     async render(){
       const employer=this.getAttribute('employer'),id=canonical(employer);
       const index=boards.findIndex(b=>canonical(b)===id);
-      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+body+'</section>'};
+      let outlook=index<0?signal(null)+quarters:'<div class="activity-pending" role="status">Checking local job activity…</div>';
+      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+body+'</section>'};
       draw('Checking company records…');
+      const peers=index<0?null:Promise.all(boards.map((_,i)=>read('/atlas/api/boards?id='+i)));
       const history=await read('/atlas-data.json');
       const name=Object.keys(history?.companies||{}).find(k=>canonical(k)===id);
       const c=history?.companies?.[name];
@@ -84,12 +121,16 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
           '<footer>These examples may have closed. They do not establish current hiring plans.</footer>');
         return
       }
-      draw('<p>Checking the employer’s job board…</p>'+research);
+      draw(research);
       const live=await read('/atlas/api/boards?id='+index);
       const data=live||((await read('/atlas/snapshot.json'))||[])[index];
       const stats=counts(data,!live);
-      draw((stats||'<p>Company counts unavailable. The job details are still available.</p>')+research+
-        (!research&&data?.rows?.length?'<aside><b>Compare analyst roles</b>'+data.rows.slice(0,3).map(r=>'<p>'+esc(r[0])+' · '+esc(r[1])+'</p>').join('')+'</aside>':''));
+      const content=(stats||'<p>Company counts unavailable. The job details are still available.</p>')+research+
+        (!research&&data?.rows?.length?'<aside><b>Compare analyst roles</b>'+data.rows.slice(0,3).map(r=>'<p>'+esc(r[0])+' · '+esc(r[1])+'</p>').join('')+'</aside>':'');
+      draw(content);
+      const score=activityScore(await peers,index);
+      const pending=this.shadowRoot.querySelector('.activity-pending');
+      if(pending)pending.outerHTML=signal(score)+quarters;
     }
   });
 }
