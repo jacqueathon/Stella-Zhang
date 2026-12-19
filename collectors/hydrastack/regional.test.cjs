@@ -91,3 +91,25 @@ test('database errors always fail and are redacted even with an up-to-date DOL r
     assert.doesNotMatch(logs.join(' '),/private|No live/);
   }
 });
+
+const h1b=require('./regional-h1b.cjs');
+const header='Line by line,Fiscal Year,Employer (Petitioner) Name,Tax ID,Industry (NAICS) Code,Petitioner City,Petitioner State,Petitioner Zip Code,New Employment Approval,New Employment Denial,Continuation Approval,Continuation Denial,Change with Same Employer Approval,Change with Same Employer Denial,New Concurrent Approval,New Concurrent Denial,Change of Employer Approval,Change of Employer Denial,Amended Approval,Amended Denial';
+const petitioner='1,2026,"Example, Inc",1234,51,IRVINE,CA,92617,2,1,3,0,0,0,0,1,4,0,1,0';
+test('regional H-1B counts exclude nonlocal rows and omit identifiers',()=>{
+  const csv=[header,petitioner,petitioner.replace('1234','4321'),petitioner.replace('CA','TX'),petitioner.replace('IRVINE','OAKLAND')].join('\n');
+  assert.deepEqual(h1b.aggregate(csv,2026),{source_rows:4,entries:[['Example, Inc','example','Irvine','Orange County',4,6,8,20,4]]});
+  assert.throws(()=>h1b.aggregate(csv,2025));
+  assert.throws(()=>h1b.aggregate(csv.replace('Denial','Other'),2026));
+  assert.throws(()=>h1b.aggregate(csv.replace(',2,1,',',bad,1,'),2026));
+});
+test('mirror skips current releases and retains previous history on truncated response',async()=>{
+  const sha='a'.repeat(40),warnings=[];
+  let requests=0;
+  const db={from(){return this},select(){return this},eq(k,y){this.year=y;return this},order(){return this},
+    limit(){return {data:[{revision:this.year===2026?'old':sha}]}},upsert(){assert.fail()}};
+  await h1b.sync(db,async()=>++requests===1?JSON.stringify({sha}):header+'\n'+petitioner,n=>warnings.push(n));
+  assert.equal(requests,2);
+  assert.deepEqual(warnings,['H-1B FY2026']);
+  db.limit=()=>({error:true});
+  await assert.rejects(h1b.sync(db,async()=>JSON.stringify({sha}),()=>{}),/database read/);
+});
