@@ -38,3 +38,56 @@ test('only official new fair PDFs are flagged for review',()=>{
   assert.deepEqual(r.fairUpdates('<a href="'+href+'">a</a><a href="https://example.org'+href+'">b</a>'),
     ['https://career.uci.edu'+href]);
 });
+
+const {download,tracker,SourceError}=require('./regional-health.cjs');
+const mockUrl='https://example.org/release';
+const failure=status=>Object.assign(new Error('private details'),{status:22,stdout:'\n'+status});
+test('transient HTTP and timeout retries return only the successful response',async()=>{
+  let calls=0;
+  const waits=[];
+  const result=await download(()=>{
+    calls++;
+    if(calls===1)throw failure(503);
+    if(calls===2)throw Object.assign(new Error(),{status:28,stdout:'partial\n200'});
+    return 'records\n200';
+  },mockUrl,null,'Test',n=>waits.push(n));
+  assert.equal(result,'records');
+  assert.deepEqual(waits,[2000,4000]);
+});
+test('permanent denials, redirects and persistent outages have bounded safe errors',async()=>{
+  for(const [status,max] of [[403,1],[302,1],[503,3]]){
+    let calls=0;
+    await assert.rejects(download(()=>{
+      calls++;
+      if(status===302)return 'redirect\n302';
+      throw failure(status);
+    },mockUrl,null,'Test',()=>{}),new RegExp('HTTP '+status+' after '+max));
+    assert.equal(calls,max);
+  }
+});
+test('DOL outage allows a partial refresh without deleting or replacing stored DOL data',async()=>{
+  const logs=[],writes=[];
+  const t=tracker({from:()=>({upsert:async rows=>{writes.push(rows);return {};}})},(...args)=>logs.push(args.join(' ')));
+  await t.source('LA City',()=>[{source:'la_city'}]);
+  await t.source('DOL',()=>{throw new SourceError('HTTP 503');});
+  assert.ok(t.finish());
+  assert.deepEqual(writes,[[{source:'la_city'}]]);
+  assert.match(logs.join(' '),/::warning::DOL.*HTTP 503.*PARTIAL/);
+});
+test('static rosters alone cannot conceal an outage of all live employer feeds',async()=>{
+  const t=tracker(null,()=>{});
+  await t.source('UCI fairs',r.uci,'static');
+  await t.source('Indeed',()=>[{}],'optional');
+  await t.source('DOL',()=>[]);
+  assert.equal(t.finish(),false);
+});
+test('database errors always fail and are redacted even with an up-to-date DOL release',async()=>{
+  for(const action of ['read','write']){
+    const logs=[];
+    const t=tracker({from:()=>({upsert:async()=>({error:{message:'private'}})})},(...args)=>logs.push(args.join(' ')));
+    await t.source('DOL',()=>null);
+    await t.source('City',()=>{if(action==='read')throw new Error('private');return [{}];});
+    assert.equal(t.finish(),false);
+    assert.doesNotMatch(logs.join(' '),/private|No live/);
+  }
+});
