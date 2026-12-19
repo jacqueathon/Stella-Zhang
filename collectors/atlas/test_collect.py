@@ -97,6 +97,7 @@ class AtlasTests(unittest.TestCase):
                 ["Roku", "Zoox"],
                 "",
                 read=lambda *args: ([], False),
+                read_notices=lambda names: ([], False),
                 pause=lambda s: None,
             )
         )
@@ -116,6 +117,14 @@ class AtlasTests(unittest.TestCase):
             xml = b'<rss><channel><item><title>Roku announces product</title><source url="https://www.businesswire.com">Wire</source><link>https://news.google.com/a</link></item></channel></rss>'
             return list(parser(xml)), True
 
-        data = list(collect(["Roku"], "", read=fixture, pause=lambda _: None))
-        self.assertEqual([len(b["items"]) for b in data], [0, 1, 0, 0])
+        data = list(
+            collect(
+                ["Roku"],
+                "",
+                read=fixture,
+                pause=lambda _: None,
+                read_notices=lambda names: ([], True),
+            )
+        )
+        self.assertEqual([b["channel"] for b in data if b["items"]], ["press_release"])
         self.assertEqual(len({b["run"] for b in data}), 1)

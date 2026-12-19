@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     defaults:
       run:
         working-directory: collectors/atlas
@@ -27,14 +27,8 @@ jobs:
       - name: Download and parse California EDD report
         run: |
           .venv/bin/python - <<'PY'
-          import subprocess
-          from feeds import WARN, fetch, warn
-          try:
-              data = fetch(WARN)
-          except subprocess.CalledProcessError as exc:
-              print(f"EDD download failed, curl exit {exc.returncode}", flush=True)
-              print(exc.stderr.decode(errors="replace")[:250], flush=True)
-              raise SystemExit(1)
-          list(warn(data, []))
-          print(f"Verified California WARN workbook ({len(data)} bytes)")
+          from collect import read_warn
+          _, ok = read_warn([])
+          if not ok:
+              raise SystemExit("California WARN verification failed")
           PY

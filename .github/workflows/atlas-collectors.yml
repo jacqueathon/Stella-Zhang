@@ -4,6 +4,10 @@ on:
     - cron: '43 13 * * *'
   workflow_dispatch:
     inputs:
+      warn_only:
+        description: Check only the California WARN report
+        type: boolean
+        default: false
       save:
         description: Save private metadata candidates
         type: boolean
@@ -16,6 +20,10 @@ concurrency:
 jobs:
   collect:
     if: github.ref == 'refs/heads/main' && vars.ATLAS_COLLECTORS_PAUSED != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: ${{ fromJSON(inputs.warn_only && '["warn"]' || '["feeds","warn"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     environment: hydrastack-collector
@@ -35,11 +43,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          SEC_CONTACT_EMAIL: ${{ matrix.scope == 'feeds' && secrets.SEC_CONTACT_EMAIL || '' }}
+          ATLAS_RUN_KEY: ${{ github.repository }}/${{ github.run_id }}/${{ github.run_attempt }}
+          SCOPE: ${{ matrix.scope }}
           SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
         run: |
           if [[ "$SAVE" == true ]]; then
-            .venv/bin/python collect.py --save
+            .venv/bin/python collect.py --scope "$SCOPE" --save
           else
-            .venv/bin/python collect.py
+            .venv/bin/python collect.py --scope "$SCOPE"
           fi

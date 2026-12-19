@@ -10,12 +10,13 @@ import subprocess
 import zipfile
 
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote_plus, urlsplit
+from urllib.parse import quote_plus, urlsplit, urljoin
 from defusedxml import ElementTree as ET
 
 import openpyxl
 
 WARN = "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx"
+WARN_PAGE = "https://edd.ca.gov/warn"
 WIRE = "https://www.prnewswire.com/rss/news-releases-list.rss"
 NEWS = "https://news.google.com/rss/search?q={}&hl=en-US&gl=US&ceid=US:en"
 # Direct issuers only. Never substitute parent companies or joint venture partners.
@@ -120,7 +121,7 @@ def fetch(url, contact=None):
             "--max-redirs",
             "3",
             "--max-time",
-            "20",
+            "45" if url.startswith("https://edd.ca.gov/") else "20",
             "--max-filesize",
             "10000000",
             "-A",
@@ -204,11 +205,36 @@ def legal(name):
     return re.sub(r"( (inc|llc|corporation|corp|ltd|incorporated))+$", "", norm(name))
 
 
-def warn(data, companies):
+def report_url(page):
+    # Only accept a single EDD-hosted workbook from the official WARN directory.
+    links = set()
+    for href in re.findall(
+        r"""href\s*=\s*["']([^"']+)["']""", page.decode("utf-8", "replace"), re.I
+    ):
+        url = urljoin(WARN_PAGE, href)
+        if re.fullmatch(
+            r"https://edd[.]ca[.]gov/siteassets/files/jobs_and_training/warn/[a-z0-9_-]+[.]xlsx",
+            url,
+            re.I,
+        ):
+            links.add(url)
+    if len(links) != 1:
+        raise ValueError("Missing or ambiguous WARN report link")
+    return links.pop()
+
+
+def warn(data, companies, url=WARN):
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         if sum(f.file_size for f in z.infolist()) > 32000000:
             raise ValueError("expanded file too large")
     workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    try:
+        yield from _notices(workbook, companies, url)
+    finally:
+        workbook.close()
+
+
+def _notices(workbook, companies, url):
     sheet = next(
         s for s in workbook if s.title.strip().lower() == "detailed warn report"
     )
@@ -228,10 +254,14 @@ def warn(data, companies):
     for c in companies:
         for name in names(c):
             employers.setdefault(legal(name), set()).add(c)
+    count_rows = 0
     for row in rows:
         employer, notice, effective, address, county, action, count = (
             row[i] for i in ix
         )
+        if not employer or not notice:
+            continue
+        count_rows += 1
         matches = employers.get(legal(str(employer)), set())
         if len(matches) != 1:
             continue
@@ -247,13 +277,15 @@ def warn(data, companies):
         yield item(
             next(iter(matches)),
             "layoff_notice",
-            WARN,
-            WARN + "#notice-" + key,
+            url,
+            url + "#notice-" + key,
             f"{employer} | California WARN | {action} | {county}",
             None,
             meta,
         )
-    workbook.close()
+    if not count_rows:
+        raise ValueError("No populated WARN notices")
+    print(f"California WARN: parsed {count_rows} populated rows", flush=True)
 
 
 def sec_url(company):
