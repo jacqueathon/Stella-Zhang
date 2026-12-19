@@ -81,6 +81,29 @@ export function message({company,role,name,kind,background,topic,short}){
   }
   return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring the '+role+' role at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
+export function searchCounter(data){
+  if(data.poolEmpty || data.status==='pool')return 'Paused';
+  if(data.status==='personal')return '0/5';
+  if(!Number.isInteger(data.remaining)||data.remaining<0||data.remaining>5)return '–';
+  return data.remaining+'/5';
+}
+
+function lookupButton(kind,label){
+  return `<button type="button" class="atlas-lookup" data-lookup="${kind}" aria-label="Search Atlas for ${label}" aria-describedby="atlas-budget" disabled>
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/>
+    </svg>Search Atlas
+    <span class="atlas-credit" aria-hidden="true">
+      <svg width="18" height="16" viewBox="0 0 24 20" fill="none">
+        <path d="M1 7 6 1h12l5 6-11 12Z" fill="#ffcb41" stroke="#a86300" stroke-linejoin="round"/>
+        <path d="m1 7 11 12L8 7Zm22 0L12 19l4-12Z" fill="#d88605"/>
+        <path d="m6 1 2 6 4-6 4 6 2-6Z" fill="#fff8c0"/>
+        <path d="M1 7h22M6 1l2 6 4 12 4-12 2-6" stroke="#fff4a5" stroke-linejoin="round"/>
+      </svg><span data-counter>…</span>
+    </span>
+  </button>`;
+}
+
 export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   const {employer:company,role,back}=job;
   const team=teamFor(role);
@@ -98,10 +121,10 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
     ${back?`<button class="text-button" data-action="job" data-id="${esc(back)}">← Back to job</button>`:''}
     <p class="coffee-role">${esc(role)}</p>
     <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
-    ${searchPeople?'<small data-budget aria-live="polite">Checking your free search allowance…</small>':''}
+    ${searchPeople?'<small id="atlas-budget" data-budget aria-live="polite">Checking your free search allowance…</small>':''}
     <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','UCI alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
       <div data-group="${kind}"><strong>${label}</strong>
-        ${searchPeople?`<button type="button" class="btn outline" data-lookup="${kind}" aria-label="Search Atlas for ${label}" disabled>Search Atlas</button>`:''}
+        ${searchPeople?lookupButton(kind,label):''}
         <a target="_blank" rel="noopener noreferrer" aria-label="${label} on LinkedIn">LinkedIn ↗</a>
         <a target="_blank" rel="noopener noreferrer" aria-label="${label} on the web">Web ↗</a>
       </div>`).join('')}</div>
@@ -165,7 +188,7 @@ export function budgetLabel(data){
   if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month or use the links below.';
   if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches. Your allowance resets on '+data.reset+' UTC.';
   if(data.status==='unavailable')return 'Atlas is unavailable. Use the links below. Reopen to check remaining searches.';
-  return data.remaining+' of 5 searches left this month, subject to the shared limit. Each Search Atlas attempt uses one, even without results. Resets '+data.reset+' UTC.';
+  return data.remaining+' of 5 searches left across all categories this month. Each attempt uses one, even without results. Shared limit applies. Resets '+data.reset+' UTC.';
 }
 
 function installLookup(panel,lookup,company){
@@ -173,7 +196,10 @@ function installLookup(panel,lookup,company){
   const buttons=panel.querySelectorAll('[data-lookup]');
   const team=panel.querySelector('[data-team]');
   async function run(button){
-    for(const b of buttons)b.disabled=true;
+    for(const b of buttons){
+      b.disabled=true;
+      b.querySelector('[data-counter]').textContent='…';
+    }
     matches.hidden=true;
     matches.replaceChildren();
     if(button)budget.textContent='Looking for public profiles…';
@@ -184,7 +210,10 @@ function installLookup(panel,lookup,company){
     if(!panel.isConnected)return;
     budget.textContent=budgetLabel(data);
     const enabled=['ready','done'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
-    for(const b of buttons)b.disabled=!enabled;
+    for(const b of buttons){
+      b.disabled=!enabled;
+      b.querySelector('[data-counter]').textContent=searchCounter(data);
+    }
     if(data.status!=='done')return;
     matches.hidden=false;
     const heading=document.createElement('h3');

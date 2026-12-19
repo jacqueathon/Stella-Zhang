@@ -44,3 +44,12 @@ test('no retries after provider errors, free fallback stays available',async()=>
   assert.match(budgetLabel({status:'pool'}),/shared/);
   assert.match(budgetLabel({status:'personal'}),/five/);
 });
+
+import {searchCounter} from '../dist/job-network.mjs';
+test('all categories show the same remaining allowance and distinguish a shared pause',()=>{
+  assert.equal(searchCounter({status:'ready',remaining:5}),'5/5');
+  assert.equal(searchCounter({status:'done',remaining:4}),'4/5');
+  assert.equal(searchCounter({status:'personal',remaining:0}),'0/5');
+  assert.equal(searchCounter({status:'done',remaining:3,poolEmpty:true}),'Paused');
+  assert.equal(searchCounter({status:'disabled'}),'–');
+});
