@@ -113,43 +113,53 @@ async function scan(source, previous, read=request, wait=sleep, clock=Date.now) 
   return {status,requests,jobs,cursor:state,failures,
     next_attempt:new Date(Math.max(clock()+delay,retry)).toISOString()};
 }
-module.exports={scan,targets,eligible,initial,enqueue,detail,regional};
+module.exports={scan,targets,eligible,initial,enqueue,detail,regional,runBoards};
 
 async function main() {
   const db=require('@supabase/supabase-js').createClient(process.env.SUPABASE_URL,
     process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  process.exitCode=await runBoards(db);
+}
+
+async function runBoards(db,read=request,wait=sleep,clock=Date.now) {
   async function checked(query) {
     const {data,error}=await query;
     if(error) throw Error('Database operation failed');
     return data;
   }
-  let used=false;
+  let used=false,exitCode=0;
   for(const [token,name] of targets) {
-    const source=await checked(db.from('collector_sources')
-      .select('id,employer_name,board_token,provider,enabled,validation_status,region_filter')
-      .eq('provider','workday').eq('board_token',token).single());
-    if(!eligible(source)) {
-      console.log(name,'skipped by registry');
-      continue;
-    }
-    const previous=await checked(db.from('workday_daily_state').select('cursor,failures,next_attempt')
-      .eq('source_id',source.id).maybeSingle());
-    if(used) await sleep(30000);
-    const result=await scan(source,previous);
-    if(result.status==='cooldown') {
-      console.log(name,'cooldown until',previous.next_attempt);
-      continue;
-    }
-    used=true;
-    const n=await checked(db.rpc('record_daily_workday',{p_source:source.id,p_token:token,p_result:result}));
-    if(n!==result.jobs.length) throw Error('Unexpected staging count');
-    console.log(name,result.status,'requests',result.requests,'staged',n,'next eligible',result.next_attempt);
-    if(result.status!=='ok') {
-      console.log('::warning::'+name+' stopped with '+result.status);
-      if(!['http_429','http_503'].includes(result.status)) process.exitCode=1;
-      break;
+    try {
+      const source=await checked(db.from('collector_sources')
+        .select('id,employer_name,board_token,provider,enabled,validation_status,region_filter')
+        .eq('provider','workday').eq('board_token',token).single());
+      if(!eligible(source)) {
+        console.log(name,'skipped by registry');
+        continue;
+      }
+      const previous=await checked(db.from('workday_daily_state').select('cursor,failures,next_attempt')
+        .eq('source_id',source.id).maybeSingle());
+      if(used) await wait(30000);
+      const result=await scan(source,previous,read,wait,clock);
+      if(result.status==='cooldown') {
+        console.log(name,'cooldown until',previous.next_attempt);
+        continue;
+      }
+      used=true;
+      const n=await checked(db.rpc('record_daily_workday',{p_source:source.id,p_token:token,p_result:result}));
+      if(n!==result.jobs.length) throw Error('Unexpected staging count');
+      console.log(name,result.status,'requests',result.requests,'staged',n,'next eligible',result.next_attempt);
+      if(result.status!=='ok') {
+        console.log('::warning::'+name+' stopped with '+result.status);
+        if(!['http_429','http_503'].includes(result.status)) exitCode=1;
+      }
+    } catch {
+      // Never expose credentials, response bodies or database details in Actions.
+      console.error('::error::'+name+' failed during registry lookup, scan or staging');
+      exitCode=1;
     }
   }
+  return exitCode;
 }
 if(require.main===module) main().catch(()=>{
   console.error('::error::Workday collector failed. Check registry, credentials and staging migrations.');

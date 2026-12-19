@@ -69,7 +69,21 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
         <b>What to ask</b><p>${esc(c.action)}</p><footer>Earlier research may describe a different role. Check the requirements above.</footer></aside>
         ${records.length?'<details><summary>Read the evidence here</summary>'+records.map(r=>'<aside>'+esc(r.fact)+'<footer>'+esc(r.published||r.observed)+' · '+esc(r.limitation)+'</footer></aside>').join('')+'</details>':''}`;
       }
-      if(index<0){if(research)draw(research);else this.remove();return}
+      if(index<0){
+        if(research){draw(research);return}
+        const archive=await import('./data.mjs').catch(()=>null);
+        const roles=(archive?.jobs||[]).filter(job=>canonical(job.company)===id);
+        if(!roles.length){
+          draw('<p>No verified company research is available for this employer yet. Check the role’s location, experience requirements and start date in the listing.</p>');
+          return
+        }
+        const skills=[...new Set(roles.flatMap(job=>job.tags||[]))].slice(0,6);
+        draw('<small>ARCHIVED ROLE EVIDENCE</small><p>'+roles.length+' archived '+(roles.length===1?'role':'roles')+' · '+esc([...new Set(roles.map(job=>job.city))].join(' · '))+'</p>'+
+          '<aside><b>Skills mentioned</b><p>'+esc(skills.join(' · ')||'No tags recorded')+'</p></aside>'+
+          '<details><summary>Compare archived roles</summary>'+roles.map(job=>'<aside><b>'+esc(job.title)+'</b><p>'+esc(job.requirements)+'</p><footer>'+esc(job.city)+' · Checked '+esc(job.lastChecked)+'</footer></aside>').join('')+'</details>'+
+          '<footer>These examples may have closed. They do not establish current hiring plans.</footer>');
+        return
+      }
       draw('<p>Checking the employer’s job board…</p>'+research);
       const live=await read('/atlas/api/boards?id='+index);
       const data=live||((await read('/atlas/snapshot.json'))||[])[index];
