@@ -45,7 +45,7 @@ async function openDashboard(values, ticket) {
       const {data,error}=await client.functions.invoke('atlas-people-v2',{body});
       if(error||ticket!==generation)throw Error('Search unavailable');
       return data;
-    });
+    }, () => client.rpc('atlas_h1b_summary').abortSignal(AbortSignal.timeout(12000)));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';

@@ -1,3 +1,4 @@
+import {historyBadge,configureHistory} from './h1b.mjs';
 import {networkButton,showNetwork} from './job-network.mjs';
 import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
@@ -46,6 +47,7 @@ let customer = null;
 let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
+  configureHistory(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -202,7 +204,7 @@ function home(){
     <section><div class="section-heading"><div><div class="section-title-line"><h2>Roles to research</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs" data-tab="jobs">${customer?'Browse archive':'View all roles'}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section>
     <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
 }
-function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3>${esc(j.title)}</h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div><div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">Explore role ${icon('arrow')}</button></div></article>`;}
+function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3>${esc(j.title)}</h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">Explore role ${icon('arrow')}</button></div></article>`;}
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
   const title=customer ? heading('Jobs & companies','Search current openings or browse previous research.','CAREER ATLAS / JOBS')
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
@@ -973,9 +975,10 @@ document.addEventListener('submit',async e=>{
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory) {
   const version = ++uiVersion;
   clearResearch();
+  configureHistory(readHistory);
   readFeed = fetchJobs;
   searchPeople = lookupPeople;
   feedSearch = {};

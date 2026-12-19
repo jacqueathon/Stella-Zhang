@@ -48,3 +48,19 @@
 #job-feed .job-text p,#job-feed .job-text ul {font-size:.9rem;line-height:1.65;margin:0 0 10px}
 #job-feed .job-text ul {list-style:disc;padding-left:1.4em}
 #job-feed .job-text li {display:list-item;background:transparent;border:0;padding:0;margin:4px 0}
+
+/* Employer history is separate from the language in the vacancy. */
+atlas-h1b {display:block;min-width:0;max-width:100%;margin:8px 0;font-size:.8rem;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+atlas-h1b .h1b-history,#job-feed atlas-h1b details {margin:0;border:0;padding:0;background:transparent}
+atlas-h1b .h1b-history summary,#job-feed atlas-h1b summary {
+  width:fit-content;max-width:100%;box-sizing:border-box;display:list-item;cursor:pointer;
+  padding:6px 11px;border:1px solid var(--h-border,#d7dfe7);border-radius:9px;
+  background:var(--h-bg,#f5f7fa);color:var(--h-text,#495a6c);font-size:.8rem;font-weight:650;line-height:1.5
+}
+atlas-h1b .h1b-new {--h-text:#095b51;--h-border:#b6ded6;--h-bg:#ebf8f5}
+atlas-h1b .h1b-other {--h-text:#204e80;--h-border:#c8dbef;--h-bg:#edf5fe}
+atlas-h1b summary:focus-visible {outline:3px solid #3577ac;outline-offset:3px}
+atlas-h1b .h1b-info {max-width:62ch;margin-top:8px;padding:4px 12px;border-left:3px solid var(--h-border,#d7dfe7);font-size:.84rem;line-height:1.55;color:var(--ink)}
+atlas-h1b .h1b-info div {margin-top:6px}
+atlas-h1b .h1b-info ul,#job-feed atlas-h1b .h1b-info ul {margin:6px 0;padding:0;list-style:none}
+atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;background:none;border:0;padding:2px 0}
