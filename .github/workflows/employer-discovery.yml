@@ -1,0 +1,47 @@
+name: HydraStack employer discovery
+on:
+  schedule:
+    - cron: '37 14 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Save prospects and refresh review queue
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: hydrastack-employer-discovery
+  cancel-in-progress: false
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_DISCOVERY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/hydrastack
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test daily-discovery.test.cjs
+      - name: Discover employers
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$SAVE" == true ]]; then args+=(--save); fi
+          node daily-discovery.cjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
