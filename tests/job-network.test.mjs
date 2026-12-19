@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contactsFor,message,networkButton,showNetwork} from '../dist/job-network.mjs';
+import {profileEvidence,contactsFor,message,networkButton,showNetwork} from '../dist/job-network.mjs';
 import {listing} from '../dist/job-feed.mjs';
 import {buildNetwork} from '../dist/social-capital.mjs';
 
@@ -12,7 +12,7 @@ test('Atlas offers three direct searches without external shortcuts',()=>{
   render(async()=>({status:'ready',remaining:5}));
   assert.deepEqual([...html.matchAll(/data-lookup="(.*?)"/g)].map(m=>m[1]),['manager','alumni','recruiter']);
   assert.match(html,/data-team.*value="Operations"/);
-  assert.doesNotMatch(html,/LinkedIn ↗|Web ↗|search.brave.com|linkedin.com\/search/);
+  assert.doesNotMatch(html,/LinkedIn ↗|Web ↗|brave|linkedin.com\/search/);
   render();
   assert.match(html,/Sign in to search Atlas/);
   assert.doesNotMatch(html,/data-lookup|data-team|LinkedIn ↗|Web ↗/);
@@ -33,6 +33,7 @@ test('feed and demo buttons escape external data',()=>{
   const html=listing(job);
   assert.ok(html.indexOf('View job ↗')>=0 && html.indexOf('View job ↗')<html.indexOf('Find managers &amp; alumni'));
   assert.match(html,/data-action="job-network"/);
+  assert.match(html,/class="feed-view" href="https:\/\/jobs.lev.*target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(networkButton(job),/<svg>|" onclick="/);
   assert.equal(networkButton({title:'Analyst'}),'');
 });
@@ -67,4 +68,26 @@ test('school is an explicit profile choice even on the basic matching schema',()
   const rows=[{company:'Zoox',name:'Alex',title:'Engineer, UCLA graduate'}];
   assert.equal(contactsFor('Zoox','',rows,'University of California, Los Angeles')[0].kind,'alumni');
   assert.equal(contactsFor('Zoox','',rows,'USC')[0].kind,'peer');
+});
+
+test('strong matches need employer and education evidence for the selected school',()=>{
+  const row={title:'Sam - Zoox Inc. | LinkedIn',description:'Experience: Zoox · Education: University of California, Los Angeles · Location: CA'};
+  assert.equal(profileEvidence(row,'Zoox','UCLA').level,'strong');
+  assert.equal(profileEvidence(row,'Zoox','USC').level,'partial');
+  assert.equal(profileEvidence(row,'Zoox').label,'Company match');
+  assert.equal(profileEvidence(row,'Other','UCLA').education,'Education listed');
+  assert.equal(profileEvidence({title:'Sam - Analyst at Acme',description:'Education: Boston College'},'Acme','Boston College').level,'strong');
+});
+test('profile mentions are distinct from evidence of an affiliation',()=>{
+  const row={title:'Sam - UCLA School of Law | LinkedIn',description:'Excited to see the team at Zoox expand.'};
+  assert.deepEqual(profileEvidence(row,'Zoox','UCLA'),{level:'unclear',label:'Unclear',employer:'Company mentioned',education:'School mentioned'});
+  assert.equal(profileEvidence({title:'Alex - Zoox Labs',description:'UCLAX'},'Zoox','UCLA').level,'unclear');
+  assert.equal(profileEvidence({title:'Alex - Zooxer',description:'UCLAX'},'Zoox','UCLA').employer,'Company not shown');
+});
+test('explicit past employment or a conflicting employer limits confidence',()=>{
+  for(const title of ['Sam - Formerly at Zoox','Sam - Director at Other']){
+    const info=profileEvidence({title,description:'Experience: Zoox · Education: UCLA'},'Zoox','UCLA');
+    assert.equal(info.level,'partial');
+    assert.match(info.employer,/past employer|Check current company/);
+  }
 });

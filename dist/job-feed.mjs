@@ -31,7 +31,7 @@ export function listing(job) {
       <small>Last seen ${when(job.observed)}</small>
     </div>
     <div class="feed-actions">
-      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer"
+      <a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
       ${networkButton(job)}
     </div>

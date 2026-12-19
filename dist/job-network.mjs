@@ -32,6 +32,37 @@ function profileLink(value){
   }catch{}
   return '';
 }
+// Rate the evidence in the visible preview, never the person or their hiring authority.
+export function profileEvidence({title='',description='',company:listed},company,school=''){
+  const target=normCompany(company);
+  const same=value=>!!target && normCompany(value)===target;
+  const headline=title.replace(/\s*\|\s*LinkedIn.*$/i,'').split(/\s+[-–—]\s+/).slice(1).join(' - ');
+  const fields=description.split(/[·|•;\n]|\s+(?=(?:Experience|Education|Location):)/i).map(s=>s.trim());
+  const preview=title+' '+description;
+  const words=s=>' '+normCompany(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+  const mentioned=!!target && words(preview).includes(words(company));
+  const past=!!target && preview.split(/[·|•;\n]/).some(part=>
+    /\b(former(?:ly)?|previously|past employer|ex[- ]|left |worked at )/i.test(part) && words(part).includes(words(company)));
+  const headlineCompany=same(headline) || same(headline.split(/\s+(?:at|@)\s+/i).at(-1));
+  const employer=!past && (same(listed) || headlineCompany ||
+    fields.some(field=>/^experience\s*:/i.test(field) && same(field.replace(/^experience\s*:/i,''))) ||
+    same(fields[0]));
+  const education=!!school && fields.some(field=>
+    /^(?:education|university|college|school)\s*:/i.test(field) && mentionsSchool(field.replace(/^[^:]+:/,''),school));
+  const conflictingHeadline=headline && !headlineCompany && /\s+(?:at|@)\s+/i.test(headline);
+  const level=employer && education && !conflictingHeadline?'strong':employer || education?'partial':'unclear';
+  return {
+    level,
+    label:!school && employer?'Company match':{strong:'Strong match',partial:'Partial match',unclear:'Unclear'}[level],
+    employer:employer && conflictingHeadline?'Check current company':employer?'Company listed':past?'Possible past employer':mentioned?'Company mentioned':'Company not shown',
+    education:!school?'School not selected':education?'Education listed':mentionsSchool(preview,school)?'School mentioned':'School not shown'
+  };
+}
+function evidenceBadge(item,company,school){
+  const evidence=profileEvidence(item,company,school);
+  return `<div class="atlas-evidence"><span class="atlas-match atlas-match-${evidence.level}">${evidence.label}</span><span>${evidence.employer} · ${evidence.education}</span></div>`;
+}
+
 export function contactsFor(company,team,contacts,school=''){
   const employer=normCompany(company),seen=new Set(),rows=[];
   if(!employer)return rows;
@@ -49,7 +80,7 @@ export function contactsFor(company,team,contacts,school=''){
     const [rank,reason,kind]=recruiter?[2,'Recruiting contact','recruiter']:
       manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,'School mentioned in title','alumni']:
       relevant?[3,'Related team','peer']:[4,'Same employer','peer'];
-    rows.push({name:p.name,title,url,rank,reason,kind,source:p.lastChecked?'Directory · '+p.lastChecked:'Your imported connections'});
+    rows.push({name:p.name,company:p.company,title,url,rank,reason,kind,source:p.lastChecked?'Directory · '+p.lastChecked:'Your imported connections'});
   }
   return rows.sort((a,b)=>a.rank-b.rank).slice(0,6);
 }
@@ -108,10 +139,10 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
       <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','Alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
         <div data-group="${kind}">${kind==='alumni'?`<div><strong>Alumni</strong>
           <label>University or college<input data-school maxlength="120" value="${esc(school)}" placeholder="Enter your school to search"></label>
-          <small>Atlas searches Brave using the company and school. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label)}</div>`).join('')}</div>
+          <small>Search for alumni at this company. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label)}</div>`).join('')}</div>
       <div data-matches hidden></div>`:'<a href="/account/">Sign in to search Atlas</a>'}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
-      <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
+      <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}${p.url?evidenceBadge(p,company,school):''}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}
       <button class="text-button" data-contact="${i}">Draft</button></div>`).join(''):
       '<small>No employer match in your available contacts. Enter a name below to draft a message.</small>'}
@@ -206,6 +237,7 @@ function installLookup(panel,lookup,company,selectSchool){
     const heading=document.createElement('h3');
     heading.textContent=button.parentElement.querySelector('strong').textContent+' · '+company;
     if(alumni)heading.textContent+=' · '+university;
+    else if(university)heading.textContent+=' · Comparing with '+university;
     matches.append(heading);
     const note=document.createElement('small');
     note.textContent='No profiles found. No personal credit used. Try another category.';
@@ -213,12 +245,14 @@ function installLookup(panel,lookup,company,selectSchool){
     for(const item of data.results){
       const url=profileLink(item.url);
       if(!url)continue;
-      note.textContent='Public search results. Check employment and education before drafting. Results disappear when you close this window.';
+      note.textContent='Match labels reflect the profile preview. Confirm current employment and education on LinkedIn. Results disappear when you close this window.';
       const card=document.createElement('div'),body=document.createElement('div'),link=document.createElement('a'),summary=document.createElement('small');
       card.className='coffee-contact';
       link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.title;
       summary.textContent=item.description;
-      body.append(link,summary);
+      body.append(link);
+      body.insertAdjacentHTML('beforeend',evidenceBadge(item,company,university));
+      body.append(summary);
       const use=document.createElement('button');
       use.type='button';use.className='text-button';use.textContent='Prepare draft';
       use.onclick=()=>{
