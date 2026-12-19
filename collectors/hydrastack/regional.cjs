@@ -155,6 +155,7 @@ async function main(){
       await get(hb,pdf);
       return huntington(run('pdftotext',['-layout',pdf,'-']));
     });
+    await require('./regional-h1b.cjs').sync(db,get,warn);
     await processSource('DOL',async()=>{
       const info=latest(await dolRead('release page','https://www.dol.gov/agencies/eta/foreign-labor/performance'));
       console.log('DOL release',info.period);
