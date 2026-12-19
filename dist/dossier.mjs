@@ -7,6 +7,20 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'
 export function dossier(company){
   return company?'<hs-dossier employer="'+esc(company)+'"></hs-dossier>':'';
 }
+const pendingLabel='Job Details &amp; Hiring Patterns (Coming Soon)';
+export function dossierLabel(company){
+  return '<hs-dossier-label employer="'+esc(company)+'">'+pendingLabel+'</hs-dossier-label>';
+}
+export function analysisFor(history,employer){
+  const name=Object.keys(history?.companies||{}).find(k=>canonical(k)===canonical(employer));
+  const c=history?.companies?.[name];
+  if(!c||typeof c.assessment!=='string'||!c.assessment.trim()||
+     typeof c.action!=='string'||!c.action.trim()||!Number.isFinite(Date.parse(c.asOf))||
+     !Array.isArray(c.evidence)||!Array.isArray(history.evidence))return null;
+  const records=c.evidence.map(k=>history.evidence.find(e=>e?.id===k))
+    .filter(r=>typeof r?.fact==='string'&&r.fact.trim()&&/^https?:\/\//i.test(r.url||''));
+  return records.length?{c,records:records.slice(0,3)}:null;
+}
 const requests=new Map();
 function read(url){
   const entry=requests.get(url);
@@ -48,7 +62,7 @@ function signal(result){
   </div>`;
 }
 const css=`<style>
-:host{display:block;min-width:0;grid-column:1/-1;container-type:inline-size;font:15px/1.5 system-ui,sans-serif;text-align:left;white-space:normal;color:#e8f1f8}
+:host([hidden]){display:none}:host{display:block;min-width:0;grid-column:1/-1;container-type:inline-size;font:15px/1.5 system-ui,sans-serif;text-align:left;white-space:normal;color:#e8f1f8}
 *{box-sizing:border-box}section{margin:14px 0;background:radial-gradient(ellipse at 100% 0,#214e53,transparent 70%),#102236;border-radius:18px;padding:clamp(14px,3cqw,24px);overflow-wrap:anywhere}
 small{color:#ffda97;letter-spacing:.11em;font-size:11px;font-weight:700}
 h3{font-size:22px;line-height:1.25;margin:5px 0 12px;color:white}
@@ -78,12 +92,21 @@ function counts(data,saved){
   <details><summary>Where are the analyst roles?</summary>${bars||'No analyst titles in this snapshot.'}
   <footer>Up to three cities. One city per listing. Early career is based on title wording. These are ads across the employer, not confirmed hires or a forecast.</footer></details>`;
 }
+if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier-label')){
+  customElements.define('hs-dossier-label',class extends HTMLElement{
+    async connectedCallback(){
+      const info=analysisFor(await read('/atlas-data.json'),this.getAttribute('employer'));
+      this.innerHTML=info?'<span class="atlas-tag">Atlas.ai</span> Job Details &amp; Hiring Patterns':pendingLabel;
+    }
+  });
+}
 if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
   customElements.define('hs-dossier',class extends HTMLElement{
     connectedCallback(){
       if(this.shadowRoot)return;
       this.attachShadow({mode:'open'});
-      const panel=this.closest('details[data-job]');
+      this.hidden=true;
+      const panel=this.closest('details');
       if(panel&&!panel.open){
         const start=()=>{if(panel.open){panel.removeEventListener('toggle',start);this.render()}};
         panel.addEventListener('toggle',start);
@@ -94,39 +117,24 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
       const index=boards.findIndex(b=>canonical(b)===id);
       let outlook=index<0?signal(null)+quarters:'<div class="activity-pending" role="status">Checking local job activity…</div>';
       const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+body+'</section>'};
-      draw('Checking company records…');
+
+      const info=analysisFor(await read('/atlas-data.json'),employer);
+      if(!info)return;
+      const {c,records}=info;
+      this.hidden=false;
       const peers=index<0?null:Promise.all(boards.map((_,i)=>read('/atlas/api/boards?id='+i)));
-      const history=await read('/atlas-data.json');
-      const name=Object.keys(history?.companies||{}).find(k=>canonical(k)===id);
-      const c=history?.companies?.[name];
       let research='';
-      if(c){
-        const records=(c.evidence||[]).map(k=>history.evidence?.find(e=>e.id===k)).filter(Boolean).slice(0,3);
+      {
         research=`<aside><small>ARCHIVED RESEARCH · ${esc(c.asOf)}</small><p>${esc(c.assessment)}</p>
         <b>What to ask</b><p>${esc(c.action)}</p><footer>Earlier research may describe a different role. Check the requirements above.</footer></aside>
         ${records.length?'<details><summary>Read the evidence here</summary>'+records.map(r=>'<aside>'+esc(r.fact)+'<footer>'+esc(r.published||r.observed)+' · '+esc(r.limitation)+'</footer></aside>').join('')+'</details>':''}`;
       }
-      if(index<0){
-        if(research){draw(research);return}
-        const archive=await import('./data.mjs').catch(()=>null);
-        const roles=(archive?.jobs||[]).filter(job=>canonical(job.company)===id);
-        if(!roles.length){
-          draw('<p>No verified company research is available for this employer yet. Check the role’s location, experience requirements and start date in the listing.</p>');
-          return
-        }
-        const skills=[...new Set(roles.flatMap(job=>job.tags||[]))].slice(0,6);
-        draw('<small>ARCHIVED ROLE EVIDENCE</small><p>'+roles.length+' archived '+(roles.length===1?'role':'roles')+' · '+esc([...new Set(roles.map(job=>job.city))].join(' · '))+'</p>'+
-          '<aside><b>Skills mentioned</b><p>'+esc(skills.join(' · ')||'No tags recorded')+'</p></aside>'+
-          '<details><summary>Compare archived roles</summary>'+roles.map(job=>'<aside><b>'+esc(job.title)+'</b><p>'+esc(job.requirements)+'</p><footer>'+esc(job.city)+' · Checked '+esc(job.lastChecked)+'</footer></aside>').join('')+'</details>'+
-          '<footer>These examples may have closed. They do not establish current hiring plans.</footer>');
-        return
-      }
+      if(index<0){draw(research);return}
       draw(research);
       const live=await read('/atlas/api/boards?id='+index);
       const data=live||((await read('/atlas/snapshot.json'))||[])[index];
       const stats=counts(data,!live);
-      const content=(stats||'<p>Company counts unavailable. The job details are still available.</p>')+research+
-        (!research&&data?.rows?.length?'<aside><b>Compare analyst roles</b>'+data.rows.slice(0,3).map(r=>'<p>'+esc(r[0])+' · '+esc(r[1])+'</p>').join('')+'</aside>':'');
+      const content=(stats||'<p>Company counts unavailable. The job details are still available.</p>')+research;
       draw(content);
       const score=activityScore(await peers,index);
       const pending=this.shadowRoot.querySelector('.activity-pending');
