@@ -1,0 +1,77 @@
+name: HydraStack job collector
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Save to Supabase (requires the repository switch)
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hydrastack-collector
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.HYDRA_COLLECTOR_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/hydrastack
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies and check collector
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix v52 --ignore-scripts --no-audit --no-fund
+          node --check collector-v4.js
+          node --test checkpoint.test.cjs
+          if [[ -f extended.test.cjs ]]; then node --test extended.test.cjs; fi
+      - name: Collect regional jobs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ENABLED: ${{ vars.HYDRA_COLLECTOR_ENABLED }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_SECRET_KEY" ]]; then
+            echo "::error::Configure both Supabase secrets in the hydrastack-collector environment."
+            exit 1
+          fi
+          args=()
+          if [[ "$SAVE" == true ]]; then
+            if [[ "$ENABLED" != true ]]; then
+              echo "::error::Disable the laptop task and set HYDRA_COLLECTOR_ENABLED=true before saving."
+              exit 1
+            fi
+            args+=(--save)
+          fi
+          echo "Save mode: $SAVE"
+          # Board content and database errors must not appear in public logs.
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          status=0
+          node collector-v5-local.cjs "${args[@]}" >"$log" 2>&1 || status=$?
+          summary=$(sed -n '/^ HYDRASTACK COLLECTION SUMMARY/,$p' "$log" |
+            grep -E '^(Employers checked|Valid job postings|Selected jobs|Saved/updated|Failed sources): [0-9]+$' || true)
+          echo "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$status" != 0 ]] || ! grep -Eq '^Employers checked: [1-9][0-9]*$' <<<"$summary"; then
+            echo "::error::Collector failed or found no enabled feeds. Check credentials and collector_runs before retrying."
+            exit 1
+          fi
