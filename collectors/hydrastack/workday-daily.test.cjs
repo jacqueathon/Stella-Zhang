@@ -62,3 +62,53 @@ test('closed, remote and out-of-region roles stay out of staging',async()=>{
   assert.equal(a.status,'ok');
   assert.equal(a.jobs.length,0);
 });
+
+const {runBoards}=require('./workday-daily.cjs');
+for(const [failure,expectedCode] of [[429,0],[503,0],[500,1],['write',1],['registry',1],['cooldown',0]]) {
+  test('Ingram stages its job independently after Edwards '+failure,async()=>{
+    const saved=[],calls=[],delays=[];
+    const db={
+      from(){
+        return {
+          select(){return this},
+          eq(key,value){this[key]=value;return this},
+          single(){
+            const id=sources.findIndex(s=>s.board_token===this.board_token);
+            if(!id && failure==='registry') return {error:true};
+            return {data:{...sources[id],id}};
+          },
+          maybeSingle(){
+            return {data:!this.source_id && failure==='cooldown'
+              ? {next_attempt:new Date(now+86400000).toISOString()} : null};
+          }
+        };
+      },
+      rpc(fn,{p_source,p_token,p_result}){
+        if(!p_source && failure==='write') return {error:true};
+        saved.push([fn,p_source,p_token,p_result]);
+        return {data:p_result.jobs.length};
+      }
+    };
+    const read=async(url,body)=>{
+      const tenant=new URL(url).hostname.split('.')[0];
+      calls.push(tenant);
+      if(tenant==='edwards') throw Object.assign(Error(),{status:failure==='write'?429:failure});
+      return body?page(1,1):post('IM1');
+    };
+    const code=await runBoards(db,read,async ms=>delays.push(ms),clock);
+    assert.equal(code,expectedCode);
+    const skip=['registry','cooldown'].includes(failure);
+    assert.deepEqual(calls,skip?['ingrammicro','ingrammicro']:['edwards','ingrammicro','ingrammicro']);
+    assert.deepEqual(delays,skip?[30000]:[30000,30000]);
+    assert.equal(saved.length,typeof failure==='number'?2:1);
+    if(saved.length===2) {
+      assert.equal(saved[0][1],0);
+      assert.equal(saved[0][3].status,'http_'+failure);
+      assert.equal(Date.parse(saved[0][3].next_attempt),now+86400000);
+    }
+    const [fn,id,token,result]=saved.at(-1);
+    assert.deepEqual([fn,id,token],['record_daily_workday',1,sources[1].board_token]);
+    assert.equal(result.status,'ok');
+    assert.deepEqual(result.jobs.map(j=>j.requisition),['IM1']);
+  });
+}
