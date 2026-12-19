@@ -49,9 +49,17 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
       <label>Location<input name="place" type="search" maxlength="80" placeholder="e.g. Irvine"></label>
       <label>Employer<select name="company"><option value="">All employers</option></select></label>
+      <label class="feed-history">H-1B history
+        <select name="h1b" aria-describedby="history-help">
+          <option value="">No restriction</option>
+          <option value="new">New employment approvals</option>
+          <option value="any">Any H-1B approvals</option>
+        </select>
+      </label>
       <button type="submit" class="btn">Search</button>
       <button type="reset" class="btn outline">Clear</button>
     </form>
+    <p id="history-help">H-1B history covers employers with recorded approvals in Orange and Los Angeles counties (FY2024–2026). Past approvals do not guarantee sponsorship for a role.</p>
     <div class="feed-bar"><div><strong role="status" tabindex="-1"></strong><p></p></div>
       <button type="button" class="btn outline">Refresh</button></div>
     <ul></ul>
@@ -67,6 +75,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   let params = searchState.params ?? {keywords:'',place:'',company:'',page_number:1};
   form.elements.keywords.value = params.keywords;
   form.elements.place.value = params.place;
+  form.elements.h1b.value = params.h1b || '';
   if (params.company) select.add(new Option(params.company,params.company,false,true));
   let stopDetails;
   let request, timer, last = 0, pageCount = 1, disposed = false, loading = false;
@@ -122,7 +131,9 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});
       }
       status.textContent = total ? total.toLocaleString('en-US')+' '+(total===1?'job':'jobs')+' · Newest first' : 'No jobs found. Try clearing the filters.';
-      note.textContent = 'Latest observation: '+when(updated)+' · Refreshes every 4 hours. Check availability with the employer.';
+      const applied = params.h1b === 'new' ? 'New employment approvals' : params.h1b === 'any' ? 'Any H-1B approvals' : '';
+      if (applied) status.textContent += ' · '+applied;
+      note.textContent = (updated ? 'Latest observation: '+when(updated)+' · ' : '')+'Refreshes every 4 hours. Check availability with the employer.';
       pages.hidden = count === 1;
       pageCount = count;
       pages.querySelector('span').textContent = 'Page '+params.page_number+' of '+count;
@@ -149,7 +160,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   form.onsubmit = event => { event.preventDefault(); search(); };
   form.onreset = event => {
     event.preventDefault();
-    form.elements.keywords.value = form.elements.place.value = select.value = '';
+    form.elements.keywords.value = form.elements.place.value = form.elements.h1b.value = select.value = '';
     search();
   };
   root.querySelector('.feed-bar button').onclick = () => update();

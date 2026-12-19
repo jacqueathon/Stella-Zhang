@@ -37,7 +37,11 @@ async function openDashboard(values, ticket) {
   mounted = true;
   await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs',
     async (filters, signal) => {
-      if (!filters.listing_id) return client.rpc('explore_jobs', filters).abortSignal(signal);
+      if (!filters.listing_id) {
+        const {h1b, ...base} = filters;
+        return h1b ? client.rpc('explore_h1b_jobs', filters).abortSignal(signal)
+          : client.rpc('explore_jobs', base).abortSignal(signal);
+      }
       const {data,error} = await client.rpc('explore_job_detail', filters).abortSignal(signal);
       return {data,error,profileSkills:values.skills};
     }, async body=>{
