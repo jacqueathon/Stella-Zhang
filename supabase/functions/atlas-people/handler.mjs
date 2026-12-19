@@ -1,4 +1,4 @@
-// Consume one reservation per outbound attempt, including unsuccessful searches.
+// Spend a shared reservation before calling Brave. Only charge personal credit for usable results.
 // Never log queries, bearer tokens, search results or provider errors.
 const origin='https://hydrastack.vercel.app';
 const headers={'Access-Control-Allow-Origin':origin,
@@ -25,12 +25,12 @@ export function cards(results){
     try{
       const u=new URL(row.url);
       if(u.protocol!=='https:'||u.username||u.password||u.port||
-         !/^(?:[a-z]{2,3}\.)?linkedin\.com$/.test(u.hostname)||
+         !/^(?:www\.|[a-z]{2}\.)?linkedin\.com$/.test(u.hostname)||
          !/^\/in\/[\w%.-]+\/?$/.test(u.pathname)||typeof row.title!=='string'||!row.title)continue;
       const id=u.pathname.toLowerCase().replace(/\/$/,'');
       if(seen.has(id))continue;
       seen.add(id);
-      out.push({title:row.title,url:u.origin+u.pathname,description:typeof row.description==='string'?row.description:''});
+      out.push({title:row.title,url:'https://www.linkedin.com'+u.pathname,description:typeof row.description==='string'?row.description:''});
       if(out.length===5)break;
     }catch{}
   }
@@ -42,10 +42,10 @@ export async function handler(req,env,request=fetch){
   if(req.method!=='POST')return reply({},405);
   const auth=req.headers.get('authorization')||'';
   if(!/^Bearer \S+$/i.test(auth))return reply({},401);
-  const base=env('SUPABASE_URL'),secret=env('SUPABASE_SERVICE_ROLE_KEY'),key=env('ATLAS_BRAVE_SEARCH_KEY');
-  let quota;
+  const base=env('SUPABASE_URL'),secret=env('SUPABASE_SERVICE_ROLE_KEY'),key=env('ATLAS_BRAVE_SEARCH_KEY')?.trim().replace(/^(["'])(.*)\1$/,'$2');
+  let quota,settle,stage="auth",http=0;
   try{
-    const call=(url,options)=>request(url,{...options,redirect:'error',signal:AbortSignal.timeout(9000)});
+    const call=(url,options)=>request(url,{...options,redirect:'error',signal:AbortSignal.timeout(7000)});
     const user=await call(base+'/auth/v1/user',{headers:{apikey:secret,Authorization:auth}});
     if(!user.ok)return reply({},401);
     const member=await user.json();
@@ -56,16 +56,47 @@ export async function handler(req,env,request=fetch){
     const reserve=body.action==='search';
     const q=reserve?queryFor(body):'';
     if((!reserve&&body.action!=='quota')||(reserve&&!q))return reply({},400);
-    const result=await call(base+'/rest/v1/rpc/atlas_people_quota',{method:'POST',
-      headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},
-      body:JSON.stringify({member_id:member.id,reserve})});
-    if(!result.ok)throw Error();
-    quota=await result.json();
+    const request_id=crypto.randomUUID();
+    async function account(operation){
+      const result=await call(base+'/rest/v1/rpc/atlas_people_attempt',{method:'POST',
+        headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+        body:JSON.stringify({member_id:member.id,operation,request_id})});
+      if(!result.ok)throw Error();
+      return result.json();
+    }
+    stage='quota';
+    quota=await account(reserve?'start':'quota');
     if(!reserve||quota.status!=='reserved')return reply(quota);
-    const params=new URLSearchParams({q,count:'10',country:'US',search_lang:'en',text_decorations:'false',spellcheck:'false'});
+    settle=account;
+    stage='brave';
+    const params=new URLSearchParams({q,count:'10',country:'US',text_decorations:'false'});
     const response=await call('https://api.search.brave.com/res/v1/web/search?'+params,{
       headers:{Accept:'application/json','X-Subscription-Token':key}});
-    if(!response.ok)throw Error();
-    return reply({...quota,status:'done',results:cards((await response.json()).web?.results||[])});
-  }catch{return reply({...quota,status:'unavailable'});}
+    http=response.status;
+    if(!response.ok){
+      const problem=await response.json().catch(()=>null);
+      const code=problem?.error?.code || problem?.code;
+      const known=['SUBSCRIPTION_TOKEN_INVALID','SUBSCRIPTION_TOKEN_MISSING','VALIDATION','VALIDATION_ERROR','RATE_LIMITED','QUOTA_LIMITED','SUBSCRIPTION_NOT_FOUND','FORBIDDEN'];
+      const fields=['q','count','country','text_decorations','x-subscription-token'].filter(
+        field=>problem?.error?.meta?.errors?.some?.(item=>item.loc?.includes?.(field)));
+      console.warn('atlas-search rejected',http,known.includes(code)?code:'other',fields.join(','));
+      throw Error();
+    }
+    stage='parse';
+    const payload=await response.json();
+    if(payload?.type==='ErrorResponse'||payload?.error)throw Error();
+    const results=cards(payload.web?.results||[]);
+    stage='settle';
+    quota=await account(results.length?'success':'release');
+    settle=null;
+    if(quota.status!==(results.length?'charged':'released'))throw Error();
+    return reply({...quota,status:'done',results});
+  }catch(error){
+    // Never include raw errors, request bodies, IDs, headers or provider payloads.
+    console.warn('atlas-search',stage,http,error?.name==='TimeoutError'?'timeout':'failed');
+    if(settle){
+      try{quota=await settle('release');}catch{console.warn('atlas-search lease will expire');}
+    }
+    return reply({...quota,status:'unavailable'});
+  }
 }

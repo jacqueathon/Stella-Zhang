@@ -1,18 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contactsFor,message,networkButton,searchLinks,teamFor} from '../dist/job-network.mjs';
+import {contactsFor,message,networkButton,showNetwork} from '../dist/job-network.mjs';
 import {listing} from '../dist/job-feed.mjs';
 import {buildNetwork} from '../dist/social-capital.mjs';
 
-test('role searches include employer and adjustable team, alumni search spans teams',()=>{
-  const team=teamFor('Marketing Analyst');
-  const {linkedin,web}=searchLinks('Smith & Co',team,'manager');
-  assert.equal(new URL(linkedin).hostname,'www.linkedin.com');
-  assert.match(new URL(linkedin).searchParams.get('keywords'),/Smith & Co.*Marketing.*director/);
-  assert.match(new URL(web).searchParams.get('q'),/^site:linkedin.com\/in\//);
-  const q=new URL(searchLinks('Smith & Co',team,'alumni').linkedin).searchParams.get('keywords');
-  assert.match(q,/UC Irvine/);
-  assert.doesNotMatch(q,/Marketing/);
+test('Atlas offers three direct searches without external shortcuts',()=>{
+  let html;
+  const panel={querySelector:()=>({replaceChildren(){}}),querySelectorAll:()=>[]};
+  const render=lookup=>showNetwork({querySelector:()=>panel},(_,body)=>{html=body},
+    {employer:'Zoox',role:'Operations Lead'}, {},[],lookup);
+  render(async()=>({status:'ready',remaining:5}));
+  assert.deepEqual([...html.matchAll(/data-lookup="(.*?)"/g)].map(m=>m[1]),['manager','alumni','recruiter']);
+  assert.match(html,/data-team.*value="Operations"/);
+  assert.doesNotMatch(html,/LinkedIn ↗|Web ↗|search.brave.com|linkedin.com\/search/);
+  render();
+  assert.match(html,/Sign in to search Atlas/);
+  assert.doesNotMatch(html,/data-lookup|data-team|LinkedIn ↗|Web ↗/);
 });
 test('company matches are exact after normalisation and role ownership is tentative',()=>{
   const contacts=buildNetwork(['Analyst','Director of Marketing','Recruiter','Product Manager','Marketing Director'].map((title,i)=>({
