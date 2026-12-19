@@ -1,3 +1,4 @@
+import {dossier} from './dossier.mjs';
 import {historyBadge} from './h1b.mjs';
 import {networkButton} from './job-network.mjs';
 import {installDetails} from './job-detail.mjs';
@@ -37,7 +38,7 @@ export function listing(job) {
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
       ${networkButton(job)}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div></details>` : ''}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div>${dossier(job.employer)}</details>` : ''}
   </li>`;
 }
 
