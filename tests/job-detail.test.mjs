@@ -29,3 +29,27 @@ test('partial collector data keeps the original description readable and dedupli
   assert.doesNotMatch(html,/\[object Object\]|false|null/);
   assert.match(jobDetail({...data,facts:null}),/Test description/);
 });
+
+test('full descriptions separate headings, subheadings, inline fields and explicit bullets',()=>{
+  const description = [
+    'In this role, you will:', 'Strategic Leadership & Team Culture',
+    '• Coach teammates', '- Plan shifts', 'Qualifications', 'Education: BS or equivalent',
+    'Perks and Benefits:', 'Pet Insurance', 'USD 49 – 58 per hour'
+  ].join('\r\n');
+  const html = jobDetail({description});
+  assert.doesNotMatch(html,/Collected description/);
+  assert.ok(html.includes('<h4>Full Job Description</h4><h5>In this role, you will:</h5>'));
+  assert.ok(html.includes('<h6>Strategic Leadership &amp; Team Culture</h6>'));
+  assert.ok(html.includes('<ul><li>Coach teammates</li><li>Plan shifts</li></ul><h5>Qualifications</h5>'));
+  assert.ok(html.includes('<strong>Education:</strong> BS or equivalent'));
+  assert.ok(html.includes('<p>Pet Insurance</p><p>USD 49 – 58 per hour</p>'));
+});
+
+test('description formatting escapes employer content in every block',()=>{
+  const description = '## <script>\n### Build & Test\n- <img>\nShift: <svg>\nhttps://example.com';
+  const html = jobDetail({description});
+  assert.ok(html.includes('<h5>&lt;script&gt;</h5><h6>Build &amp; Test</h6>'));
+  assert.ok(html.includes('<li>&lt;img&gt;</li>'));
+  assert.ok(html.includes('<strong>Shift:</strong> &lt;svg&gt;'));
+  assert.ok(html.includes('<p>https://example.com</p>'));
+});
