@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import time
 import uuid
 from collections import Counter
@@ -11,7 +12,19 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
-from feeds import CIKS, WIRE, WARN, fetch, filings, rss, search, sec_url, warn
+from feeds import (
+    CIKS,
+    WIRE,
+    WARN,
+    WARN_PAGE,
+    fetch,
+    filings,
+    report_url,
+    rss,
+    search,
+    sec_url,
+    warn,
+)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -31,6 +44,38 @@ def api(path, payload=None):
     request = Request(base + "/rest/v1/" + path, headers=headers, data=data)
     with build_opener(NoRedirect).open(request, timeout=45) as response:
         return json.load(response)
+
+
+def warn_error(exc):
+    # Keep headers, response bodies and command arguments out of Actions logs.
+    if isinstance(exc, subprocess.CalledProcessError):
+        code = re.search(rb"error: ([1-5][0-9]{2})", exc.stderr or b"")
+        status = " HTTP " + code[1].decode() if code else ""
+        return f"curl exit {exc.returncode}{status}"
+    return type(exc).__name__
+
+
+def read_warn(companies, download=fetch, pause=time.sleep):
+    url = WARN
+    for attempt, delay in enumerate((0, 5, 20, 60), 1):
+        if delay:
+            pause(delay)
+        if attempt == 3:
+            try:
+                url = report_url(download(WARN_PAGE))
+            except Exception as exc:
+                print("WARN link discovery failed:", warn_error(exc), flush=True)
+        try:
+            data = download(url)
+            records = list(warn(data, companies, url))
+            print(
+                f"WARN attempt {attempt}: {len(data)} bytes, {len(records)} matches",
+                flush=True,
+            )
+            return records, True
+        except Exception as exc:
+            print(f"WARN attempt {attempt}/4 failed: {warn_error(exc)}", flush=True)
+    return [], False
 
 
 def read_feed(link, parser, contact=None):
@@ -62,11 +107,33 @@ def recent(items, now):
     ]
 
 
-def collect(names, contact, read=read_feed, pause=time.sleep):
-    run = str(uuid.uuid4())
+def collect(
+    names,
+    contact,
+    read=read_feed,
+    pause=time.sleep,
+    read_notices=read_warn,
+    scope="all",
+):
+    # Both matrix legs share a coverage ID. A retry gets a fresh attempt ID.
+    key = os.environ.get("ATLAS_RUN_KEY")
+    run = str(uuid.uuid5(uuid.NAMESPACE_URL, key) if key else uuid.uuid4())
     now = datetime.now(timezone.utc)
+    if scope != "feeds":
+        notices, warn_ok = read_notices(names)
+        for name in names:
+            matches = recent([r for r in notices if r["company"] == name], now)
+            yield dict(
+                company=name,
+                channel="layoff_notice",
+                run=run,
+                outcome="ok" if warn_ok else "error",
+                items=matches,
+            )
+        if scope == "warn":
+            return
+
     wire, wire_ok = read(WIRE, lambda data: rss(data, names, WIRE, True))
-    notices, warn_ok = read(WARN, lambda data: warn(data, names))
 
     def feeds_for(name):
         found = [r for r in wire if r["company"] == name]
@@ -86,7 +153,6 @@ def collect(names, contact, read=read_feed, pause=time.sleep):
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         for name, (found, news, press) in zip(names, pool.map(feeds_for, names)):
-            found.extend(r for r in notices if r["company"] == name)
             status = "unmapped"
             if name in CIKS:
                 status = "no_contact"
@@ -101,7 +167,6 @@ def collect(names, contact, read=read_feed, pause=time.sleep):
                 news=news,
                 press_release=press,
                 filing=status,
-                layoff_notice="ok" if warn_ok else "error",
             )
             for kind, outcome in results.items():
                 matches = recent([r for r in found if r["kind"] == kind], now)
@@ -123,17 +188,20 @@ def save(batch):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--save", action="store_true")
+    cli.add_argument("--scope", choices=["all", "feeds", "warn"], default="all")
     args = cli.parse_args()
     names = [r["name"] for r in api("companies?select=name&order=name.asc&limit=1000")]
     if not names or len(set(names)) != len(names) or len(names) >= 1000:
         raise ValueError("Check company roster")
-    contact = os.environ.get("SEC_CONTACT_EMAIL", "").strip()
+    contact = (
+        "" if args.scope == "warn" else os.environ.get("SEC_CONTACT_EMAIL", "").strip()
+    )
     if contact and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact):
         raise ValueError("Check SEC contact")
     status, counts = Counter(), Counter()
     pending = []
     added = 0
-    for b in collect(names, contact):
+    for b in collect(names, contact, scope=args.scope):
         status[b["channel"], b["outcome"]] += 1
         counts[b["channel"]] += len(b["items"])
         if args.save:
