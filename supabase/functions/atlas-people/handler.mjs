@@ -7,16 +7,30 @@ const headers={'Access-Control-Allow-Origin':origin,
 const reply=(data,status=200)=>Response.json(data,{headers,status});
 const terms=new Map([
   ['manager','(manager OR director OR "head of")'],
-  ['alumni','("UC Irvine" OR "University of California, Irvine" OR UCI)'],
   ['recruiter','(recruiter OR "talent acquisition")']
 ]);
 function clean(s,max){
   if(typeof s!=='string'||s.length>max)return '';
   return s.replace(/[^\p{L}\p{N} .&'+,-]/gu,' ').replace(/\s+/g,' ').trim();
 }
-export function queryFor({company,team,kind}){
+const aliases=[
+  ['University of California, Irvine','UC Irvine','UCI'],
+  ['University of California, Los Angeles','UC Los Angeles','UCLA'],
+  ['University of Southern California','USC'],
+  ['Irvine Valley College','IVC']
+];
+const key=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export function queryFor({company,team,kind,university}){
   const name=clean(company,180),unit=clean(team,80);
-  if(!name || !terms.has(kind))return '';
+  if(!name)return '';
+  if(kind==='alumni'){
+    const school=clean(university,120);
+    if(!/\p{L}/u.test(school))return '';
+    const names=aliases.find(row=>row.some(n=>key(n)===key(school))) || [school];
+    const clause=names.map(n=>'"'+n+'"').join(' OR ');
+    return 'site:linkedin.com/in/ "'+name+'" '+(names.length>1?'('+clause+')':clause);
+  }
+  if(!terms.has(kind))return '';
   return ['site:linkedin.com/in/','"'+name+'"',kind==='manager'&&unit?'"'+unit+'"':'',terms.get(kind)].filter(Boolean).join(' ');
 }
 export function cards(results){

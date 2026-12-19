@@ -1,3 +1,4 @@
+import {installSchoolPicker} from './schools.mjs';
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
 import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
@@ -7,6 +8,7 @@ const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
 const login = byId('login');
 const workspace = byId('workspace');
+const resetSchool = installSchoolPicker(workspace);
 const sections = ['credentials', 'verify', 'recovery', 'account'];
 let matchingAvailable = true;
 let expanded = false;
@@ -40,7 +42,7 @@ async function openDashboard(values, ticket) {
       return {data,error,profileSkills:values.skills};
     }, async body=>{
       if(ticket!==generation)throw Error('Session changed');
-      const {data,error}=await client.functions.invoke('atlas-people',{body});
+      const {data,error}=await client.functions.invoke('atlas-people-v2',{body});
       if(error||ticket!==generation)throw Error('Search unavailable');
       return data;
     });
@@ -121,6 +123,7 @@ function clearPrivate() {
   byId('matching-fields').hidden = false;
   byId('matching-notice').hidden = true;
   workspace.reset();
+  resetSchool();
   byId('skill-results').textContent = '';
   byId('skill-tools').open = false;
   workspace.hidden = true;
@@ -226,7 +229,8 @@ async function loadWorkspace() {
     if (available) showPreferences(data);
     byId('skill-source').value = '';
     byId('skill-results').textContent = '';
-    for (const name of ['career_goal', 'next_step', 'graduation_month', 'skills'])
+    resetSchool();
+    for (const name of ['university', 'career_goal', 'next_step', 'graduation_month', 'skills'])
       workspace.elements[name].value = data?.[name] ?? '';
     workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : '');
     if (data && requestedView !== 'workspace' && requestedView !== 'settings') {

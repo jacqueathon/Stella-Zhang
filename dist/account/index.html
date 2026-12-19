@@ -38,6 +38,14 @@
     <section class="profile-group">
       <h2><span>02</span> What you bring</h2>
       <div class="profile-grid">
+        <label class="wide">University or college (optional)<input name="university" maxlength="120" placeholder="Enter your school for alumni searches"></label>
+        <details class="wide" id="school-tools">
+          <summary>Find my school in a résumé</summary>
+          <p class="field-help">Choose a suggested school, then save your workspace. Your résumé stays on this device.</p>
+          <label>Text résumé (.txt, up to 100 KB)<input type="file" accept=".txt" id="school-file"></label>
+          <label>Or paste your education section<textarea id="school-source" rows="3" maxlength="12000" autocomplete="off"></textarea></label>
+          <div id="school-options" aria-live="polite"></div>
+        </details>
         <label data-expanded>Degree or field of study<input name="degree" maxlength="120" placeholder="BS in Computer Science"></label>
         <label>Graduation month (optional)<input name="graduation_month" type="month" placeholder="YYYY-MM, for example 2027-06" autocomplete="off"></label>
       </div>

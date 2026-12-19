@@ -189,6 +189,9 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee-search{background:#edf4f9;border-radius:10px;padding:0 18px;container-type:inline-size}
 .coffee-search>div,.coffee-contact{display:grid;align-items:center;gap:12px;padding:14px 0;font-size:14px}
 .coffee-search>div{grid-template-columns:1fr auto;font-size:15px;padding:18px 0}
+.coffee-search [data-group="alumni"]>div{display:grid;gap:6px;min-width:0}
+.coffee-search [data-group="alumni"] label{font-size:13px;font-weight:500;text-align:left}
+.coffee-search [data-group="alumni"] small{text-align:left}
 .coffee-search>div+div,.coffee-contact{border-top:1px solid #cbd9e4}
 .coffee-contact{grid-template-columns:38px minmax(0,1fr) auto;grid-auto-flow:column}
 .coffee-contact::before{

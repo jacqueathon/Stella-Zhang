@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handler} from '../supabase/functions/atlas-people/handler.mjs';
+import {handler,queryFor} from '../supabase/functions/atlas-people/handler.mjs';
 import {budgetLabel} from '../dist/job-network.mjs';
 
 async function check({action='search',quota='reserved',enabled=true,valid=true,kind='manager',response=200,empty=false}={}){
@@ -31,7 +31,7 @@ async function check({action='search',quota='reserved',enabled=true,valid=true,k
   return {calls,data:await res.json(),status:res.status};
 }
 test('unauthenticated, disabled, quota-only and exhausted requests never call Brave',async()=>{
-  for(const opts of [{valid:false},{enabled:false},{kind:'invalid'},{action:'quota',quota:'ready'},{quota:'personal'},{quota:'pool'}]){
+  for(const opts of [{valid:false},{enabled:false},{kind:'invalid'},{kind:'alumni'},{action:'quota',quota:'ready'},{quota:'personal'},{quota:'pool'}]){
     const {calls}=await check(opts);
     assert.equal(calls.some(x=>x.includes('brave.com')),false);
   }
@@ -58,4 +58,21 @@ test('no valid profiles means no personal charge',async()=>{
   const {data}=await check({empty:true});
   assert.deepEqual(data.results,[]);
   assert.equal(data.remaining,5);
+});
+test('alumni query uses only the selected school and employer',()=>{
+  const base={company:'Zoox',team:'NeverSendTeam',kind:'alumni'};
+  for(const [university,expected] of [['USC','University of Southern California'],['UCLA','Los Angeles'],['IVC','Irvine Valley College'],['UC Irvine','UCI'],['Boston College','Boston College']]){
+    const q=queryFor({...base,university});
+    assert.ok(q.includes(expected)&&q.includes('Zoox'));
+    assert.doesNotMatch(q,/NeverSendTeam/);
+    if(university!=='UC Irvine')assert.doesNotMatch(q,/UC Irvine|UCI/);
+  }
+  for(const university of [undefined,{},'   ','@#','x'.repeat(121)])assert.equal(queryFor({...base,university}),'');
+  assert.doesNotMatch(queryFor({...base,kind:'manager',university:'USC'}),/USC/);
+});
+test('a missing school returns before any shared or personal reservation',async()=>{
+  const {status,calls}=await check({kind:'alumni'});
+  assert.equal(status,400);
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].endsWith('/user'));
 });

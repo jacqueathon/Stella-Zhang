@@ -7,6 +7,8 @@
 #job-feed p,#job-feed small,#job-feed .feed-copy span {margin:4px 0;color:var(--muted);font-size:.87rem;line-height:1.5}
 #job-feed ul {padding:0;list-style:none;margin:0}
 #job-feed li {background:white;padding:20px;border-top:1px solid var(--line)}
+#job-feed .feed-actions {display:flex;flex-direction:column;align-items:flex-end;min-width:0}
+#job-feed .feed-actions .atlas-connect {margin:0;white-space:normal}
 #job-feed .feed-copy {flex:1;min-width:0;overflow-wrap:anywhere}
 #job-feed .company-mark {flex:none;align-self:flex-start}
 #job-feed h3 {margin:4px 0;font-size:1.1rem;line-height:1.3}
@@ -18,7 +20,7 @@
   #job-feed form {padding:14px;gap:10px}
   #job-feed label {flex-basis:100%}
   #job-feed li {display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;padding:16px 12px;gap:4px 12px}
-  #job-feed a {grid-column:2}
+  #job-feed .feed-actions {grid-column:2;align-items:flex-start}
   #job-feed .feed-pages {font-size:.82rem;gap:8px}
 }
 #job-feed li {display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px 16px}

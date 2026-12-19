@@ -1,4 +1,5 @@
 import {escapeHtml as esc} from './core.mjs';
+import {mentionsSchool} from './account/schools.mjs';
 import {normCompany} from './social-capital.mjs';
 
 const text = s => String(s || '').replace(/\s+/g,' ').trim();
@@ -21,7 +22,7 @@ export function networkButton(job,back=''){
   if(!company || !text(job.title))return '';
   return `<button type="button" class="text-button atlas-connect" data-action="job-network"
     data-employer="${esc(company)}" data-role="${esc(job.title)}" data-back="${esc(back)}"
-    aria-haspopup="dialog">Find managers &amp; UCI alumni <span aria-hidden="true">→</span></button>`;
+    aria-haspopup="dialog">Find managers &amp; alumni <span aria-hidden="true">→</span></button>`;
 }
 function profileLink(value){
   try{
@@ -31,7 +32,7 @@ function profileLink(value){
   }catch{}
   return '';
 }
-export function contactsFor(company,team,contacts){
+export function contactsFor(company,team,contacts,school=''){
   const employer=normCompany(company),seen=new Set(),rows=[];
   if(!employer)return rows;
   for(const p of contacts){
@@ -44,27 +45,28 @@ export function contactsFor(company,team,contacts){
     const relevant=team && (teamFor(title)===team || title.toLowerCase().includes(team.toLowerCase()));
     const recruiter=/recruit|talent acquisition/i.test(title);
     const manager=/\b(manager|director|vp|head of|supervisor)\b/i.test(title) && !/\b(project|account|product|programme?) manager\b/i.test(title);
-    const alumni=/\b(uci|uc irvine|university of california,? irvine)\b/i.test(title);
+    const alumni=mentionsSchool(title,school);
     const [rank,reason,kind]=recruiter?[2,'Recruiting contact','recruiter']:
-      manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,'UCI mentioned in title','alumni']:
+      manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,'School mentioned in title','alumni']:
       relevant?[3,'Related team','peer']:[4,'Same employer','peer'];
     rows.push({name:p.name,title,url,rank,reason,kind,source:p.lastChecked?'Directory · '+p.lastChecked:'Your imported connections'});
   }
   return rows.sort((a,b)=>a.rank-b.rank).slice(0,6);
 }
-export function message({company,role,name,kind,background,topic,short}){
+export function message({company,role,name,kind,background,topic,short,school=''}){
   const hello=text(name)?'Hi '+text(name)+',':'Hello,';
   const intro=text(background)?' '+text(background).replace(/[.!?]+$/,'')+'.':'';
+  const path=school?'your path from '+school:'your path after graduation';
   const question={
     manager:'the skills that make a new team member effective in their first few months',
-    alumni:'your path from UCI to '+company+' and what helped you get started',
+    alumni:path+' to '+company+' and what helped you get started',
     recruiter:'what makes an application stand out for roles like this',
     peer:'what the work looks like day to day'
   }[kind];
   const ask=text(topic).replace(/[.?!]+$/,'')||question;
   if(short){
     const note=hello+' I’m exploring the '+role+' role at '+company+'. I’d love to connect and hear about '+ask+'.';
-    return note.length<=200?note:hello+' I’m exploring opportunities at '+company+'. Could we connect? I’d love to hear about '+(kind==='alumni'?'your path from UCI':'your work there')+'.';
+    return note.length<=200?note:hello+' I’m exploring opportunities at '+company+'. Could we connect? I’d love to hear about '+(kind==='alumni'?'your path after graduation':'your work there')+'.';
   }
   return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring the '+role+' role at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
@@ -87,7 +89,7 @@ function lookupButton(kind,label){
 export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   const {employer:company,role,back}=job;
   const team=teamFor(role);
-  const rows=contactsFor(company,team,contacts);
+  const rows=contactsFor(company,team,contacts,text(profile.university));
   const who=text(profile.name);
   const school=text(profile.university);
   const degree=text(profile.degree);
@@ -103,8 +105,10 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
     ${searchPeople?`
       <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
       <small id="atlas-budget" data-budget aria-live="polite">Checking your free search allowance…</small>
-      <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','UCI alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
-        <div data-group="${kind}"><strong>${label}</strong>${lookupButton(kind,label)}</div>`).join('')}</div>
+      <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','Alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
+        <div data-group="${kind}">${kind==='alumni'?`<div><strong>Alumni</strong>
+          <label>University or college<input data-school maxlength="120" value="${esc(school)}" placeholder="Enter your school to search"></label>
+          <small>Atlas searches Brave using the company and school. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label)}</div>`).join('')}</div>
       <div data-matches hidden></div>`:'<a href="/account/">Sign in to search Atlas</a>'}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
@@ -114,7 +118,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
     <h3>Write a coffee chat message</h3>
     <div class="coffee-pair">
       <label>First name<input data-name maxlength="70" placeholder="Name from profile"></label>
-      <label>Contact type<select data-kind><option value="manager">Team lead</option><option value="alumni">Verified UCI alum</option><option value="recruiter">Recruiter</option><option value="peer">Colleague</option></select></label>
+      <label>Contact type<select data-kind><option value="manager">Team lead</option><option value="alumni">Alumni</option><option value="recruiter">Recruiter</option><option value="peer">Colleague</option></select></label>
     </div>
     <label>Your introduction<input data-intro maxlength="240" value="${esc(background)}"></label>
     <label>What you’d like to learn about<input data-topic maxlength="190" placeholder="e.g. your move from consulting into product"></label>
@@ -126,18 +130,20 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   const panel=modal.querySelector('.coffee');
   const at=selector=>panel.querySelector(selector);
   const name=at('[data-name]'),kind=at('[data-kind]'),out=at('[data-output]'),copy=at('[data-clipboard]'),status=at('[role=status]');
-  if(searchPeople)installLookup(panel,searchPeople,company);
+  let draftSchool=school;
+  if(searchPeople)installLookup(panel,searchPeople,company,value=>{draftSchool=value;});
   function count(){
     copy.disabled=!out.value.trim();
     status.textContent=Array.from(out.value).length+' characters';
   }
   out.oninput=count;
   function generate(short){
-    out.value=message({company,role,name:name.value,kind:kind.value,background:at('[data-intro]').value,topic:at('[data-topic]').value,short});
+    out.value=message({company,role,name:name.value,kind:kind.value,school:draftSchool,background:at('[data-intro]').value,topic:at('[data-topic]').value,short});
     count();out.focus();out.scrollIntoView({block:'nearest'});
   }
   for(const button of panel.querySelectorAll('[data-contact]'))button.onclick=()=>{
     const p=rows[button.dataset.contact];
+    draftSchool=school;
     name.value=text(p.name).split(' ')[0];kind.value=p.kind;
     at('[data-topic]').value='';generate(false);
   };
@@ -159,27 +165,47 @@ export function budgetLabel(data){
   return data.remaining+' of 5 searches left across all categories this month. Only searches that return profiles use a credit. Shared limit applies. Resets '+data.reset+' UTC.';
 }
 
-function installLookup(panel,lookup,company){
+function installLookup(panel,lookup,company,selectSchool){
   const budget=panel.querySelector('[data-budget]'), matches=panel.querySelector('[data-matches]');
   const buttons=panel.querySelectorAll('[data-lookup]');
   const team=panel.querySelector('[data-team]');
+  const school=panel.querySelector('[data-school]');
+  let available=false;
+  function refresh(){
+    for(const b of buttons)b.disabled=!available || (b.dataset.lookup==='alumni' && !/\p{L}/u.test(school.value));
+  }
+  school.oninput=()=>{
+    if(matches.dataset.resultKind==='alumni'){
+      matches.hidden=true;
+      matches.replaceChildren();
+    }
+    refresh();
+  };
   async function run(button){
+    const alumni=button?.dataset.lookup==='alumni';
+    const university=text(school.value);
+    if(button && (!available || (alumni && !university)))return;
+    available=false;
+    school.disabled=true;
     for(const b of buttons)b.disabled=true;
     matches.hidden=true;
     matches.replaceChildren();
     if(button)budget.textContent='Looking for public profiles…';
     let data;
     try{
-      data=await lookup(button?{action:'search',company,kind:button.dataset.lookup,team:team.value}:{action:'quota'});
+      data=await lookup(button?{action:'search',company,kind:button.dataset.lookup,...(alumni?{university}: {team:team.value})}:{action:'quota'});
     }catch{data={status:'unavailable'};}
     if(!panel.isConnected)return;
     budget.textContent=budgetLabel(data);
-    const enabled=['ready','done','unavailable'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
-    for(const b of buttons)b.disabled=!enabled;
+    school.disabled=false;
+    available=['ready','done','unavailable'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
+    refresh();
     if(data.status!=='done')return;
+    matches.dataset.resultKind=button.dataset.lookup;
     matches.hidden=false;
     const heading=document.createElement('h3');
     heading.textContent=button.parentElement.querySelector('strong').textContent+' · '+company;
+    if(alumni)heading.textContent+=' · '+university;
     matches.append(heading);
     const note=document.createElement('small');
     note.textContent='No profiles found. No personal credit used. Try another category.';
@@ -197,6 +223,7 @@ function installLookup(panel,lookup,company){
       use.type='button';use.className='text-button';use.textContent='Prepare draft';
       use.onclick=()=>{
         const name=panel.querySelector('[data-name]');
+        selectSchool(alumni?university:'');
         name.value=item.title.trim().split(/\s+/)[0].slice(0,70);
         panel.querySelector('[data-kind]').value=button.dataset.lookup;
         name.focus();
