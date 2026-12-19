@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
+from warn_index import read_index
 from feeds import (
     CIKS,
     WIRE,
@@ -75,7 +76,15 @@ def read_warn(companies, download=fetch, pause=time.sleep):
             return records, True
         except Exception as exc:
             print(f"WARN attempt {attempt}/4 failed: {warn_error(exc)}", flush=True)
-    return [], False
+            if isinstance(
+                exc, subprocess.CalledProcessError
+            ) and "HTTP 403" in warn_error(exc):
+                break
+    try:
+        return read_index(companies, download), True
+    except Exception as exc:
+        print("WARN Index unavailable:", warn_error(exc), flush=True)
+        return [], False
 
 
 def read_feed(link, parser, contact=None):
