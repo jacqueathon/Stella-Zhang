@@ -1,0 +1,7 @@
+*
+!.gitignore
+!*.py
+!names.json
+!README.md
+!sql/
+!sql/*.sql
