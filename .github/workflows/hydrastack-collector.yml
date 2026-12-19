@@ -40,7 +40,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm ci --prefix v52 --ignore-scripts --no-audit --no-fund
           node --check collector-v4.js
-          node --test checkpoint.test.cjs
+          node --test checkpoint.test.cjs save.test.cjs
           if [[ -f extended.test.cjs ]]; then node --test extended.test.cjs; fi
       - name: Collect regional jobs
         env:

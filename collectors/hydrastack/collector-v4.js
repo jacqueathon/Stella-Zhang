@@ -518,7 +518,7 @@ async function saveJobs(source, jobs, totalFeedJobs) {
             onConflict: 'source_url'
           })
           .select(
-            'id,title,location,description_hash,msba_tracks,msba_relevance,seniority'
+            'id,source_url,title,location,description_hash,msba_tracks,msba_relevance,seniority'
           ),
         'Save jobs'
       );
