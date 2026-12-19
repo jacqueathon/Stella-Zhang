@@ -1,0 +1,44 @@
+name: HydraStack historical discovery
+on:
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Save historical matches privately
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hydrastack-history-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_HISTORY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/hydrastack/history
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test discovery
+        run: python3 -m unittest test_daily_history
+      - name: Discover missing historical adverts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$SAVE" == true ]]; then args+=(--save); fi
+          python3 daily_history.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
