@@ -53,3 +53,14 @@ test('description formatting escapes employer content in every block',()=>{
   assert.ok(html.includes('<strong>Shift:</strong> &lt;svg&gt;'));
   assert.ok(html.includes('<p>https://example.com</p>'));
 });
+
+test('field review isolates export requirements and hides held keyword fallbacks',()=>{
+  const html=jobDetail({description:'Source',facts:{pay:'$5B valuation',sponsorship:'false match'},
+    analysis:{skills:['SQL','Python'],pay:[],sponsorship:[]},
+    review_fields:['pay'],export_requirements:['ITAR <img>']},['SQL']);
+  assert.match(html,/Under review/);
+  assert.match(html,/No verified sponsorship information/);
+  assert.match(html,/Export control requirements<\/h4><p>ITAR &lt;img&gt;/);
+  assert.match(html,/Also in your profile.*SQL/s);
+  assert.doesNotMatch(html,/valuation|false match|<img>/);
+});
