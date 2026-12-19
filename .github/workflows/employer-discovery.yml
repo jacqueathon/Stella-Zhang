@@ -45,3 +45,40 @@ jobs:
           args=()
           if [[ "$SAVE" == true ]]; then args+=(--save); fi
           node daily-discovery.cjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+  regional:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_DISCOVERY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/hydrastack
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix v52 --ignore-scripts --no-audit --no-fund
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          node --test regional.test.cjs
+      - name: Collect regional evidence and private job references
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$SAVE" == true ]]; then args+=(--save); fi
+          node regional.cjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
