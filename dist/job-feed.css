@@ -88,3 +88,7 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 #job-feed .atlas-job-pair:has(> hs-dossier[hidden]) {grid-template-columns:minmax(0,1fr)}
 #job-feed hs-dossier[hidden] {display:none}
 #job-feed details > summary:not(:has(.atlas-tag)) {color:var(--ink);background:var(--soft);border-color:var(--line)}
+#job-feed .atlas-job-pair > hs-role-outlook {grid-row:1;grid-column:1/-1}
+@container (min-width:760px) {
+  #job-feed .atlas-job-pair:has(> hs-role-outlook) > :is(hs-dossier,div) {grid-row:2}
+}

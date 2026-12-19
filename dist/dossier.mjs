@@ -1,3 +1,4 @@
+import {rolePanel} from './role-outlook.mjs';
 // Inline context only. Never send a job, profile or employer name to a model.
 const boards=['Anduril Industries','Applied Intuition','FieldAI','LA28','CIM Group','Figma','Roku','Rocket Lab','MediaAlpha','SpaceX'];
 const key=s=>String(s||'').toLowerCase().replace(/\b(incorporated|inc|llc|corporation|corp|lp)\b/g,'').replace(/[^a-z0-9]/g,'');
@@ -5,7 +6,7 @@ const aliases={andurilindustries:'anduril',spaceexplorationtechnologies:'spacex'
 const canonical=s=>aliases[key(s)]||key(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 export function dossier(company){
-  return company?'<hs-dossier employer="'+esc(company)+'"></hs-dossier>':'';
+  return company?rolePanel(company)+'<hs-dossier employer="'+esc(company)+'"></hs-dossier>':'';
 }
 const pendingLabel='Job Details &amp; Hiring Patterns (Coming Soon)';
 export function dossierLabel(company){
@@ -44,11 +45,6 @@ export function activityScore(feeds,index,now=Date.now()){
   const score=Math.round(100*lower/(feeds.length-1));
   return {lower,score,band:score<34?'Low':score<67?'Medium':'High'};
 }
-const quarters=`<div class="forecast">
-  <b>2027 hiring outlook</b><span>Q1 – Q4 · Unrated</span>
-  <details><summary>Why are quarterly odds unavailable?</summary>
-  <p>We need a longer record of new local openings, including quarters with none. Missing history does not mean a low chance. Apply when you see a suitable vacancy.</p></details>
-</div>`;
 function signal(result){
   if(!result)return '<aside><small>LOCAL JOB ACTIVITY</small><p>Unrated · No complete, recent comparison available.</p></aside>';
   const {score,lower,band}=result;
@@ -101,7 +97,7 @@ export function movement(rows,name){
     return `<aside><small>LOCAL LISTINGS · ${shared?'7 &amp; 30 DAYS':r.days+' DAYS'}${r.covered===true?'':' · PARTIAL'}</small>
       <p>${date(r.since)} to ${date(r.as_of)} · ${r.comparisons} scan comparisons</p>
       <div class="grid"><div class="box"><strong>${r.new_ids}</strong>First seen</div><div class="box"><strong>${r.disappeared}</strong>Disappeared</div><div class="box"><strong>${r.net>0?'+':''}${r.net}</strong>Net change</div></div>
-      <p>${r.analyst_ids} newly seen with “analyst” in the title. ${trend}</p>
+      ${trend?`<p>${trend}</p>`:''}
       <footer>Returning ads affect net change. A removed ad does not confirm a hire.</footer></aside>`;
   }).join('');
 }
@@ -123,18 +119,10 @@ summary{cursor:pointer;color:#a8f2dd;padding:10px 0}details{margin-top:6px}
 .track i{position:absolute;top:50%;width:13px;height:13px;background:white;border:3px solid #102236;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #fff}
 .scale{color:#d9e6f2;font-size:12px}.forecast span{font-size:13px;color:#ffda97}.forecast details{width:100%;margin:0}.forecast summary{font-size:13px;padding:3px 0}
 </style>`;
-const early=/\b(intern(ship)?|junior|entry.level|new grad(uate)?|early career|analyst i)\b/i;
 function counts(data,saved){
   if(!Array.isArray(data?.rows)||!Number.isInteger(data.count)||typeof data.at!=='string')return '';
-  const n=data.rows.length, juniors=data.rows.filter(r=>early.test(r[0])).length;
-  const cities=new Map();
-  for(const [,city] of data.rows)cities.set(city,(cities.get(city)||0)+1);
-  const bars=[...cities].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([city,k])=>
-    '<p>'+esc(city)+' · '+k+'</p><meter aria-label="'+esc(city)+' listings" value="'+k+'" max="'+n+'"></meter>').join('');
-  return `<div class="grid"><div class="box"><strong>${data.count.toLocaleString('en-US')}</strong>Local listings</div><div class="box"><strong>${n}</strong>Analyst titles</div><div class="box"><strong>${juniors}</strong>Early career analyst titles</div></div>
-  <footer>${saved?'Saved snapshot · live check unavailable':'Job board checked'} · ${esc(data.at.slice(0,10))} · 17 selected OC and LA cities</footer>
-  <details><summary>Where are the analyst roles?</summary>${bars||'No analyst titles in this snapshot.'}
-  <footer>Up to three cities. One city per listing. Early career is based on title wording. These are ads across the employer, not confirmed hires or a forecast.</footer></details>`;
+  return `<aside><b>${data.count.toLocaleString('en-US')} local listings across all functions</b>
+  <footer>${saved?'Saved snapshot · live check unavailable':'Job board checked'} · ${esc(data.at.slice(0,10))} · 17 selected OC and LA cities</footer></aside>`;
 }
 if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier-label')){
   customElements.define('hs-dossier-label',class extends HTMLElement{
@@ -159,7 +147,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
     async render(){
       const employer=this.getAttribute('employer'),id=canonical(employer);
       const index=boards.findIndex(b=>canonical(b)===id);
-      let outlook=index<0?signal(null)+quarters:'<div class="activity-pending" role="status">Checking local job activity…</div>';
+      let outlook=index<0?signal(null):'<div class="activity-pending" role="status">Checking local job activity…</div>';
       const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+'<div class="movement"></div>'+historyCard(employer)+body+'</section>'};
 
       const info=analysisFor(await read('/atlas-data.json'),employer);
@@ -188,7 +176,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
       draw(content);update();
       const score=activityScore(await peers,index);
       const pending=this.shadowRoot.querySelector('.activity-pending');
-      if(pending)pending.outerHTML=signal(score)+quarters;
+      if(pending)pending.outerHTML=signal(score);
     }
   });
 }
