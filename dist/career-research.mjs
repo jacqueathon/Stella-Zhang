@@ -1,3 +1,4 @@
+import {dossier} from './dossier.mjs';
 import {historyBadge} from './h1b.mjs';
 import {networkButton} from './job-network.mjs';
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
@@ -217,6 +218,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false) {
   const cards=results.map(({job,reasons,cautions})=>`<article class="panel research-card">
     <p class="eyebrow">${e(job.company)}</p><h3>${e(job.title)}</h3><p>${e(job.location)}</p>
     ${historyBadge(job.company)}
+    ${dossier(job.company)}
     <p>${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small>
     <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
