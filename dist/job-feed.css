@@ -79,3 +79,8 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
   #job-feed .atlas-job-pair > hs-dossier {grid-column:2;grid-row:1}
   #job-feed .atlas-job-pair > div {grid-column:1;grid-row:1}
 }
+
+#job-feed .atlas-title {border:0;padding:0;color:inherit;text-align:left;background:transparent;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+#job-feed .atlas-title:hover {text-decoration:underline}
+#job-feed details:has(> hs-dossier)>summary,#job-feed details[data-job]>summary {background:#e8f5f3;color:#103b41;border:1px solid #b6dad4;border-radius:10px;padding:12px;line-height:1.7}
+#job-feed .atlas-tag {display:inline-block;letter-spacing:.08em;font-size:11px;background:#11364a;color:#ffdd9a;padding:3px 8px;margin-right:5px;border-radius:6px}
