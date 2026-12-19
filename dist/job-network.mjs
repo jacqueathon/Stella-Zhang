@@ -180,8 +180,10 @@ export function budgetLabel(data){
   if(data.status==='disabled')return 'Atlas search is off. LinkedIn and Web searches are still available.';
   if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month or use the links below.';
   if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches. Your allowance resets on '+data.reset+' UTC.';
+  if(data.status==='busy')return 'A search is already in progress. Reopen this panel when it finishes.';
+  if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left. Try the links below.';
   if(data.status==='unavailable')return 'Atlas is unavailable. Use the links below. Reopen to check remaining searches.';
-  return data.remaining+' of 5 searches left across all categories this month. Each attempt uses one, even without results. Shared limit applies. Resets '+data.reset+' UTC.';
+  return data.remaining+' of 5 searches left across all categories this month. Only searches that return profiles use a credit. Shared limit applies. Resets '+data.reset+' UTC.';
 }
 
 function installLookup(panel,lookup,company){
@@ -199,7 +201,7 @@ function installLookup(panel,lookup,company){
     }catch{data={status:'unavailable'};}
     if(!panel.isConnected)return;
     budget.textContent=budgetLabel(data);
-    const enabled=['ready','done'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
+    const enabled=['ready','done','unavailable'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
     for(const b of buttons)b.disabled=!enabled;
     if(data.status!=='done')return;
     matches.hidden=false;
@@ -207,7 +209,7 @@ function installLookup(panel,lookup,company){
     heading.textContent=button.parentElement.querySelector('strong').textContent+' · '+company;
     matches.append(heading);
     const note=document.createElement('small');
-    note.textContent='No public profiles found. Try the external links.';
+    note.textContent='No profiles found. No personal credit used. Try the external links.';
     matches.append(note);
     for(const item of data.results){
       const url=profileLink(item.url);
