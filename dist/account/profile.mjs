@@ -61,6 +61,7 @@ export function matchingFields(values, expanded = true) {
   if (!expanded && preferred_location && !preferredLocations.includes(preferred_location)) throw new Error('Choose a listed location or Any location.');
   const graduation_month = parseGraduationMonth(values.graduation_month);
   const fields = { career_focus, preferred_location, graduation_month, skills: skills.join(', ') };
+  if (values.university !== undefined) fields.university = field(values.university,120);
   if (!expanded) return fields;
   const {opportunity_type = '', work_mode = ''} = values;
   if (opportunity_type && !opportunityTypes.includes(opportunity_type)) throw new Error('Choose a listed opportunity type.');
@@ -78,7 +79,7 @@ export function customerProfile(id, values) {
   try { skills = parseSkills(values.skills); } catch { skills = []; }
   return { id: 'account-' + id, name: values.display_name, goal: values.career_goal,
     nextStep: values.next_step, skills, focus: values.career_focus || 'Career exploration',
-    degree: values.degree || '', university: '', graduation: values.graduation_month || '',
+    degree: values.degree || '', university: values.university || '', graduation: values.graduation_month || '',
     experience: values.experience || '', availability: values.start_month || '', resume: '',
     roles: values.target_roles || '', industries: values.industries || '',
     opportunity: values.opportunity_type || '', mode: values.work_mode || '',

@@ -29,10 +29,12 @@ export function listing(job) {
       <h3>${esc(job.title)}</h3>
       <p>${esc(job.location || 'Location not listed')}</p>
       <small>Last seen ${when(job.observed)}</small>
+    </div>
+    <div class="feed-actions">
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer"
+      aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
       ${networkButton(job)}
     </div>
-    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-      aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
     ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job details <span class="detail-hint">· Skills, pay and description</span></summary><div></div></details>` : ''}
   </li>`;
 }

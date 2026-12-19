@@ -31,6 +31,7 @@ test('company matches are exact after normalisation and role ownership is tentat
 test('feed and demo buttons escape external data',()=>{
   const job={title:'" onclick="alert(1)',employer:'A <svg>',url:'https://jobs.lever.co/acme/job'};
   const html=listing(job);
+  assert.ok(html.indexOf('View job ↗')>=0 && html.indexOf('View job ↗')<html.indexOf('Find managers &amp; alumni'));
   assert.match(html,/data-action="job-network"/);
   assert.doesNotMatch(networkButton(job),/<svg>|" onclick="/);
   assert.equal(networkButton({title:'Analyst'}),'');
@@ -40,7 +41,8 @@ test('coffee chat uses the selected profile, job, contact type and topic without
   const draft=message(input);
   for(const item of ['Hi Sam','I’m Kai','Analyst','Atlas','15-minute'])assert.ok(draft.includes(item));
   assert.doesNotMatch(draft,/UCI/);
-  assert.match(message({...input,kind:'alumni'}),/path from UCI/);
+  assert.match(message({...input,kind:'alumni',school:'UCLA'}),/path from UCLA/);
+  assert.doesNotMatch(message({...input,kind:'alumni'}),/UCI/);
   assert.match(message({...input,topic:'your first project'}),/your first project/);
   assert.ok(message({...input,short:true}).length<=200);
 });
@@ -52,4 +54,17 @@ test('live results expose networking with the right employer and role',()=>{
     skills:[],v:[0,10000],checked,url:'https://boards.greenhouse.io/figma/jobs/2'};
   const data={terms:{marketing:[0,10000]},sources:[{company:'Figma',checked,count:1}],jobs:[job]};
   assert.match(researchPanel(data,{goal:'marketing'},Date.now(),true),/data-employer="Figma" data-role="Marketing Associate"/);
+});
+
+import {suggestSchools} from '../dist/account/schools.mjs';
+import {matchingFields,customerProfile} from '../dist/account/profile.mjs';
+test('school is an explicit profile choice even on the basic matching schema',()=>{
+  const choices=suggestSchools('Education\nUniversity of California, Los Angeles | MS\nIrvine Valley College\nBoston College\nname@example.org');
+  assert.deepEqual(choices,['University of California, Los Angeles','Irvine Valley College','Boston College']);
+  const fields=matchingFields({career_focus:'Marketing & growth',skills:'SQL',university:' USC '},false);
+  assert.equal(customerProfile('example',fields).university,'USC');
+  assert.equal(customerProfile('example',{}).university,'');
+  const rows=[{company:'Zoox',name:'Alex',title:'Engineer, UCLA graduate'}];
+  assert.equal(contactsFor('Zoox','',rows,'University of California, Los Angeles')[0].kind,'alumni');
+  assert.equal(contactsFor('Zoox','',rows,'USC')[0].kind,'peer');
 });

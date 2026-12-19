@@ -1,6 +1,6 @@
 import {preferenceColumns} from './profile.mjs';
 
-export const matchingColumns = ['career_focus', 'preferred_location', 'graduation_month', 'skills'];
+export const matchingColumns = ['university', 'career_focus', 'preferred_location', 'graduation_month', 'skills'];
 const basicColumns = 'display_name,career_goal,next_step,revision';
 const allColumns = basicColumns + ',' + matchingColumns.join(',');
 
