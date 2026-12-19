@@ -1,0 +1,49 @@
+name: HydraStack daily Workday
+on:
+  schedule:
+    - cron: '43 22 * * *'
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: 'Run eligible boards and save private staging data (otherwise tests only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hydrastack-workday-daily
+  cancel-in-progress: false
+
+jobs:
+  workday:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_WORKDAY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/hydrastack
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix v52 --ignore-scripts --no-audit --no-fund
+          node --test workday-daily.test.cjs
+      - name: Collect pending Workday listings into staging
+        if: github.event_name == 'schedule' || inputs.collect
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          node workday-daily.cjs | tee -a "$GITHUB_STEP_SUMMARY"
