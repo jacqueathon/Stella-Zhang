@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {focusFor,matchRole,quarterly,rating,rolePanel} from '../dist/role-outlook.mjs';
+import {focusFor,matchRole,quarterly,rating,rolePanel,prepDate,targetMonth} from '../dist/role-outlook.mjs';
 import {careerFocuses} from '../dist/account/profile.mjs';
 import {readFileSync} from 'node:fs';
 const h=JSON.parse(readFileSync(new URL('../dist/role-history.json',import.meta.url)));
@@ -12,9 +12,13 @@ assert.notEqual(matchRole('RF Communications Engineer'),0);
 assert.equal(matchRole('Financial Analyst'),2);
 assert.equal(matchRole('Software Engineer'),22);
 assert.doesNotMatch(rolePanel('"><img>'),/<img/);
-assert.equal((quarterly(h,'Unknown',1,2027).match(/Unrated/g)||[]).length,4);
-assert.equal(quarterly(h,'Anduril',0,2027),quarterly(h,'Anduril Industries',0,2027));
-const f={year:2027,reviewed:true,calibrated:true,target:'new-local-ad',probability:0.7};
-assert.equal(rating(f,2027),'High · 70%');
-for(const change of [{reviewed:false},{probability:-1},{year:2026},{calibrated:false},{target:'hire'}])
- assert.equal(rating({...f,...change},2027),'Unrated');
+assert.equal((quarterly(h,'Unknown',2027).match(/Unrated/g)||[]).length,4);
+assert.equal(targetMonth({graduation:'2027-06'}),6);
+assert.equal(prepDate(6),'April 2027');
+assert.equal(prepDate(0),'October 2026');
+assert.equal(targetMonth({graduation:'2027-06',availability:'2027-09'}),8);
+const f={year:2027,quarter:3,reviewed:true,calibrated:true,target:'local-wave-v1',probability:0.7};
+assert.equal(rating(f,2027,3),'High · 70%');
+assert.match(quarterly({'anduril industries':{3:f}},'Anduril',2027),/High · 70%/);
+for(const change of [{reviewed:false},{probability:-1},{quarter:1},{year:2026},{calibrated:false},{target:'new-local-ad'},{target:'hire'}])
+ assert.equal(rating({...f,...change},2027,3),'Unrated');

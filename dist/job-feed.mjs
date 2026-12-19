@@ -38,7 +38,7 @@ export function listing(job) {
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>
       ${networkButton(job)}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : `<details><summary>${dossierLabel(job.employer)}</summary><p>${esc(job.title)} · ${esc(job.location||'Location not listed')}</p>${dossier(job.employer)}</details>`}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><div></div><aside class="hiring-sidebar" aria-label="Hiring outlook and company details">${dossier(job.employer)}</aside></section></details>` : `<details class="feed-no-id"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><p>${esc(job.title)} · ${esc(job.location||'Location not listed')}</p><aside class="hiring-sidebar">${dossier(job.employer)}</aside></section></details>`}
   </li>`;
 }
 
@@ -72,7 +72,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
   const note = root.querySelector('.feed-bar p');
   const results = root.querySelector('ul');
   function openDossier(event){
-    const panel=event.target.closest('.atlas-title')?.closest('li')?.querySelector('details[data-job],details:has(> hs-dossier)');
+    const panel=event.target.closest('.atlas-title')?.closest('li')?.querySelector('details[data-job],details.feed-no-id');
     if(!panel)return;
     panel.open=true;
     panel.querySelector('summary').focus({preventScroll:true});
