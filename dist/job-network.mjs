@@ -188,12 +188,12 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
 
 export function budgetLabel(data){
   if(data.status==='disabled')return 'Atlas search is off.';
-  if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month.';
-  if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches. Your allowance resets on '+data.reset+' UTC.';
+  if(data.poolEmpty || data.status==='pool')return 'The shared monthly limit has been reached. Try again next month.';
+  if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches this week. Your allowance resets on '+data.reset+' UTC.';
   if(data.status==='busy')return 'A search is already in progress. Reopen this panel when it finishes.';
-  if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left. Please try again later.';
+  if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left this week. Please try again later.';
   if(data.status==='unavailable')return 'Atlas is unavailable. Reopen to check remaining searches.';
-  return data.remaining+' of 5 searches left across all categories this month. Only searches that return profiles use a credit. Shared limit applies. Resets '+data.reset+' UTC.';
+  return data.remaining+' of 5 searches left this week across all categories. Only searches that return profiles use a credit. Shared monthly limit applies. Resets Monday, '+data.reset+' UTC.';
 }
 
 function installLookup(panel,lookup,company,selectSchool){

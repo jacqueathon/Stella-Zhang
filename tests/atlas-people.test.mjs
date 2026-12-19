@@ -76,3 +76,10 @@ test('a missing school returns before any shared or personal reservation',async(
   assert.equal(calls.length,1);
   assert.ok(calls[0].endsWith('/user'));
 });
+test('weekly trial distinguishes the individual reset from the monthly pool',()=>{
+  const data={status:'ready',remaining:5,reset:'2026-12-21'};
+  assert.match(budgetLabel(data),/5 of 5 searches left this week.*Monday, 2026-12-21 UTC/);
+  assert.match(budgetLabel({...data,remaining:0}),/this week.*2026-12-21 UTC/);
+  assert.match(budgetLabel({...data,poolEmpty:true}),/shared monthly limit/);
+  assert.match(budgetLabel({...data,status:'unavailable'}),/this week/);
+});
