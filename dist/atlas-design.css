@@ -227,3 +227,10 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 @container (max-width:390px){
   .coffee-search>div{grid-template-columns:1fr;text-align:center;gap:14px}
 }
+
+.coffee .atlas-evidence{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin:6px 0;color:#465c70;font-size:12px;line-height:1.45}
+.coffee .atlas-match{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 9px;font-weight:700}
+.coffee .atlas-match::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.coffee .atlas-match-strong{color:#096044;background:#dcf5ea}
+.coffee .atlas-match-partial{color:#804905;background:#fff0ce}
+.coffee .atlas-match-unclear{color:#45556b;background:#eaf0f6}
