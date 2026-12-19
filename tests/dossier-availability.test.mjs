@@ -1,0 +1,11 @@
+import {analysisFor,dossierLabel} from '../dist/dossier.mjs';
+import assert from 'node:assert/strict';
+const c={assessment:'Reviewed',action:'Check dates',asOf:'2026-11-10',evidence:['a']};
+const evidence=[{id:'a',fact:'An archived vacancy',url:'https://example.org'}];
+const data={companies:{Anduril:c},evidence};
+assert.ok(analysisFor(data,'Anduril Industries'));
+assert.equal(analysisFor(data,'Unknown'),null);
+assert.equal(analysisFor({...data,evidence:[]},'Anduril'),null);
+assert.equal(analysisFor(null,'Anduril'),null);
+assert.equal(analysisFor({...data,companies:{Anduril:{...c,action:''}}},'Anduril'),null);
+assert.match(dossierLabel('Unverified'),/Job Details &amp; Hiring Patterns \(Coming Soon\)/);

@@ -1,4 +1,4 @@
-import {dossier} from './dossier.mjs';
+import {dossier,dossierLabel} from './dossier.mjs';
 import {historyBadge} from './h1b.mjs';
 import {networkButton} from './job-network.mjs';
 import {installDetails} from './job-detail.mjs';
@@ -38,7 +38,7 @@ export function listing(job) {
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>
       ${networkButton(job)}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary><span class="atlas-tag">ATLAS.AI</span> Job details &amp; hiring outlook</summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : `<details><summary><span class="atlas-tag">ATLAS.AI</span> Company dossier &amp; hiring outlook</summary>${dossier(job.employer)}</details>`}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair">${dossier(job.employer)}<div></div></section></details>` : `<details><summary>${dossierLabel(job.employer)}</summary><p>${esc(job.title)} · ${esc(job.location||'Location not listed')}</p>${dossier(job.employer)}</details>`}
   </li>`;
 }
 
