@@ -1,3 +1,4 @@
+import {networkButton} from './job-network.mjs';
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
 const words = value => String(value || '').toLowerCase().match(/[a-z][a-z0-9]+/g) || [];
 const filler = new Set('and the with for job jobs role work career looking want become seeking find entry level new graduate position internship interested explore using into near california remote'.split(' '));
@@ -217,6 +218,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false) {
     <p>${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small>
     <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
+    ${networkButton(job)}
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}</article>`).join('');
   return `<section class="career-research"><p class="eyebrow">CAREER ATLAS / EMPLOYER BOARDS</p>
   <h2>Openings for your goals</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
