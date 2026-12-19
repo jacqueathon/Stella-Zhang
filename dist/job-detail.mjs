@@ -6,6 +6,60 @@ const label = term => Object.hasOwn(labels,term) ? labels[term] : term.replace(/
 const normal = x => typeof x==='string' ? x.trim().toLowerCase().replace(/\s+/g,' ') : '';
 const array = x => Array.isArray(x) ? x.filter(value=>typeof value==='string' && value.trim()) : [];
 
+// Collected postings are plain text. Keep ambiguous lines as prose and escape
+// every employer string, including text that resembles HTML or Markdown.
+const sections = [
+  /^(about (us|the .+|our .+)|company (and culture|overview)|who (we|you) are)$/i,
+  /^(the |job |position |role )?(company|opportunity|overview|summary|role|description)$/i,
+  /^(key |essential |job |primary |core )?(responsibilities|duties|duties and responsibilities|functions)$/i,
+  /^(minimum |preferred |required |basic |bonus |additional )?(qualifications|skills|requirements|experience)$/i,
+  /^what (you['’]ll do|you will do|you bring|we offer|we['’]re looking for)( at .+| to the role)?$/i,
+  /^(base )?(salary|pay|compensation)( range)?$/i,
+  /^((perks |compensation )(and|&) )?benefits$/i,
+  /^(location|equal (employment )?opportunity( employer)?)$/i
+];
+const field = /^(education|experience|salary|location|shift|schedule|travel|employment type|job type|work arrangement|reports to|compensation|pay|hours|department|job title|qualifications|responsibilities|requirements|benefits):\s+(.+)$/i;
+
+function formatDescription(description) {
+  const blocks = [];
+  let bullets = [];
+  let heading = '';
+  function flush() {
+    if (bullets.length) blocks.push('<ul>'+bullets.join('')+'</ul>');
+    bullets = [];
+  }
+  for (const raw of String(description ?? '').split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    const bullet = line.match(/^(?:[•●▪◦]\s*|[-*–]\s+)(.+)$/);
+    if (bullet) {
+      bullets.push('<li>'+esc(bullet[1])+'</li>');
+      continue;
+    }
+    flush();
+    if (!line) continue;
+    const label = line.match(field);
+    if (label) {
+      blocks.push('<p><strong>'+esc(label[1])+':</strong> '+esc(label[2])+'</p>');
+      continue;
+    }
+    const marked = line.match(/^(#{1,6})\s+(.+)$/) || line.match(/^(\*\*)(.+)\*\*$/);
+    const title = marked ? marked[2] : line;
+    const short = title.length <= 85 && !/[.!?]$/.test(title);
+    const major = short && (sections.some(pattern=>pattern.test(title.replace(/:$/,''))) || /^[^:]+:$/.test(title));
+    const sub = short && !/benefits|perks/i.test(heading) &&
+       /^[A-Z][a-zA-Z’'-]+,?(?: (?:[A-Z][a-zA-Z’'-]+,?|&|and|of|the|to|for))+(?: \([^()]+\))?$/.test(title);
+    if (marked || major || sub) {
+      const tag = !heading || major || (marked && /^#{1,2}$/.test(marked[1])) ? 'h5' : 'h6';
+      blocks.push('<'+tag+'>'+esc(title)+'</'+tag+'>');
+      if (tag==='h5') heading = title;
+    } else {
+      blocks.push('<p>'+esc(line)+'</p>');
+    }
+  }
+  flush();
+  return blocks.join('');
+}
+
 export function jobDetail(data,profileSkills=[]) {
   const {description,analysis}=data;
   const facts=data.facts || {};
@@ -32,7 +86,7 @@ export function jobDetail(data,profileSkills=[]) {
     ${evidence('Work arrangement','workMode')}
     ${evidence('Responsibilities','responsibilities')}
     ${evidence('Experience and qualifications','qualifications')}
-    <section><h4>Collected description</h4><p class="job-text">${esc(description)}</p></section>
+    <section class="job-text"><h4>Full Job Description</h4>${formatDescription(description)}</section>
     <p>Some sections may be missing. Check the original posting before applying.</p>
   </div>`;
 }
