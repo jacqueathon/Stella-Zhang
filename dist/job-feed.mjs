@@ -1,3 +1,4 @@
+import {historyBadge} from './h1b.mjs';
 import {networkButton} from './job-network.mjs';
 import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
@@ -28,6 +29,7 @@ export function listing(job) {
       <span>${esc(job.employer)}</span>
       <h3>${esc(job.title)}</h3>
       <p>${esc(job.location || 'Location not listed')}</p>
+      ${historyBadge(job.employer)}
       <small>Last seen ${when(job.observed)}</small>
     </div>
     <div class="feed-actions">
@@ -102,8 +104,8 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
       select.length = 1;
       for (const name of new Set([...employers,selected].filter(Boolean))) select.add(new Option(name,name));
       select.value = selected;
-      const expanded=new Set(Array.from(results.querySelectorAll('details[open]'),item=>item.dataset.job));
-      const focused=document.activeElement?.closest('#job-feed details')?.dataset.job;
+      const expanded=new Set(Array.from(results.querySelectorAll('details[data-job][open]'),item=>item.dataset.job));
+      const focused=document.activeElement?.closest('#job-feed details[data-job]')?.dataset.job;
       stopDetails?.();
       results.innerHTML = rows.map(listing).join('');
       stopDetails=installDetails(results,read,prepareJob && ((id,description)=>{
