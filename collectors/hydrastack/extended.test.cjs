@@ -46,3 +46,20 @@ test('fails closed on invalid tenant, paths, interrupted pages and throttling',a
   await assert.rejects(collect(sr,local,async()=>({totalFound:1,content:[]})),/pagination/);
   await assert.rejects(collect(wd,local,async()=>{throw Error('HTTP 429')}),/429/);
 });
+test('Workday retains the initial total when subsequent pages report zero',async()=>{
+  const offsets=[];
+  const jobs=await collect(wd,local,async (url,body)=>{
+    if(body){
+      if(body.searchText!=='Irvine') return {total:0,jobPostings:[]};
+      offsets.push(body.offset);
+      return {total:body.offset===0?3:0,jobPostings:[{externalPath:'/job/US/Analyst_'+body.offset}]};
+    }
+    return {jobPostingInfo:{jobReqId:url.split('_').pop(),title:'Analyst',location:'Irvine, CA',jobDescription:'SQL'}};
+  });
+  assert.deepEqual(offsets,[0,1,2]);
+  assert.equal(jobs.length,3);
+});
+test('Workday does not accept an interrupted second page',async()=>{
+  await assert.rejects(collect(wd,local,async (_,body)=>body.offset===0?
+    {total:2,jobPostings:[{externalPath:'/job/US/Analyst_1'}]}:{total:0,jobPostings:[]}),/pagination/);
+});

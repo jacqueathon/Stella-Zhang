@@ -7,7 +7,7 @@ function check(ok, message) {
 }
 
 async function request(url, body) {
-  await wait(1200);
+  await wait(new URL(url).hostname.endsWith('.myworkdayjobs.com') ? 12000 : 1200);
   const response = await fetch(url, {
     redirect: 'error', signal: AbortSignal.timeout(30000),
     headers: {Accept: 'application/json', ...(body && {'Content-Type':'application/json'})},
@@ -19,14 +19,17 @@ async function request(url, body) {
 
 async function pages(read, key, totalKey, limit, cap) {
   const rows = [];
+  let expected;
   for (;;) {
     const data = await read(rows.length);
     const total = data[totalKey], page = data[key];
     check(Number.isSafeInteger(total) && total >= 0 && Array.isArray(page) &&
       page.length <= limit && total <= cap && rows.length + page.length <= cap,
       'Unexpected or oversized board response');
+    // Workday can report total=0 after offset zero. Keep the first page's target.
+    if (expected === undefined || key !== 'jobPostings') expected = total;
     rows.push(...page);
-    if (rows.length >= total) return rows;
+    if (rows.length >= expected) return rows;
     check(page.length, 'Incomplete pagination');
   }
 }
