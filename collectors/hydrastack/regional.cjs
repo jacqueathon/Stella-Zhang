@@ -1,4 +1,5 @@
 'use strict';
+const {download,tracker,SourceError}=require('./regional-health.cjs');
 const {key,place}=require('./daily-discovery.cjs');
 const fairs=require('./uci-fairs.json');
 const merage=require('./merage-employers.json');
@@ -42,7 +43,7 @@ function losAngeles(data){
     .map(x=>signal(x.business_name,'la_city','Los Angeles','directory',la)));
 }
 function huntington(txt){
-  if(!/Active Business Licenses Report/.test(txt))throw Error('Unexpected directory');
+  if(!/Active Business Licenses Report/.test(txt))throw new SourceError('unexpected directory format');
   // Fixed business-name column only. Never retain owner or address fields.
   const rows=[];
   for(const line of txt.split('\n')){
@@ -56,7 +57,7 @@ function huntington(txt){
 }
 function latest(html){
   const url=html.match(/https:\/\/www\.dol\.gov\/media\/LCA_Disclosure_Data_FY\d{4}_Q[1-4]\.xlsx/g)?.sort().pop();
-  if(!url)throw Error('Workbook format changed');
+  if(!url)throw new SourceError('no recognised DOL workbook link');
   return {url,period:url.match(/FY\d{4}_Q[1-4]/)[0]};
 }
 function lca(data,{period,url}){
@@ -119,16 +120,20 @@ module.exports={fairUpdates,uci,losAngeles,huntington,latest,lca,indeed,linkedin
 
 const run=(cmd,args)=>execFileSync(cmd,args,{env:{...Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(PATH|HTTPS_PROXY|HTTP_PROXY|ALL_PROXY|NO_PROXY|CURL_CA_BUNDLE|SSL_CERT_FILE)$/i.test(k))),LANG:'C.UTF-8'},timeout:180000,
   encoding:'utf8',maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']});
-function get(url,file){
-  return run('curl',['-q','--proto','=https','--compressed','--fail','--silent','--max-time','120',
-    '--max-filesize',file?'180000000':'14000000','-A',agent+'/1.0',...(file?['-o',file]:[]),url]);
+const get=(url,file)=>download(run,url,file,agent);
+async function dolRead(stage,url,file){
+  try{return await get(url,file);}
+  catch(error){
+    if(error instanceof SourceError)throw new SourceError(stage+' '+error.message);
+    throw error;
+  }
 }
 async function indexed(city,term){
   const q='site:linkedin.com/jobs/view "'+city+'" '+term;
   const response=await fetch('https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({
     q,count:'20',country:'US',freshness:'pm',text_decorations:'false'
   }),{headers:{'X-Subscription-Token':process.env.BRAVE_SEARCH_API_KEY},redirect:'error',signal:AbortSignal.timeout(30000)});
-  if(!response.ok)throw Error('Index unavailable');
+  if(!response.ok)throw new SourceError('index HTTP '+response.status);
   return linkedin((await response.json()).web?.results||[]);
 }
 async function main(){
@@ -136,65 +141,49 @@ async function main(){
   const db=save?require('@supabase/supabase-js').createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,
     {auth:{persistSession:false,autoRefreshToken:false}}):null;
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'regional-'));
-  let failures=0;
-  const seen=new Set();
-  async function processSource(name,fn,optional=false){
-    try{
-      const rows=await fn();
-      if(rows===null)return;
-      if(!rows.length||rows.length>500)throw Error('No usable records');
-      const batch=rows.filter(r=>!r.platform || !seen.has(r.platform+r.external_id));
-      if(db && batch.length){
-        const jobs=!!batch[0].platform;
-        const {error}=await db.from(jobs?'external_job_leads':'employer_signals').upsert(batch,{
-          onConflict:jobs?'platform,external_id':'employer_key,source,region,period'});
-        if(error){failures++;console.log(name,'database write failed',error.code);return;}
-      }
-      for(const r of batch)if(r.platform)seen.add(r.platform+r.external_id);
-      console.log(name,batch.length,save?'saved/refreshed':'preview');
-    }catch{
-      console.log(name,'unavailable or empty. No records removed.');
-      if(!optional)failures++;
-    }
-  }
+  const {source:processSource,warn,finish}=tracker(db);
   try{
-    await processSource('UCI fairs',uci);
+    await processSource('UCI fairs',uci,'static');
     try{
-      const updates=fairUpdates(get('https://career.uci.edu/fairguide/'));
+      const updates=fairUpdates(await get('https://career.uci.edu/fairguide/'));
       for(const url of updates.slice(0,10))console.log('Review new UCI fair directory:',url);
       if(!updates.length)console.log('No new fair PDF linked from UCI guide');
-    }catch{console.log('UCI guide unavailable. Using reviewed rosters.');}
-    await processSource('LA City',()=>losAngeles(JSON.parse(get(la))));
-    await processSource('Huntington Beach',()=>{
+    }catch{warn('UCI guide','using reviewed rosters');}
+    await processSource('LA City',async()=>losAngeles(JSON.parse(await get(la))));
+    await processSource('Huntington Beach',async()=>{
       const pdf=path.join(dir,'licenses.pdf');
-      get(hb,pdf);
+      await get(hb,pdf);
       return huntington(run('pdftotext',['-layout',pdf,'-']));
     });
     await processSource('DOL',async()=>{
-      const info=latest(get('https://www.dol.gov/agencies/eta/foreign-labor/performance'));
+      const info=latest(await dolRead('release page','https://www.dol.gov/agencies/eta/foreign-labor/performance'));
       console.log('DOL release',info.period);
       if(db){
-        const {data,error}=await db.from('employer_signals').select('period').eq('source','dol_lca').eq('period',info.period).limit(1);
-        if(error)throw error;
-        if(data.length){console.log('Release already imported');return null;}
+        let data;
+        try{
+          const response=await db.from('employer_signals').select('period').eq('source','dol_lca').eq('period',info.period).limit(1);
+          if(response.error)throw response.error;
+          data=response.data;
+        }catch{throw new Error('DOL database read failed');}
+        if(data.length)return null;
       }
       const file=path.join(dir,'lca.xlsx');
-      get(info.url,file);
+      await dolRead('workbook',info.url,file);
       return lca(JSON.parse(run('python3',['regional-lca.py',file])),info);
     });
     const term=Number(day.slice(-2))%2?'analyst':'internship';
     const base='https://www.indeed.com';
     let rules='';
-    try{rules=get(base+'/robots.txt');}catch{}
-    if(!process.env.BRAVE_SEARCH_API_KEY)console.log('LinkedIn index disabled. No search key.');
+    try{rules=await get(base+'/robots.txt');}catch{warn('Indeed','robots check unavailable, skipping');}
+    if(!process.env.BRAVE_SEARCH_API_KEY)console.log('::notice::LinkedIn index disabled. No search key.');
     for(const city of ['Irvine, CA','Los Angeles, CA']){
       const url=base+'/jobs?'+new URLSearchParams({q:term,l:city});
-      if(allowed(rules,url))await processSource('Indeed '+city,()=>indeed(get(url)),true);
+      if(allowed(rules,url))await processSource('Indeed '+city,async()=>indeed(await get(url)),'optional');
       else console.log('Indeed skipped by robots check',city);
-      if(process.env.BRAVE_SEARCH_API_KEY)await processSource('LinkedIn index '+city,()=>indexed(city,term),true);
+      if(process.env.BRAVE_SEARCH_API_KEY)await processSource('LinkedIn index '+city,()=>indexed(city,term),'optional');
       await new Promise(resolve=>setTimeout(resolve,2500));
     }
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
-  if(failures)process.exitCode=1;
+  if(!finish())process.exitCode=1;
 }
 if(require.main===module)main().catch(()=>{console.error('Regional discovery failed');process.exitCode=1;});
