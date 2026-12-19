@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {focusFor,matchRole,quarterly,rating,rolePanel} from '../dist/role-outlook.mjs';
+import {careerFocuses} from '../dist/account/profile.mjs';
+import {readFileSync} from 'node:fs';
+const h=JSON.parse(readFileSync(new URL('../dist/role-history.json',import.meta.url)));
+careerFocuses.slice(0,-1).forEach((focus,i)=>assert.equal(focusFor({focus}).id,i));
+assert.equal(focusFor({roles:'Marketing Executive',focus:'Software & technology'}).id,0);
+assert.equal(focusFor({experience:'Senior Marketing Communications Executive'}).id,0);
+assert.equal(focusFor({focus:'Career exploration'}).id,-1);
+assert.equal(matchRole('Corporate Communications Manager'),0);
+assert.notEqual(matchRole('RF Communications Engineer'),0);
+assert.equal(matchRole('Financial Analyst'),2);
+assert.equal(matchRole('Software Engineer'),22);
+assert.doesNotMatch(rolePanel('"><img>'),/<img/);
+assert.equal((quarterly(h,'Unknown',1,2027).match(/Unrated/g)||[]).length,4);
+assert.equal(quarterly(h,'Anduril',0,2027),quarterly(h,'Anduril Industries',0,2027));
+const f={year:2027,reviewed:true,calibrated:true,target:'new-local-ad',probability:0.7};
+assert.equal(rating(f,2027),'High · 70%');
+for(const change of [{reviewed:false},{probability:-1},{year:2026},{calibrated:false},{target:'hire'}])
+ assert.equal(rating({...f,...change},2027),'Unrated');

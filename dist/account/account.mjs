@@ -49,7 +49,13 @@ async function openDashboard(values, ticket) {
       const {data,error}=await client.functions.invoke('atlas-people-v2',{body});
       if(error||ticket!==generation)throw Error('Search unavailable');
       return data;
-    }, () => client.rpc('atlas_h1b_summary').abortSignal(AbortSignal.timeout(12000)));
+    }, () => client.rpc('atlas_h1b_summary').abortSignal(AbortSignal.timeout(12000)),
+    async employer=>{
+      if(ticket!==generation)throw Error('Session changed');
+      const result=await client.rpc('atlas_role_titles',{p_employer:employer}).abortSignal(AbortSignal.timeout(12000));
+      if(ticket!==generation)throw Error('Session changed');
+      return result;
+    });
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';

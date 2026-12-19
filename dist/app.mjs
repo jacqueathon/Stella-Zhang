@@ -1,3 +1,4 @@
+import {configureOutlook} from './role-outlook.mjs';
 import {dossier,dossierLabel} from './dossier.mjs';
 import {historyBadge,configureHistory} from './h1b.mjs';
 import {networkButton,showNetwork} from './job-network.mjs';
@@ -49,6 +50,7 @@ let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
   configureHistory(null);
+  configureOutlook(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -976,7 +978,7 @@ document.addEventListener('submit',async e=>{
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -984,6 +986,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   searchPeople = lookupPeople;
   feedSearch = {};
   customer = customerProfile(id, values);
+  configureOutlook(customer,readTitles);
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;
