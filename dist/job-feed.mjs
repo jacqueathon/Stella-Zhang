@@ -1,3 +1,4 @@
+import {networkButton} from './job-network.mjs';
 import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
@@ -28,6 +29,7 @@ export function listing(job) {
       <h3>${esc(job.title)}</h3>
       <p>${esc(job.location || 'Location not listed')}</p>
       <small>Last seen ${when(job.observed)}</small>
+      ${networkButton(job)}
     </div>
     <a href="${esc(url)}" target="_blank" rel="noopener noreferrer"
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">View job ↗</a>
