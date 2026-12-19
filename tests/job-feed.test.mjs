@@ -21,3 +21,12 @@ test('escapes listing data and rejects unexpected outbound links',()=>{
     assert.equal(listing({...job,url}),'');
   }
 });
+
+test('new feeds link to posting pages only',()=>{
+  for (const url of ['https://jobs.smartrecruiters.com/Experian/123-analyst',
+      'https://broadcom.wd1.myworkdayjobs.com/External_Career/job/CA/Analyst_1'])
+    assert.ok(listing({...job,url}).includes(url));
+  for (const url of ['https://jobs.smartrecruiters.com/login','https://example.myworkdayjobs.com/jobs',
+    'https://fake.wd1.myworkdayjobs.com.evil.com/site/job/1','https://jobs.smartrecruiters.com:123/c/123'])
+    assert.equal(listing({...job,url}),'');
+});

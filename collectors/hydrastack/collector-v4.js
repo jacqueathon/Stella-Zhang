@@ -326,6 +326,10 @@ async function fetchAshby(board) {
 
 async function fetchFromProvider(source) {
   switch (source.provider) {
+    case 'workday':
+    case 'smartrecruiters':
+      return require('./extended.cjs')(source, isLocal);
+
     case 'greenhouse':
       return fetchGreenhouse(source.board_token);
 
@@ -347,6 +351,12 @@ async function fetchFromProvider(source) {
 // =============================================
 
 async function loadSources() {
+  if (process.argv.includes('--preview-extended')) {
+    if (SAVE || ALL_REGIONS) throw Error('Use --preview-extended by itself.');
+    return check(await db.from('collector_sources').select('*')
+      .in('provider',['smartrecruiters','workday']).eq('enabled',false)
+      .eq('validation_status','source_pending').order('employer_name'), 'Preview new boards');
+  }
   const sources = check(
     await db
       .from('collector_sources')
@@ -514,12 +524,13 @@ async function saveJobs(source, jobs, totalFeedJobs) {
       );
 
       // Record original source attribution
-      const sources = saved.map((job, index) => ({
+      const byUrl = new Map(batch.map(record=>[record.source_url, record]));
+      const sources = saved.map(job => ({
         job_id: job.id,
-        provider: batch[index].provider,
-        source_url: batch[index].source_url,
-        external_id: batch[index].external_id,
-        attribution_url: batch[index].source_url,
+        provider: byUrl.get(job.source_url).provider,
+        source_url: job.source_url,
+        external_id: byUrl.get(job.source_url).external_id,
+        attribution_url: job.source_url,
         capture_method: 'public_api',
         permission_status: 'verified',
         last_seen_at: now,
@@ -608,7 +619,7 @@ async function main() {
 
   const sources = await loadSources();
 
-  console.log('Enabled employer sources:', sources.length);
+  console.log('Employer sources:', sources.length);
 
   let totalJobs = 0;
   let localJobs = 0;
