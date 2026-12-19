@@ -2,7 +2,7 @@ name: Atlas WARN source check
 on:
   workflow_dispatch:
   push:
-    branches: [shaun/atlas-warn]
+    branches: [shaun/warn-recovery]
     paths:
       - '.github/workflows/atlas-warn-check.yml'
       - 'collectors/atlas/**'
@@ -24,11 +24,17 @@ jobs:
           python3 -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: defusedxml==0.7.1 openpyxl==3.1.5 et-xmlfile==2.0.0
           .venv/bin/python -m unittest -v
-      - name: Download and parse California EDD report
+      - name: Verify live secondary feed after simulated EDD unavailability
         run: |
           .venv/bin/python - <<'PY'
           from collect import read_warn
-          _, ok = read_warn([])
+          import subprocess
+          from feeds import WARN, fetch
+          def download(url):
+              if url == WARN:
+                  raise subprocess.CalledProcessError(22, "curl", stderr=b"upstream error: 403")
+              return fetch(url)
+          _, ok = read_warn([], download=download)
           if not ok:
               raise SystemExit("California WARN verification failed")
           PY
