@@ -194,3 +194,32 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
 .coffee-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 @media(max-width:540px){.coffee-search strong{flex-basis:100%}.coffee-search>div{gap:9px 20px}.coffee :is(input,select,textarea){font-size:16px}}
+
+/* Keep free external links separate from searches using the shared allowance. */
+.atlas-connect.text-button{border:1px solid #bbcee4;border-radius:8px;background:#e9f2ff;color:#163f75;padding:10px 13px;font-weight:700;margin-block:5px}
+.atlas-connect.text-button:hover{background:#d6e8ff;border-color:#668cb8}
+.coffee-search:has([data-lookup]){container-type:inline-size;padding-inline:18px}
+.coffee-search [data-group]:has([data-lookup]){
+  display:grid;grid-template-columns:max-content 1fr auto;gap:7px 14px;padding:19px 0;
+}
+.coffee-search [data-group]:has([data-lookup]) strong{grid-column:1/3;font-size:15px}
+.coffee-search [data-group]:has([data-lookup]) a{font-size:13px;justify-self:start}
+.coffee .atlas-lookup{
+  grid-area:1/3/3/4;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:12px 20px 10px;border:1px solid #183e76;border-radius:10px;
+  background:linear-gradient(120deg,#173c73,#235da3);color:white;font-family:inherit;font-size:15px;
+  font-weight:700;line-height:1.25;cursor:pointer;box-shadow:0 3px 6px #0a326624;
+}
+.coffee .atlas-lookup:enabled:hover{background:#12376c;box-shadow:0 4px 10px #0a326638}
+.coffee .atlas-lookup:focus-visible{outline:3px solid #3674c0;outline-offset:4px}
+.coffee .atlas-lookup:disabled{background:#52647a;border-color:#52647a;box-shadow:none;cursor:default;opacity:1}
+.coffee .atlas-credit{
+  position:absolute;top:-8px;right:-5px;display:inline-flex;pointer-events:none;
+  filter:drop-shadow(0 1px 1px #57320040);
+}
+@container (max-width:390px){
+  .coffee-search [data-group]:has([data-lookup]){grid-template-columns:1fr 1fr;gap:10px}
+  .coffee-search [data-group]:has([data-lookup]) strong{text-align:center}
+  .coffee .atlas-lookup{grid-area:2/1/3/3;margin-top:6px}
+  .coffee-search [data-group]:has([data-lookup]) a{justify-self:center}
+}

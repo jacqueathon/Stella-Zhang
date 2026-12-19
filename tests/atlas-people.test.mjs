@@ -44,3 +44,7 @@ test('no retries after provider errors, free fallback stays available',async()=>
   assert.match(budgetLabel({status:'pool'}),/shared/);
   assert.match(budgetLabel({status:'personal'}),/five/);
 });
+
+test('allowance stays in the shared notice when the pool runs out',()=>{
+  assert.match(budgetLabel({status:'done',remaining:3,poolEmpty:true}),/shared/);
+});
