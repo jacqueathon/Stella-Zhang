@@ -23,19 +23,6 @@ export function networkButton(job,back=''){
     data-employer="${esc(company)}" data-role="${esc(job.title)}" data-back="${esc(back)}"
     aria-haspopup="dialog">Find managers &amp; UCI alumni <span aria-hidden="true">→</span></button>`;
 }
-export function searchLinks(company,team,kind){
-  const quote=s=>'"'+text(s).replace(/["\\]/g,'')+'"';
-  const terms={
-    manager:'(manager OR director OR "head of")',
-    alumni:'("UC Irvine" OR "University of California, Irvine" OR UCI)',
-    recruiter:'(recruiter OR "talent acquisition")'
-  };
-  const keywords=[quote(company),team && kind==='manager'?quote(team):'',terms[kind]].filter(Boolean).join(' ');
-  return {
-    linkedin:'https://www.linkedin.com/search/results/people/?'+new URLSearchParams({keywords}),
-    web:'https://search.brave.com/search?'+new URLSearchParams({q:'site:linkedin.com/in/ '+keywords})
-  };
-}
 function profileLink(value){
   try{
     const u=new URL(value);
@@ -113,21 +100,17 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   <section class="coffee">
     ${back?`<button class="text-button" data-action="job" data-id="${esc(back)}">← Back to job</button>`:''}
     <p class="coffee-role">${esc(role)}</p>
-    <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
-    ${searchPeople?'<small id="atlas-budget" data-budget aria-live="polite">Checking your free search allowance…</small>':''}
-    <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','UCI alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
-      <div data-group="${kind}"><strong>${label}</strong>
-        ${searchPeople?lookupButton(kind,label):''}
-        <a target="_blank" rel="noopener noreferrer" aria-label="${label} on LinkedIn">LinkedIn ↗</a>
-        <a target="_blank" rel="noopener noreferrer" aria-label="${label} on the web">Web ↗</a>
-      </div>`).join('')}</div>
-    <div data-matches hidden></div>
-    <small>LinkedIn and Web links open separately and use no credits. Use the Current company filter on LinkedIn. Check current employer, team and education on the profile. A title alone can’t confirm who’s hiring.</small>
+    ${searchPeople?`
+      <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
+      <small id="atlas-budget" data-budget aria-live="polite">Checking your free search allowance…</small>
+      <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','UCI alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
+        <div data-group="${kind}"><strong>${label}</strong>${lookupButton(kind,label)}</div>`).join('')}</div>
+      <div data-matches hidden></div>`:'<a href="/account/">Sign in to search Atlas</a>'}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}
       <button class="text-button" data-contact="${i}">Draft</button></div>`).join(''):
-      '<small>No employer match in your available contacts. Find someone above, then enter their name below.</small>'}
+      '<small>No employer match in your available contacts. Enter a name below to draft a message.</small>'}
     <h3>Write a coffee chat message</h3>
     <div class="coffee-pair">
       <label>First name<input data-name maxlength="70" placeholder="Name from profile"></label>
@@ -143,15 +126,6 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   const panel=modal.querySelector('.coffee');
   const at=selector=>panel.querySelector(selector);
   const name=at('[data-name]'),kind=at('[data-kind]'),out=at('[data-output]'),copy=at('[data-clipboard]'),status=at('[role=status]');
-  function update(){
-    for(const group of panel.querySelectorAll('[data-group]')){
-      const links=searchLinks(company,at('[data-team]').value,group.dataset.group);
-      const [li,web]=group.querySelectorAll('a');
-      li.href=links.linkedin;web.href=links.web;
-    }
-  }
-  update();
-  at('[data-team]').oninput=update;
   if(searchPeople)installLookup(panel,searchPeople,company);
   function count(){
     copy.disabled=!out.value.trim();
@@ -162,7 +136,6 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
     out.value=message({company,role,name:name.value,kind:kind.value,background:at('[data-intro]').value,topic:at('[data-topic]').value,short});
     count();out.focus();out.scrollIntoView({block:'nearest'});
   }
-  for(const link of panel.querySelectorAll('[data-group] a'))link.onclick=()=>{kind.value=link.parentElement.dataset.group;};
   for(const button of panel.querySelectorAll('[data-contact]'))button.onclick=()=>{
     const p=rows[button.dataset.contact];
     name.value=text(p.name).split(' ')[0];kind.value=p.kind;
@@ -177,12 +150,12 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
 }
 
 export function budgetLabel(data){
-  if(data.status==='disabled')return 'Atlas search is off. LinkedIn and Web searches are still available.';
-  if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month or use the links below.';
+  if(data.status==='disabled')return 'Atlas search is off.';
+  if(data.poolEmpty || data.status==='pool')return 'The shared free allowance has been used. Try again next month.';
   if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches. Your allowance resets on '+data.reset+' UTC.';
   if(data.status==='busy')return 'A search is already in progress. Reopen this panel when it finishes.';
-  if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left. Try the links below.';
-  if(data.status==='unavailable')return 'Atlas is unavailable. Use the links below. Reopen to check remaining searches.';
+  if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left. Please try again later.';
+  if(data.status==='unavailable')return 'Atlas is unavailable. Reopen to check remaining searches.';
   return data.remaining+' of 5 searches left across all categories this month. Only searches that return profiles use a credit. Shared limit applies. Resets '+data.reset+' UTC.';
 }
 
@@ -209,7 +182,7 @@ function installLookup(panel,lookup,company){
     heading.textContent=button.parentElement.querySelector('strong').textContent+' · '+company;
     matches.append(heading);
     const note=document.createElement('small');
-    note.textContent='No profiles found. No personal credit used. Try the external links.';
+    note.textContent='No profiles found. No personal credit used. Try another category.';
     matches.append(note);
     for(const item of data.results){
       const url=profileLink(item.url);
