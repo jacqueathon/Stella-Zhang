@@ -97,13 +97,40 @@ export function assessment(f,year,q){
      !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(f.asOf)||!Number.isFinite(Date.parse(f.asOf)))return null;
   return f;
 }
-export function breadth(titles){
+export function activityCounts(titles){
   const counts=new Map();
+  let total=0;
   for(const [title,n] of titles){
+    total+=n;
     const id=matchRole(title);
-    if(id>=0)counts.set(id,(counts.get(id)||0)+n);
+    counts.set(id,(counts.get(id)||0)+n);
   }
-  return [...counts.values()].filter(n=>n>=2).length;
+  const multi=[...counts].filter(([id,n])=>id>=0&&n>=2);
+  return {total,matched:multi.reduce((sum,[,n])=>sum+n,0),
+    functions:multi.length,unknown:counts.get(-1)||0};
+}
+export function breadth(titles){return activityCounts(titles).functions}
+export function hiringActivity(d,name,now=Date.now()){
+  const fresh=activityCounts(d.titles);
+  if(!fresh.total)return '';
+  const a=d.activity;
+  const age=now-Date.parse(a?.calculated);
+  // Older or mismatched snapshots must never override the live board.
+  const daily=a?.employer===name&&age>=0&&age<48*3600000&&
+    Date.parse(a.observed)===Date.parse(d.observed)&&
+    Object.keys(fresh).every(k=>a[k]===fresh[k]);
+  const {matched,total,functions,unknown}=daily?a:fresh;
+  const pct=matched/total*100;
+  const value=pct>0&&pct<1?'&lt;1':matched<total&&pct>99?'&gt;99':Math.round(pct);
+  return `<article class="activity">
+    <small>LOCAL JOB ADS · ALL FUNCTIONS</small>
+    <strong>${value}%</strong>
+    <p>${matched} of ${total} active ads are in job functions with at least two openings each.</p>
+    <div class="meter"><i style="width:${pct}%"></i></div>
+    <span>${functions} job function${functions===1?'':'s'} with multiple ads · ${unknown} ads unclassified</span>
+    <p>Based on job titles. This share measures current advertising, not the chance of a future hire.</p>
+    <span>${daily?'Daily analysis':'Live feed'} · ${esc(String(d.observed||'').slice(0,10))}</span>
+  </article>`;
 }
 export function quarterly(history,name,year,reviewed={}){
   return periods.map((period,i)=>{
@@ -125,6 +152,9 @@ const style=`<style>
 small{font-size:11px;font-weight:700;letter-spacing:.1em;color:#ffda97}h3{font-size:19px;line-height:1.3;margin:6px 0;color:white}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0 8px}
 article,.plan{background:#ffffff0c;border:1px solid #ffffff24;border-radius:12px;padding:11px}
+.activity{margin:12px 0}.activity strong{font-size:28px}.activity p{font-size:13px}
+.meter{background:#ffffff24;border-radius:8px;overflow:hidden;margin:9px 0;height:7px}
+.meter i{display:block;height:100%;background:#93efdc}
 article[data-plan]{border-color:#92ebdc;background:#92ebdc12}
 article b{margin-right:5px}span{font-size:12px;color:#d5e5ee}strong{display:block;color:#99edda;font-size:17px;margin-top:4px}
 p{margin:6px 0}summary{cursor:pointer;color:#a6f1df}details{margin-top:10px;font-size:13px}
@@ -151,9 +181,9 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     const root=this.attachShadow({mode:'open'});
     const year=2027;
     root.innerHTML=style+`<section><small>${year} · COMPANY HIRING OUTLOOK</small>
+    <div class="breadth"></div>
     <h3>When might ${esc(name)} hire across teams?</h3>
     <span>Chance of a surge in new local listings across several job functions.</span>
-    <div class="breadth"></div>
     <div class="grid" aria-live="polite">${quarterly(null,name,year)}</div>
     <span class="note">Unrated means there is too little evidence to estimate the chance.</span>
     <details><summary>What counts as a hiring wave?</summary>
@@ -201,8 +231,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     await Promise.all([display,current(ctx,name).then(d=>{
       live=d;
       if(d){
-        const n=breadth(d.titles);
-        root.querySelector('.breadth').innerHTML=`<p><b>${n} job function${n===1?'':'s'}</b> with at least two active ads in the local feed.</p><span>Estimated from current titles, including older ads.</span>`;
+        root.querySelector('.breadth').innerHTML=hiringActivity(d,name);
       }
       matches();
     })]);

@@ -1,0 +1,43 @@
+name: Atlas daily hiring activity
+on:
+  schedule:
+    - cron: '23 14 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Update employer summaries
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: atlas-daily-waves
+  cancel-in-progress: false
+jobs:
+  calculate:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_WAVES_PAUSED != 'true'
+    environment: hydrastack-collector
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: collectors/hydrastack/history
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Set up private model
+        run: |
+          python3 -m venv "$RUNNER_TEMP/waves"
+          "$RUNNER_TEMP/waves/bin/python" -m pip install --only-binary=:all: scikit-learn==1.8.0
+          echo "$RUNNER_TEMP/waves/bin" >> "$GITHUB_PATH"
+      - name: Check publication rules
+        run: |
+          python -m unittest test_waves test_daily_waves
+          node --test ../../../tests/role-outlook.test.mjs
+      - name: Calculate activity and evaluate private forecasts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: python daily_waves.py >> "$GITHUB_STEP_SUMMARY"

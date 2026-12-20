@@ -33,3 +33,21 @@ const markup=quarterly({},'Anduril Industries',2027,approved);
 assert.match(markup,/AI outlook · low confidence/);
 assert.doesNotMatch(markup,/<img>/);
 assert.doesNotMatch(quarterly({'anduril industries':{3:f}},'Anduril Industries',2027,approved),/AI outlook/);
+
+import {hiringActivity,activityCounts} from '../dist/role-outlook.mjs';
+const observed='2026-12-19T18:00:00Z';
+const titles=[['Marketing director',1],['Brand manager',1],['Unmapped',2]];
+const counts=activityCounts(titles);
+assert.deepEqual(counts,{total:4,matched:2,functions:1,unknown:2});
+const activity={...counts,employer:'X',observed,calculated:observed};
+const render=(change={},days=0)=>hiringActivity({titles,observed,activity:{...activity,...change}},'X',Date.parse(observed)+86400000*days);
+assert.match(render(),/Daily analysis/);
+assert.match(render(),/50%/);
+for(const patch of [{matched:4},{employer:'Y'},{observed:'invalid'},{total:5}]){
+  assert.match(render(patch),/Live feed/);
+  assert.match(render(patch),/50%/);
+}
+assert.match(render({},2),/Live feed/);
+assert.match(hiringActivity({titles:[['Unmapped',1]]},'X'),/>0%/);
+assert.match(hiringActivity({titles:[['Marketing manager',3]]},'X'),/>100%/);
+assert.equal(hiringActivity({titles:[]},'X'),'');
