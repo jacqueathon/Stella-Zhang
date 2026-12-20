@@ -13,6 +13,9 @@ import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>people.find(person=>person.id===id),helpers:{esc,safeUrl}});
 import {eventStatus,nextLocalMidnight} from './events.mjs';
+import {researchedEvents,eventSnapshotDate} from './event-data.mjs';
+import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './event-dossier.mjs';
+import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
 import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
@@ -37,6 +40,9 @@ let current=null,state=null,view='home',jobTab='jobs',networkTab='people',capita
 let taskFilter='open',renderedTaskState;
 let uiVersion=0, pendingTaskForms=0, deferredTaskRefresh=false;
 let eventFilter='all',eventDayTimer,eventDetailTrigger;
+// Event dossier: the event whose dossier is open, and the text being reviewed before it is saved.
+let dossierId=null,pastedEvent=null;
+ensureDossierStyles();
 let contactsSavedOnly=false;
 // Priority contacts layout: 'cards' (default) or 'map'. Map state is per session only.
 let contactView='cards',mapExpanded=null;const mapCollapsed=new Set();
@@ -205,6 +211,7 @@ function home(){
       ${taskWidget(state.tasks)}
     </div>
     <div class="stats">${[[n,'Saved opportunities','bookmark'],[people.length,'People to explore','people'],[atlas?Object.keys(atlas.companies).length:'—','Company insights','layers'],[state.meetings.length,'Meeting plans','calendar']].map(([n,label,i])=>`<div class="stat"><span class="stat-icon">${icon(i)}</span><div><strong>${n}</strong><small>${label}</small></div></div>`).join('')}</div>
+    ${eventTeaser(nextEventDossier())}
     <section><div class="section-heading"><div><div class="section-title-line"><h2>Roles to research</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs" data-tab="jobs">${customer?'Browse archive':'View all roles'}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section>
     <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
 }
@@ -309,6 +316,33 @@ function updatePriorityContacts(){
   if (status.textContent !== message) status.textContent = message;
 }
 const eventFilters = [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past']];
+// Events the student added, the researched snapshot, then the earlier demo snapshot.
+const myEvents = () => normalizeCustomEvents(state?.customEvents);
+const allEvents = () => [...myEvents(), ...researchedEvents, ...events];
+const findEvent = id => allEvents().find(event => event.id === id);
+// Upcoming events first in date order, then past events with the most recent first.
+function sortedEvents() {
+  const today = localDay();
+  return allEvents().sort((a, b) => (a.date < today) - (b.date < today) || (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+}
+function openDossier(id) {
+  if (!state || !findEvent(id)) return;
+  dossierId = id;
+  networkTab = 'events';
+  if (modal.open) modal.close();
+  if (view !== 'network') { navigate('network').then(() => $('#dossierTitle')?.focus({preventScroll:true})); return; }
+  renderPage();
+  window.scrollTo({top:0,behavior:'instant'});
+  $('#dossierTitle')?.focus({preventScroll:true});
+}
+// The upcoming event that best matches the profile, for the home page.
+function nextEventDossier() {
+  const today = localDay();
+  return allEvents().filter(event => (event.endDate || event.date) >= today)
+    .map(event => buildDossier(event, state.profile, {today}))
+    .filter(dossier => dossier.relevance.score >= 30)
+    .sort((a, b) => b.relevance.score - a.relevance.score || a.event.date.localeCompare(b.event.date))[0];
+}
 const eventMonth = new Intl.DateTimeFormat('en-GB', {month:'short', timeZone:'UTC'});
 
 function eventCard(event) {
@@ -318,23 +352,28 @@ function eventCard(event) {
       ${saveButton(event.id,'event')}
     </div>
     <h3>${esc(event.title)}</h3>
-    <div class="company-line">${icon('pin')}${esc(event.city)} · ${esc(event.time)}</div>
+    <div class="company-line">${icon('pin')}${esc([event.city,event.time].filter(Boolean).join(' · '))}</div>
     <p>${esc(event.description)}</p><div class="tags">${event.tags.map(t=>pill(t)).join('')}</div>
     <p class="facts">${esc(event.price)}</p>
     <div class="card-footer"><small data-event-status></small>
       <button class="text-button" data-action="event" data-id="${esc(event.id)}">Event details ${icon('arrow')}</button>
     </div>
+    <button type="button" class="btn outline small dossier-open" data-action="event-dossier" data-id="${esc(event.id)}">Open dossier</button>
   </article>`;
 }
 
 function eventList() {
-  return `<div class="notice">${icon('calendar')}<span>Event examples from the 10 November 2026 research snapshot. Times are Pacific. Check dates, registration and eligibility on the organiser’s page before making plans.</span></div>
+  const open = dossierId && findEvent(dossierId);
+  if (open) return renderDossier(buildDossier(open, state.profile, {today: localDay()}), {saved: Boolean(state.leads[open.id])});
+  dossierId = null;
+  return `<div class="notice">${icon('calendar')}<span>Events researched on ${date(eventSnapshotDate)}, plus examples from the 10 November 2026 snapshot. Times are Pacific. Check dates, registration and eligibility on the organiser’s page before making plans.</span></div>
+    ${dossierStart()}
     <div class="tabs event-filters" id="eventFilters" role="group" aria-label="Event status">
       ${eventFilters.map(([value,label])=>`<button type="button" data-action="event-filter" data-filter="${value}" aria-pressed="false" aria-controls="eventResults">${label} <span></span></button>`).join('')}
     </div>
     <p class="visually-hidden" id="eventCount" role="status"></p>
     <div class="grid-3" id="eventResults">
-      ${events.map(eventCard).join('')}
+      ${sortedEvents().map(eventCard).join('')}
       <div class="empty result-none" id="noEvents" hidden>
         <p></p><button class="text-button" data-action="event-filter" data-filter="all">Show all events</button>
       </div>
@@ -381,8 +420,8 @@ function updateEventList() {
   eventDayTimer = setTimeout(updateEventList, nextLocalMidnight(now) - now);
 }
 function mentorList(){return `<div class="notice">${icon('book')}<span>Mentorship starts with permission and a focused question. These are preparation tools, not a directory of available mentors.</span></div><div class="below"><div class="panel"><h2>Build a mentorship plan</h2>${[['Choose your learning goal',`Focus on one area, such as ${state.profile.skills.slice(0,2).join(' or ')}.`],['Find relevant experience','Look for someone whose career path helps answer your question. Verify their current role.'],['Ask for a small first conversation','Offer a specific topic and a short, flexible meeting. Do not assume ongoing availability.'],['Agree a next step together','Record what you learned and follow through on any agreed action.']].map(([h,p],i)=>`<div class="mini-step"><b>${i+1}</b><div><strong>${esc(h)}</strong><p>${esc(p)}</p></div></div>`).join('')}<div class="form-actions"><button class="btn" data-action="meeting">Create a conversation plan ${icon('arrow')}</button></div></div><div class="panel"><p class="eyebrow">YOUR STARTING QUESTION</p><h3>“What would you focus on learning first if you were entering this field today?”</h3><p class="facts">Connect your question to a verified part of their work. Keep the first request small and make it easy to decline.</p><button class="text-button" data-action="networktab" data-tab="people">Explore potential connections ${icon('arrow')}</button><div class="notice">${icon('info')} Recruiters can offer hiring context. That does not mean they are offering mentorship.</div></div></div>`;}
-const recordsById = new Map([...jobs, ...people, ...events].map(item => [item.id, item]));
-function record(id){if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id);}
+const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents].map(item => [item.id, item]));
+function record(id){if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
 function tasksPage(){const storageFailed=workspace.isSessionOnly(current);return heading('One step at a time.','Plan your day, keep track of deadlines and make room for what matters.','MY TO-DO LIST',`<button class="btn outline" data-action="export">${icon('download')} Export progress</button>`)+`<div id="task-storage-status" role="status"${storageFailed?' class="notice amber"':' hidden'}>${storageFailed?sessionWarning:''}</div>`+(customer?'<div class="coach-actions">'+coachButton('plan')+'</div>':'')+taskPage(state.tasks,taskFilter,query,!storageFailed);}
 function progressCard({ id, item, lead }) {
   const title = item.name || item.title;
@@ -595,7 +634,7 @@ async function confirmBackupRestore(){
 function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer?coachButton('role',id):''}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p><h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
 function personDetail(id){const p=people.find(p=>p.id===id);if(!p)return;const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){if(!atlas?.companies[name])return;intelCompany=name;intelTab='overview';jobTab='companies';navigate('jobs');}
-function eventDetail(id){const e=events.find(e=>e.id===id);if(!e)return;openModal(e.title,`<div class="detail-grid">${[['Date',date(e.date)],['Time',e.time],['Venue',`${e.venue}, ${e.city}`],['Admission',e.price]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div><p>${esc(e.description)}</p><div class="notice amber">${icon('info')} ${esc(e.caution)}</div><h3>Make it useful for you</h3><p>Prepare a short introduction about your ${esc(state.profile.focus.toLowerCase())} interests. Ask a speaker or attendee which skill they use most in their work. Record any agreed follow-up afterwards.</p><p class="facts">Snapshot checked ${date(e.lastChecked)}. Saved does not mean registered or attended.</p>${sourceLink(e.sourceUrl,'Source supporting this event')}<div class="modal-actions">${sourceBtn(e.url,'Check organiser & availability')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="event" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save event'}</button></div>`,'IN-PERSON NETWORKING');}
+function eventDetail(id){const e=findEvent(id);if(!e)return;openModal(e.title,`<div class="detail-grid">${[['Date',date(e.date)],['Time',e.time],['Venue',[e.venue,e.city].filter(Boolean).join(', ')||'Not published'],['Admission',e.price]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div><p>${esc(e.description)}</p><div class="notice amber">${icon('info')} ${esc(e.caution)}</div><h3>Make it useful for you</h3><p>Prepare a short introduction about your ${esc(state.profile.focus.toLowerCase())} interests. Ask a speaker or attendee which skill they use most in their work. Record any agreed follow-up afterwards.</p><p class="facts">${e.lastChecked?`Snapshot checked ${date(e.lastChecked)}.`:'You added this event.'} Saved does not mean registered or attended.</p>${sourceLink(e.sourceUrl,'Source supporting this event')}<div class="modal-actions"><button class="btn" data-action="event-dossier" data-id="${esc(id)}">Open dossier</button>${safeUrl(e.url)?sourceBtn(e.url,'Check organiser & availability'):''}<button class="btn outline" data-action="save-detail" data-id="${esc(id)}" data-type="event" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save event'}</button></div>`,'IN-PERSON NETWORKING');}
 function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>m.id===meetingId),p=people.find(p=>p.id===personId);openModal(old?'Edit your conversation plan':'Make room for a conversation',`<form id="meetingForm" data-id="${esc(meetingId)}"><p>A personal plan only. No invitation or calendar booking will be sent.</p><div class="form-grid"><label class="full">Who would you like to speak with?<input name="person" required maxlength="120" value="${esc(old?.person||p?.name||'')}"></label><label class="full">What would you like to learn?<textarea name="topic" required maxlength="1000">${esc(old?.topic||'')}</textarea></label><label>Proposed date<input name="date" type="date" value="${esc(old?.date||'')}"></label><label>Plan status<select name="status">${['Idea only','Ready to ask','Invitation sent by me','Confirmed by both parties','Completed'].map(s=>`<option ${old?.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div><div class="form-actions"><button class="btn" type="submit">Save conversation plan</button></div></form>`,'MEETING & MENTORSHIP');}
 function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Alex, Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. ATLAS.ai preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
 async function loadAtlas(){atlasError=false;try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}catch{atlasError=true;}if(current&&(view==='home'||(view==='jobs'&&jobTab!=='feed')))renderPage();}
@@ -785,6 +824,43 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='intel-tab'){intelTab=b.dataset.tab;renderPage();document.getElementById('intel-tab-'+intelTab)?.focus({preventScroll:true});}
  if(a==='intel-evidence'){const evidence=atlas?.evidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),'ATLAS.ai · EVIDENCE');}
  if(a==='intel-scroll')document.querySelector('.intel-timeline')?.scrollBy({left:Number(b.dataset.direction)*320,behavior:'smooth'});
+ if(a==='event-dossier'){openDossier(id);return;}
+ if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}
+ if(a==='dossier-print'){window.print();return;}
+ if(a==='dossier-copy'){try{await navigator.clipboard.writeText(b.dataset.text);toast('Copied. Put it in your own words before you use it.');}catch{toast('Copying is unavailable here. Select the text to copy it.');}return;}
+ if(a==='dossier-paste'&&state){openModal('Add an event',pasteForm(pastedEvent?.source),'EVENT DOSSIER');$('#eventSource')?.focus();return;}
+ if(a==='dossier-tasks'&&state){
+   const open=findEvent(dossierId);
+   if(!open)return;
+   const prep=buildDossier(open,state.profile,{today:localDay()}).tasks;
+   let added;
+   const {ownsView}=await writeWorkspace(next=>{
+     added=0;
+     for(const task of prep){
+       if(next.tasks.some(item=>item.title===task.title))continue;
+       next.tasks=saveTask(next.tasks,task,crypto.randomUUID());
+       added++;
+     }
+     if(!added)return false;
+   });
+   if(ownsView)toast(added?`${added} prep ${added===1?'task':'tasks'} added to your To-do list`:'These prep tasks are already on your To-do list');
+   return;
+ }
+ if(a==='dossier-remove'&&myEvents().some(event=>event.id===id)){
+   openModal('Remove this event?',`<p>${esc(findEvent(id).title)}</p><p>This deletes the details you added and takes the event out of My progress.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep event</button><button class="btn" data-action="confirm-dossier-remove" data-id="${esc(id)}">Remove event</button></div>`,'EVENT DOSSIER');
+   return;
+ }
+ if(a==='confirm-dossier-remove'&&modal.open&&modal.contains(b)){
+   const {ownsView}=await writeWorkspace(next=>{
+     const kept=normalizeCustomEvents(next.customEvents).filter(event=>event.id!==id);
+     if(kept.length===normalizeCustomEvents(next.customEvents).length)return false;
+     next.customEvents=kept;
+     delete next.leads[id];
+   });
+   if(ownsView){if(dossierId===id)dossierId=null;modal.close();renderPage();toast('Event removed');}
+   return;
+ }
+ if(a==='networktab')dossierId=null;
  if(a==='event'){
    eventDetailTrigger=b.closest('#eventResults')?b:null;
    eventDetail(id);
@@ -977,6 +1053,26 @@ document.addEventListener('submit',async e=>{
    (button||$('#taskForm input[name="title"]'))?.focus();
  }else $('#taskForm input[name="title"]')?.focus();
  toast(!result.changed?'This task is no longer available.':editing?'Task updated':'Task added');
+});
+// Event dossier: read pasted details, let the student correct them, then save the event.
+document.addEventListener('submit',async e=>{
+ const form=e.target;
+ if(!['eventPasteForm','eventReviewForm'].includes(form.id)||!state||!modal.contains(form))return;
+ e.preventDefault();
+ const values=Object.fromEntries(new FormData(form));
+ if(form.id==='eventPasteForm'){
+   pastedEvent={source:values.source,...parseEventText(values.source)};
+   openModal('Check the details',reviewForm(pastedEvent),'EVENT DOSSIER');
+   return;
+ }
+ let added;
+ try{added=customEvent(values,'my-event-'+crypto.randomUUID());}
+ catch(error){const note=$('#eventReviewError');note.textContent=error.message;note.hidden=false;note.scrollIntoView({block:'nearest'});return;}
+ const {ownsView}=await writeWorkspace(next=>{next.customEvents=[added,...normalizeCustomEvents(next.customEvents)].slice(0,20);});
+ if(!ownsView)return;
+ pastedEvent=null;
+ openDossier(added.id);
+ toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
 export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles) {

@@ -1,0 +1,83 @@
+/* Event dossier. Loaded on demand by event-dossier-view.mjs; uses the shared theme tokens. */
+.dossier{display:grid;gap:22px;margin-top:18px}
+.dossier section{display:grid;gap:12px}
+.dossier-back{justify-self:start}
+.dossier-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px}
+.dossier-head h2{font:500 clamp(1.7rem,3vw,2.7rem)/1.08 Georgia,serif;letter-spacing:-.03em;margin:0 0 6px;outline:0;color:var(--ink)}
+.dossier-head .subtitle{margin:0}
+.dossier-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dossier-actions [aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dossier-summary{font-size:15px;line-height:1.65;max-width:78ch;margin:0;color:var(--ink)}
+.dossier-facts{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.dossier-facts strong{display:block;font-size:13px;line-height:1.45;margin-top:4px}
+.dossier .notice{margin:0}
+.dossier-note{margin:0}
+
+.dossier-fit-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.dossier-fit h3{font:500 1.6rem/1.1 Georgia,serif;margin:0}
+.dossier-meter{position:relative;flex:0 1 260px;min-width:160px;height:26px;background:var(--soft);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.dossier-meter span{position:absolute;inset:0 auto 0 0;background:var(--cool,#89919e)}
+.dossier-meter.strong span{background:var(--primary)}
+.dossier-meter.some span{background:#6f8fa6}
+.dossier-meter b{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink);background:var(--white,#fff);padding:1px 6px;border-radius:var(--radius)}
+.dossier-reasons{margin:10px 0 0;padding-left:18px;line-height:1.7;font-size:13px}
+.dossier-gap{font-size:13px;line-height:1.6;margin:8px 0 0;color:var(--muted)}
+
+.dossier-timeline{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.dossier-timeline li{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:11px 0 11px 18px;position:relative;border-bottom:1px solid var(--soft)}
+.dossier-timeline li::before{content:"";position:absolute;left:-6px;top:17px;width:10px;height:10px;border-radius:50%;background:var(--white,#fff);border:2px solid var(--cool,#89919e)}
+.dossier-timeline li.networking::before{background:var(--accent);border-color:var(--primary)}
+.dossier-timeline li.priority{background:var(--hover)}
+.dossier-timeline li.priority::before{background:var(--primary);border-color:var(--primary)}
+.dossier-time{font:600 12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+.dossier-timeline strong{font-size:14px;line-height:1.45}
+.dossier-timeline .facts{margin:3px 0 0}
+.dossier-priority{margin-left:8px;background:var(--primary);color:#fff}
+.dossier-tip{margin:6px 0 0;font-size:12px;line-height:1.55;color:var(--accent-ink);border-left:3px solid var(--accent);padding-left:9px}
+
+.dossier-speakers{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.dossier-speaker{display:flex;flex-direction:column;gap:8px}
+.dossier-speaker h3{font:500 1.25rem/1.2 Georgia,serif;margin:0}
+.dossier-speaker h4{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin:8px 0 0}
+.dossier-speaker p{margin:0;font-size:13px;line-height:1.6}
+.dossier-speaker-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.dossier-speaker-head .tags{margin:0;min-height:0;justify-content:flex-end;flex:0 0 auto;max-width:45%}
+.dossier-session{font-size:12px !important;color:var(--muted)}
+.dossier-session span{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+.dossier-fit-pill.strong{background:var(--primary);color:#fff}
+.dossier-fit-pill.some{background:var(--accent);color:var(--accent-ink)}
+.dossier-questions{margin:4px 0 0;padding-left:20px;font-size:13px;line-height:1.65;display:grid;gap:6px}
+.dossier-copy{align-self:flex-start;margin-top:auto;padding-top:8px}
+.dossier-top ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+.dossier-top h3,.dossier-steps h3,.dossier .panel>h3{font:500 1.1rem/1.2 Georgia,serif;margin:0 0 4px}
+.dossier-general summary{cursor:pointer;font-weight:600;font-size:13px}
+
+.dossier-quote{font:400 1.05rem/1.6 Georgia,serif;margin:0 0 6px;color:var(--ink)}
+.dossier-check{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px;font-size:13px;line-height:1.55}
+.dossier-check li{padding-left:20px;position:relative}
+.dossier-check li::before{content:"";position:absolute;left:0;top:5px;width:10px;height:10px;border:1.5px solid var(--cool,#89919e);border-radius:2px}
+.dossier-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.dossier-foot .facts{margin:0;max-width:80ch}
+
+.dossier-start,.dossier-teaser{display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:18px 0}
+.dossier-start h3,.dossier-teaser h3{font:500 1.3rem/1.2 Georgia,serif;margin:0 0 4px}
+.dossier-start .facts,.dossier-teaser .facts{margin:0;max-width:70ch}
+.dossier-start>div,.dossier-teaser>div{flex:1 1 320px}
+.event-card .dossier-open{margin-top:12px;width:100%;justify-content:center}
+.dossier-source{min-height:230px}
+#eventReviewForm{display:grid;gap:12px}
+#eventReviewForm label{display:grid;gap:5px;font-size:12px}
+#eventReviewForm .draft-area{min-height:84px}
+
+@media(max-width:700px){
+  .dossier-timeline li{grid-template-columns:1fr;gap:2px}
+  .dossier-speakers{grid-template-columns:1fr}
+  .dossier-speaker-head{flex-direction:column}
+  .dossier-speaker-head .tags{max-width:none;justify-content:flex-start}
+  .dossier-actions .btn{flex:1 1 auto;justify-content:center}
+}
+@media print{
+  body:has(#eventDossier) :is(.topbar,.motion-deck,.page-heading,.tabs,.footer,.dossier-back,.dossier-actions,.dossier-copy,#toast,[data-action="dossier-tasks"],[data-action="dossier-remove"]){display:none !important}
+  .dossier-general:not([open])>*{display:block}
+  .dossier-speaker,.dossier-timeline li,.dossier .panel{break-inside:avoid}
+}
