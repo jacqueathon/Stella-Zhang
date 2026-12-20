@@ -1,5 +1,6 @@
 """Atlas local evidence worker. Default is offline apart from loopback Ollama."""
 import argparse
+from evidence import screen
 import json
 import os
 import time
@@ -10,14 +11,14 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parent
 MODELS = ('qwen2.5:14b', 'gemma4:12b', 'gpt-oss:20b')
 FIELDS = (
-    {'event': ['hiring', 'expansion', 'contraction', 'other', 'unknown']},
+    {'event': ['hiring', 'hiring intent', 'funding', 'expansion', 'contraction', 'other', 'unknown']},
     {'region': ['OC/LA', 'elsewhere', 'unknown'],
      'function': ['manufacturing', 'software', 'marketing', 'finance', 'other', 'unknown'],
      'timing': ['Q1 2027', 'Q2 2027', 'Q3 2027', 'Q4 2027', 'unknown']},
     {'verdict': ['check source', 'wrong region', 'wrong employer', 'insufficient evidence', 'disagreement']})
-TASK = ('Identify the event explicitly reported about the employer. Funding is not hiring.',
+TASK = ('Identify the event explicitly reported about the employer. Use funding for capital raised, hiring intent for an aim to spur hiring, and hiring only for explicit recruitment. Workforce amenities alone are other.',
         'Independently identify where the event occurs, function and explicit 2027 timing. '
-        'Headquarters are not an event location. OC/LA means Orange or Los Angeles County, California. '
+        'A city describing the employer alone cannot locate a proposed facility. Use unknown in that case. Bastrop County is elsewhere. Cite the event site and any explicit quarter together. OC/LA means Orange or Los Angeles County, California. '
         'Do not infer a function from the industry or a date from publication.',
         'Challenge the two draft readings against the original headline. Check employer and '
         'geography first. Use check source only for a plausible local lead. No hiring predictions.')
@@ -87,7 +88,10 @@ def review(item):
                 if attempt:
                     return dict(status='held',failed=model,drafts=drafts)
         print('  Completed in',round(time.monotonic()-start,1),'s',flush=True)
-    return dict(status='review',drafts=drafts)
+    triage = screen(item['title'], *(drafts[m] for m in MODELS))
+    print('  Decision:', triage['route'], flush=True)
+    return dict(status='held' if triage['reasons'] else 'review',
+                drafts=drafts,triage=triage)
 
 
 def pilot():
@@ -96,12 +100,12 @@ def pilot():
     for item in items:
         print(item['employer'],flush=True)
         rows.append(dict(source=item,result=review(item)))
-        tmp = ROOT/'Atlas-6-pilot.tmp'
+        tmp = ROOT/'Atlas-6-1-results.tmp'
         with ZipFile(tmp,'w',ZIP_DEFLATED) as z:
             z.writestr('review.json',json.dumps(rows,indent=2))
-        tmp.replace(ROOT/'Atlas-6-pilot.zip')
+        tmp.replace(ROOT/'Atlas-6-1-results.zip')
     print('Review only.',sum(r['result']['status']=='held' for r in rows),'held.')
-    print(ROOT/'Atlas-6-pilot.zip')
+    print(ROOT/'Atlas-6-1-results.zip')
 
 
 def rpc(action, payload):

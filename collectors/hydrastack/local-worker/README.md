@@ -2,13 +2,15 @@
 
 ## Offline pilot
 
-Use Windows PowerShell on the gaming PC with Ollama open. Put worker.py and pilot.json in the same folder under HydraStack-AI. From that folder run
+Use Windows PowerShell on the gaming PC with Ollama open. Put worker.py, evidence.py and pilot.json in the same folder under HydraStack-AI. From that folder run
 
     ..\.venv\Scripts\python.exe worker.py
 
-No packages to install. This checks all three installed model tags first. Uses only loopback Ollama, unloads each model after each call and writes Atlas-6-pilot.zip beside the script after each headline. Each rerun replaces the prior local output. Wait for the final summary. A stopped run can leave a partial ZIP. It contains only the processed source headlines, draft fields and quotes. No uploads. Ctrl+C stops the client.
+No packages to install. This checks all three installed model tags first. Uses only loopback Ollama, unloads each model after each call and writes Atlas-6-1-results.zip beside the script after each headline. Each rerun replaces the prior local output. Wait for the final summary. A stopped run can leave a partial ZIP. It contains only the processed source headlines, draft fields, quotes and triage reasons. No uploads. Ctrl+C stops the client.
 
-The repository includes fictional test headlines. The separately distributed offline pilot uses three unverified leads from the Atlas 5.9.1 sample. Check that the Anduril item does not acquire an invented hiring quarter, the Hadrian funding item does not turn into confirmed local jobs and the SpaceX Bastrop County item is not labelled as OC/LA. Review all nine model readings. Quote matching cannot prove interpretation.
+The repository includes fictional test headlines. The separately distributed offline pilot uses three unverified leads from the Atlas 5.9.1 sample. Check that the Anduril item does not acquire an invented hiring quarter, the Hadrian funding item does not turn into confirmed local jobs and the SpaceX Bastrop County item is not labelled as OC/LA. The fourth item is fictional and tests whether a clear recruitment headline reaches source verification. Review all twelve model readings. Quote matching cannot prove interpretation.
+
+A hold is expected for an unsupported claim, a non-local event, an ambiguous site or an incomplete model response. Open review.json and distinguish a failed model from a completed triage. The pilot recognises only a small list of sites and phrases. A hold does not prove the absence of jobs. Even a positive control only requests source verification. No headline authorises a forecast.
 
 ## Optional queue after team approval
 

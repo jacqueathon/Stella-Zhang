@@ -1,5 +1,22 @@
 [
-  {"employer":"Example A","published":"2026-12-01","title":"Example A announces campus plans in Long Beach"},
-  {"employer":"Example B","published":"2026-12-02","title":"Example B raises funds for a new factory"},
-  {"employer":"Example C","published":"2026-12-03","title":"Example C plans to expand in Texas"}
+  {
+    "employer": "Example A",
+    "published": "2026-12-01",
+    "title": "Example A announces campus plans in Long Beach"
+  },
+  {
+    "employer": "Example B",
+    "published": "2026-12-02",
+    "title": "Example B raises funds for a new factory"
+  },
+  {
+    "employer": "Example C",
+    "published": "2026-12-03",
+    "title": "Example C plans to expand in Texas"
+  },
+  {
+    "employer": "Example D (fictional)",
+    "published": "2026-12-01",
+    "title": "Example D (fictional) announces hiring in Irvine in Q2 2027 for software engineers"
+  }
 ]

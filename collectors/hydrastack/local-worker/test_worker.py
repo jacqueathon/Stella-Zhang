@@ -13,7 +13,7 @@ class Tests(unittest.TestCase):
         req.side_effect=[response(event='expansion',quote='expansion'),
                          response(region='unknown',function='unknown',timing='unknown',quote='NONE'),
                          response(verdict='insufficient evidence',quote='Local')]
-        self.assertEqual(worker.review(source)['status'],'review')
+        self.assertEqual(worker.review(source)['status'],'held')
         for i,c in enumerate(req.call_args_list):
             self.assertEqual(c.args[1]['model'],worker.MODELS[i])
             self.assertNotIn('lease-secret',str(c))
@@ -43,11 +43,36 @@ class Tests(unittest.TestCase):
             (path/'pilot.json').write_text(json.dumps(items))
             req.side_effect=[response(event='unknown',quote='NONE'),
                              response(region='unknown',function='unknown',timing='unknown',quote='NONE'),
-                             response(verdict='insufficient evidence',quote='NONE')]*3
+                             response(verdict='insufficient evidence',quote='NONE')]*len(items)
             with patch.object(worker,'ROOT',path):
                 worker.pilot()
-            with ZipFile(path/'Atlas-6-pilot.zip') as z:
+            with ZipFile(path/'Atlas-6-1-results.zip') as z:
                 rows=json.loads(z.read('review.json'))
-            self.assertEqual(len(rows),3)
-            self.assertEqual(req.call_count,9)
+            self.assertEqual(len(rows),len(items))
+            self.assertEqual(req.call_count,3*len(items))
             self.assertTrue(all(len(x['result']['drafts'])==3 for x in rows))
+
+class EvidenceTests(unittest.TestCase):
+    def classify(self, title, timing='unknown'):
+        result = worker.screen(title,dict(event='hiring',quote=title),
+                               dict(region='OC/LA',timing=timing,quote=title),
+                               dict(verdict='check source'))
+        self.assertFalse(result['forecast_eligible'])
+        return result['route']
+
+    def test_headquarter_is_not_factory(self):
+        self.assertEqual(self.classify('Torrance manufacturer raises capital to build factories'),'hold')
+        self.assertEqual(self.classify('Torrance manufacturer announces hiring'),'hold')
+
+    def test_wrong_and_mixed_locations(self):
+        for title in ('Hiring in Bastrop County','Hiring in Irvine and Texas',
+                      'Hiring announced - Long Beach campus'):
+            self.assertEqual(self.classify(title),'hold')
+
+    def test_objective_is_not_recruitment(self):
+        self.assertEqual(self.classify('Long Beach campus incentive to spur hiring'),'hold')
+
+    def test_timing_and_positive(self):
+        self.assertEqual(self.classify('Hiring in Irvine','Q2 2027'),'hold')
+        self.assertEqual(self.classify('Hiring in Irvine in Q2 2027','Q2 2027'),
+                         'verify original source')
