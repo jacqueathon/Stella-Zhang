@@ -1,3 +1,4 @@
+import {normalizeDetails} from './network-lenses.mjs';
 import {storageKey} from './core.mjs';
 import {normalizeTasks, taskPriorities, validDueDate} from './tasks.mjs';
 
@@ -92,6 +93,8 @@ export function readWorkspaceBackup(json, demoProfile) {
       profile: restoredProfile,
       leads: readMap(leads, readLead),
       meetings: readMeetings(meetings),
+      // Company and job title the student added to imported connections. Absent from older exports.
+      ...(Object.keys(normalizeDetails(backup.state.connectionDetails)).length ? {connectionDetails: normalizeDetails(backup.state.connectionDetails)} : {}),
       drafts: readMap(drafts, readDraft),
       tasks: readTasks(tasks),
       onboarded,

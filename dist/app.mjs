@@ -28,6 +28,8 @@ import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
+import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,detailKey} from './network-lenses.mjs';
+import {lensSection,lensBody,detailsForm,pasteDetailsForm,ensureLensStyles} from './network-lenses-view.mjs';
 import {readAny} from './zip.mjs';
 import {escapeHtml as esc,safeUrl,storageKey,initialState,updateLead,rankJobs,eligibility,connectionDraft,followupDraft,selectEvidence,storageNotice} from './core.mjs';
 const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal');
@@ -43,6 +45,9 @@ let contactView='cards',mapExpanded=null;const mapCollapsed=new Set();
 let meetingFilter='all';
 let intelCompany='Experian',intelTab='overview';
 let pendingRestore=null,backupRead=0;
+// Network maps in Social Capital: which map is shown, the selected bubble and the filters.
+let lensUi={lens:'company',group:'',query:'',hiring:false,recent:false},lensCache={net:null,sig:'',out:null};
+ensureLensStyles();
 let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
@@ -222,7 +227,22 @@ function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`
   return title+menu+`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`;}
 function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const names=Object.keys(atlas.companies).filter(n=>!query||n.toLowerCase().includes(query.toLowerCase()));if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(atlas,{company:intelCompany,tab:intelTab,query,profile:state.profile,saved:!!state.leads['company:'+intelCompany]});}
 function suggestPeople(){const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+// The imported network with any company or job title the student added laid over it.
+function detailedNet(){
+  const net=capital.net;
+  if(!net)return null;
+  const details=normalizeDetails(state?.connectionDetails),sig=JSON.stringify(details);
+  if(lensCache.net!==net||lensCache.sig!==sig)lensCache={net,sig,out:Object.keys(details).length?buildNetwork(applyDetails(net.people,details),net.now):net};
+  return lensCache.out;
+}
+// Redraws only the network maps, so the rest of Social Capital keeps its place.
+function refreshLenses(focus){
+  const section=$('#networkLenses'),net=detailedNet();
+  if(!section||!net){renderPage();return;}
+  section.outerHTML=lensSection(net,lensUi,rankJobs(jobs,state.profile));
+  if(focus)$(focus)?.focus({preventScroll:true});
+}
 function contactCard(person){
   const url = safeUrl(person.sourceUrl);
   const linkedin = url.startsWith('https://www.linkedin.com/in/')
@@ -804,6 +824,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='capital-demo'){capital={net:buildNetwork(demoConnections()),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
+ if(a==='lens'){lensUi={...lensUi,lens:b.dataset.lens,group:''};refreshLenses(`[data-action="lens"][data-lens="${CSS.escape(b.dataset.lens)}"]`);return;}
+ if(a==='lens-group'){
+   const key=b.dataset.key;
+   lensUi={...lensUi,group:lensUi.group===key?'':key};
+   refreshLenses(lensUi.group?'#lensGroupTitle':`[data-action="lens-group"][data-key="${CSS.escape(key)}"]`);
+   return;
+ }
+ if(a==='lens-toggle'){const flag=b.dataset.flag;if(!['hiring','recent'].includes(flag))return;lensUi={...lensUi,[flag]:!lensUi[flag]};refreshLenses(`[data-action="lens-toggle"][data-flag="${flag}"]`);return;}
+ if(a==='lens-edit'&&state){
+   const person=detailedNet()?.people.find(item=>detailKey(item)===b.dataset.key);
+   if(person){openModal('Add what you know',detailsForm(person),'NETWORK MAPS');$('#lensDetailsForm input[name="company"]')?.focus();}
+   return;
+ }
+ if(a==='lens-paste'&&state&&capital.net){openModal('Paste a list of details',pasteDetailsForm(),'NETWORK MAPS');$('#lensPasteText')?.focus();return;}
  if(a==='contact-saved-only'){contactsSavedOnly=!contactsSavedOnly;updatePriorityContacts();}
  if(a==='capital-company'){capital.ui={...capital.ui,company:b.dataset.key};renderPage();}
  if(a==='event-filter'){
@@ -1009,7 +1043,9 @@ document.addEventListener('change',async e=>{
   const files=await Promise.all([...e.target.files].map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})));
   const read=await readAny(files);
   let raw=null,lastError=null;
-  for(const f of read.files){try{raw=readConnections(f.text);break;}catch(err){lastError=err;}}
+  // Every connections file in the selection is read and combined, so an older export that still
+  // has company and job title can fill in a newer one that does not.
+  for(const f of read.files){try{raw=mergeConnections(raw||[],readConnections(f.text));}catch(err){lastError=err;}}
   if(!raw)throw lastError||new Error('No Connections.csv found in those files.');
   if(current!==owner)return;
   capital={owner,net:buildNetwork(raw),error:'',ui:{industry:'',company:'',demo:false}};
@@ -1026,3 +1062,39 @@ installNetworkMapMotion({document,window:globalThis.window,rerender:()=>{
   map.replaceWith(holder);
   holder.outerHTML=networkMap();
 }});
+// Network maps: search as you type, and save company or job title the student adds.
+document.addEventListener('input',e=>{
+  if(e.target.id!=='lensSearch'||!state)return;
+  lensUi={...lensUi,query:e.target.value};
+  const body=$('#lensBody'),net=detailedNet();
+  if(body&&net)body.innerHTML=lensBody(buildLens(net,lensUi.lens,lensUi),lensUi,net.now);
+});
+document.addEventListener('submit',async e=>{
+  const form=e.target;
+  if(!['lensDetailsForm','lensPasteForm'].includes(form.id)||!state||!capital.net||!modal.contains(form))return;
+  e.preventDefault();
+  const values=Object.fromEntries(new FormData(form));
+  let updates,report='';
+  if(form.id==='lensDetailsForm'){
+    updates={[form.dataset.key]:{company:values.company,title:values.title}};
+  }else{
+    const read=parseDetailLines(values.lines,detailedNet().people);
+    updates=read.updates;
+    const missed=[...read.unmatched,...read.ambiguous];
+    if(missed.length)report=`${missed.length} ${missed.length===1?'line was':'lines were'} not matched to one connection: ${missed.slice(0,5).join(', ')}${missed.length>5?'…':''}.`;
+    if(!Object.keys(updates).length){openModal('Paste a list of details',pasteDetailsForm(values.lines,report||'No details were found. Use one line per person: name, company, job title.'),'NETWORK MAPS');return;}
+  }
+  const {ownsView}=await writeWorkspace(next=>{
+    const details=normalizeDetails(next.connectionDetails);
+    for(const [key,entry] of Object.entries(updates)){
+      if(String(entry.company||'').trim()||String(entry.title||'').trim())details[key]=entry;
+      else delete details[key];
+    }
+    next.connectionDetails=normalizeDetails(details);
+  });
+  if(!ownsView)return;
+  modal.close();
+  renderPage();
+  const count=Object.keys(updates).length;
+  toast(`${count===1?'Details saved':`Details saved for ${count} people`}.${report?' '+report:''}`);
+});
