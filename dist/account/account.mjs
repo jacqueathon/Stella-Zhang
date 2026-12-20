@@ -66,12 +66,37 @@ async function openDashboard(values, ticket) {
       const result=await client.rpc('atlas_role_titles',{p_employer:employer}).abortSignal(AbortSignal.timeout(12000));
       if(ticket!==generation)throw Error('Session changed');
       return result;
-    });
+    }, careerStyleStore(session.user, ticket));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
 }
 
+
+// Career style questionnaire answers for the signed-in customer. Row-level security limits
+// every read and write to the owner. If the table has not been created yet the calls fail
+// and the dashboard keeps the answers on this device only.
+function careerStyleStore(user, ticket) {
+  const current = () => { if (ticket !== generation) throw Error('Session changed'); };
+  return {
+    email: user.email || '',
+    async read() {
+      current();
+      const {data, error} = await client.from('career_style_responses').select('about,answers,completed_at')
+        .eq('owner_id', user.id).maybeSingle().abortSignal(AbortSignal.timeout(12000));
+      current();
+      if (error) throw error;
+      return data;
+    },
+    async save(row) {
+      current();
+      // owner_id is not sent: the column default (auth.uid()) supplies it and customers cannot write it.
+      const {error} = await client.from('career_style_responses').upsert(row, {onConflict: 'owner_id'})
+        .abortSignal(AbortSignal.timeout(12000));
+      if (error) throw error;
+    }
+  };
+}
 
 function show(section, message) {
   byId('back-home').hidden = section === 'account' || Boolean(session);
