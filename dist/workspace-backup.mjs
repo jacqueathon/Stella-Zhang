@@ -1,4 +1,5 @@
 import {storageKey} from './core.mjs';
+import {normalizeContacts} from './own-contacts.mjs';
 import {normalizeTasks, taskPriorities, validDueDate} from './tasks.mjs';
 
 const product = 'Hydra Stack demo';
@@ -91,6 +92,8 @@ export function readWorkspaceBackup(json, demoProfile) {
     state: {
       profile: restoredProfile,
       leads: readMap(leads, readLead),
+      // Contacts the student added. Absent from older exports.
+      ...(normalizeContacts(backup.state.contacts).length ? {contacts: normalizeContacts(backup.state.contacts)} : {}),
       meetings: readMeetings(meetings),
       drafts: readMap(drafts, readDraft),
       tasks: readTasks(tasks),
