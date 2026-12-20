@@ -14,7 +14,7 @@ A hold is expected for an unsupported claim, a non-local event, an ambiguous sit
 
 ## Optional queue after team approval
 
-Apply queue.sql once after merge. This is separate from PR 78. The unauthenticated API role can call two restricted functions, both require a separate high-entropy credential. No tables or customer profiles are exposed. Do not use a Supabase secret key or service role key on the PC. The queue is inactive until provisioned.
+For a new database apply queue.sql once, then apply all-employers.sql. The shared project already has both. This is separate from PR 78. The unauthenticated API role can call two restricted functions, both require a separate high-entropy credential. No tables or customer profiles are exposed. Do not use a Supabase secret key or service role key on the PC. The queue is inactive until provisioned.
 
 After verifying the pilot, run .\Schedule.ps1 in Windows PowerShell 5.1 under the Windows account that runs Ollama. Use the project's publishable key only. The script generates a worker token and saves it using Windows user-scoped encrypted credential storage. It prints only the SHA-256 digest. An authorised operator registers the 64 hexadecimal characters in Supabase once, replacing DIGEST below. Only one worker credential is supported. Do not replace an existing registration without coordinating.
 
@@ -23,7 +23,11 @@ After verifying the pilot, run .\Schedule.ps1 in Windows PowerShell 5.1 under th
 
 Type ENABLE after registration to install a limited 9 pm daily task for the signed-in account. If you exited before registration, run Setup again. Keep the folder in place. Test with .\Schedule.ps1 -Mode Run. Maximum 10 items per run. GitHub continues collecting independently. If the computer was off the next run reads pending work. Throughput is capped, so review backlog growth. To stop scheduling run .\Schedule.ps1 -Mode Remove. To revoke access delete the matching digest from atlas_intel.worker_access and remove the local credential file from LOCALAPPDATA after revocation. Renewal requires a deliberate new registration or expiry update.
 
-The queue reads existing pending headlines for three employers on demand. Claims expire after 25 minutes. Three abandoned attempts cause a hold. A failed model validation retries once before holding. Network errors exit without marking a success. Queue reports are untrusted drafts for operator review. Do not render raw model text in the browser. No automated publication, weights or probabilities.
+The all-employers.sql migration replaces the original three-name restriction. Every company in the collector roster can enter the queue when a dated news or press headline of at most 400 characters is available. The migration seeds eligible rows and each authorised claim catches up new arrivals. The company and document version pair stays unique. The same article can be relevant to multiple employers.
+
+Never-served employers go first, followed by the least recently served. Active leases count as turns. Hiring keywords break ties ahead of publication time. These keywords only affect order. For a single sequential worker this spreads a batch across employers where possible. Multiple concurrent workers can still select different items at one employer. The nightly limit remains unchanged. A company without eligible evidence receives no placeholder. Reverting the selector alone would not remove queued rows, so restrict both insertion and selection if narrowing coverage later.
+
+Claims expire after 25 minutes. Claims expire after 25 minutes. Three abandoned attempts cause a hold. A failed model validation retries once before holding. Network errors exit without marking a success. Queue reports are untrusted drafts for operator review. Do not render raw model text in the browser. No automated publication, weights or probabilities.
 
     select state,count(*) from atlas_intel.worker_queue group by state;
     select c.name,v.title,q.state,q.report from atlas_intel.worker_queue q
