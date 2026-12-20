@@ -1,7 +1,7 @@
 // Matching stays in this browser. Only the public-facing employer name goes to the authenticated feed.
 import {careerFocuses} from './account/profile.mjs';
 const patterns=[
- /marketing|copywrit|communications?|social media|public relations|brand|growth marketing|content strateg\w*|seo|sem|growth|advertising/i,
+ /marketing|copywrit\w*|communications?|social media|public relations|brand|growth marketing|content strateg\w*|seo|sem|growth|advertising/i,
  /data|analytics|business intelligence|business analyst|statistics|machine learning|insights|bi analyst/i,
  /financ\w*|fp&a|investment|banking|treasury|credit|equity|portfolio|underwriting/i,
  /accounting|accountant|audit\w*|tax|bookkeep\w*|controller|payroll/i,
@@ -87,10 +87,35 @@ export function rating(f,year,q){
   const n=Math.round(f.probability*100);
   return (n<34?'Low':n<67?'Medium':'High')+' · '+n+'%';
 }
-export function quarterly(history,name,year){
+// Private drafts never reach the browser. Only curated records with explicit evidence
+// and human sign-off are accepted, separately from calibrated probabilities.
+export function assessment(f,year,q){
+  if(!f||f.year!==year||f.quarter!==q||f.target!==target||f.reviewed!==true||
+     f.method!=='three-local-models-v1'||f.probability!=null||
+     !['High','Moderate','Low'].includes(f.direction)||!['Low','Moderate'].includes(f.confidence)||
+     ![f.reason,f.limitation,f.evidence].every(s=>typeof s==='string'&&s.trim().length>=4&&s.length<=300&&!/%|percent|https?:/i.test(s))||
+     !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(f.asOf)||!Number.isFinite(Date.parse(f.asOf)))return null;
+  return f;
+}
+export function breadth(titles){
+  const counts=new Map();
+  for(const [title,n] of titles){
+    const id=matchRole(title);
+    if(id>=0)counts.set(id,(counts.get(id)||0)+n);
+  }
+  return [...counts.values()].filter(n=>n>=2).length;
+}
+export function quarterly(history,name,year,reviewed={}){
   return periods.map((period,i)=>{
     const forecast=history?.[nameKey(name)]?.[i+1];
     const result=rating(forecast,year,i+1);
+    const ai=assessment(reviewed?.[nameKey(name)]?.[i+1],year,i+1);
+    if(ai&&result==='Unrated'){
+      return `<article data-ai><b>Q${i+1}</b> <span>${period}</span>
+        <strong>${ai.direction}</strong><span>AI outlook · ${ai.confidence.toLowerCase()} confidence</span>
+        <details><summary>Why?</summary><p>${esc(ai.reason)}</p><p>${esc(ai.evidence)}</p>
+        <p>${esc(ai.limitation)}</p><span>Evidence through ${esc(ai.asOf)}</span></details></article>`;
+    }
     return `<article><b>Q${i+1}</b> <span>${period}</span><strong>${result}</strong></article>`;
   }).join('');
 }
@@ -128,6 +153,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     root.innerHTML=style+`<section><small>${year} · COMPANY HIRING OUTLOOK</small>
     <h3>When might ${esc(name)} hire across teams?</h3>
     <span>Chance of a surge in new local listings across several job functions.</span>
+    <div class="breadth"></div>
     <div class="grid" aria-live="polite">${quarterly(null,name,year)}</div>
     <span class="note">Unrated means there is too little evidence to estimate the chance.</span>
     <details><summary>What counts as a hiring wave?</summary>
@@ -150,10 +176,16 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     };
     month.onchange=plan;plan();
     const grid=root.querySelector('.grid');
-    history??=fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
-    const display=history.then(h=>{
-      grid.innerHTML=quarterly(h,name,year);
-      if(!grid.textContent.includes('Unrated'))root.querySelector('.note').hidden=true;
+    const load=url=>fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+    history??=Promise.all([load('/company-waves.json'),load('/company-ai-outlook.json')]);
+    const display=history.then(([h,ai])=>{
+      grid.innerHTML=quarterly(h,name,year,ai);
+      const note=root.querySelector('.note');
+      const pending=grid.textContent.includes('Unrated');
+      if(grid.querySelector('[data-ai]')){
+        note.textContent='AI outlooks are preliminary judgements reviewed by a person. Confidence describes evidence quality.'+(pending?' Unrated quarters lack enough evidence.':'');
+      }else if(!pending)note.hidden=true;
+      else note.textContent='Unrated quarters lack enough evidence. Current openings alone cannot establish a seasonal surge.';
       plan();
     });
     let live;
@@ -166,7 +198,14 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
         '<p>Local title counts unavailable.</p>';
     };
     role.onchange=matches;
-    await Promise.all([display,current(ctx,name).then(d=>{live=d;matches()})]);
+    await Promise.all([display,current(ctx,name).then(d=>{
+      live=d;
+      if(d){
+        const n=breadth(d.titles);
+        root.querySelector('.breadth').innerHTML=`<p><b>${n} job function${n===1?'':'s'}</b> with at least two active ads in the local feed.</p><span>Estimated from current titles, including older ads.</span>`;
+      }
+      matches();
+    })]);
   }
  });
 }
