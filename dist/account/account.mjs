@@ -1,3 +1,4 @@
+import {newsroomEnabled} from '../newsroom/feature.mjs';
 import {installSchoolPicker} from './schools.mjs';
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
@@ -30,6 +31,16 @@ function dashboardVisible(visible) {
 }
 
 async function openDashboard(values, ticket) {
+  if (newsroomEnabled && requestedView === 'newsroom') {
+    const {mountNewsroom} = await import('../newsroom/reader.mjs');
+    if (ticket !== generation) return;
+    dashboardOwner = session.user.id;
+    mounted = true;
+    dashboardVisible(true);
+    document.title = 'Newsroom · HydraStack';
+    await mountNewsroom(byId('app'), client, () => ticket === generation);
+    return;
+  }
   const dashboard = await import('../app.mjs');
   if (ticket !== generation) return;
   clearResearch = dashboard.clearResearch;
@@ -115,6 +126,7 @@ function clearPrivate() {
   clearResearch?.();
   dashboardVisible(false);
   if (mounted) {
+    if (requestedView === 'newsroom') document.title = 'Customer workspace · Hydra Stack';
     byId('modal').close();
     byId('modal').replaceChildren();
     byId('toast').textContent = '';
@@ -482,7 +494,7 @@ function emailLink(type, hash) {
 
 async function start() {
   const fragment = new URLSearchParams(location.hash.slice(1));
-  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup', 'jobs'].includes(requestedView)));
+  const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup', 'jobs', 'newsroom'].includes(requestedView)));
   if (hasLink) history.replaceState(null, '', location.pathname);
   try {
     const { url, key } = publicSettings(projectUrl, publicKey);

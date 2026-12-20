@@ -1,3 +1,4 @@
+import {newsroomEnabled} from './newsroom/feature.mjs';
 import {configureOutlook} from './role-outlook.mjs';
 import {dossier,dossierLabel} from './dossier.mjs';
 import {historyBadge,configureHistory} from './h1b.mjs';
@@ -175,7 +176,7 @@ function landing(){
 const navs=[['home','home','For you'],['jobs','jobs','Jobs & companies'],['network','people','My network'],['tasks','check','To-do list'],['progress','progress','My progress'],['profile','user','My profile']];
 function accountMenu(p) {
   return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
-    <a href="/account/?view=workspace">My workspace</a><a href="/account/?view=settings">Account settings</a>
+    <a href="/account/?view=workspace">My workspace</a>${newsroomEnabled ? '<a href="/account/?view=newsroom">Newsroom</a>' : ''}<a href="/account/?view=settings">Account settings</a>
     <button type="button" data-action="account-logout">Sign out</button></div></details>`;
 }
 function shell(){
@@ -195,7 +196,7 @@ function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
-  return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? '' : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
+  return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? (newsroomEnabled ? '<a class="btn" href="/account/?view=newsroom">Newsroom ↗</a>' : '') : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
     ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}
     ${customer?'<div class="coach-actions">'+coachButton('paths')+coachButton('plan')+'</div>':''}
     ${customer ? '<div class="jobs-shortcut"><div><strong>Live job matches</strong><p>Search current openings with your saved profile.</p></div><button class="btn" data-action="nav" data-view="jobs">Explore live jobs '+icon('arrow')+'</button></div><p class="eyebrow">ARCHIVED RESEARCH · NOV 2026</p>' : ''}

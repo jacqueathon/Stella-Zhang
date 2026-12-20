@@ -1,0 +1,55 @@
+:host{display:block;background:#f4f6f9;color:#202e40;font:16px/1.65 system-ui,sans-serif;min-height:100vh;overflow-wrap:anywhere}
+*{box-sizing:border-box}
+main{max-width:1190px;padding:0 4% 72px;margin:auto}
+.mast,.tools,.mast a{display:flex;align-items:center}
+.mast{height:78px;gap:18px;border-bottom:1px solid #cbd4df}
+a{color:inherit}
+.mast a{text-decoration:none;gap:9px;font-weight:750;font-size:22px;letter-spacing:-1px}
+.mast i{font:italic 23px Georgia,serif;border-left:1px solid #bcc9d6;padding-left:18px}
+.mast a:last-child{margin-left:auto;font-size:14px;letter-spacing:0;font-weight:600}
+.mast a:hover,#top:hover{text-decoration:underline}
+.tools{justify-content:space-between;margin:23px 0 14px;gap:12px;flex-wrap:wrap}
+small{font:600 11px/1.6 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#475f74}
+select{max-width:100%;border:1px solid #cbd4df;border-radius:7px;background:white;color:inherit;padding:9px;font:inherit;font-size:14px}
+header{background:#2d3948;color:white;position:relative;overflow:hidden;border-radius:18px}
+.banner{position:relative;z-index:1;width:65%;padding:clamp(25px,4vw,48px)}
+header small{color:#a6dcff}
+h1{font:normal clamp(38px,5.4vw,68px)/1.03 Georgia,serif;letter-spacing:-.044em;margin:21px 0}
+.meta{color:#d5e2ed;font-size:14px}
+svg{position:absolute;right:0;bottom:0;height:100%;width:46%}
+.layout{display:grid;grid-template-columns:26% minmax(0,1fr);gap:7%;margin:44px auto 0;max-width:990px}
+nav{position:sticky;top:18px;max-height:90vh;overflow:auto}
+nav small{display:block;padding-bottom:14px}
+button{font:inherit;background:none;border:none;color:inherit;cursor:pointer;text-align:left}
+nav button{display:flex;gap:11px;border-top:1px solid #ccd7e0;width:100%;font-size:14px;font-weight:550;padding:12px 0;line-height:1.43}
+nav button:hover{background:#e0f1fc}
+button span,h2 span{white-space:nowrap;flex-shrink:0;color:#35627c;font:13px/1.65 monospace}
+article{font-size:17px;line-height:1.75}
+article>p:first-child{font:normal 25px/1.45 Georgia,serif;letter-spacing:-.015em;margin:0}
+h2{font:normal 32px/1.15 Georgia,serif;letter-spacing:-.025em;margin:46px 0 16px;display:flex;gap:14px;align-items:baseline;border-top:1px solid #ccd7e0;padding-top:26px;scroll-margin:24px}
+h2 span{padding:3px 8px;background:#d5edfb;border-radius:5px}
+ul{padding:0;list-style:none}
+li{position:relative;padding:0 0 0 22px;margin:13px 0}
+li:before{content:'';width:7px;height:7px;background:#4182a9;position:absolute;top:.65em;left:1px;border-radius:50%}
+blockquote{margin:26px 0;padding:20px 24px;border-left:4px solid #4a8aae;background:#e1f1fb;border-radius:0 10px 10px 0}
+#top{color:#254c67;font-weight:650;padding:12px 0}
+:focus-visible{outline:3px solid #27739b;outline-offset:-2px}
+@media(max-width:760px){
+ .layout{display:block;margin-top:25px}nav{position:static;max-height:none;overflow:visible;margin-bottom:28px}
+ nav button{font-size:13px;padding:8px 0}
+ .mast{height:62px;gap:10px}.mast a{font-size:17px;gap:5px}.mast img{width:24px;height:24px}
+ .mast i{font-size:17px;padding-left:10px}.mast a:last-child{font-size:12px}
+ .banner{width:100%;padding:25px 20px 0}svg{display:block;width:100%;height:140px;position:static}
+ h1{margin:15px 0}article{font-size:16px}article>p:first-child{font-size:22px}h2{font-size:27px}
+}
+.tools>small{margin-right:auto}
+.tools select{max-width:min(330px,100%)}
+.tools button,.actions button{border:1px solid #a6b9c9;font-size:14px;font-weight:600;border-radius:8px;background:white;padding:9px 15px}
+.tools button:last-child,#publish{background:#23445d;color:white;border-color:#23445d}
+.tools button:hover,.actions button:hover{box-shadow:0 0 0 2px #7cb5dd}
+.compose{border-radius:16px;background:white;border:1px solid #d0dce5;padding:clamp(16px,3vw,32px);margin-bottom:30px}
+label{display:block;font-weight:600;font-size:15px}
+textarea,input{display:block;max-width:100%;border:1px solid #92a6b9;border-radius:8px;padding:10px;color:#24354a;background:#fafcff;margin:6px 0 16px;font:inherit;font-weight:400}
+textarea{width:100%;resize:vertical;font:15px/1.55 monospace}
+.compose p{color:#425a6d;font-size:14px}.actions{display:flex;gap:10px;flex-wrap:wrap}
+#preview{margin-top:12px}
