@@ -110,33 +110,57 @@ export function activityCounts(titles){
     functions:multi.length,unknown:counts.get(-1)||0};
 }
 export function breadth(titles){return activityCounts(titles).functions}
-export function hiringActivity(d,name,now=Date.now()){
-  const fresh=activityCounts(d.titles);
-  if(!fresh.total)return '';
-  const a=d.activity;
-  const age=now-Date.parse(a?.calculated);
-  // Older or mismatched snapshots must never override the live board.
-  const daily=a?.employer===name&&age>=0&&age<48*3600000&&
-    Date.parse(a.observed)===Date.parse(d.observed)&&
-    Object.keys(fresh).every(k=>a[k]===fresh[k]);
-  const {matched,total,functions,unknown}=daily?a:fresh;
-  const pct=matched/total*100;
-  const value=pct>0&&pct<1?'&lt;1':matched<total&&pct>99?'&gt;99':Math.round(pct);
-  return `<article class="activity">
-    <small>LOCAL JOB ADS · ALL FUNCTIONS</small>
-    <strong>${value}%</strong>
-    <p>${matched} of ${total} active ads are in job functions with at least two openings each.</p>
-    <div class="meter"><i style="width:${pct}%"></i></div>
-    <span>${functions} job function${functions===1?'':'s'} with multiple ads · ${unknown} ads unclassified</span>
-    <p>Based on job titles. This share measures current advertising, not the chance of a future hire.</p>
-    <span>${daily?'Daily analysis':'Live feed'} · ${esc(String(d.observed||'').slice(0,10))}</span>
-  </article>`;
+export function actionCard(d,name,id){
+  const titles=d?.titles||[];
+  const field=labels[id];
+  const rows=titles.filter(([t])=>matchRole(t)===id);
+  const total=rows.reduce((sum,[,n])=>sum+n,0);
+  const heading=!field?'Choose your field':!d?'Check the employer’s careers page':
+    total?'Review '+total+' matching ad'+(total===1?'':'s'):'Ask about the next opening';
+  const tip=!field?'Select a function to see relevant job titles and a suggested next step.':
+    !d?'Local listings are unavailable. Check openings directly before reaching out.':
+    total?'Start with '+rows[0][0].trim()+'. Pick one requirement and add a concrete example to your CV.':
+    'No '+field+' titles matched here. Ask someone on the team what to prepare before roles open.';
+  const note=total
+    ?`Hi, I’m considering the ${rows[0][0].trim()} role at ${name}. What would you look for in a strong application, and is there a project I could highlight?`
+    :`Hi, I’m interested in ${field||'career'} opportunities at ${name} in Orange County or Los Angeles. Which skills would you recommend I build, and when should I check back for openings?`;
+  return `<strong>${esc(heading)}</strong><p>${esc(tip)}</p>
+    ${field?`<details><summary>Draft a networking message</summary>
+    <textarea rows="5" aria-label="Edit networking message">${esc(note)}</textarea>
+    <button type="button">Copy message</button> <span role="status"></span></details>`:''}
+    ${rows.length>1?`<details><summary>Other matching titles</summary>${rows.slice(1,6).map(([t])=>'<p>'+esc(t)+'</p>').join('')}</details>`:''}
+    ${d?`<span class="stamp">OC &amp; LA · Title matches · ${esc(String(d.observed||'').slice(0,10))}</span>`:''}`;
+}
+
+// Frozen regional reference for the 2027 planner. No individual ad data.
+// The four most recent completed quarters at the December 2026 release.
+const reference=[47,110,140,26];
+export function timing(seasonal){
+  const counts=periods.map((_,i)=>{
+    const row=seasonal?.[i+1];
+    if(row?.kind!=='sample'||!validPeriods(row.periods,2027))return 0;
+    return row.periods.find(([y])=>y===(i===3?2025:2026))?.[1]||0;
+  });
+  const total=counts.reduce((a,b)=>a+b,0);
+  // Twenty regional equivalents prevent a single sampled advert dominating the plan.
+  const raw=counts.map((n,i)=>100*(n+20*reference[i]/323)/(total+20));
+  const shares=raw.map(Math.floor);
+  const order=raw.map((n,i)=>i).sort((a,b)=>(raw[b]-shares[b])-(raw[a]-shares[a]));
+  for(const i of order.slice(0,100-shares.reduce((a,b)=>a+b,0)))shares[i]++;
+  return {shares,total,counts};
+}
+
+function validPeriods(p,year){
+  return Array.isArray(p)&&p.length>=1&&p.length<=2&&
+    p.every((r,i)=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&
+      [year-2,year-1].includes(r[0])&&(!i||r[0]>p[i-1][0])&&
+      r[2]>0&&r[3]>=0&&r[3]<=r[2]&&r[1]>=r[2]+r[3]&&r[1]<=1000000);
 }
 // The archive is a sample of selected functions. It can suggest a quarter to
 // monitor, but cannot establish either a wave or its absence.
-function seasonalCard(row,year,q){
+function seasonalCard(row,year,q,share){
   if(!row)return '';
-  const header=`<article data-season><b>Q${q}</b> <span>${periods[q-1]}</span>`;
+  const header=`<article data-season><b>Q${q}</b> <span>${periods[q-1]}</span>${share}`;
   if(row.kind==='observed'&&[0,1,2].includes(row.hits)){
     return header+`<strong>${['Low','Moderate','High'][row.hits]}</strong>
       <span>Experimental outlook · low confidence</span>
@@ -144,37 +168,41 @@ function seasonalCard(row,year,q){
       (${year-2} and ${year-1}). This simple pattern may not repeat.</details></article>`;
   }
   const p=row.periods;
-  if(row.kind!=='sample'||!Array.isArray(p)||p.length<1||p.length>2||
-      !p.every((r,i)=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&
-        [year-2,year-1].includes(r[0])&&(!i||r[0]>p[i-1][0])&&
-        r[2]>0&&r[3]>=0&&r[3]<=r[2]&&r[1]>=r[2]+r[3]))return '';
+  if(row.kind!=='sample'||!validPeriods(p,year))return '';
   const watch=p.length===2&&p[0][2]>=2&&p[1][1]>=10&&p[1][3]>=3;
-  return header+`<strong>${watch?'Worth watching':'Unrated'}</strong>
+  return header+`${watch?'<strong>Worth watching</strong>':''}
     <span>${watch?'Planning signal · low confidence':'Limited history'}</span>
     <details><summary>Past Q${q} ads</summary>
     ${p.map(([y,n,g])=>`<p>${y} · ${n} sampled ad${n===1?'':'s'} across ${g} function${g===1?'':'s'}.</p>`).join('')}
     ${watch?'The earlier sample spans multiple functions. The later one has at least 10 ads and three functions with two or more each. ':''}
     Partial archive from one source. A seasonal surge is unconfirmed.</details></article>`;
 }
-export function quarterly(history,name,year,reviewed={},daily=null,now=Date.now()){
+function freshSeasons(daily,name,year,now){
   const age=now-Date.parse(daily?.calculated);
-  const seasonal=daily?.employer===name&&daily?.seasonal?.year===year&&age>=0&&age<48*3600000
+  return daily?.employer===name&&daily?.seasonal?.year===year&&age>=0&&age<48*3600000
     ?daily.seasonal.quarters:null;
+}
+export function quarterly(history,name,year,reviewed={},daily=null,now=Date.now()){
+  const seasonal=freshSeasons(daily,name,year,now);
+  const plan=timing(seasonal);
   return periods.map((period,i)=>{
     const forecast=history?.[nameKey(name)]?.[i+1];
     const result=rating(forecast,year,i+1);
     const ai=assessment(reviewed?.[nameKey(name)]?.[i+1],year,i+1);
+    const share=year===2027?`<strong class="pct">${plan.shares[i]}%</strong>
+      <div class="meter"><i style="width:${plan.shares[i]}%"></i></div>
+      <span>${plan.total?'Blended plan':'Regional plan'}</span>`:'';
     if(ai&&result==='Unrated'){
-      return `<article data-ai><b>Q${i+1}</b> <span>${period}</span>
+      return `<article data-ai><b>Q${i+1}</b> <span>${period}</span>${share}
         <strong>${ai.direction}</strong><span>AI outlook · ${ai.confidence.toLowerCase()} confidence</span>
         <details><summary>Why?</summary><p>${esc(ai.reason)}</p><p>${esc(ai.evidence)}</p>
         <p>${esc(ai.limitation)}</p><span>Evidence through ${esc(ai.asOf)}</span></details></article>`;
     }
     if(result==='Unrated'){
-      const card=seasonalCard(seasonal?.[i+1],year,i+1);
+      const card=seasonalCard(seasonal?.[i+1],year,i+1,share);
       if(card)return card;
     }
-    return `<article><b>Q${i+1}</b> <span>${period}</span><strong>${result}</strong></article>`;
+    return `<article><b>Q${i+1}</b> <span>${period}</span>${share}${result==='Unrated'&&share?'':'<strong>Wave odds · '+result+'</strong>'}</article>`;
   }).join('');
 }
 const style=`<style>
@@ -183,7 +211,12 @@ const style=`<style>
 small{font-size:11px;font-weight:700;letter-spacing:.1em;color:#ffda97}h3{font-size:19px;line-height:1.3;margin:6px 0;color:white}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0 8px}
 article,.plan{background:#ffffff0c;border:1px solid #ffffff24;border-radius:12px;padding:11px}
-.activity{margin:12px 0}.activity strong{font-size:28px}.activity p{font-size:13px}
+.activity{margin:12px 0}.activity strong{font-size:19px}.stamp{display:block;margin-top:9px}
+textarea{display:block;width:100%;background:#0d2838;color:white;border:1px solid #829cae;border-radius:8px;font:inherit;padding:8px;margin:8px 0;resize:vertical}
+button{font:inherit;font-weight:650;background:#a3f4e1;color:#0a3138;border:none;border-radius:7px;padding:8px 12px;cursor:pointer}
+.pct{font-size:25px;line-height:1.2}.grid article>span+span{display:block}
+.activity .row{margin-bottom:10px}.activity select{max-width:60%}
+.activity p{font-size:13px}
 .meter{background:#ffffff24;border-radius:8px;overflow:hidden;margin:9px 0;height:7px}
 .meter i{display:block;height:100%;background:#93efdc}
 article[data-plan]{border-color:#92ebdc;background:#92ebdc12}
@@ -191,7 +224,7 @@ article b{margin-right:5px}span{font-size:12px;color:#d5e5ee}strong{display:bloc
 p{margin:6px 0}summary{cursor:pointer;color:#a6f1df}details{margin-top:10px;font-size:13px}
 .plan{margin:13px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 select{max-width:100%;min-width:0;background:#123345;color:white;font:inherit;border:1px solid #7da0ad;padding:7px;border-radius:8px}
-select:focus-visible,summary:focus-visible{outline:2px solid #ffda97;outline-offset:3px}
+textarea:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #ffda97;outline-offset:3px}
 .track{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0}
 .track b{max-width:44%}.track i{height:1px;flex:1;background:#92ebdc;position:relative}.track i:after{content:"";width:6px;height:6px;border:solid #92ebdc;border-width:1px 1px 0 0;position:absolute;right:0;top:-3px;transform:rotate(45deg)}
 .track span{display:block;font-weight:400}
@@ -212,30 +245,33 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     const root=this.attachShadow({mode:'open'});
     const year=2027;
     root.innerHTML=style+`<section><small>${year} · COMPANY HIRING OUTLOOK</small>
-    <div class="breadth"></div>
-    <h3>When might ${esc(name)} hire across teams?</h3>
-    <span>Chance of a surge in new local listings across several job functions.</span>
-    <div class="grid" aria-live="polite">${quarterly(null,name,year)}</div>
-    <span class="note">Unrated means there is too little evidence to estimate the chance.</span>
+    <article class="activity"><label class="row"><small>YOUR NEXT STEP</small><select aria-label="Professional function"><option value="-1">Choose a function</option>${labels.map((l,i)=>'<option value="'+i+'">'+esc(l)+'</option>').join('')}</select></label>
+    <div class="matches" aria-live="polite">Checking local openings…</div></article>
+    <h3>Your suggested search effort by quarter</h3>
+    <span class="basis"></span>
+    <div class="grid" aria-live="polite"></div>
+    <span class="note"></span>
+    <details><summary>How are these percentages calculated?</summary>
+    <p>These split your search effort across 2027. The regional reference uses 323 sampled professional ads from 33 employers in OC and LA, October 2025 to September 2026. We group them by calendar quarter.</p>
+    <p>Where available, we add this employer’s sampled counts to the regional mix weighted like 20 ads. This planning rule limits the effect of a small sample. Missing ads can reflect gaps in collection. Recent postings may be overrepresented.</p>
+    <p class="sample"></p></details>
     <details><summary>What counts as a hiring wave?</summary>
     <p>Our working threshold is at least 10 new local ads in a quarter and at least 25% more than the median of the previous four quarters. At least three job functions must each have two or more ads.</p>
     <p>We use titles to estimate functions. Ads can include replacements and reposts. They cannot confirm headcount growth or your chance of an offer.</p></details>
     <div class="plan"><label class="row"><small>PLAN YOUR SEARCH</small><select aria-label="Target opening month"><option value="-1">Pick a month</option>${months.map((m,i)=>'<option value="'+i+'">'+m+' 2027</option>').join('')}</select></label>
     <div class="dates" aria-live="polite"></div></div>
-    <label class="row"><b>Current openings</b><select aria-label="Professional function"><option value="-1">Choose a function</option>${labels.map((l,i)=>'<option value="'+i+'">'+esc(l)+'</option>').join('')}</select></label>
-    <div class="matches" aria-live="polite"></div>
-    <span>Your function filters current listings only. The quarterly outlook covers the whole employer in OC and LA.</span></section>`;
-    const [month,role]=root.querySelectorAll('select');
+    </section>`;
+    const [role,month]=root.querySelectorAll('select');
     role.value=String(ctx.id??-1);
     month.value=String(ctx.month??-1);
-    const plan=()=>{
+    const updateMonth=()=>{
       const m=Number(month.value);
       root.querySelectorAll('.grid > article').forEach((a,i)=>a.toggleAttribute('data-plan',i===Math.floor(m/3)));
       root.querySelector('.dates').innerHTML=m<0?'<p>Choose a target month to plan three months ahead.</p>':
         `<div class="track"><b><span>Start preparing</span>${prepDate(m)}</b><i aria-hidden="true"></i><b><span>Target openings</span>${months[m]} 2027</b></div>
         <span>Update your CV, contact alumni and set alerts. This three-month lead is a planning suggestion, not a predicted opening date.</span>`;
     };
-    month.onchange=plan;plan();
+    month.onchange=updateMonth;updateMonth();
     const grid=root.querySelector('.grid');
     const load=url=>fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
     history??=Promise.all([load('/company-waves.json'),load('/company-ai-outlook.json')]);
@@ -243,31 +279,42 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-role-outlook')){
     const display=([h,ai])=>{
       grid.innerHTML=quarterly(h,name,year,ai,live?.activity);
       const note=root.querySelector('.note');
-      const notes=[];
+      const mix=timing(freshSeasons(live?.activity,name,year,Date.now()));
+      root.querySelector('.basis').textContent=mix.total?
+        name+' · '+mix.total+' sampled ad'+(mix.total===1?'':'s')+' blended with the regional pattern.':
+        'Regional pattern only. No usable company sample for '+name+'.';
+      root.querySelector('.sample').textContent=mix.total?'Company sample by quarter (Q1 to Q4) · '+mix.counts.join(' / '):'Regional sample by quarter (Q1 to Q4) · '+reference.join(' / ');
+      const notes=['Use these shares to plan when to check openings across teams. These are planning shares, not hiring probabilities.'];
       if(grid.querySelector('[data-ai]'))notes.push('AI outlooks are preliminary judgements reviewed by a person.');
       if(grid.querySelector('[data-season]'))notes.push('Experimental labels are planning suggestions. Past ads cannot confirm future hiring.');
-      if(grid.textContent.includes('Unrated'))notes.push('Unrated means too little evidence to estimate a surge.');
+
       note.textContent=notes.join(' ');
       note.hidden=!notes.length;
-      plan();
+      updateMonth();
     };
-    const initial=history.then(display);
+    const box=root.querySelector('.matches');
     const matches=()=>{
-      const id=Number(role.value);
-      const rows=live?.titles.filter(([t])=>matchRole(t)===id);
-      const total=rows?.reduce((n,x)=>n+x[1],0);
-      root.querySelector('.matches').innerHTML=id<0?'<p>Select a function to check the local feed.</p>':rows?
-        `<p><b>${total}</b> matching title${total===1?'':'s'} · ${esc(String(live.observed).slice(0,10))}</p>${total?'<p><span>'+rows.slice(0,2).map(x=>esc(x[0])).join(' · ')+'</span></p>':''}`:
-        '<p>Local title counts unavailable.</p>';
+      box.innerHTML=actionCard(live,name,Number(role.value));
+      const copy=box.querySelector('button');
+      if(copy)copy.onclick=async()=>{
+        const message=box.querySelector('textarea'),status=box.querySelector('[role=status]');
+        try{
+          await navigator.clipboard.writeText(message.value);
+          status.textContent='Copied';
+        }catch{
+          message.select();
+          status.textContent='Selected. Copy with Ctrl+C or ⌘C.';
+        }
+      };
     };
     role.onchange=matches;
-    await Promise.all([initial,current(ctx,name).then(async d=>{
+    let latest=[];
+    display(latest);
+    const initial=history.then(data=>{latest=data;display(data)});
+    await Promise.all([initial,current(ctx,name).then(d=>{
       live=d;
-      if(d){
-        root.querySelector('.breadth').innerHTML=hiringActivity(d,name);
-        if(d.activity)display(await history);
-      }
-      matches();
+      if(!box.querySelector('textarea')||!box.querySelector('details[open]'))matches();
+      display(latest);
     })]);
   }
  });
