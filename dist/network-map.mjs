@@ -61,19 +61,26 @@ export function mapLayout(people, {width = mapSize.width, height = mapSize.heigh
     // are wide and short, so siblings need more room horizontally than vertically.
     const perp = {x: -Math.sin(angle), y: Math.cos(angle)};
     const gap = Math.abs(perp.x) * 190 + Math.abs(perp.y) * 64;
-    const leaves = group.people.map((person, i) => {
-      const offset = (i - (count - 1) / 2) * gap;
+    // A branch shows only as many people as fit beside each other without overlapping.
+    // Branches pointing straight up or down have room for a second, inner row. The rest
+    // are counted on the branch label and stay available in the card view.
+    const perRow = Math.max(1, Math.floor((Math.abs(perp.x) * 420 + Math.abs(perp.y) * 300) / gap));
+    const rows = Math.abs(Math.sin(angle)) > 0.9 ? 2 : 1;
+    const shown = group.people.slice(0, perRow * rows);
+    const leaves = shown.map((person, i) => {
+      const row = Math.floor(i / perRow), inRow = Math.min(perRow, shown.length - row * perRow);
+      const offset = (i - row * perRow - (inRow - 1) / 2) * gap, reach = 1 - row * 0.42;
       return {
         person,
-        x: clamp(x + Math.cos(angle) * leafRadius.x + perp.x * offset, 90, width - 90),
-        y: clamp(y + Math.sin(angle) * leafRadius.y + perp.y * offset, 36, height - 36),
+        x: clamp(x + Math.cos(angle) * leafRadius.x * reach + perp.x * offset, 90, width - 90),
+        y: clamp(y + Math.sin(angle) * leafRadius.y * reach + perp.y * offset, 36, height - 36),
       };
     });
     const moved = mapEdits.positions.get(group.industry);
     if (moved) for (const leaf of leaves) { leaf.x += moved.x - x; leaf.y += moved.y - y; }
     // People dragged on their own, or pushed aside by another node, keep that spot.
     for (const leaf of leaves) { const spot = mapEdits.people.get(leaf.person.id); if (spot) { leaf.x = spot.x; leaf.y = spot.y; } }
-    return {industry: group.industry, angle, x: moved?.x ?? x, y: moved?.y ?? y, leaves};
+    return {industry: group.industry, angle, x: moved?.x ?? x, y: moved?.y ?? y, leaves, total: count, more: count - shown.length};
   });
   return {width, height, center, branches};
 }
@@ -117,7 +124,7 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
     nodes.push(`<button type="button" class="netmap-node netmap-branch${isCollapsed ? ' is-collapsed' : ''}" data-action="map-branch" data-industry="${esc(branch.industry)}"
       data-x="${branch.x.toFixed(1)}" data-y="${branch.y.toFixed(1)}" aria-keyshortcuts="Delete"
       aria-expanded="${!isCollapsed}" aria-controls="${branchId}" style="left:${pct(branch.x, width)};top:${pct(branch.y, height)}">
-      <span>${esc(branch.industry)}</span><small>${branch.leaves.length} ${branch.leaves.length === 1 ? 'lead' : 'leads'}</small></button>`);
+      <span>${esc(branch.industry)}</span><small>${branch.total} ${branch.total === 1 ? 'lead' : 'leads'}${branch.more ? ` · ${branch.leaves.length} shown` : ''}</small></button>`);
     const leafMarkup = [];
     for (const leaf of branch.leaves) {
       if (isCollapsed) continue;
@@ -171,7 +178,7 @@ function personNode({person, x, y}, {width, height, leads, expanded, dimmed, hel
   const vertical = y > height * 0.62 ? 'up' : y < height * 0.3 ? 'down' : 'middle';
   return `<div class="netmap-person-wrap${expanded ? ' is-expanded' : ''}${dimmed ? ' is-dimmed' : ''}" data-person-id="${esc(person.id)}"
       data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" style="left:${pct(x, width)};top:${pct(y, height)}">
-    <button type="button" class="netmap-node netmap-person${saved ? ' is-saved' : ''}" data-action="map-person" data-id="${esc(person.id)}"
+    <button type="button" class="netmap-node netmap-person${saved ? ' is-saved' : ''}${person.own ? ' is-own' : ''}" data-action="map-person" data-id="${esc(person.id)}"
       aria-expanded="${expanded}" aria-controls="netmap-card-${esc(person.id)}" ${dimmed ? 'aria-hidden="true" tabindex="-1"' : ''}>
       ${avatar(person)}<span class="netmap-person-name">${esc(person.name)}</span>
       ${saved ? '<span class="netmap-saved-dot" aria-label="Saved lead"></span>' : ''}
@@ -193,8 +200,8 @@ function expandedCard(person, {side, vertical, helpers}) {
     <p class="netmap-card-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
     <p class="netmap-card-meta">${icon('pin')} ${esc(personLocation(person))} · ${esc(industryOf(person))}</p>
     ${person.focus ? `<p class="netmap-card-focus"><span class="pill muted">${esc(person.focus)}</span></p>` : ''}
-    <p class="netmap-card-note">${esc(person.relationship || 'Connection not established')} · Hiring link unconfirmed</p>
-    <div class="netmap-card-actions"><button type="button" class="btn" data-action="person" data-id="${esc(person.id)}">Plan a conversation</button>${linkedin}</div>
+    <p class="netmap-card-note">${person.own ? `${esc(person.met || 'Your contact')} · Added by you` : `${esc(person.relationship || 'Connection not established')} · Hiring link unconfirmed`}</p>
+    <div class="netmap-card-actions"><button type="button" class="btn" data-action="person" data-id="${esc(person.id)}">${person.own ? 'Open contact' : 'Plan a conversation'}</button>${linkedin}</div>
   </article>`;
 }
 
