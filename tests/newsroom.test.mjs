@@ -21,3 +21,26 @@ test('the authenticated entry path clears content on account change',()=>{
  assert.match(account,/ticket === generation/);
  assert.match(account,/byId\('app'\).replaceChildren/);
 });
+
+import {artwork,assignStyles,pack,unpack,styles} from '../dist/newsroom/covers.mjs';
+
+test('cover choices round trip and arbitrary markup stays text',()=>{
+ const text='# Example\n\nTest';
+ for(const style of Object.keys(styles)){
+   assert.deepEqual(unpack(pack(text,style)),{text,style});
+ }
+ assert.equal(pack(text,'auto'),text);
+ const hostile='<!-- cover:constructor -->\n<img src=x>';
+ assert.equal(unpack(hostile).text,hostile);
+ assert.doesNotMatch(artwork(hostile,'constructor',hostile).svg,/<img|constructor/);
+});
+
+test('six distinct automatic covers and drafts do not change member art',()=>{
+ const posts=Array.from({length:6},(_,slug)=>({slug,visible:true,body:'# Example'}));
+ const choices=assignStyles(posts);
+ assert.equal(new Set(posts.map(p=>choices.get(p.slug))).size,6);
+ const mixed=assignStyles([...posts,{slug:99,visible:false,body:pack('Draft','chip')}]);
+ for(const p of posts)assert.equal(choices.get(p.slug),mixed.get(p.slug));
+ assert.equal(mixed.get(99),'chip');
+ assert.notEqual(artwork('Title','chip','a').svg,artwork('Title','chip','b').svg);
+});

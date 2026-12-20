@@ -21,3 +21,9 @@ Set newsroomEnabled to false in dist/newsroom/feature.mjs and merge through norm
     commit;
 
 No scheduled launch date is assumed.
+
+## Article gallery
+
+The newsroom opens on Latest articles. Select a card to read it, then use All articles to return. Links include a post UUID and only open articles returned by the existing authorised RPC. Members cannot open a private draft by following its link.
+
+The editor previews six local illustrations. Automatic chooses a motif outside the previous five and saves the selection with the article. Each post also has its own title and decorative pattern. A reserved first line such as `<!-- cover:orbit -->` stores the style in the existing body field. The editor handles it automatically. Older articles need no migration. No image hosting or new database permissions are required.
