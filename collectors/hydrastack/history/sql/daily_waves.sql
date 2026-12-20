@@ -2,6 +2,7 @@
 begin;
 create table career_feed.atlas_activity (
  employer text primary key,
+ seasonal jsonb not null check(jsonb_typeof(seasonal)='object'),
  observed timestamptz not null,
  calculated timestamptz not null,
  total integer not null check(total>0),
@@ -18,9 +19,22 @@ create policy read_activity on career_feed.atlas_activity for select to authenti
 create function public.atlas_wave_input() returns jsonb
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object('at',now(),'history',(
-   select jsonb_agg(jsonb_build_object('company_id',company_id,'source_type',source_type,
+   select jsonb_agg(jsonb_build_object('employer',employer,'company_id',company_id,'source_type',source_type,
     'quarter',quarter,'covered',covered,'new_titles',new_titles))
    from atlas_metrics.quarter_evidence
+ ),'samples',(
+   select coalesce(jsonb_agg(to_jsonb(s)),'[]'::jsonb) from (
+    select employer,provider,y,q,sum(n)::integer ads,count(*) groups,
+           count(*) filter(where n>=2) multi from (
+      select employer,provider,extract(year from reported)::int y,
+        extract(quarter from reported)::int q,category,count(distinct native) n
+      from atlas_metrics.pro_vacancies
+      where reported>=date '2025-01-01' and reported<date '2027-01-01'
+        and reported<date_trunc('quarter',now() at time zone 'America/Los_Angeles')::date
+        and category is not null
+      group by 1,2,3,4,5
+    ) categories group by employer,provider,y,q
+   ) s
  ),'feed',(
    select jsonb_agg(to_jsonb(t)) from (
     select employer,max(last_seen) observed,jsonb_agg(jsonb_build_array(title,n)) titles
@@ -37,12 +51,12 @@ begin
     or batch is null or jsonb_typeof(batch)<>'array' or jsonb_array_length(batch)=0 then
    raise exception 'Invalid activity input';
  end if;
- insert into career_feed.atlas_activity as a(employer,observed,calculated,total,matched,functions,unknown)
- select employer,observed,stamp,total,matched,functions,unknown
+ insert into career_feed.atlas_activity as a(employer,observed,calculated,total,matched,functions,unknown,seasonal)
+ select employer,observed,stamp,total,matched,functions,unknown,seasonal
  from jsonb_to_recordset(batch) as b(employer text,observed timestamptz,total integer,
-     matched integer,functions integer,unknown integer)
+     matched integer,functions integer,unknown integer,seasonal jsonb)
  on conflict(employer) do update set observed=excluded.observed,calculated=excluded.calculated,
- total=excluded.total,matched=excluded.matched,functions=excluded.functions,unknown=excluded.unknown
+ total=excluded.total,matched=excluded.matched,functions=excluded.functions,unknown=excluded.unknown,seasonal=excluded.seasonal
  where a.calculated<=excluded.calculated;
  get diagnostics saved=row_count;
  if saved<>jsonb_array_length(batch) then raise exception 'Stale snapshot'; end if;

@@ -1,5 +1,6 @@
 """Daily website activity and separate, private quarterly evaluation."""
-from collections import Counter
+from collections import Counter, defaultdict
+from seasonal import seasonal
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import json
@@ -48,12 +49,24 @@ def calculate(data):
         rows.append(dict(series=r['company_id']+'|'+r['source_type'],
                          q=4*q.year+(q.month-1)//3, covered=r['covered'],
                          roles=[i for i in ids if i >= 0], unclassified=ids.count(-1)))
-    year = datetime.fromisoformat(data['at']).astimezone(ZoneInfo('America/Los_Angeles')).year
-    audit = evaluate(panel(rows), max(2027, year))
+    local = datetime.fromisoformat(data['at']).astimezone(ZoneInfo('America/Los_Angeles'))
+    series = panel(rows)
+    audit = evaluate(series, max(2027, local.year))
+    samples = defaultdict(list)
+    for record in data.get('samples', []):
+        samples[record['employer']].append(record)
+    sources = defaultdict(set)
+    for entry, item in zip(history, rows):
+        sources[entry['employer']].add(item['series'])
     summaries = []
     for row in feed:
         stats = activity([(roles[t], n) for t, n in row['titles']])
-        summaries.append(dict(employer=row['employer'], observed=row['observed'], **stats))
+        name = row['employer']
+        keys = sources[name]
+        board = series[next(iter(keys))] if len(keys) == 1 else None
+        outlook = seasonal(board, samples[name], local)
+        summaries.append(dict(employer=name, observed=row['observed'], **stats,
+                              seasonal=dict(year=2027, quarters=outlook)))
     return summaries, audit
 
 

@@ -51,3 +51,15 @@ assert.match(render({},2),/Live feed/);
 assert.match(hiringActivity({titles:[['Unmapped',1]]},'X'),/>0%/);
 assert.match(hiringActivity({titles:[['Marketing manager',3]]},'X'),/>100%/);
 assert.equal(hiringActivity({titles:[]},'X'),'');
+const daily={...activity,seasonal:{year:2027,quarters:{
+  1:{kind:'observed',hits:0},2:{kind:'observed',hits:1},3:{kind:'observed',hits:2},
+  4:{kind:'sample',periods:[[2025,2,2,0],[2026,26,4,4]]}
+}}};
+const seasonal=(data=daily,hist={},now=Date.parse(observed))=>quarterly(hist,'X',2027,{},data,now);
+assert.match(seasonal(),/>Low<.*>Moderate<.*>High<.*Worth watching/s);
+assert.doesNotMatch(seasonal(),/%/);
+assert.match(seasonal(daily,{x:{3:f}}),/High · 70%/);
+assert.doesNotMatch(seasonal({...daily,employer:'Y'}),/data-season/);
+assert.doesNotMatch(seasonal(daily,{},Date.parse(observed)+172800000),/data-season/);
+daily.seasonal.quarters[4].periods=[[2025,10,3,3],[2025,26,4,4]];
+assert.doesNotMatch(seasonal(),/Worth watching/);
