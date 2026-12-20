@@ -17,7 +17,10 @@
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button id="submit-login">Sign in</button></form>
 <button id="mode" class="secondary">Create an account</button>
-<button id="reset" class="secondary">Send password reset email</button></section>
+<button id="reset" class="secondary">Send password reset email</button>
+<div id="linkedin-entry" hidden><p class="entry-divider"><span>or</span></p>
+<button id="linkedin-login" class="secondary" type="button">Continue with LinkedIn</button>
+<p class="field-help">LinkedIn shares your name, email address and profile photo with HydraStack. It does not share your connections, and HydraStack cannot post for you.</p></div></section>
 <form id="verify" hidden><button>Continue from email</button></form>
 <form id="recovery" hidden><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button>Update password</button></form>
 <section id="account" hidden><p id="identity"></p>
