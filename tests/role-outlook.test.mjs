@@ -22,3 +22,14 @@ assert.equal(rating(f,2027,3),'High · 70%');
 assert.match(quarterly({'anduril industries':{3:f}},'Anduril',2027),/High · 70%/);
 for(const change of [{reviewed:false},{probability:-1},{quarter:1},{year:2026},{calibrated:false},{target:'new-local-ad'},{target:'hire'}])
  assert.equal(rating({...f,...change},2027,3),'Unrated');
+import {assessment,breadth} from '../dist/role-outlook.mjs';
+const ai={year:2027,quarter:3,method:'three-local-models-v1',target:'local-wave-v1',asOf:'2026-12-19',reviewed:true,direction:'Moderate',confidence:'Low',reason:'<img> Sample reason',limitation:'Coverage incomplete',evidence:'Sample only'};
+assert.equal(breadth([['Software engineer',2],['Copywriter',1],['Brand Marketing',1],['Unmapped',8]]),2);
+assert.ok(assessment(ai,2027,3));
+for(const change of [{method:'single'},{reviewed:false},{quarter:1},{probability:0.5},{reason:'60%'},{confidence:'High'},{target:'new-local-ad'}])
+ assert.equal(assessment({...ai,...change},2027,3),null);
+const approved={'anduril industries':{3:ai}};
+const markup=quarterly({},'Anduril Industries',2027,approved);
+assert.match(markup,/AI outlook · low confidence/);
+assert.doesNotMatch(markup,/<img>/);
+assert.doesNotMatch(quarterly({'anduril industries':{3:f}},'Anduril Industries',2027,approved),/AI outlook/);
