@@ -1,0 +1,11 @@
+# Zal corporate article archive
+
+The independent daily workflow targets 10:43 UTC. Schedules can be delayed. Manual runs preview by default. The repository variable ZAL_ARTICLES_PAUSED=true stops only this workflow. It uses the existing hydrastack-collector environment on main. No local PC or Ollama process is needed to collect.
+
+The owner migration archive.sql is already installed on HydraStack. Do not apply it on each run. The service-only interface reads company names and known URLs and appends new article bodies to atlas_articles.sources. It never updates drafts, jobs, forecasts, matching or the other queues. Only the fixed database steps receive Supabase secrets. No article bodies are uploaded as Actions artefacts.
+
+sites.json is a reviewed list of official starting URLs for 96 companies. Changes to the registered roster appear as unmapped counts until the corresponding sites are added here. Verify domain ownership before adding a URL. The crawler follows only HTTPS on the configured host and its www variant, observes robots exclusions, skips inaccessible content and uses bounded concurrency. It does not resolve Google News redirect links or log into third-party publications.
+
+Each run tries up to two newsroom links and five unseen article candidates per employer, keeping up to one qualifying body per employer. The server caps all inserts at 96 per UTC day and stops at 400 MB database size. No automatic deletion. Coverage counts distinguish accepted candidates from saved rows, known links, missing links, unusable candidates and inaccessible sites. Inspect persistent misses for changed selectors or JS-only pages. A successful workflow does not establish complete coverage. A website can omit paragraphs, list related content or supply an incorrect date. Review sources before using them as forecasting evidence. Treat coordinated launches and syndicated reports as potentially correlated. Use collected timestamps to avoid look-ahead bias.
+
+For a local extraction test run python -m unittest from this directory with the dependencies pinned in the workflow. The article edition of Zal 2.0 processes pending articles on the approved gaming PC. Article drafts are private and require review.

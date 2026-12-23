@@ -1,0 +1,52 @@
+name: Zal daily corporate articles
+on:
+  schedule:
+    - cron: '43 10 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        type: boolean
+        description: Append validated articles to the private archive
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: zal-daily-articles
+  cancel-in-progress: false
+jobs:
+  articles:
+    if: github.ref == 'refs/heads/main' && vars.ZAL_ARTICLES_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    environment: hydrastack-collector
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: collectors/zal-articles
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test extraction
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zal"
+          "$RUNNER_TEMP/zal/bin/pip" install --only-binary=:all: requests==2.32.5 beautifulsoup4==4.14.3
+          "$RUNNER_TEMP/zal/bin/python" -m unittest -q
+      - name: Read registered companies and known URLs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 -I archive.py inventory
+      - name: Read public newsrooms without database credentials
+        run: |
+          set -eo pipefail
+          "$RUNNER_TEMP/zal/bin/python" collect.py | tee "$RUNNER_TEMP/coverage"
+          tail -1 "$RUNNER_TEMP/coverage" >> "$GITHUB_STEP_SUMMARY"
+      - name: Append article bodies
+        if: github.event_name == 'schedule' || inputs.save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -eo pipefail
+          python3 -I archive.py append | tee -a "$GITHUB_STEP_SUMMARY"
