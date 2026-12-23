@@ -131,9 +131,15 @@ def publication(soup):
 
 def extract(name,url,s):
     specific={'PlayStation Global':'.post-single__content','Tenant Inc.':'.elements--blog--body',
-              'Naughty Dog':'main.blog-entry_container .body','True Anomaly':'.article-rich-text-block',
+              'Viant Technology':'.post-content-press-release','Naughty Dog':'main.blog-entry_container .body','True Anomaly':'.article-rich-text-block',
               'Applied Intuition':'[data-blog-body]','RCLCO':'.vc_col-sm-8 .wpb_text_column'}
     selector=specific.get(name)
+    if name=='True Anomaly' and not s.h1 and s.select_one('.article-rich-text-block'):
+        meta=s.select_one('meta[property="og:title"]')
+        if meta and meta.get('content'):
+            heading=s.new_tag('h1')
+            heading.string=meta['content']
+            s.select_one('.section-news-post').insert(0,heading)
     if not s.h1 or (len(s.select('article'))>1 and (not selector or not s.select_one(selector))):
         raise ValueError('index')
     title=' '.join(s.h1.stripped_strings)
