@@ -27,12 +27,17 @@ import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
 import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
+import {createCompanyPackages} from './company-app.mjs';
 import {customerProfile} from './account/profile.mjs';
 import {researchPanel,searchBoards,monthLabel} from './career-research.mjs';
 import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
+import {styleQuestions,aboutFrom,normalizeStyle,scoreStyle,matchFamilies,jobFamilies} from './career-style.mjs';
+import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
+import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,detailKey} from './network-lenses.mjs';
+import {lensSection,lensBody,detailsForm,pasteDetailsForm,ensureLensStyles} from './network-lenses-view.mjs';
 import {readAny} from './zip.mjs';
 import {escapeHtml as esc,safeUrl,storageKey,initialState,updateLead,rankJobs,eligibility,connectionDraft,followupDraft,selectEvidence,storageNotice} from './core.mjs';
 const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal');
@@ -52,8 +57,14 @@ let freshContact=null,contactSignature='';
 // Priority contacts layout: 'cards' (default) or 'map'. Map state is per session only.
 let contactView='cards',mapExpanded=null;const mapCollapsed=new Set();
 let meetingFilter='all';
+// Career style questionnaire: the step being shown, and the account sync functions for a signed-in customer.
+let quiz=null,styleRemote=null;
+ensureStyleStyles();
 let intelCompany='Experian',intelTab='overview';
 let pendingRestore=null,backupRead=0;
+// Network maps in Social Capital: which map is shown, the selected bubble and the filters.
+let lensUi={lens:'company',group:'',query:'',hiring:false,recent:false},lensCache={net:null,sig:'',out:null};
+ensureLensStyles();
 let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
@@ -68,6 +79,7 @@ export function clearResearch() {
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
+  quiz=styleRemote=null;
 }
 async function refreshResearch() {
   if (!customer || activeSearch) return;
@@ -198,6 +210,52 @@ function shell(){
  if(capital.owner && capital.owner!==current)capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};
  if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career Atlas</span><div class="top-actions">${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'For you',jobs:'Jobs',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage();}
 function render(){if(!current)return landing();shell();}
+// ---- Career style questionnaire -------------------------------------------------
+function styleState(){return normalizeStyle(state?.style);}
+const firstUnanswered=answers=>styleQuestions.findIndex(question=>!answers[question.id]);
+function styleShow(){
+  if(!quiz||!state)return;
+  if(quiz.step==='about'){
+    openModal('About you',aboutForm(quiz.about||{name:state.profile.name},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
+    $('#styleAboutForm input[name="name"]')?.focus();
+  }else if(quiz.step==='results'){
+    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile)),'CAREER STYLE');
+  }else{
+    openModal('How do you like to work?',questionStep(quiz.step,quiz.answers),'CAREER STYLE');
+    $('#styleQuestion')?.focus({preventScroll:true});
+  }
+}
+// Shown once to a new student. Choosing "Not now" records that so it is not shown again.
+function offerStyle(){
+  if(!state||modal.open||state.style)return;
+  openModal('One more thing before you explore',styleIntro(state.profile.name.split(' ')[0]),'WELCOME');
+}
+function saveStyle(change){
+  return writeWorkspace(next=>{
+    const style=normalizeStyle(next.style)||{about:null,answers:{},completedAt:'',skippedAt:''};
+    change(style);
+    next.style=style;
+  });
+}
+// A signed-in customer's answers are also kept with their account when the table is available.
+function pushStyle(){
+  const style=styleState();
+  if(!customer||!styleRemote?.save||!style)return;
+  styleRemote.save({about:style.about,answers:style.answers,completed_at:style.completedAt||null})
+    .catch(()=>{if(customer)toast('Saved on this device. Syncing to your account is unavailable right now.');});
+}
+async function adoptRemoteStyle(){
+  const id=current,remote=styleRemote;
+  let row=null;
+  try{row=await remote?.read?.();}catch{/* The table may not exist yet. Answers stay on this device. */}
+  if(current!==id||styleRemote!==remote)return;
+  const local=styleState(),saved=row&&normalizeStyle({about:row.about,answers:row.answers,completedAt:row.completed_at});
+  if(saved?.completedAt&&!local?.completedAt){
+    await writeWorkspace(next=>{next.style=saved;});
+    if(current===id&&view==='home')renderPage();
+  }else if(local?.completedAt&&!saved?.completedAt)pushStyle();
+  if(current===id)offerStyle();
+}
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
 function prepareCollectedJob(job) {
@@ -212,9 +270,10 @@ function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
   return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? (newsroomEnabled ? '<a class="btn" href="/account/?view=newsroom">Newsroom ↗</a>' : '') : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
-    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}
+    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}${companies.card()}
     ${customer?'<div class="coach-actions">'+coachButton('paths')+coachButton('plan')+'</div>':''}
     ${customer ? '<div class="jobs-shortcut"><div><strong>Live job matches</strong><p>Search current openings with your saved profile.</p></div><button class="btn" data-action="nav" data-view="jobs">Explore live jobs '+icon('arrow')+'</button></div><p class="eyebrow">ARCHIVED RESEARCH · NOV 2026</p>' : ''}
+    ${styleCard(styleState(),p)}
     <div class="overview-grid">
       <section class="hero atlas-feature"><div class="hero-copy"><p class="eyebrow">${n?'YOUR RESEARCH':'FIRST ROLE TO RESEARCH'}</p><h2>${n?`${n} saved ${n===1?'lead':'leads'}`:esc(ranked[0]?.company||'Explore roles')}</h2><p>${n?'Review stages and next steps in your saved leads.':esc(ranked[0]?.title||'Browse the research snapshot.')}</p><button class="btn light" data-action="${n||!ranked.length?'nav':'job'}" data-view="${n?'progress':'jobs'}" data-id="${esc(ranked[0]?.id||'')}">${n?'Open my progress':ranked.length?'Read role brief':'Explore roles'} ↗</button></div><figure class="feature-map" aria-label="First suggested role: skill overlap">${skillTerrain(ranked[0],p,n>0)}</figure></section>
       ${taskWidget(state.tasks)}
@@ -225,20 +284,42 @@ function home(){
     <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
 }
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
+// Company packages: network first, then research, resumes and interview prep for one employer.
+const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
+  known:()=>[state.contacts||[],capital.owner===current&&!capital.ui.demo?capital.net?.people||[]:[]],
+  open:()=>{jobTab='package';navigate('jobs');},
+  refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
+  download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
   const title=customer ? heading('Jobs & companies','Search current openings or browse previous research.','CAREER ATLAS / JOBS')
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
-  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies']]
-    : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>']];
+  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies'],['package','Target a company']]
+    : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>'],['package','Target a company']];
   const menu='<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
+  if (jobTab==='package') return title+menu+companies.page();
   if (jobTab==='feed' && customer) return title+menu+'<section id="job-feed" aria-label="Collected jobs"></section>';
   if (jobTab==='live' && customer) return title+menu+'<section id="live-careers" aria-live="polite">'+careerContent()+'</section>';
   if (jobTab==='companies') return title+menu+(customer&&atlas?'<div class="coach-actions">'+coachButton('companies')+'</div>':'')+companyList();
   return title+menu+`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`;}
 function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const names=Object.keys(atlas.companies).filter(n=>!query||n.toLowerCase().includes(query.toLowerCase()));if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(atlas,{company:intelCompany,tab:intelTab,query,profile:state.profile,saved:!!state.leads['company:'+intelCompany]});}
 function suggestPeople(){const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+// The imported network with any company or job title the student added laid over it.
+function detailedNet(){
+  const net=capital.net;
+  if(!net)return null;
+  const details=normalizeDetails(state?.connectionDetails),sig=JSON.stringify(details);
+  if(lensCache.net!==net||lensCache.sig!==sig)lensCache={net,sig,out:Object.keys(details).length?buildNetwork(applyDetails(net.people,details),net.now):net};
+  return lensCache.out;
+}
+// Redraws only the network maps, so the rest of Social Capital keeps its place.
+function refreshLenses(focus){
+  const section=$('#networkLenses'),net=detailedNet();
+  if(!section||!net){renderPage();return;}
+  section.outerHTML=lensSection(net,lensUi,rankJobs(jobs,state.profile));
+  if(focus)$(focus)?.focus({preventScroll:true});
+}
 function contactCard(person){
   const url = safeUrl(person.sourceUrl);
   const linkedin = url.startsWith('https://www.linkedin.com/in/')
@@ -869,6 +950,58 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='remove-lead')confirmLeadRemoval(id,b);
  if(a==='confirm-remove-lead'&&modal.open&&modal.contains(b))await removeLead(b);
  if(a==='about')about();
+ if(a.startsWith('style-')&&state){
+   const saved=styleState()||{about:null,answers:{},completedAt:''},total=styleQuestions.length,index=Number(b.dataset.index);
+   if(a==='style-open'){openModal('Career style',styleIntro(state.profile.name.split(' ')[0],{resume:Object.keys(saved.answers).length}),'CAREER STYLE');return;}
+   if(a==='style-start'){
+     quiz={about:saved.about,answers:{...saved.answers}};
+     quiz.step=!saved.about?'about':firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
+     styleShow();return;
+   }
+   if(a==='style-results'&&saved.completedAt){quiz={about:saved.about,answers:{...saved.answers},step:'results'};styleShow();return;}
+   if(a==='style-about'){quiz={about:saved.about,answers:{...saved.answers},step:'about'};styleShow();return;}
+   if(a==='style-skip'){
+     const {ownsView}=await saveStyle(style=>{style.skippedAt=new Date().toISOString();});
+     if(ownsView){modal.close();toast('No problem. It is on your home page whenever you want it.');}
+     return;
+   }
+   if(!quiz)return;
+   if(a==='style-answer'){
+     const question=styleQuestions.find(item=>item.id===b.dataset.question);
+     if(!question||!question.options.some(option=>option.key===b.dataset.key))return;
+     quiz.answers[question.id]=b.dataset.key;
+     const at=styleQuestions.indexOf(question);
+     const {ownsView}=await saveStyle(style=>{
+       style.answers[question.id]=b.dataset.key;
+       if(Object.keys(style.answers).length===total&&!style.completedAt)style.completedAt=new Date().toISOString();
+     });
+     if(!ownsView||!quiz)return;
+     quiz.step=at+1<total?at+1:firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
+     styleShow();
+     // Keep the home card behind the dialog in step, so closing part-way shows the right count.
+     if(view==='home')renderPage();
+     if(quiz.step==='results')pushStyle();
+     return;
+   }
+   if(a==='style-next'){quiz.step=index+1<total?index+1:firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);styleShow();return;}
+   if(a==='style-back'){quiz.step=index>0?index-1:'about';styleShow();return;}
+   if(a==='style-retake'){
+     const {ownsView}=await saveStyle(style=>{style.answers={};style.completedAt='';});
+     if(ownsView){quiz={about:saved.about,answers:{},step:0};styleShow();if(view==='home')renderPage();}
+     return;
+   }
+   if(a==='style-task'){
+     const family=jobFamilies.find(item=>item.id===b.dataset.family);
+     if(!family)return;
+     const title=`Talk to someone who works in ${family.name.toLowerCase()} about their week`;
+     const {changed,ownsView}=await writeWorkspace(next=>{
+       if(next.tasks.some(task=>task.title===title))return false;
+       next.tasks=saveTask(next.tasks,{title,due:'',priority:'Medium'},crypto.randomUUID());
+     });
+     if(ownsView)toast(changed?'Added to your To-do list':'That step is already on your To-do list');
+     return;
+   }
+ }
  if(a==='job-network' && state){
    const imported=capital.owner===current && !capital.ui.demo ? capital.net?.people : null;
    showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people],customer ? searchPeople : null);
@@ -956,6 +1089,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='capital-demo'){const raw=demoConnections();capital={raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
+ if(a==='lens'){lensUi={...lensUi,lens:b.dataset.lens,group:''};refreshLenses(`[data-action="lens"][data-lens="${CSS.escape(b.dataset.lens)}"]`);return;}
+ if(a==='lens-group'){
+   const key=b.dataset.key;
+   lensUi={...lensUi,group:lensUi.group===key?'':key};
+   refreshLenses(lensUi.group?'#lensGroupTitle':`[data-action="lens-group"][data-key="${CSS.escape(key)}"]`);
+   return;
+ }
+ if(a==='lens-toggle'){const flag=b.dataset.flag;if(!['hiring','recent'].includes(flag))return;lensUi={...lensUi,[flag]:!lensUi[flag]};refreshLenses(`[data-action="lens-toggle"][data-flag="${flag}"]`);return;}
+ if(a==='lens-edit'&&state){
+   const person=detailedNet()?.people.find(item=>detailKey(item)===b.dataset.key);
+   if(person){openModal('Add what you know',detailsForm(person),'NETWORK MAPS');$('#lensDetailsForm input[name="company"]')?.focus();}
+   return;
+ }
+ if(a==='lens-paste'&&state&&capital.net){openModal('Paste a list of details',pasteDetailsForm(),'NETWORK MAPS');$('#lensPasteText')?.focus();return;}
  if(a==='contact-saved-only'){contactsSavedOnly=!contactsSavedOnly;updatePriorityContacts();}
  if((a==='contact-add'||a==='contact-edit')&&state){
    const editing=a==='contact-edit'?myContacts().find(person=>person.id===id):null;
@@ -1017,6 +1164,23 @@ document.addEventListener('change',e=>{
   if(e.target.id==='backupFile')return previewBackup(e.target);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.user-small'))navigate('profile');});
+// Career style questionnaire: save the About you step, then move to the questions.
+document.addEventListener('submit',async e=>{
+ const form=e.target;
+ if(form.id!=='styleAboutForm'||!state||!quiz||!modal.contains(form))return;
+ e.preventDefault();
+ const data=new FormData(form),note=$('#styleAboutError');
+ let about;
+ try{about=aboutFrom({...Object.fromEntries(data),industries:data.getAll('industries')});}
+ catch(error){note.textContent=error.message;note.hidden=false;note.scrollIntoView({block:'nearest'});return;}
+ const {ownsView}=await saveStyle(style=>{style.about=about;style.skippedAt='';});
+ if(!ownsView||!quiz)return;
+ quiz.about=about;
+ quiz.step=firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
+ styleShow();
+ if(view==='home')renderPage();
+ pushStyle();
+});
 document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e.target.value;renderProgressBoard();return;}
  if(e.target.dataset.search==='people'){
    query=e.target.value;
@@ -1059,7 +1223,7 @@ document.addEventListener('submit',async e=>{
      next.profile={...next.profile,...values,name,skills,initials:name.split(/\s+/).map(s=>s[0]).slice(0,2).join('')};
      next.onboarded=true;
    });
-   if(ownsView){navigate('home',state);toast('Profile saved. Your recommendations are ready.');}
+   if(ownsView){navigate('home',state).then(offerStyle);toast('Profile saved. Your recommendations are ready.');}
  }else if(form.id==='meetingForm'){
    await saveMeetingPlan(form,values);
  }else{
@@ -1192,7 +1356,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1209,6 +1373,9 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   view = showJobs ? 'jobs' : 'home';
   shell();
   loadAtlas();
+  styleRemote = styleStore || null;
+  // New customers are invited to the questionnaire once; returning ones get their saved answers.
+  if (!showJobs) adoptRemoteStyle();
 }
 if (!$('#account-panel')) { landing(); loadAtlas(); }
 
@@ -1222,7 +1389,9 @@ document.addEventListener('change',async e=>{
   const files=await Promise.all([...e.target.files].map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})));
   const read=await readAny(files);
   let raw=null,lastError=null;
-  for(const f of read.files){try{raw=readConnections(f.text);break;}catch(err){lastError=err;}}
+  // Every connections file in the selection is read and combined, so an older export that still
+  // has company and job title can fill in a newer one that does not.
+  for(const f of read.files){try{raw=mergeConnections(raw||[],readConnections(f.text));}catch(err){lastError=err;}}
   if(!raw)throw lastError||new Error('No Connections.csv found in those files.');
   if(current!==owner)return;
   capital={owner,raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:false}};
@@ -1239,3 +1408,39 @@ installNetworkMapMotion({document,window:globalThis.window,rerender:()=>{
   map.replaceWith(holder);
   holder.outerHTML=networkMap();
 }});
+// Network maps: search as you type, and save company or job title the student adds.
+document.addEventListener('input',e=>{
+  if(e.target.id!=='lensSearch'||!state)return;
+  lensUi={...lensUi,query:e.target.value};
+  const body=$('#lensBody'),net=detailedNet();
+  if(body&&net)body.innerHTML=lensBody(buildLens(net,lensUi.lens,lensUi),lensUi,net.now);
+});
+document.addEventListener('submit',async e=>{
+  const form=e.target;
+  if(!['lensDetailsForm','lensPasteForm'].includes(form.id)||!state||!capital.net||!modal.contains(form))return;
+  e.preventDefault();
+  const values=Object.fromEntries(new FormData(form));
+  let updates,report='';
+  if(form.id==='lensDetailsForm'){
+    updates={[form.dataset.key]:{company:values.company,title:values.title}};
+  }else{
+    const read=parseDetailLines(values.lines,detailedNet().people);
+    updates=read.updates;
+    const missed=[...read.unmatched,...read.ambiguous];
+    if(missed.length)report=`${missed.length} ${missed.length===1?'line was':'lines were'} not matched to one connection: ${missed.slice(0,5).join(', ')}${missed.length>5?'…':''}.`;
+    if(!Object.keys(updates).length){openModal('Paste a list of details',pasteDetailsForm(values.lines,report||'No details were found. Use one line per person: name, company, job title.'),'NETWORK MAPS');return;}
+  }
+  const {ownsView}=await writeWorkspace(next=>{
+    const details=normalizeDetails(next.connectionDetails);
+    for(const [key,entry] of Object.entries(updates)){
+      if(String(entry.company||'').trim()||String(entry.title||'').trim())details[key]=entry;
+      else delete details[key];
+    }
+    next.connectionDetails=normalizeDetails(details);
+  });
+  if(!ownsView)return;
+  modal.close();
+  renderPage();
+  const count=Object.keys(updates).length;
+  toast(`${count===1?'Details saved':`Details saved for ${count} people`}.${report?' '+report:''}`);
+});

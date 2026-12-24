@@ -31,7 +31,7 @@ test('company matches are exact after normalisation and role ownership is tentat
 test('feed and demo buttons escape external data',()=>{
   const job={title:'" onclick="alert(1)',employer:'A <svg>',url:'https://jobs.lever.co/acme/job'};
   const html=listing(job);
-  assert.ok(html.indexOf('View job ↗')>=0 && html.indexOf('View job ↗')<html.indexOf('Find managers &amp; alumni'));
+  assert.ok(html.indexOf('Employer site ↗')>=0 && html.indexOf('Employer site ↗')<html.indexOf('Find managers &amp; alumni'));
   assert.match(html,/data-action="job-network"/);
   assert.match(html,/class="feed-view" href="https:\/\/jobs.lev.*target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(networkButton(job),/<svg>|" onclick="/);

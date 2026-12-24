@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {readWorkspace, matchingColumns, basicWorkspace} from '../dist/account/workspace-store.mjs';
 import {matchingFields, preferenceColumns} from '../dist/account/profile.mjs';
+import {linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName} from '../dist/account/linkedin.mjs';
 
 // Run the production entry controller with an isolated DOM and account service.
 // Only module imports and import.meta.url are supplied by this harness.
@@ -47,7 +48,11 @@ async function openEntry(search = '', hash = '', configured = true, dataService)
   const context = {
     document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
     readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns,
+    // The school picker and newsroom flag are separate modules; entry tests only need inert stand-ins.
+    installSchoolPicker: () => () => {}, newsroomEnabled: false,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
+    // Sign in with LinkedIn ships switched off; these tests run the page as shipped.
+    linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName,
     publicSettings() { if (!configured) throw new Error('No public settings'); return {url:'http://localhost', key:'sb_publishable_fixture'}; },
     history: {replaceState() {}}, crypto: {randomUUID: () => 'fixture'},
     window: {addEventListener() {}, supabase: {createClient: () => client}},

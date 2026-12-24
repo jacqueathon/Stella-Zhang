@@ -1,5 +1,6 @@
 import {escapeHtml as esc} from './core.mjs';
 import {industryRows, hiringGroups, accessOf, peopleAt, hhiOf, monthsAgo} from './social-capital.mjs';
+import {lensSection, exportGuide} from './network-lenses-view.mjs';
 
 const initials = n => n.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
 const TIER = {Strong: 'strong', Good: 'good', Thin: 'thin', Cold: 'cold'};
@@ -54,14 +55,16 @@ function forYou(net, rankedJobs) {
   return `<div class="grid-3">${rows.map(({job, ps, a}) => `<article class="card"><p class="eyebrow">${esc(job.company.toUpperCase())}</p><h3>${esc(job.title)}</h3><div class="tags">${ps.length ? tierPill(a) : '<span class="pill muted">No connections yet</span>'}</div><p class="cap-sub">${ps.length ? `${ps.length} ${ps.length === 1 ? 'person' : 'people'} you know here${a.hiring ? `, ${a.hiring} in hiring roles` : ''}.` : 'Worth a first conversation. Try a priority contact.'}</p></article>`).join('')}</div>`;
 }
 
-export function renderCapital({net, ui, rankedJobs = [], error = ''}) {
+// lens: state for the network maps ({lens, group, query, hiring, recent}); omit to leave them out.
+export function renderCapital({net, ui, rankedJobs = [], error = '', lens = null}) {
   const upload = `<div class="import-file"><input id="capitalFile" type="file" multiple accept=".csv,.zip,.gz,.txt" aria-label="Add LinkedIn Connections.csv or your data export zip"><span>Connections.csv or the full LinkedIn export (.zip)</span></div>`;
   const notice = `<div class="notice"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Your file is read on this device and kept in memory only. Nothing is uploaded or saved, and a refresh clears it. LinkedIn’s export has no industry or photo columns, so industries are estimated from company names.</span></div>`;
   if (!net) {
-    return `${notice}<section class="panel cap-start"><p class="eyebrow">START WITH YOUR OWN NETWORK</p><h2>See who you can reach, and where.</h2><p class="cap-sub">Request your data from LinkedIn (Settings → Data privacy → Get a copy of your data → Connections), then add the file here.</p>${error ? `<p class="cap-error" role="alert">${esc(error)}</p>` : ''}${upload}<button class="btn outline" data-action="capital-demo">Explore with a sample network</button></section>`;
+    return `${notice}<section class="panel cap-start"><p class="eyebrow">START WITH YOUR OWN NETWORK</p><h2>See who you can reach, and where.</h2><p class="cap-sub">Request your data from LinkedIn (Settings → Data privacy → Get a copy of your data → Connections), then add the file here.</p>${lens ? exportGuide() : ''}${error ? `<p class="cap-error" role="alert">${esc(error)}</p>` : ''}${upload}<button class="btn outline" data-action="capital-demo">Explore with a sample network</button></section>`;
   }
   return `${notice}${stats(net)}<div class="cap-toolbar">${upload}<button class="btn outline small" data-action="capital-clear">${ui.demo ? 'Clear sample' : 'Clear data'}</button></div>${error ? `<p class="cap-error" role="alert">${esc(error)}</p>` : ''}${ui.demo ? '<p class="cap-sub cap-demo">Sample network with invented people. Add your own export to replace it.</p>' : ''}
 <section class="below cap-map"><div class="panel"><p class="eyebrow">REACH MAP</p>${bubbles(net, ui)}</div><div class="panel">${drill(net, ui)}</div></section>
+${lens ? lensSection(net, lens, rankedJobs) : ''}
 <section class="cap-section"><div class="section-heading"><div><p class="eyebrow">FOR YOUR TARGET ROLES</p><h2>Who you already know at companies hiring for you</h2></div></div>${forYou(net, rankedJobs)}</section>
 <section class="cap-section"><div class="section-heading"><div><p class="eyebrow">HIRING POWER</p><h2>People who can open a door</h2></div></div>${hiring(net)}</section>`;
 }
