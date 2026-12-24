@@ -77,7 +77,15 @@ async function openDashboard(values, ticket) {
         .abortSignal(AbortSignal.timeout(12000));
       if(error||ticket!==generation||session?.user?.id!==dashboardOwner)throw Error('Sync unavailable');
       return data;
-    }, careerVaultEnabled ? resumeVaultRequest(client,session.user.id,()=>ticket===generation&&session?.user?.id===dashboardOwner) : undefined);
+    }, careerVaultEnabled ? resumeVaultRequest(client,session.user.id,()=>ticket===generation&&session?.user?.id===dashboardOwner) : undefined,
+    async (action,payload)=>{
+      const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
+      if(!current())throw Error('Session changed');
+      const {data,error}=await client.rpc('network_plan',{p_action:action,p_payload:payload,p_owner:dashboardOwner})
+        .abortSignal(AbortSignal.timeout(12000));
+      if(error||!current())throw Error('Plan unavailable');
+      return data;
+    });
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';

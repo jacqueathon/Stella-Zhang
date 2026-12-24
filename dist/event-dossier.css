@@ -89,3 +89,16 @@
 .dossier-met .facts{margin:2px 0 0}
 .dossier-met-actions{display:flex;gap:16px;flex-wrap:wrap}
 @media print{[data-action="dossier-met"],.dossier-met-actions{display:none !important}}
+
+/* Only the separate A4 preview uses these styles. */
+dialog.hs-plan{width:min(94vw,860px);height:92dvh;max-height:94dvh;padding:12px;border:1px solid #aec4cc;border-radius:14px;background:#edf2f4;color:#163246}
+dialog.hs-plan[open]{display:flex;flex-direction:column;gap:8px}
+dialog.hs-plan::backdrop{background:#0b2035a8}
+.hs-plan .hs-bar,.hs-plan .hs-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hs-plan .hs-bar strong{margin-right:auto}
+.hs-plan .hs-options,.hs-plan [role=status]{font:14px/1.4 Arial,sans-serif}
+.hs-plan .hs-options input{width:auto}
+.hs-plan .hs-options:empty,.hs-plan [role=status]:empty{display:none}
+.hs-plan iframe{width:100%;flex:1;min-height:200px;border:0;background:white}
+.hs-plan button.btn{background:#144d58;color:white;border:1px solid #144d58}
+.hs-plan button.btn.outline{background:white;color:#144d58}
