@@ -214,7 +214,7 @@ export function tipMarkup(person, {esc, safeUrl}) {
     ['Industry', esc(industryOf(person))],
     ['Company', esc(person.company)],
     ['Location', esc(personLocation(person))],
-    ['LinkedIn', url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https:\/\/(www\.)?/, ''))}</a>` : 'Not listed'],
+    [person.directory?'Source':'LinkedIn', url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https:\/\/(www\.)?/, ''))}</a>` : 'Not listed'],
   ];
   return `<dl>${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 }

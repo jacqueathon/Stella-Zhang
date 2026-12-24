@@ -1,0 +1,73 @@
+import {normCompany} from './social-capital.mjs';
+import {mentionsSchool} from './account/schools.mjs';
+
+const norm=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const groupPatterns=[
+ ['marketing',/\b(marketing|growth|public affairs|communications?|campaigns?|brand|social media|advertising|seo)\b/],
+ ['finance',/\b(finance|financial|investment|accounting|banking|treasury|credit|fintech)\b/],
+ ['analytics',/\b(analytics|data|sql|business intelligence|statistics|machine learning)\b/],
+ ['engineering',/\b(software|developer|engineering|cloud|programming)\b/],
+ ['security',/\b(cybersecurity|information security|cyber|infosec)\b/],
+ ['operations',/\b(operations|logistics|supply chain|procurement|quality)\b/],
+ ['healthcare',/\b(health|medical|healthcare|clinical|pharma|hospital)\b/],
+ ['talent',/\b(human resources|talent|recruiting|recruiter)\b/],
+ ['gaming',/\b(gaming|games?|esports)\b/]
+];
+const groups=s=>groupPatterns.filter(([,pattern])=>pattern.test(norm(s))).map(([name])=>name);
+const tokens=s=>new Set(norm(s).split(' ').filter(w=>w.length>3&&!/^(business|career|exploration|manager|director|senior|role|jobs|company|chief|officer|vice|president|work|with|analyst|team|internship|associate|student|professional|from|operations?)$/.test(w)));
+const key=p=>norm(p.name)+'|'+normCompany(p.company);
+export function directoryPeople(base,rows){
+  const seen=new Set(base.map(key)), result=[...base];
+  for(const row of rows){
+    if(!/^net-[a-f0-9]{24}$/.test(row.id)||!['name','company','title','topic','source_url','school','checked_on'].every(k=>typeof row[k]==='string'))continue;
+    if(!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
+    seen.add(key(row));
+    const speaker=row.kind==='speaker', source=speaker?'Event programme':'Company leadership';
+    result.push({id:row.id,type:'person',name:row.name,title:row.title,company:row.company,
+      focus:row.topic,industry:groups(row.topic+' '+row.title)[0]||source,school:row.school,
+      url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,
+      activity:source+' · '+row.topic,caution:'Check current role and affiliation at the source.',
+      relationship:source,city:'',state:'',region:'',directory:true});
+  }
+  return result;
+}
+
+export function prioritise(people,profile,saved=[],live=[],today=Date.now()){
+  const target=[profile.roles,profile.focus,profile.goal,...(profile.skills||[])].join(' ');
+  const directions=groups(target), terms=tokens(target), industries=groups(profile.industries);
+  const employerMap=jobs=>new Map(jobs.filter(j=>j?.company).slice().reverse().map(j=>[normCompany(j.company),j]));
+  const savedBy=employerMap(saved), liveBy=employerMap(live);
+  const savedFields=groups(saved.map(j=>j.title).join(' '));
+  const liveFields=groups(live.map(j=>j.title).join(' '));
+  return people.map(person=>{
+    const company=normCompany(person.company), job=company&&savedBy.get(company), match=company&&liveBy.get(company);
+    const evidence=[person.focus,person.title,person.industry].join(' ');
+    const fields=groups(evidence), reasons=[];
+    let points=0;
+    function add(value,why){points+=value;reasons.push(why);}
+    if(job)add(36,'Saved job · '+job.title);
+    if(match)add(32,'Live match · '+match.title);
+    const shared=fields.find(g=>directions.includes(g));
+    const keyword=[...tokens(evidence)].find(t=>terms.has(t));
+    if(shared||keyword)add(22,'Profile overlap · '+(shared||keyword));
+    const related=fields.find(g=>groups([job?.title,match?.title].join(' ')).includes(g));
+    if(related)add(12,'Role overlap · '+related);
+    if(!job&&!match){
+      const similarSaved=fields.find(g=>savedFields.includes(g));
+      const similarLive=fields.find(g=>liveFields.includes(g));
+      if(similarSaved)add(10,'Same field as a saved role · '+similarSaved);
+      else if(similarLive)add(7,'Same field as a live match · '+similarLive);
+    }
+    if(person.school && mentionsSchool(person.school,profile.university||''))add(15,'Education · '+person.school);
+    const sector=fields.find(g=>industries.includes(g));
+    if(sector&&!shared)add(8,'Industry · '+sector);
+    if([person.city,person.region].some(x=>norm(x)&&norm(x)===norm(profile.location)))add(4,'Location · '+profile.location);
+    const stale=!(Date.parse(person.lastChecked)<=today && today-Date.parse(person.lastChecked)<120*86400000);
+    return {...person,priority:{points:stale?Math.floor(points/2):points,reasons,stale}};
+  }).sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));
+}
+
+export function savedRoles(leads,record){
+  return Object.entries(leads||{}).filter(([,v])=>v?.type==='job'&&v.stage!=='Completed')
+    .map(([id,v])=>v.posting||record(id)).filter(j=>j?.company&&j.title);
+}
