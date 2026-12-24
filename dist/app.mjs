@@ -762,7 +762,7 @@ async function previewBackup(input){
   }
   const {leads,meetings,tasks,drafts}=backup.state;
   openModal(customer?'Restore progress on this device?':'Replace this demo workspace?',`
-    <p>${customer?'This restores local progress and pauses sync. Re-enable to merge with your account. Your career profile is unchanged.':('This will replace '+esc(demoProfile.name)+'’s current profile and progress.')} Backup from ${esc(new Date(backup.exportedAt).toLocaleString())}.</p>
+    <p>${customer?'This restores local progress and pauses sync. Resume cloud sync to merge with your account. Your career profile is unchanged.':('This will replace '+esc(demoProfile.name)+'’s current profile and progress.')} Backup from ${esc(new Date(backup.exportedAt).toLocaleString())}.</p>
     <ul class="facts">
       <li>Saved leads: ${Object.keys(leads).length}</li>
       <li>Conversation plans: ${meetings.length}</li>

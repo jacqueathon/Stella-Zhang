@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcile,exchange} from '../dist/progress-sync.mjs';
+import {reconcile,exchange,prepareProgressSync} from '../dist/progress-sync.mjs';
 import {createWorkspaceStore} from '../dist/workspace-store.mjs';
 import {exportWorkspace,readWorkspaceBackup,readProgress} from '../dist/workspace-backup.mjs';
 import {customerProfile} from '../dist/account/profile.mjs';
@@ -12,13 +12,13 @@ const task={id:'a',title:'Contact recruiter',due:'',priority:'Low',completed:fal
 const job={type:'job',stage:'Saved',savedAt:now,posting:{company:'Example',title:'Analyst',url:'https://example.org'},application:'Applied'};
 const company={type:'company',stage:'Saved',savedAt:now};
 const active=()=>true;
-async function device(){
+async function device({enabled=true}={}){
   let row;
   const store=createWorkspaceStore(()=>user,()=>({getItem:()=>null}),{request:(_,fn)=>fn()},async(_,fn)=>{
     row=fn?.(structuredClone(row))||row;
     return structuredClone(row);
   });
-  await store.checkpoint(id,null,r=>({...r,sync:{enabled:true}}));
+  if(enabled)await store.checkpoint(id,null,r=>({...r,sync:{enabled:true}}));
   return store;
 }
 test('customer backups retain posting, stage and application with no initials',()=>{
@@ -98,4 +98,57 @@ test('manual contacts and custom events follow the owner, imported details do no
   assert.deepEqual(result.contacts,a.contacts);
   assert.deepEqual(result.customEvents,b.customEvents);
   assert.deepEqual(readProgress({...result,connectionDetails:{contact:'Private'},style:{}}),result);
+});
+
+
+test('first signed-in device defaults to sync and keeps a recovery copy before upload',async()=>{
+  const store=await device({enabled:false});
+  await store.write(id,s=>{s.tasks.push(task);s.leads.a=job;});
+  const local=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active});
+  assert.equal(local.sync.enabled,true);
+  assert.deepEqual(readWorkspaceBackup(local.sync.original,user).state.tasks,[task]);
+  assert.deepEqual(readWorkspaceBackup(local.sync.original,user).state.leads,{a:job});
+  const again=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active});
+  assert.equal(again.revision,local.revision);
+  let sent;
+  await exchange({id,store,active,request:async params=>{
+    if(!params.p_progress)return {revision:0};
+    sent=params.p_progress;
+    return {revision:1};
+  }});
+  assert.deepEqual(sent.tasks,[task]);
+  assert.deepEqual(sent.leads,{a:job});
+  assert.equal(sent.profile,undefined);
+});
+
+test('explicit pause survives reopening and resumes without replacing original recovery copy',async()=>{
+  const store=await device({enabled:false});
+  const before=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active});
+  const paused=await prepareProgressSync({id,store,local:before,active,action:'pause'});
+  const reopened=await prepareProgressSync({id,store,local:paused,active});
+  assert.equal(reopened.sync.enabled,false);
+  assert.equal(reopened.revision,paused.revision);
+  let calls=0;
+  await exchange({id,store,active,request:async()=>{calls++;}});
+  assert.equal(calls,0);
+  await store.write(id,s=>s.tasks.push(task));
+  const resumed=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active,action:'start'});
+  assert.equal(resumed.sync.enabled,true);
+  assert.equal(resumed.sync.original,before.sync.original);
+});
+
+test('restore before first sync creates an explicit pause and preserves the pre-restore state',async()=>{
+  const store=await device({enabled:false});
+  await store.write(id,s=>s.tasks.push(task));
+  await store.write(id,s=>{s.tasks=[];},{durable:true,restore:true});
+  const local=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active});
+  assert.equal(local.sync.enabled,false);
+  assert.deepEqual(readWorkspaceBackup(local.sync.original,user).state.tasks,[task]);
+  assert.deepEqual(local.state.tasks,[]);
+});
+
+test('default enrolment does not run after account switch',async()=>{
+  const store=await device({enabled:false});
+  const local=await prepareProgressSync({id,store,local:await store.checkpoint(id,null),active:()=>false});
+  assert.equal(local.sync,undefined);
 });
