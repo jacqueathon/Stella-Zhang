@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 const endpoint='https://ifjnbaphheuhunpvyqvk.supabase.co/functions/v1/priority-directory-publish';
 const rows=JSON.parse(readFileSync('directory.json','utf8'));
-if(!Array.isArray(rows)||rows.length>150)throw Error('Unexpected directory batch');
+if(!Array.isArray(rows)||rows.length>400)throw Error('Unexpected directory batch');
 if(rows.length){
   for(const headers of [{'Content-Type':'application/json'},{'Content-Type':'application/json',Authorization:'Bearer invalid'}]){
     const denied=await fetch(endpoint,{method:'POST',headers,body:'[]',redirect:'error',signal:AbortSignal.timeout(15000)});

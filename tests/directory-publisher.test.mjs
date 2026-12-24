@@ -34,11 +34,28 @@ test('publisher accepts only valid bounded public records and rejects extra fiel
   assert.throws(()=>validateRows([{...row,...patch}],row.checked_on),JSON.stringify(patch));
  }
  assert.throws(()=>validateRows([row,row],row.checked_on));
- assert.throws(()=>validateRows(Array(151).fill(row),row.checked_on));
+ assert.throws(()=>validateRows(Array(401).fill(row),row.checked_on));
  assert.deepEqual(validateRows([],row.checked_on),[]);
 });
 test('bounded request reader does not accept oversized or malformed bodies',async()=>{
  assert.deepEqual(await boundedJson(new Request('https://example.test',{method:'POST',body:'[]'})),[]);
  await assert.rejects(()=>boundedJson(new Request('https://example.test',{method:'POST',body:'x'.repeat(262145)})));
  await assert.rejects(()=>boundedJson(new Request('https://example.test',{method:'POST',body:'not JSON'})));
+});
+
+test('expanded sources match server and frontend policies exactly and reject mismatched companies', async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const manifest=JSON.parse(await readFile(new URL('../collectors/directory/sources.json',import.meta.url),'utf8'));
+ const {leadershipSources:server}=await import('../supabase/functions/priority-directory-publish/source-policy.mjs');
+ const {leadershipSources:client}=await import('../dist/directory-source-policy.mjs');
+ const {directoryPeople}=await import('../dist/priority-directory.mjs');
+ assert.deepEqual(server,client);
+ assert.deepEqual(server,Object.fromEntries(manifest.map(x=>[x.url,x.company])));
+ for(const source of manifest){
+   const record={...row,company:source.company,source_url:source.url};
+   assert.deepEqual(validateRows([record],row.checked_on),[record]);
+   assert.equal(directoryPeople([],[record]).length,1);
+   assert.throws(()=>validateRows([{...record,company:'Unverified'}],row.checked_on));
+   assert.throws(()=>validateRows([{...record,source_url:source.url+'/unapproved'}],row.checked_on));
+ }
 });

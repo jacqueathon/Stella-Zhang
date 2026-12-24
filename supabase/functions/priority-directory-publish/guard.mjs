@@ -1,3 +1,4 @@
+import {leadershipSources} from './source-policy.mjs';
 const ISSUER='https://token.actions.githubusercontent.com';
 export const AUDIENCE='https://ifjnbaphheuhunpvyqvk.supabase.co/functions/v1/priority-directory-publish';
 const REPO='jacqueathon/Stella-Zhang';
@@ -32,7 +33,7 @@ export async function githubKeys(){
 }
 const fields={id:[28,28],name:[3,100],title:[2,150],company:[2,140],school:[0,140],topic:[2,180],kind:[7,10],source_url:[12,1024],checked_on:[10,10]};
 export function validateRows(rows, today=new Date().toISOString().slice(0,10)){
-  if(!Array.isArray(rows)||rows.length>150)throw Error('Unexpected batch');
+  if(!Array.isArray(rows)||rows.length>400)throw Error('Unexpected batch');
   const ids=new Set();
   return rows.map(row=>{
     if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==Object.keys(fields).length)throw Error('Unexpected fields');
@@ -47,7 +48,7 @@ export function validateRows(rows, today=new Date().toISOString().slice(0,10)){
     if(/@|https?:|\d[\d ().+-]{7,}\d/i.test([out.name,out.title,out.company,out.school,out.topic].join(' ')))throw Error('Unexpected contact details');
     const u=new URL(out.source_url);
     if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash)throw Error('Invalid source');
-    const leadership=out.kind==='leadership'&&((u.hostname==='www.edwards.com'&&u.pathname==='/about-us/our-leaders'&&out.company==='Edwards Lifesciences')||(u.hostname==='www.ingrammicro.com'&&u.pathname==='/en-us/company/about-us/leadership-team'&&out.company==='Ingram Micro'));
+    const leadership=out.kind==='leadership'&&Object.hasOwn(leadershipSources,out.source_url)&&leadershipSources[out.source_url]===out.company;
     const speaker=out.kind==='speaker'&&((u.hostname==='ics.uci.edu'&&/^\/event\/[^/]+\/?$/.test(u.pathname))||(u.hostname==='merage.uci.edu'&&/^\/events\/20\d{2}\/\d{2}\/[^/]+\.html$/.test(u.pathname)));
     if(!leadership&&!speaker)throw Error('Source not allowed');
     return out;
