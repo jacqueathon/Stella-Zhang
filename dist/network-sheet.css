@@ -1,0 +1,19 @@
+@page {size:A4 portrait;margin:14mm 16mm}
+*{box-sizing:border-box}
+body{background:white;color:#142f44;font:11pt/1.37 Arial,sans-serif;max-width:178mm;margin:0 auto;overflow-wrap:anywhere}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:2pt solid #194e58;padding:0 0 3mm;font-size:16pt;letter-spacing:-.6pt}
+header span,.kicker,h2{font:700 9pt/1.3 Arial,sans-serif;letter-spacing:1pt;color:#12645d;text-transform:uppercase}
+.kicker{margin-top:6mm;color:#865917}
+h1{font:700 23pt/1.09 Georgia,serif;letter-spacing:-.5pt;margin:2mm 0}
+h2,h3{margin:0 0 1.4mm}h3{font-size:12pt}
+p{margin:1mm 0 0}
+small,.why,.meta,footer{font:normal 10pt/1.35 Arial,sans-serif;color:#415867}
+small{margin-left:1mm}section{padding-top:4mm;margin-top:4mm;border-top:.7pt solid #c0d1d2;break-inside:avoid}
+.aim{border:0;border-left:3pt solid #c38c2d;padding:2mm 4mm;background:#f5f8f7}
+article+article{margin-top:3mm}
+footer{margin-top:5mm;border-top:1pt solid #194e58;padding-top:2mm;font-size:9pt;break-inside:avoid}
+a{color:#125453}
+@media screen{body{padding:5vw;max-width:210mm}header span{text-align:right;font-size:8pt}header{gap:12px}}
+@media print{body{print-color-adjust:exact}body.compact{font-size:10pt;line-height:1.24}body.compact section{margin-top:2.7mm;padding-top:2.7mm}body.compact h1{font-size:20pt}}
+.notes div{font-size:9pt;color:#415867;padding:3mm 0 1mm;border-bottom:.6pt solid #b0c6cb}
+.compact .notes{display:none}

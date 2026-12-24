@@ -106,6 +106,7 @@ export function renderDossier(dossier, {saved = false, met = null} = {}) {
       <div class="dossier-actions">
         <button type="button" class="btn outline" data-action="save" data-id="${esc(event.id)}" data-type="event" aria-pressed="${saved}">${saved ? 'Saved to my progress' : 'Save event'}</button>
         <button type="button" class="btn outline" data-action="dossier-print">Print</button>
+        <button type="button" class="btn outline" data-action="network-plan">Networking plan · A4</button>
         ${page ? `<a class="btn" href="${esc(page)}" target="_blank" rel="noopener noreferrer">Organiser’s page ↗</a>` : ''}
       </div></header>
     ${event.description ? `<p class="dossier-summary">${esc(event.description)}</p>` : ''}

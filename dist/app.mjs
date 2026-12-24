@@ -55,6 +55,8 @@ let uiVersion=0, pendingTaskForms=0, deferredTaskRefresh=false;
 let eventFilter='all',eventDayTimer,eventDetailTrigger;
 // Event dossier: the event whose dossier is open, and the text being reviewed before it is saved.
 let dossierId=null,pastedEvent=null;
+import {showPlan,closePlan,networkAIEnabled} from './network-plan.mjs';
+let planRequest;
 ensureDossierStyles();
 let contactsSavedOnly=false;
 // Contacts the student added. freshContact is highlighted once after it is saved;
@@ -98,6 +100,7 @@ function progressSummary(){
 let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
+  closePlan(); planRequest=undefined;
   cloud?.stop();cloud=undefined;accountHistory=undefined;
   resumeVault?.stop();resumeVault=undefined;
   configureHistory(null);
@@ -1065,6 +1068,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='event-dossier'){openDossier(id);return;}
  if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();recordRoute(true);$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}
  if(a==='dossier-print'){window.print();return;}
+ if(a==='network-plan' && state){
+   const event=findEvent(dossierId);
+   if(event)showPlan(buildDossier(event,state.profile,{today:localDay()}),state.profile,planRequest);
+   return;
+ }
  if(a==='dossier-copy'){try{await navigator.clipboard.writeText(b.dataset.text);toast('Copied. Put it in your own words before you use it.');}catch{toast('Copying is unavailable here. Select the text to copy it.');}return;}
  if(a==='dossier-paste'&&state){openModal('Add an event',pasteForm(pastedEvent?.source),'EVENT DOSSIER');$('#eventSource')?.focus();return;}
  if(a==='dossier-tasks'&&state){
@@ -1415,10 +1423,11 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
+  planRequest = networkAIEnabled ? requestPlan : undefined;
   readFeed = fetchJobs;
   searchPeople = lookupPeople;
   feedSearch = {};
