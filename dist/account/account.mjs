@@ -2,6 +2,7 @@ import {newsroomEnabled} from '../newsroom/feature.mjs';
 import {installSchoolPicker} from './schools.mjs';
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
+import { linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName } from './linkedin.mjs';
 import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
 import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
 
@@ -19,6 +20,8 @@ let closing = false;
 let creating = new URLSearchParams(location.search).get('view') === 'signup';
 let mounted = false;
 let dashboardOwner, clearResearch;
+// A message for the sign-in form after returning from LinkedIn without a session.
+let linkedinNotice;
 const requestedView = new URLSearchParams(location.search).get('view');
 const returnToJobs = new URLSearchParams(location.search).get('from') === 'jobs';
 const displayName = user => user.user_metadata?.display_name || user.email?.split('@')[0] || 'My account';
@@ -185,12 +188,13 @@ function signedOut(message) {
   clearPrivate();
   closing = false;
   credentialMode();
-  show('credentials', message ?? (creating ? 'Create your account to start your career workspace.' : 'Sign in to access your saved career goal and next step.'));
+  show('credentials', message ?? linkedinNotice ?? (creating ? 'Create your account to start your career workspace.' : 'Sign in to access your saved career goal and next step.'));
+  linkedinNotice = undefined;
   loginBusy(false);
 }
 
 function loginBusy(busy) {
-  for (const control of [...login.elements, byId('mode'), byId('reset')]) control.disabled = busy;
+  for (const control of [...login.elements, byId('mode'), byId('reset'), byId('linkedin-login')]) control.disabled = busy;
 }
 
 function setExpiry() {
@@ -279,7 +283,7 @@ async function loadWorkspace() {
     resetSchool();
     for (const name of ['university', 'career_goal', 'next_step', 'graduation_month', 'skills'])
       workspace.elements[name].value = data?.[name] ?? '';
-    workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : '');
+    workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : linkedinName(user));
     if (data && requestedView !== 'workspace' && requestedView !== 'settings') {
       await openDashboard({...data, display_name: workspace.elements.display_name.value}, ticket);
       return;
@@ -459,6 +463,25 @@ async function credentialsAction(action) {
 login.onsubmit = e => { e.preventDefault(); credentialsAction(creating ? 'signup' : 'signin'); };
 byId('reset').onclick = () => { if (login.elements.email.reportValidity()) credentialsAction('reset'); };
 
+// Sign in with LinkedIn. The button stays hidden unless the feature is switched on.
+byId('linkedin-entry').hidden = !linkedinSignInEnabled;
+byId('linkedin-login').onclick = async () => {
+  if (!linkedinSignInEnabled || !makeClient) return;
+  const ticket = generation;
+  loginBusy(true);
+  status('Opening LinkedIn…');
+  try {
+    // On success the browser leaves for LinkedIn and comes back to this page with a one-time code.
+    const { error } = await makeClient({ auth: linkedinAuth }).auth.signInWithOAuth({
+      provider: linkedinProvider, options: { redirectTo: callbackUrl } });
+    if (error) throw error;
+  } catch {
+    if (ticket !== generation) return;
+    loginBusy(false);
+    status('LinkedIn sign-in is unavailable right now. Use your email and password instead.');
+  }
+};
+
 byId('settings-reset').onclick = async () => {
   if (!session) return;
   const ticket = generation;
@@ -520,6 +543,8 @@ function emailLink(type, hash) {
 async function start() {
   const fragment = new URLSearchParams(location.hash.slice(1));
   const hasLink = Boolean(location.hash || (location.search && !['settings', 'workspace', 'signup', 'jobs', 'newsroom'].includes(requestedView)));
+  // Read before the address bar is cleaned, so the one-time code never stays in the URL or history.
+  const fromLinkedin = linkedinSignInEnabled && hasLink ? linkedinReturn(location.search, location.hash) : {};
   if (hasLink) history.replaceState(null, '', location.pathname);
   try {
     const { url, key } = publicSettings(projectUrl, publicKey);
@@ -538,7 +563,16 @@ async function start() {
         return fetch(input, { ...init, signal });
       } }
     });
-    if (hasLink) {
+    if (fromLinkedin.code) {
+      // Exchange the code using the verifier this browser stored before leaving. The session is
+      // saved by the SDK and picked up by the regular client below.
+      let failed = false;
+      try { failed = Boolean((await makeClient({ auth: linkedinAuth }).auth.exchangeCodeForSession(fromLinkedin.code)).error); }
+      catch { failed = true; }
+      if (failed) linkedinNotice = 'LinkedIn sign-in could not be completed. Try again, or use your email and password.';
+    } else if (fromLinkedin.refused) {
+      linkedinNotice = 'LinkedIn sign-in was cancelled. Try again, or use your email and password.';
+    } else if (hasLink) {
       const type = fragment.get('type'), hash = fragment.get('token_hash');
       if (['email', 'recovery'].includes(type) && hash) return emailLink(type, hash);
       show(null, 'Invalid email link. Return to the account page and request a fresh link.');
