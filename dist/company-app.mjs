@@ -4,6 +4,7 @@ import {companyPackages} from './company-data.mjs';
 import {nextSteps, normalizePackage, readPosting, resumeLimit, parseResume, rolesFor, savePerson, unlocked} from './company-package.mjs';
 import {companyPage, ensureCompanyStyles, homeCard, messagesView, personForm, postingForm} from './company-view.mjs';
 import {readResumeFile, resumeDocx} from './company-docx.mjs';
+import {verifyResume} from './resume-integrity.mjs';
 import {sampleResumes} from './company-sample.mjs';
 
 const company = companyPackages[0];
@@ -19,6 +20,7 @@ export function createCompanyPackages(host) {
   const fail = (selector, error) => { const note = $(selector); if (note) { note.textContent = error.message; note.hidden = false; } };
   const copy = async (value, done) => { try { await host.clipboard().writeText(value); host.toast(done); } catch { host.toast('Copying is blocked here. Select the text and copy it.'); } };
 
+  const canExport = value => { const result=verifyResume(base(),value); if(!result.verified) host.toast('Not source-verified. Update your main resume with only true evidence, then tailor again.'); return result.verified; };
   const actions = {
     open() { mine(); host.open(); },
     step(button) { mine().step = button.dataset.step; redraw('.company-steps [aria-current]'); },
@@ -38,16 +40,16 @@ export function createCompanyPackages(host) {
     posting() { host.openModal('Add a posting', postingForm(), company.name.toUpperCase()); },
     async 'posting-remove'(button) {
       const id = button.dataset.id, {ownsView} = await save(now => { const {[id]: gone, ...resumes} = now.resumes; return {...now, resumes, roles: now.roles.filter(item => item.id !== id)}; });
-      if (ownsView) { mine().role = ''; redraw('.company-role.active'); host.toast('Posting and its resume removed'); }
+      if (ownsView) { mine().role = ''; redraw('.company-role.active'); host.toast('Posting and its resume removed'); host.syncResume?.(false); }
     },
     base() { mine().editingBase = true; redraw('#companyResumeForm textarea'); },
     'base-close'() { mine().editingBase = false; redraw('#companyTailoredForm textarea'); },
     sample() { const box = $('#companyResumeForm textarea'), sample = sampleResumes[state().profile.id]; if (box && sample) { box.value = sample; box.focus(); } },
-    async retailor() { const id = role().id, {ownsView} = await save(now => { const {[id]: gone, ...resumes} = now.resumes; return {...now, resumes}; }); if (ownsView) { redraw('#companyTailoredForm textarea'); host.toast('Tailored again from your main resume'); } },
-    'copy-resume'() { const box = $('#companyTailoredForm textarea'); if (box) copy(box.value, 'Resume text copied'); },
+    async retailor() { const id = role().id, {ownsView} = await save(now => { const {[id]: gone, ...resumes} = now.resumes; return {...now, resumes}; }); if (ownsView) { redraw('#companyTailoredForm textarea'); host.toast('Tailored again from your main resume'); host.syncResume?.(false); } },
+    'copy-resume'() { const box = $('#companyTailoredForm textarea'); if (box && canExport(box.value)) copy(box.value, 'Resume text copied'); },
     'copy-ask'(button) { const part = company.interview.find(item => item.id === button.dataset.part); if (part) copy(part.ask.map((item, index) => `${index + 1}. ${item}`).join('\n'), 'Questions copied'); },
     docx() {
-      const box = $('#companyTailoredForm textarea'); if (!box) return;
+      const box = $('#companyTailoredForm textarea'); if (!box || !canExport(box.value)) return;
       const name = [state().profile.name, 'resume', company.short, role().title].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 110);
       host.download(resumeDocx(parseResume(box.value)), `${name}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       host.toast('Word file downloaded. Check it fits one page.');
@@ -68,18 +70,18 @@ export function createCompanyPackages(host) {
         const added = readPosting(values.title, values.posting, `my-role-${crypto.randomUUID()}`, host.today());
         const {ownsView} = await save(now => { if (now.roles.length >= 20) throw new Error('You can keep up to 20 postings. Remove one to add another.'); return {...now, roles: [added, ...now.roles]}; });
         if (!ownsView) return;
-        mine().role = added.id; host.modal.close(); redraw('.company-role.active'); host.toast('Posting added');
+        mine().role = added.id; host.modal.close(); redraw('.company-role.active'); host.toast('Posting added'); host.syncResume?.(false);
       } catch (error) { fail('#companyPostingError', error); }
     },
     async companyResumeForm(form, values) {
       const parsed = parseResume(values.resume);
       if (!parsed.sections.some(section => section.entries.some(entry => entry.bullets.length))) return fail('#companyResumeError', new Error('No bullet points were found. Keep the section headings, such as EXPERIENCE, and start each bullet with • or -.'));
       const {ownsView} = await host.write(next => { next.resumeText = String(values.resume).slice(0, resumeLimit); });
-      if (ownsView) { mine().editingBase = false; redraw('.company-role.active'); host.toast('Main resume saved'); }
+      if (ownsView) { mine().editingBase = false; redraw('.company-role.active'); host.toast('Main resume saved'); host.syncResume?.(true); }
     },
     async companyTailoredForm(form, values) {
       const id = form.dataset.role, {ownsView} = await save(now => ({...now, resumes: {...now.resumes, [id]: {text: String(values.resume).slice(0, resumeLimit), savedAt: new Date().toISOString()}}}));
-      if (ownsView) { redraw('#companyTailoredForm button[type=submit]'); host.toast('Saved for this posting'); }
+      if (ownsView) { redraw('#companyTailoredForm button[type=submit]'); host.toast(verifyResume(base(),values.resume).verified?'Source-verified version saved':'Unverified draft saved. Export requires source verification.'); host.syncResume?.(true); }
     },
   };
 
@@ -101,6 +103,11 @@ export function createCompanyPackages(host) {
       form.dataset.saving = 'true';
       try { await forms[form.id](form, Object.fromEntries(new FormData(form))); } finally { delete form.dataset.saving; }
     });
+    doc.addEventListener('input', event => {
+      if (!event.target.matches('#companyTailoredForm textarea') || !state()) return;
+      const note=$('[data-resume-integrity]'), result=verifyResume(base(),event.target.value);
+      if(note)note.textContent=(result.verified?'Source-verified: ':'Not source-verified: ')+result.reason;
+    });
     doc.addEventListener('change', async event => {
       if (event.target.id !== 'companyResumeFile' || !event.target.files.length) return;
       const file = event.target.files[0], box = $('#companyResumeForm textarea');
@@ -116,8 +123,9 @@ export function createCompanyPackages(host) {
     page() {
       install();
       const view = mine();
-      return companyPage(company, pack(), {...view, role: role(), base: base(), profile: state().profile, sample: Boolean(sampleResumes[state().profile.id]), known: host.known()});
+      return companyPage(company, pack(), {...view, role: role(), base: base(), profile: state().profile, sample: Boolean(sampleResumes[state().profile.id]), known: host.known(), vaultPanel: host.resumeVaultPanel?.() || ''});
     },
     card() { install(); return homeCard(company, pack()); },
   };
 }
+

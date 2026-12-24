@@ -19,6 +19,7 @@ import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossie
 import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
+import {createResumeVault} from './resume-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
@@ -73,7 +74,7 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-let cloud;
+let cloud,resumeVault;
 function postingButton(job){
   const url=safeUrl(job.url);
   if(!customer||!url.startsWith('https:'))return '';
@@ -96,6 +97,7 @@ let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
   cloud?.stop();cloud=undefined;
+  resumeVault?.stop();resumeVault=undefined;
   configureHistory(null);
   configureOutlook(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
@@ -311,6 +313,8 @@ function home(){
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
 // Company packages: network first, then research, resumes and interview prep for one employer.
 const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
+  resumeVaultPanel:()=>resumeVault?.panel()||'',
+  syncResume:allow=>allow?resumeVault?.save():resumeVault?.resume(),
   known:()=>[state.contacts||[],capital.owner===current&&!capital.ui.demo?capital.net?.people||[]:[]],
   open:()=>{jobTab='package';navigate('jobs');},
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
@@ -1405,7 +1409,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1429,6 +1433,17 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
       }
     });
     void cloud.resume();
+  }
+  if(resumeRequest){
+    const owner=customer;
+    resumeVault=createResumeVault({id:current,store:workspace,request:resumeRequest,
+      active:()=>customer===owner&&current===owner.id,
+      refresh:()=>{
+        state={...workspace.snapshot(current),profile:customer};
+        if(!modal.open&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
+      }
+    });
+    void resumeVault.resume();
   }
   jobTab = 'live';
   view = showJobs ? 'jobs' : 'home';
@@ -1505,3 +1520,4 @@ document.addEventListener('submit',async e=>{
   const count=Object.keys(updates).length;
   toast(`${count===1?'Details saved':`Details saved for ${count} people`}.${report?' '+report:''}`);
 });
+

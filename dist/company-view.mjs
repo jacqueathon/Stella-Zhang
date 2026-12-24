@@ -1,4 +1,5 @@
 import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {verifyResume} from './resume-integrity.mjs';
 import {evidence, introducers, introStage, introTarget, knownPeople, messages, onlyPast, pageLines, parseResume, resumeText, roleQuestions, rolesFor, stages, storyFor, tailorResume, unlocked, weakest} from './company-package.mjs';
 
 export function ensureCompanyStyles(doc = globalThis.document) {
@@ -51,19 +52,20 @@ function roleCards(company, pack, role, base) {
     <div class="company-row-actions">${button('company-posting', 'Add another posting')}${role.id.startsWith('my-role-') ? button('company-posting-remove', 'Remove this posting', `data-id="${esc(role.id)}"`, 'text-button') : ''}</div>`;
 }
 
-function baseForm(base, sample) {
-  return `<section class="panel"><h3>${base ? 'Your main resume' : 'Start with your main resume'}</h3><p>Paste your full resume, or add a Word file. Each posting then gets its own copy. It stays in this browser.</p>
+function baseForm(base, sample, cloud) {
+  return `<section class="panel"><h3>${base ? 'Your main resume' : 'Start with your main resume'}</h3><p>Paste your full resume, or add a Word file. Each posting then gets its own copy. ${cloud ? 'Saving synchronises the résumé text and posting versions to your signed-in account. No external AI is used; the uploaded file itself stays on your device.' : 'It stays in this browser.'}</p>
     <form id="companyResumeForm"><label>Resume text<textarea name="resume" rows="12" maxlength="20000" required placeholder="Paste your resume. Keep the section headings and the bullet points.">${esc(base)}</textarea></label>
     <p id="companyResumeError" class="form-error" role="alert" hidden></p>
     <div class="company-row-actions"><button class="btn" type="submit">Save main resume</button><label class="btn outline company-file">Add a Word file<input id="companyResumeFile" type="file" accept=".docx,.txt"></label>${sample ? button('company-sample', 'Use a made-up sample', '', 'text-button') : ''}${base ? button('company-base-close', 'Cancel', '', 'text-button') : ''}</div></form></section>`;
 }
 
-function resumesStep(company, pack, {role, base, sample, editingBase}) {
+function resumesStep(company, pack, {role, base, sample, editingBase, vaultPanel}) {
   const roles = rolesFor(company, pack), cards = roleCards(company, pack, role, base);
   const past = onlyPast(roles) ? '<div class="notice amber">No open posting is on file. These are past descriptions, so use them to learn what the team looks for.</div>' : '';
-  if (!base || editingBase) return `${past}${cards}${baseForm(base, sample)}`;
+  if (!base || editingBase) return `${past}${cards}${baseForm(base, sample, Boolean(vaultPanel))}`;
   const parsed = parseResume(base), fit = evidence(parsed, role), made = tailorResume(parsed, role), saved = pack.resumes[role.id];
   const draft = saved?.text || resumeText(made.resume), cut = weakest(made.resume, role), lines = pageLines(draft);
+  const integrity=verifyResume(base,draft);
   const gaps = fit.rows.filter(row => row.state === 'gap');
   return `${past}${cards}
     <section class="panel"><div class="section-heading"><div><p class="eyebrow">${esc(status(role).toUpperCase())}</p><h3>${esc(role.title)}</h3></div>${source(role.url, 'Open posting')}</div>
@@ -74,6 +76,8 @@ function resumesStep(company, pack, {role, base, sample, editingBase}) {
       <p class="facts">This compares words with fixed rules. It is not a hiring score.</p></section>
     <section class="panel"><div class="section-heading"><h3>Resume for this posting</h3>${saved ? `<span class="pill">Saved ${esc(day(saved.savedAt.slice(0, 10)))}</span>` : ''}</div>
       <p>${saved ? 'This is your saved version.' : made.moved ? `${made.moved} ${made.moved === 1 ? 'line has' : 'lines have'} moved so the strongest match comes first. Every word is still yours.` : 'Your resume already leads with the strongest match, so nothing moved.'}</p>
+      <p role="status" data-resume-integrity>${integrity.verified?'Source-verified: ':'Not source-verified: '}${esc(integrity.reason)}</p>
+      <p class="facts">Copying and Word export require the original claims to be preserved. You can save edits as a draft; put new, accurate evidence in your main resume first.</p>
       <form id="companyTailoredForm" data-role="${esc(role.id)}"><label>Edit before you save<textarea name="resume" rows="22" maxlength="20000" required>${esc(draft)}</textarea></label>
         <div class="company-row-actions"><button class="btn" type="submit">Save this version</button>${button('company-docx', 'Download as Word')}${button('company-copy-resume', 'Copy text')}${saved ? button('company-retailor', 'Start again from my main resume', '', 'text-button') : ''}${button('company-base', 'Change my main resume', '', 'text-button')}</div></form>
       ${lines > 58 ? '<p class="notice amber">This may run past one page. Check it in Word before you send it.</p>' : ''}
@@ -105,7 +109,7 @@ export function companyPage(company, pack, ui) {
     : step === 'company' ? companyStep(company) : step === 'resumes' ? resumesStep(company, pack, ui) : step === 'interview' ? interviewStep(company, pack, ui) : networkStep(company, pack, ui);
   return `<div class="company-package"><header class="company-head"><div><p class="eyebrow">COMPANY PACKAGE</p><h2 id="companyTitle" tabindex="-1">${esc(company.name)}</h2><p class="subtitle">${esc(company.track)} · ${esc(company.base)} · researched ${esc(day(company.checked))}</p></div></header>
     <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) && !open ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
-    <div class="company-body">${body}</div>
+    <div class="company-body">${ui.vaultPanel && step==='resumes' ? '<section class="panel" data-resume-vault-panel>'+ui.vaultPanel+'</section>' : ''}${body}</div>
     <p class="facts">Facts were read on ${esc(day(company.checked))} and go out of date. Open the source before you rely on one. No AI service is used, and nothing you enter here is sent to the company.</p></div>`;
 }
 
@@ -127,3 +131,4 @@ export function homeCard(company, pack) {
   const open = unlocked(pack), next = open ? (Object.keys(pack.resumes).length ? 'Practice for the interview' : 'Tailor your first resume') : pack.people.length ? 'Ask for an introduction' : 'Find your first contact';
   return `<section class="company-card panel"><div><p class="eyebrow">TARGET A COMPANY</p><strong>${esc(company.name)}: ${esc(company.track.toLowerCase())}</strong><p class="facts">Next: ${esc(next.toLowerCase())}. Company research, tailored resumes and interview prep in one place.</p></div>${button('company-open', 'Open package')}</section>`;
 }
+
