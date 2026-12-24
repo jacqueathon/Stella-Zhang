@@ -10,7 +10,7 @@ export function contactForm(contact, industries = []) {
   const options = [...new Set([...industries, ...suggestedIndustries])];
   const title = contact?.title === 'Role not listed' ? '' : contact?.title;
   return `<form id="contactForm"${contact ? ` data-id="${esc(contact.id)}"` : ''}>
-    <p class="facts">Add someone you already know or have met. They appear in Priority contacts and on your mind map straight away, and stay in this browser.</p>
+    <p class="facts">Add someone you already know or have met. They appear in Priority contacts and on your mind map straight away, and follow your progress sync settings.</p>
     <p id="contactFormError" class="cap-error" role="alert" hidden></p>
     <div class="form-grid">
       ${input('Name', 'name', contact?.name, 'required maxlength="70" autocomplete="off"')}

@@ -110,7 +110,7 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
     return keepForSession(id, next);
   }
 
-  async function apply(id, change, durable) {
+  async function apply(id, change, durable, restore) {
     if (memory.has(id)) {
       if (durable) throw new Error('Browser storage is unavailable.');
       return applyInSession(id, change);
@@ -128,7 +128,11 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
           mutationError = error;
           throw error;
         }
-        if (changed) return {revision: latest.revision + 1, state: next};
+        if (changed) {
+          const record={...latest,revision:latest.revision+1,state:next};
+          if(restore && record.sync)record.sync={enabled:false,original:record.sync.original};
+          return record;
+        }
       });
     } catch (error) {
       if (mutationError) throw mutationError;
@@ -145,7 +149,7 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
 
   // Pass {durable: true} when a change is only useful if it is saved to browser storage.
   // Such a write throws instead of keeping the change for this session only.
-  async function write(id, change, {durable = false} = {}) {
+  async function write(id, change, {durable = false,restore=false} = {}) {
     if (!locks) {
       if (durable) throw new Error('Browser storage is unavailable.');
       return applyInSession(id, change);
@@ -154,7 +158,7 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
     try {
       return await locks.request(storageKey(id), () => {
         entered = true;
-        return apply(id, change, durable);
+        return apply(id, change, durable, restore);
       });
     } catch (error) {
       if (entered || durable) throw error;
@@ -162,5 +166,24 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
     }
   }
 
-  return {read, snapshot, write, isSessionOnly: id => memory.has(id)};
+  // Metadata never enters exported progress. An IndexedDB transaction commits
+  // the new baseline and progress together, or leaves both untouched.
+  async function checkpoint(id, expected, transform) {
+    if(!id.startsWith('account-') || memory.has(id) || !locks) throw Error('Storage unavailable');
+    let changed=false;
+    const record=await transact(id,stored=>{
+      const before=stored ?? {revision:0,state:legacy(id)};
+      if(expected!==null && expected!==before.revision)throw Error('Local changes pending');
+      const next=transform?.(structuredClone(before));
+      if(!next)return;
+      changed=true;
+      return {...next,revision:before.revision+1};
+    });
+    const latest=record ?? {revision:0,state:legacy(id)};
+    remember(id,latest);
+    if(changed)onCommit?.(id);
+    return latest;
+  }
+
+  return {read, snapshot, write, checkpoint, isSessionOnly: id => memory.has(id)};
 }

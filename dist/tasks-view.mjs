@@ -22,7 +22,7 @@ export function taskWidget(tasks) {
 }
 
 export function taskStorageNote(persistent) {
-  const status = persistent ? 'Saved automatically for this demo profile in this browser.' :
+  const status = persistent ? 'Tasks save in this browser. Check the footer for sync status.' :
     'Session only: browser storage is unavailable.';
   return `${status} Export progress to keep a copy of your tasks.`;
 }
