@@ -19,7 +19,7 @@ import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossie
 import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
-import {createResumeVault} from './resume-vault.mjs';
+import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
@@ -91,7 +91,7 @@ function progressSummary(){
   return `<section class="panel"><h2>Your progress</h2><p>${jobs.length} saved jobs · ${active.length} active applications · ${interviews} interviewing</p>
     <p>${savedThisWeek} saved in the past seven days. ${missing?('Add a next step to '+missing+' active application'+(missing===1?'':'s')+'.'):''}</p>
     ${due?`<button type="button" class="text-button" data-action="nav" data-view="tasks">Due or overdue tasks (${due}) →</button>`:''}
-    <p data-sync-panel>${cloud?.panel()||''}</p></section>`;
+    <p data-sync-panel>${cloud?.panel()||''}</p>${resumeVault?'<p data-career-vault-panel>'+resumeVault.panel()+'</p>':''}</section>`;
 }
 let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
@@ -151,8 +151,9 @@ const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks
   });
 async function writeWorkspace(change,options){
   const id=current,version=uiVersion;
+  const before=resumeVault?careerSnapshot(workspace.snapshot(id)):null;
   const changed=await workspace.write(id,change,options);
-  if(changed&&current===id)cloud?.schedule();
+  if(changed&&current===id){cloud?.schedule();if(resumeVault&&(!equalCareer(before,careerSnapshot(workspace.snapshot(id)))||options?.restore))resumeVault.schedule();}
   if(current===id){state=workspace.snapshot(id);syncDeck();}
   return {changed, ownsView:current===id&&uiVersion===version};
 }
@@ -267,6 +268,7 @@ function saveStyle(change){
 // A signed-in customer's answers are also kept with their account when the table is available.
 function pushStyle(){
   const style=styleState();
+  if(resumeVault){resumeVault.schedule();return;}
   if(!customer||!styleRemote?.save||!style)return;
   styleRemote.save({about:style.about,answers:style.answers,completed_at:style.completedAt||null})
     .catch(()=>{if(customer)toast('Saved on this device. Syncing to your account is unavailable right now.');});
@@ -284,7 +286,7 @@ async function adoptRemoteStyle(){
   if(current===id)offerStyle();
 }
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
-function footer(){if(customer)return `<footer class="footer"><span data-sync-panel>${cloud?.panel()||'Progress saved on this device'}</span></footer>`;return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
+function footer(){if(customer)return `<footer class="footer"><span data-sync-panel>${cloud?.panel()||'Progress saved on this device'}</span>${resumeVault?'<span data-career-vault-panel>'+resumeVault.panel()+'</span>':''}</footer>`;return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
 function prepareCollectedJob(job) {
   if (!customer || view!=='jobs' || jobTab!=='feed') return;
   return openCoach('role',{profile:customer,job},openModal,modal);
@@ -314,7 +316,7 @@ function jobCard(j){return `<article class="card"><div class="card-top">${compan
 // Company packages: network first, then research, resumes and interview prep for one employer.
 const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
   resumeVaultPanel:()=>resumeVault?.panel()||'',
-  syncResume:allow=>allow?resumeVault?.save():resumeVault?.resume(),
+  syncResume:()=>resumeVault?.schedule(),
   known:()=>[state.contacts||[],capital.owner===current&&!capital.ui.demo?capital.net?.people||[]:[]],
   open:()=>{jobTab='package';navigate('jobs');},
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
@@ -1432,18 +1434,16 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
         if(!modal.open && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
       }
     });
-    void cloud.resume();
   }
   if(resumeRequest){
     const owner=customer;
-    resumeVault=createResumeVault({id:current,store:workspace,request:resumeRequest,
+    resumeVault=createCareerVault({id:current,store:workspace,request:resumeRequest,
       active:()=>customer===owner&&current===owner.id,
       refresh:()=>{
         state={...workspace.snapshot(current),profile:customer};
         if(!modal.open&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
       }
     });
-    void resumeVault.resume();
   }
   jobTab = 'live';
   view = showJobs ? 'jobs' : 'home';
@@ -1451,7 +1451,20 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   loadAtlas();
   styleRemote = styleStore || null;
   // New customers are invited to the questionnaire once; returning ones get their saved answers.
-  if (!showJobs) adoptRemoteStyle();
+  if(resumeVault){
+    const owner=current,vault=resumeVault;
+    const initialProgress=cloud;
+    void (async()=>{
+      // Avoid simultaneous first-use metadata checkpoints on the same IndexedDB record.
+      await initialProgress?.resume();
+      if(owner!==current||vault!==resumeVault)return;
+      await vault.resume();
+      if(owner===current&&vault===resumeVault&&!showJobs)offerStyle();
+    })();
+  }else{
+    void cloud?.resume();
+    if(!showJobs)adoptRemoteStyle();
+  }
 }
 if (!$('#account-panel')) { landing(); loadAtlas(); }
 
@@ -1520,4 +1533,5 @@ document.addEventListener('submit',async e=>{
   const count=Object.keys(updates).length;
   toast(`${count===1?'Details saved':`Details saved for ${count} people`}.${report?' '+report:''}`);
 });
+
 

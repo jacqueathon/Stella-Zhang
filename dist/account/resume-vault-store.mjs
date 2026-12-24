@@ -11,9 +11,10 @@ export function resumeVaultRequest(client,userId,active){
     }
     if(!Number.isSafeInteger(expected)||expected<0)throw Error('Invalid revision');
     const query=expected===0
-      ? table().insert({payload,revision:1}).select('revision').single()
+      ? table().insert({owner_id:userId,payload,revision:1}).select('revision').single()
       : table().update({payload,revision:expected+1}).eq('owner_id',userId).eq('revision',expected).select('revision').maybeSingle();
     const {data,error}=await timeout(query);
     guard();if(error||!data)throw Error('Cloud changed; retry');return data;
   };
 }
+
