@@ -1,6 +1,5 @@
 """Run manually. Default smoke uses a fictional event and loopback only."""
 import argparse
-import getpass
 import json
 from pathlib import Path
 import sys
@@ -8,6 +7,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'distributed-ai'))
 import pilot
+import quality
 
 MODEL = 'qwen2.5:14b'
 SAMPLE = dict(title='Product discovery seminar', description='Customer interviews and retention',
@@ -15,7 +15,7 @@ SAMPLE = dict(title='Product discovery seminar', description='Customer interview
 CONTEXT = dict(focus='marketing', skill='data', speaker=0)
 
 
-def draft(event, context):
+def generate(event, context, attempt, feedback):
     fields = dict(note='Explain the fit', question='One useful question ending in ?',
                   evidence='Copy a short exact phrase from title, description or sessions')
     data = dict(event=event)
@@ -28,9 +28,12 @@ def draft(event, context):
               'Use only listed facts. Never assume credentials, hiring, attendance or personal history. '
               'For a target, tailor the question to their session, focus and skill. Otherwise advise the whole audience. '
               'Return only JSON with these fields, each a string of 4 to 135 characters. No links or contacts. '
-              + json.dumps(fields) + '\nInput ' + json.dumps(data, ensure_ascii=False))
+              'Both note and question must each reuse specific topic words verbatim from title, description or sessions. '
+              'Explain what the audience can decide or do with this knowledge. Avoid generic networking advice. '
+              'Never add related topics that are absent. For a group never say "in your role". '
+              + feedback + json.dumps(fields) + '\nInput ' + json.dumps(data, ensure_ascii=False))
     reply = pilot.request(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
-                          format='json', options=dict(temperature=0, num_ctx=8192, num_predict=650)), timeout=240)
+                          format='json', options=dict(temperature=0.15, seed=71+attempt, num_ctx=8192, num_predict=650)), timeout=130)
     result = json.loads(reply['response'])
     if (not isinstance(result, dict) or result.keys() != fields.keys()
         or any(not isinstance(v, str) or not 4 <= len(v.strip()) <= 135 or len(v)>135
@@ -38,30 +41,49 @@ def draft(event, context):
         or not result['question'].endswith('?')
         or not any(result['evidence'] in s for s in [event['title'],event['description'],*event['sessions']] if s)):
         raise ValueError('Invalid draft')
+    quality.check(event,context,result)
+    quality.review(pilot.request,pilot.LOCAL+'/api/generate',MODEL,data,result)
     return result
 
 
-class Worker(pilot.Client):
-    def call(self, action, **payload):
-        if time.monotonic() >= self.until:
-            self.token(pilot.request(pilot.PROJECT+'/auth/v1/token?grant_type=refresh_token',
-                                     {'refresh_token':self.refresh}, {'apikey':self.key}))
-        return pilot.request(pilot.PROJECT+'/rest/v1/rpc/network_plan',
-                             dict(p_action=action,p_payload=payload),
-                             {'apikey':self.key,'Authorization':'Bearer '+self.access})
+def draft(event, context):
+    feedback=''
+    for attempt in range(3):
+        try:
+            return generate(event,context,attempt,feedback)
+        except (ValueError,KeyError,TypeError,IndexError) as exc:
+            feedback='Rewrite the draft. '+(str(exc) if type(exc) is ValueError else 'Use the exact JSON schema.')+' '
+    raise ValueError('Three unsuccessful drafts')
+
+
+class Trial:
+    def __init__(self):
+        import re
+        self.token=sys.stdin.readline().strip()
+        if not re.fullmatch('[0-9a-f]{64}',self.token):
+            raise ValueError('Use the local launcher')
+        self.key=Path(__file__).with_name('publishable.txt').read_text().strip()
+        if not self.key.startswith('sb_publishable_'):
+            raise ValueError('Expected public app key')
+
+    def call(self,action,**payload):
+        return pilot.request(pilot.PROJECT+'/rest/v1/rpc/network_trial',
+            dict(p_token=self.token,p_action=action,p_payload=payload),{'apikey':self.key})
 
 
 def run_one(client):
     job = client.call('claim')
     if 'ticket' not in job:
         print(job.get('state','unavailable'))
+        if job.get('state') not in ('busy','idle','off'):
+            raise RuntimeError('Trial locked')
         return False
     try:
         result = draft(job['event'], job['context'])
     except (ValueError, KeyError, TypeError, IndexError):
         client.call('fail',ticket=job['ticket'])
-        print('Invalid output. Stopping for inspection.')
-        return False
+        print('Draft withheld for review.')
+        return True
     client.call('submit',ticket=job['ticket'],result=result)
     print('Draft awaiting review.')
     return True
@@ -70,16 +92,20 @@ def run_one(client):
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
-    actions.add_argument('--run', action='store_true')
+    actions.add_argument('--trial', action='store_true')
+    actions.add_argument('--status', action='store_true')
     actions.add_argument('--smoke', action='store_true')
     args = parser.parse_args()
     pilot.installed(MODEL)
-    if not args.run:
+    if args.status:
+        state=Trial().call('status')['state']
+        print(state)
+        return 0 if state=='paired' else 2
+    if not args.trial:
         for ctx in (None, CONTEXT):
             print(json.dumps(draft(SAMPLE,ctx),ensure_ascii=False,indent=2))
         return
-    client = Worker(getpass.getpass('Publishable key: '),input('Dedicated worker email: '),
-                    getpass.getpass('Dedicated worker password: '))
+    client = Trial()
     stop = time.monotonic()+3600
     for _ in range(100):
         if time.monotonic() >= stop or not run_one(client):
@@ -88,6 +114,6 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
+        sys.exit(main())
     except Exception as exc:
         sys.exit('Stopped ('+type(exc).__name__+'). Check local model and owner setup. Do not share credentials.')
