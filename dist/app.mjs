@@ -21,6 +21,7 @@ import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mj
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
+import {dashboardHistory} from './dashboard-history.mjs';
 import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
 import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
@@ -74,7 +75,8 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-let cloud,resumeVault;
+let cloud,resumeVault,accountHistory;
+const recordRoute=(replace=false)=>{if(customer)accountHistory?.write({view,jobTab,networkTab,dossierId},replace);};
 function postingButton(job){
   const url=safeUrl(job.url);
   if(!customer||!url.startsWith('https:'))return '';
@@ -96,7 +98,7 @@ function progressSummary(){
 let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
-  cloud?.stop();cloud=undefined;
+  cloud?.stop();cloud=undefined;accountHistory=undefined;
   resumeVault?.stop();resumeVault=undefined;
   configureHistory(null);
   configureOutlook(null);
@@ -500,6 +502,7 @@ function openDossier(id) {
   if (modal.open) modal.close();
   if (view !== 'network') { navigate('network').then(() => $('#dossierTitle')?.focus({preventScroll:true})); return; }
   renderPage();
+  recordRoute();
   window.scrollTo({top:0,behavior:'instant'});
   $('#dossierTitle')?.focus({preventScroll:true});
 }
@@ -810,7 +813,7 @@ function eventDetail(id){const e=findEvent(id);if(!e)return;openModal(e.title,`<
 function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>m.id===meetingId),p=people.find(p=>p.id===personId);openModal(old?'Edit your conversation plan':'Make room for a conversation',`<form id="meetingForm" data-id="${esc(meetingId)}"><p>A personal plan only. No invitation or calendar booking will be sent.</p><div class="form-grid"><label class="full">Who would you like to speak with?<input name="person" required maxlength="120" value="${esc(old?.person||p?.name||'')}"></label><label class="full">What would you like to learn?<textarea name="topic" required maxlength="1000">${esc(old?.topic||'')}</textarea></label><label>Proposed date<input name="date" type="date" value="${esc(old?.date||'')}"></label><label>Plan status<select name="status">${['Idea only','Ready to ask','Invitation sent by me','Confirmed by both parties','Completed'].map(s=>`<option ${old?.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div><div class="form-actions"><button class="btn" type="submit">Save conversation plan</button></div></form>`,'MEETING & MENTORSHIP');}
 function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Alex, Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. ATLAS.ai preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
 async function loadAtlas(){atlasError=false;try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}catch{atlasError=true;}if(current&&(view==='home'||(view==='jobs'&&jobTab!=='feed')))renderPage();}
-async function navigate(to,snapshot){
+async function navigate(to,snapshot,fromHistory=false){
   if (customer && to === 'profile') { location.assign('/account/?view=workspace'); return; }
   const oldRunner=$('.deck-axis span'),trackWidth=oldRunner?.parentElement?.getBoundingClientRect().width||0;
   const trackStart=trackWidth?(oldRunner.getBoundingClientRect().left-oldRunner.parentElement.getBoundingClientRect().left)*600/trackWidth:null;
@@ -822,6 +825,7 @@ async function navigate(to,snapshot){
   state=latest;view=to;query='';region='';savedOnly=false;
   if(modal.open)modal.close();
   render();
+  if(!fromHistory)recordRoute();
   const deck=$('.motion-deck'),slot=navs.findIndex(n=>n[0]===view),delta=oldStation-slot;
   if(wasDeck) deck?.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
   if(delta && deck && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -1059,7 +1063,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='intel-evidence'){const evidence=atlas?.evidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),'ATLAS.ai · EVIDENCE');}
  if(a==='intel-scroll')document.querySelector('.intel-timeline')?.scrollBy({left:Number(b.dataset.direction)*320,behavior:'smooth'});
  if(a==='event-dossier'){openDossier(id);return;}
- if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}
+ if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();recordRoute(true);$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}
  if(a==='dossier-print'){window.print();return;}
  if(a==='dossier-copy'){try{await navigator.clipboard.writeText(b.dataset.text);toast('Copied. Put it in your own words before you use it.');}catch{toast('Copying is unavailable here. Select the text to copy it.');}return;}
  if(a==='dossier-paste'&&state){openModal('Add an event',pasteForm(pastedEvent?.source),'EVENT DOSSIER');$('#eventSource')?.focus();return;}
@@ -1123,14 +1127,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='jobtab' && jobTab!==b.dataset.tab){
    jobTab=b.dataset.tab;
    query='';
-   renderPage();
+   renderPage();recordRoute();
    $('.job-tabs .active')?.focus({preventScroll:true});
  }
  if(a==='atlas'){jobTab='companies';navigate('jobs');}
  if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
  if(a==='map-branch'){const industry=b.dataset.industry;if(mapCollapsed.has(industry))mapCollapsed.delete(industry);else mapCollapsed.add(industry);refreshNetworkMap();return;}
- if(a==='networktab'){networkTab=b.dataset.tab;query='';renderPage();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
+ if(a==='networktab'){networkTab=b.dataset.tab;query='';renderPage();recordRoute();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
  if(a==='capital-demo'){const raw=demoConnections();capital={raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
@@ -1446,7 +1450,10 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
     });
   }
   jobTab = 'live';
+  networkTab='people';dossierId=null;
   view = showJobs ? 'jobs' : 'home';
+  accountHistory=dashboardHistory(window.history,crypto.randomUUID());
+  recordRoute(true);
   shell();
   loadAtlas();
   styleRemote = styleStore || null;
@@ -1466,6 +1473,16 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
     if(!showJobs)adoptRemoteStyle();
   }
 }
+// Only restore entries from this account dashboard mount; a genuine Back from
+// the root can still leave the page. Never trap navigation with push-on-pop.
+window.addEventListener('popstate',event=>{
+  if(!customer||!accountHistory)return;
+  const route=accountHistory.read(event.state);
+  if(!route)return;
+  jobTab=route.jobTab;networkTab=route.networkTab;
+  dossierId=route.dossierId&&findEvent(route.dossierId)?route.dossierId:null;
+  void navigate(route.view,undefined,true);
+});
 if (!$('#account-panel')) { landing(); loadAtlas(); }
 
 
