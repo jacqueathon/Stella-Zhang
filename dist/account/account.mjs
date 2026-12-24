@@ -89,6 +89,14 @@ async function openDashboard(values, ticket) {
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
+  void dashboard.loadDirectory(async()=>{
+    const {data,error}=await client.from('priority_directory')
+      .select('id,name,company,title,topic,school,kind,checked_on,source_url')
+      .order('checked_on',{ascending:false}).order('id').limit(500)
+      .abortSignal(AbortSignal.timeout(10000));
+    if(error||ticket!==generation)throw Error('Directory unavailable');
+    return data;
+  });
 }
 
 

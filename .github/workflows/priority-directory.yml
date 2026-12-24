@@ -1,0 +1,32 @@
+name: Public professional directory
+on:
+  schedule:
+    - cron: '43 13 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Write public directory records
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: priority-directory-only
+  cancel-in-progress: false
+jobs:
+  directory:
+    if: github.ref == 'refs/heads/main' && vars.PRIORITY_DIRECTORY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s collectors/directory
+      - run: python3 collectors/directory/discover.py
+      - name: Upsert professional facts only
+        if: github.event_name == 'schedule' || inputs.publish
+        run: node collectors/directory/publish.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
