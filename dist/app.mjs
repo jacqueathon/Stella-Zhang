@@ -34,6 +34,9 @@ import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
 import {styleQuestions,aboutFrom,normalizeStyle,scoreStyle,matchFamilies,jobFamilies} from './career-style.mjs';
 import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
+import {linkStyleToEvents,eventPicks,eventPicksSection} from './style-events.mjs';
+// Dossiers judge events with the profile plus what the career style questionnaire adds.
+linkStyleToEvents(()=>styleState());
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
 import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,detailKey} from './network-lenses.mjs';
@@ -219,7 +222,7 @@ function styleShow(){
     openModal('About you',aboutForm(quiz.about||{name:state.profile.name},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
     $('#styleAboutForm input[name="name"]')?.focus();
   }else if(quiz.step==='results'){
-    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile)),'CAREER STYLE');
+    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile),eventPicksSection(eventPicks(allEvents(),state.profile,styleState(),localDay()))),'CAREER STYLE');
   }else{
     openModal('How do you like to work?',questionStep(quiz.step,quiz.answers),'CAREER STYLE');
     $('#styleQuestion')?.focus({preventScroll:true});

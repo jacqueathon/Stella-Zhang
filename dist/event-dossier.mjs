@@ -58,6 +58,17 @@ export function profileThemes(profile = {}) {
   for (const role of list(profile.roles)) for (const key of detectThemes(role)) add(key, 2, `you are aiming for ${role} roles`);
   for (const skill of list(profile.skills)) for (const key of detectThemes(skill)) add(key, 1, `your skills include ${skill}`);
   for (const key of detectThemes(profile.goal)) add(key, 1, 'it matches your stated goal');
+  // Kinds of work the career style questionnaire points to. They count for less than
+  // anything the student has stated outright.
+  // Each theme is added once, credited to the closest kind of work that covers it.
+  const styled = new Set();
+  for (const fit of Array.isArray(profile.styleFits) ? profile.styleFits : []) {
+    for (const key of detectThemes(fit.hint)) {
+      if (styled.has(key)) continue;
+      styled.add(key);
+      add(key, 1.5, `your career style answers point towards ${text(fit.name).toLowerCase()}`);
+    }
+  }
   return [...found.values()].sort((a, b) => b.weight - a.weight);
 }
 
@@ -241,7 +252,15 @@ export function prepTasks(event, dossier, today = '') {
   ].map(task => ({...task, title: short(task.title, 160)}));
 }
 
+// The app can widen the profile a dossier is judged with, for example with questionnaire
+// answers. The default leaves the profile as it is.
+let widen = profile => profile;
+export function configureDossier({profile} = {}) {
+  widen = typeof profile === 'function' ? profile : (value => value);
+}
+
 export function buildDossier(event, profile = {}, {today = ''} = {}) {
+  profile = widen(profile) || profile;
   const relevance = eventRelevance(event, profile);
   const speakers = (event.speakers || []).map((speaker, turn) => speakerBrief(speaker, event, profile, relevance, turn))
     .sort((a, b) => b.weight - a.weight || Number(a.moderator) - Number(b.moderator));
