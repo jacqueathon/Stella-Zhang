@@ -17,3 +17,14 @@ Use jacqueathon/Stella-Zhang. Read this file and TONIGHT.md from current main. T
 ## Development cycle
 
 After the first batch Jordan owns the backlog. Use the offline checks, challenge controls and new local datasets as often as needed. Preserve baseline results. Commit only sanitised summaries and synthetic fixtures with Jordan's approval. Use a focused PR for each change, follow branch protections and check the final diff. Future work does not depend on a dated TONIGHT.md. Jordan can update this plan in main.
+
+## Opted-in member requests | separate from the synthetic queue
+
+The member workflow is limited to members who explicitly request one event plan. Jordan may process these using the dedicated members.py tool only. Keep training, experiments and challenge tests synthetic. Never send real requests, drafts or terminal output to Claude, external services, GitHub, analytics or training datasets. Do not run this command through an AI agent. Ask Jordan to open a private, non-recorded Windows PowerShell terminal outside Claude, with local Ollama on loopback, no remote models and no prompt logging. Use the verified Windows account and existing protected credential. Never paste keys into chat.
+
+From a clean checkout of current main, Jordan runs:
+
+    py -3 .\collectors\network-operator\members.py status
+    py -3 .\collectors\network-operator\members.py review
+
+Jordan reviews each draft locally against the programme and selected preferences. Check evidence, access restrictions, unsupported claims, skill and addressee. Type APPROVE only for a suitable result. Any other response withholds it. The app only shows a reviewed result to the requesting account. An idle queue is normal. Cancellation or expiry invalidates the ticket. Do not reuse, copy or retain the inputs. Close the terminal after review. No scheduling or bulk access. Do not modify these safeguards when tuning the synthetic workflow.
