@@ -13,8 +13,8 @@ def rpc(req):
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     errors=[]
-    def mount():
-        page=browser.new_context().new_page()
+    def mount(context=None):
+        page=(context or browser.new_context()).new_page()
         page.set_default_timeout(4000)
         page.on('pageerror',lambda err:errors.append(str(err)))
         page.on('dialog',lambda d:d.accept())
@@ -34,9 +34,14 @@ with sync_playwright() as p:
           const feed=async()=>({data:{rows:[{id:'ref',url:'https://jobs.lever.co/sample/post',title:'Analyst',employer:'Sample'}],employers:['Sample'],total:1}});
           await app.mountCustomer('test',{display_name:'Test',career_goal:'Analyse',skills:['SQL']},true,feed,null,null,null,null,window.testRpc);
         }""")
-        page.wait_for_selector('[data-sync=start]')
+        page.wait_for_selector('[data-sync-panel]')
         return page
+    def synced(page):
+        page.wait_for_function("Array.from(document.querySelectorAll('[data-sync-panel]')).some(el=>el.textContent.includes('Progress synced'))")
     first=mount()
+    synced(first)
+    assert not first.locator('[data-sync=start]').count()
+    assert first.locator('[data-sync=pause]').count()
     first.click('[data-view=tasks]')
     first.fill('#taskForm input[name=title]','Prepare portfolio')
     first.press('#taskForm input[name=title]','Enter')
@@ -46,13 +51,11 @@ with sync_playwright() as p:
     first.click('[data-action=save-posting]')
     first.click('[data-view=progress]')
     first.select_option('[data-application]','Applied')
-    first.wait_for_timeout(250)
-    assert not server['revision']
-    first.locator('[data-sync=start]').first.click()
-    first.wait_for_selector('[data-sync=sync]')
+    synced(first)
+    assert server['revision'] > 0
+    assert server['progress']['leads']['posting:https://jobs.lever.co/sample/post']['application']=='Applied'
     second=mount()
-    second.locator('[data-sync=start]').first.click()
-    second.wait_for_selector('[data-sync=sync]')
+    synced(second)
     second.click('[data-view=progress]')
     assert second.input_value('[data-application]')=='Applied'
     assert 'Analyst' in second.inner_text('body')
@@ -68,6 +71,25 @@ with sync_playwright() as p:
     first.click('[data-filter=completed]')
     first.wait_for_selector('.task-title')
     assert 'Prepare portfolio' in first.inner_text('body')
+    first.locator('[data-sync=pause]').first.click()
+    first.wait_for_selector('[data-sync=start]')
+    first.click('[data-filter=all]')
+    first.fill('#taskForm input[name=title]','Paused local task')
+    first.press('#taskForm input[name=title]','Enter')
+    first.wait_for_timeout(1300)
+    assert not any(t['title']=='Paused local task' for t in server['progress']['tasks'])
+    context=first.context
+    first.close()
+    first=mount(context)
+    first.wait_for_selector('[data-sync=start]')
+    assert 'Cloud sync paused' in first.inner_text('[data-sync-panel]')
+    first.locator('[data-sync=start]').first.click()
+    synced(first)
+    assert any(t['title']=='Paused local task' for t in server['progress']['tasks'])
+    second.locator('[data-sync=sync]').first.click()
+    synced(second)
+    second.click('[data-view=tasks]')
+    assert 'Paused local task' in second.inner_text('body')
     assert not errors,errors
-    print('Browser sync passed')
+    print('Automatic browser sync, pause persistence and resume passed')
     browser.close()

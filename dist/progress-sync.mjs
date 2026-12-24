@@ -72,14 +72,29 @@ export async function exchange({id,store,request,active,choose}){
   return {changed:!equal(here,merged),version};
 }
 
+// A fresh signed-in device syncs by default. Retain an explicit pause (including
+// one created by restore) and save the recovery copy before any remote request.
+export async function prepareProgressSync({id,store,local,active,action='check'}){
+  const needsDefault=typeof local.sync?.enabled!=='boolean';
+  const changing=action==='start'||action==='pause';
+  if(!active()||(!needsDefault&&!changing))return local;
+  return store.checkpoint(id,local.revision,record=>{
+    if(!active())throw Error('Account changed');
+    record.sync??={};
+    record.sync.original??=exportWorkspace(record.state);
+    record.sync.enabled=action!=='pause';
+    return record;
+  });
+}
+
 export function progressSync({id,store,request,active,refresh}){
-  let stopped=false,timer,review=false,status='Checking this browser',enabled=false,backup=false;
+  let stopped=false,timer,review=false,status='Checking cloud sync…',enabled=null,backup=false;
   const valid=()=>!stopped&&active();
   const button=(action,label)=>'<button type="button" class="text-button" data-sync="'+action+'">'+label+'</button>';
   function panel(){
     return '<span role="status">'+esc(status)+'</span> '+(enabled?
       button('sync',review?'Review changes':'Sync now')+' '+button('pause','Pause on this device'):
-      button('start','Enable cloud sync'))+(backup?' '+button('backup','Download original progress'):'');
+      enabled===false?button('start','Resume cloud sync'):button('sync','Retry sync'))+(backup?' '+button('backup','Download original progress'):'');
   }
   function show(message){
     status=message;
@@ -107,17 +122,11 @@ export function progressSync({id,store,request,active,refresh}){
           a.href=url;a.download='original-progress.json';a.click();
           setTimeout(()=>URL.revokeObjectURL(url),10000);return;
         }
-        if(action==='start'||action==='pause'){
-          if(action==='start' && !confirm('Sync this account’s saved jobs, companies, people, manually entered contacts and events, notes, applications, tasks, plans and outreach drafts with Supabase? A recovery copy stays in this browser. Your résumé and imported LinkedIn files stay on this device.'))return;
-          local=await store.checkpoint(id,local.revision,record=>{
-            record.sync??={original:exportWorkspace(record.state)};
-            record.sync.enabled=action==='start';
-            return record;
-          });
-        }
+        local=await prepareProgressSync({id,store,local,active:valid,action});
+        if(!valid())return;
         enabled=!!local.sync?.enabled;
         backup=!!local.sync?.original;
-        if(!enabled)return show('Progress saved on this device');
+        if(!enabled)return show('Cloud sync paused on this device');
 
         if(review&&action==='auto')return show('Conflicting changes need review');
         review=false;

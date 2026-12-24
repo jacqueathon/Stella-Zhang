@@ -1,5 +1,6 @@
 import {initialState, storageKey} from './core.mjs';
 import {normalizeTasks} from './tasks.mjs';
+import {exportWorkspace} from './workspace-backup.mjs';
 
 export function createWorkspaceDatabase(indexedDB) {
   const storeName = 'profiles';
@@ -130,7 +131,7 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
         }
         if (changed) {
           const record={...latest,revision:latest.revision+1,state:next};
-          if(restore && record.sync)record.sync={enabled:false,original:record.sync.original};
+          if(restore)record.sync={enabled:false,original:record.sync?.original??exportWorkspace(latest.state)};
           return record;
         }
       });
