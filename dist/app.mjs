@@ -19,7 +19,8 @@ import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossie
 import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
-import {exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
+import {progressSync} from './progress-sync.mjs';
+import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
 import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
 import {contactForm,contactDetail} from './own-contacts-view.mjs';
@@ -72,9 +73,29 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+let cloud;
+function postingButton(job){
+  const url=safeUrl(job.url);
+  if(!customer||!url.startsWith('https:'))return '';
+  const key='posting:'+url;
+  return '<button type="button" class="btn outline" data-action="save-posting" data-id="'+esc(key)+'" data-title="'+esc(job.title)+'" data-company="'+esc(job.employer||job.company)+'">'+(state.leads[key]?'View saved job':'Save job')+'</button>';
+}
+function progressSummary(){
+  const jobs=Object.values(state.leads).filter(x=>x.type==='job');
+  const active=jobs.filter(x=>['Applied','Interviewing','Offer'].includes(x.application));
+  const interviews=active.filter(x=>x.application==='Interviewing').length;
+  const missing=active.filter(job=>!job.notes?.trim()).length;
+  const savedThisWeek=jobs.filter(x=>Date.now()-Date.parse(x.savedAt)<7*86400000&&Date.parse(x.savedAt)<=Date.now()).length;
+  const due=state.tasks.filter(x=>!x.completed&&x.due&&x.due<=localDay()).length;
+  return `<section class="panel"><h2>Your progress</h2><p>${jobs.length} saved jobs · ${active.length} active applications · ${interviews} interviewing</p>
+    <p>${savedThisWeek} saved in the past seven days. ${missing?('Add a next step to '+missing+' active application'+(missing===1?'':'s')+'.'):''}</p>
+    ${due?`<button type="button" class="text-button" data-action="nav" data-view="tasks">Due or overdue tasks (${due}) →</button>`:''}
+    <p data-sync-panel>${cloud?.panel()||''}</p></section>`;
+}
 let searchPeople, readFeed, stopFeed, feedSearch;
 let careerIndex, activeSearch;
 export function clearResearch() {
+  cloud?.stop();cloud=undefined;
   configureHistory(null);
   configureOutlook(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
@@ -112,7 +133,7 @@ function careerContent() {
       <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
       <small>${checked?'Last checked '+esc(checked):'10 employer boards · On demand'}</small>
     </div></div>
-    ${careerIndex===undefined?'<p class="subtitle">Search current postings using your saved profile. Employers never receive your profile from this search.</p>':researchPanel(careerIndex,p,Date.now(),true)}`;
+    ${careerIndex===undefined?'<p class="subtitle">Search current postings using your saved profile. Employers never receive your profile from this search.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton)}`;
 }
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
@@ -129,6 +150,7 @@ const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks
 async function writeWorkspace(change,options){
   const id=current,version=uiVersion;
   const changed=await workspace.write(id,change,options);
+  if(changed&&current===id)cloud?.schedule();
   if(current===id){state=workspace.snapshot(id);syncDeck();}
   return {changed, ownsView:current===id&&uiVersion===version};
 }
@@ -260,7 +282,7 @@ async function adoptRemoteStyle(){
   if(current===id)offerStyle();
 }
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
-function footer(){if(customer)return '<footer class="footer">Your workspace details sync to your account. Dashboard activity stays in this browser.</footer>';return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
+function footer(){if(customer)return `<footer class="footer"><span data-sync-panel>${cloud?.panel()||'Progress saved on this device'}</span></footer>`;return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
 function prepareCollectedJob(job) {
   if (!customer || view!=='jobs' || jobTab!=='feed') return;
   return openCoach('role',{profile:customer,job},openModal,modal);
@@ -268,7 +290,7 @@ function prepareCollectedJob(job) {
 function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
-    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob) : undefined;
+    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton) : undefined;
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
@@ -561,7 +583,9 @@ function updateEventList() {
 }
 function mentorList(){return `<div class="notice">${icon('book')}<span>Mentorship starts with permission and a focused question. These are preparation tools, not a directory of available mentors.</span></div><div class="below"><div class="panel"><h2>Build a mentorship plan</h2>${[['Choose your learning goal',`Focus on one area, such as ${state.profile.skills.slice(0,2).join(' or ')}.`],['Find relevant experience','Look for someone whose career path helps answer your question. Verify their current role.'],['Ask for a small first conversation','Offer a specific topic and a short, flexible meeting. Do not assume ongoing availability.'],['Agree a next step together','Record what you learned and follow through on any agreed action.']].map(([h,p],i)=>`<div class="mini-step"><b>${i+1}</b><div><strong>${esc(h)}</strong><p>${esc(p)}</p></div></div>`).join('')}<div class="form-actions"><button class="btn" data-action="meeting">Create a conversation plan ${icon('arrow')}</button></div></div><div class="panel"><p class="eyebrow">YOUR STARTING QUESTION</p><h3>“What would you focus on learning first if you were entering this field today?”</h3><p class="facts">Connect your question to a verified part of their work. Keep the first request small and make it easy to decline.</p><button class="text-button" data-action="networktab" data-tab="people">Explore potential connections ${icon('arrow')}</button><div class="notice">${icon('info')} Recruiters can offer hiring context. That does not mean they are offering mentorship.</div></div></div>`;}
 const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents].map(item => [item.id, item]));
-function record(id){if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
+function record(id){
+ if(id.startsWith('posting:')&&state.leads[id]?.posting)return {...state.leads[id].posting,id,type:'job'};
+ if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
 function tasksPage(){const storageFailed=workspace.isSessionOnly(current);return heading('One step at a time.','Plan your day, keep track of deadlines and make room for what matters.','MY TO-DO LIST',`<button class="btn outline" data-action="export">${icon('download')} Export progress</button>`)+`<div id="task-storage-status" role="status"${storageFailed?' class="notice amber"':' hidden'}>${storageFailed?sessionWarning:''}</div>`+(customer?'<div class="coach-actions">'+coachButton('plan')+'</div>':'')+taskPage(state.tasks,taskFilter,query,!storageFailed);}
 function progressCard({ id, item, lead }) {
   const title = item.name || item.title;
@@ -569,7 +593,8 @@ function progressCard({ id, item, lead }) {
   return `<article class="lead-card">${pill(item.type,'muted')}
     <h3 style="margin-top:10px">${esc(title)}</h3>
     ${item.name && item.title ? `<p>${esc(item.title)}</p>` : ''}<p>${esc(item.company)}</p>
-    <button class="text-button" data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>
+    ${lead.posting ? (safeUrl(item.url).startsWith('https:')?`<a class="text-button" href="${esc(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">Employer posting ↗</a>`:'') : `<button class="text-button" data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
+    ${customer&&item.type==='job'?`<label>Application status<select data-application="${esc(id)}">${applicationStages.map(x=>`<option ${lead.application===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
     <label><span class="visually-hidden">Stage for ${esc(title)}</span><select data-stage="${esc(id)}">${progressStages.map(stage=>`<option ${stage===lead.stage?'selected':''}>${stage}</option>`).join('')}</select></label>
     ${item.type==='person'?`<label><span class="visually-hidden">Referral status for ${esc(item.name)}</span><select data-referral="${esc(id)}">${['No referral discussed','Conversation planned','Advice received','Referral offered','Referral submitted'].map(v=>`<option ${lead.referral===v?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
     ${lead.notes ? `<p class="lead-next-step"><span>Next step</span>${esc(lead.notes)}</p>` : ''}
@@ -595,7 +620,7 @@ function renderProgressBoard() {
     `${count} saved ${count === 1 ? 'item' : 'items'}${filtering ? ' found' : ''}.`;
   $('#clearProgress').disabled = !query;
 }
-function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>Progress belongs to ${esc(state.profile.name)} and stays in this browser. Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div><div class="progress-search"><label for="progressSearch">Search saved items</label>
+function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>${customer?'Manage your progress across devices below.':'Progress stays in this browser.'} Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div>${customer?progressSummary():''}<div class="progress-search"><label for="progressSearch">Search saved items</label>
 <div class="filter-bar"><div class="search-wrap">${icon('search')}<input id="progressSearch" type="search" value="${esc(query)}" placeholder="Title, name, company, type or next step" aria-controls="progressBoard"></div>
 <button id="clearProgress" class="btn outline" data-action="clear-progress">Clear search</button></div>
 <p class="facts" role="status" id="progressCount"></p></div><p class="board-hint">Swipe to explore the stages, or use Tab to reach each card.</p><div class="pipeline" id="progressBoard" role="region" aria-label="Saved progress stages" tabindex="0"></div>${meetingPlans()}`;}
@@ -736,8 +761,8 @@ async function previewBackup(input){
     return;
   }
   const {leads,meetings,tasks,drafts}=backup.state;
-  openModal('Replace this demo workspace?',`
-    <p>This will replace ${esc(demoProfile.name)}’s current profile and progress with the backup from ${esc(new Date(backup.exportedAt).toLocaleString())}.</p>
+  openModal(customer?'Restore progress on this device?':'Replace this demo workspace?',`
+    <p>${customer?'This restores local progress and pauses sync. Re-enable to merge with your account. Your career profile is unchanged.':('This will replace '+esc(demoProfile.name)+'’s current profile and progress.')} Backup from ${esc(new Date(backup.exportedAt).toLocaleString())}.</p>
     <ul class="facts">
       <li>Saved leads: ${Object.keys(leads).length}</li>
       <li>Conversation plans: ${meetings.length}</li>
@@ -760,7 +785,8 @@ async function confirmBackupRestore(){
     result=await writeWorkspace(next=>{
       for(const key of Object.keys(next))delete next[key];
       Object.assign(next,structuredClone(backup.state));
-    },{durable:true});
+      if(customer)next.profile=customer;
+    },{durable:true,restore:!!customer});
   }catch{
     if(modal.open&&pendingRestore===backup)modal.querySelector('#restoreError').textContent='The backup could not be saved to browser storage. Your current progress is still available.';
     return;
@@ -907,6 +933,16 @@ modal.addEventListener('close',()=>{
   if (modal.querySelector('.coach, .coffee')) modal.replaceChildren();
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
+ if(a==='save-posting'&&customer&&id.startsWith('posting:')){
+   if(state.leads[id])return navigate('progress');
+   const posting={url:id.slice(8),title:b.dataset.title,company:b.dataset.company};
+   const result=await writeWorkspace(next=>{
+     if(next.leads[id])return false;
+     next.leads[id]={type:'job',savedAt:new Date().toISOString(),stage:'Saved',posting};
+   });
+   if(result.ownsView){b.textContent='View saved job';toast('Saved to My progress');}
+   return;
+ }
  if(a==='account-logout')document.getElementById('logout').click();
  if(a==='coach' && customer){
    const tool=b.dataset.tool;
@@ -1191,7 +1227,17 @@ document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e
    return;
  }
  if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;const value=e.target.value;void writeWorkspace(next=>{next.drafts[id]={...next.drafts[id],[kind]:value};});if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
-document.addEventListener('change',async e=>{if(e.target.id==='intelCompany'){intelCompany=e.target.value;renderPage();document.getElementById('intelCompany')?.focus({preventScroll:true});}if(e.target.id==='region'){region=e.target.value;renderPage();}if(e.target.dataset.stage||e.target.dataset.referral){
+document.addEventListener('change',async e=>{if(e.target.id==='intelCompany'){intelCompany=e.target.value;renderPage();document.getElementById('intelCompany')?.focus({preventScroll:true});}if(e.target.id==='region'){region=e.target.value;renderPage();}if(customer&&e.target.dataset.application){
+   const id=e.target.dataset.application,value=e.target.value;
+   if(!applicationStages.includes(value))return;
+   const {ownsView}=await writeWorkspace(next=>{
+     if(next.leads[id]?.type!=='job')return false;
+     next.leads[id].application=value;
+   });
+   if(ownsView)renderPage();
+   return;
+ }
+ if(e.target.dataset.stage||e.target.dataset.referral){
  const {stage,referral}=e.target.dataset,id=stage||referral,value=e.target.value;
  const {changed,ownsView}=await writeWorkspace(next=>{
    if(!next.leads[id])return false;
@@ -1359,7 +1405,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1372,6 +1418,18 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;
   state = {...latest, profile: customer};
+  if(syncRequest){
+    const owner=customer;
+    cloud=progressSync({id:current,store:workspace,request:syncRequest,
+      active:()=>customer===owner&&current===owner.id,
+      refresh:()=>{
+        state={...workspace.snapshot(current),profile:customer};
+        syncOwnRecords();syncDeck();
+        if(!modal.open && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
+      }
+    });
+    void cloud.resume();
+  }
   jobTab = 'live';
   view = showJobs ? 'jobs' : 'home';
   shell();

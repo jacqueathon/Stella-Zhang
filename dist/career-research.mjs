@@ -206,7 +206,7 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
   return selected;
 }
 
-export function researchPanel(index,profile,now=Date.now(),withCoach=false) {
+export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark) {
   const e=escapeText;
   if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
   const results=recommend(index,profile,now);
@@ -224,6 +224,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false) {
     <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small></details>
     <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
     ${networkButton(job)}
+    ${bookmark?.(job)||''}
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}</article>`).join('');
   return `<section class="career-research"><p class="eyebrow">CAREER ATLAS / EMPLOYER BOARDS</p>
   <h2>Openings for your goals</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>

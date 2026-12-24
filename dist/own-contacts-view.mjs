@@ -11,8 +11,8 @@ export function contactForm(contact, industries = [], preset = {}) {
   const options = [...new Set([...industries, ...suggestedIndustries])];
   const title = contact?.title === 'Role not listed' ? '' : contact?.title;
   return `<form id="contactForm"${contact ? ` data-id="${esc(contact.id)}"` : ''}>
-    <p class="facts">${preset.eventTitle ? `Someone you met at ${esc(preset.eventTitle)}. They join Priority contacts and your mind map straight away, and stay in this browser.`
-      : 'Add someone you already know or have met. They appear in Priority contacts and on your mind map straight away, and stay in this browser.'}</p>
+    <p class="facts">${preset.eventTitle ? `Someone you met at ${esc(preset.eventTitle)}. They join Priority contacts and your mind map straight away, and follow your progress sync settings.`
+      : 'Add someone you already know or have met. They appear in Priority contacts and on your mind map straight away, and follow your progress sync settings.'}</p>
     ${preset.eventId ? `<input type="hidden" name="eventId" value="${esc(preset.eventId)}"><input type="hidden" name="eventTitle" value="${esc(preset.eventTitle || '')}">` : ''}
     <p id="contactFormError" class="cap-error" role="alert" hidden></p>
     <div class="form-grid">

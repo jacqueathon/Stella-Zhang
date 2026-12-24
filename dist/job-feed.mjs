@@ -22,7 +22,7 @@ function listingUrl(job) {
   return url.href;
 }
 
-export function listing(job) {
+export function listing(job, bookmark) {
   const url=listingUrl(job);
   if (!url) return '';
   return `<li>${companyLogo(job.employer, job.domain)}
@@ -37,6 +37,7 @@ export function listing(job) {
       <a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
       aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>
       ${networkButton(job)}
+      ${typeof bookmark==='function'?bookmark(job):''}
     </div>
     ${job.id ? `<details data-job="${esc(job.id)}"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><div></div><aside class="hiring-sidebar" aria-label="Hiring outlook and company details">${dossier(job.employer)}</aside></section></details>` : `<details class="feed-no-id"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><p>${esc(job.title)} · ${esc(job.location||'Location not listed')}</p><aside class="hiring-sidebar">${dossier(job.employer)}</aside></section></details>`}
   </li>`;
@@ -44,7 +45,7 @@ export function listing(job) {
 
 // The account supplies a fresh in-memory search object on every sign-in.
 // Only submitted filters and pagination survive navigation between tabs.
-export function mountFeed(root, read, searchState = {}, prepareJob) {
+export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
   root.innerHTML = `
     <form role="search" aria-label="Search collected jobs">
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
@@ -125,7 +126,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob) {
       const expanded=new Set(Array.from(results.querySelectorAll('details[data-job][open]'),item=>item.dataset.job));
       const focused=document.activeElement?.closest('#job-feed details[data-job]')?.dataset.job;
       stopDetails?.();
-      results.innerHTML = rows.map(listing).join('');
+      results.innerHTML = rows.map(row=>listing(row,bookmark)).join('');
       stopDetails=installDetails(results,read,prepareJob && ((id,description)=>{
         // Only rendered listings have passed the employer link allowlist.
         const row=rows.find(job=>String(job?.id)===id);

@@ -33,10 +33,20 @@ function readMap(value, readEntry) {
   }));
 }
 
-function readLead({type, stage, savedAt, notes, referral}) {
+export function readProgress({leads,tasks,meetings,drafts,contacts,customEvents}) {
+  return {contacts:normalizeContacts(contacts),customEvents:normalizeCustomEvents(customEvents),leads:readMap(leads,readLead),tasks:readTasks(tasks),meetings:readMeetings(meetings),drafts:readMap(drafts,readDraft)};
+}
+
+export const applicationStages = ['Interested','Applied','Interviewing','Offer','Declined','Rejected','Withdrawn'];
+
+function readLead({type, stage, savedAt, notes, referral, posting, application}) {
+  if(application!==undefined && (type!=='job'||!applicationStages.includes(application)))throw invalid();
+  if(posting!==undefined && (type!=='job'||!record(posting)||!text(posting.title)||!text(posting.company)||!text(posting.url)))throw invalid();
   if (!leadTypes.includes(type) || !leadStages.includes(stage) || !timestamp(savedAt) ||
       (notes !== undefined && !text(notes)) || (referral !== undefined && !text(referral))) throw invalid();
-  return {type, stage, savedAt, ...(notes === undefined ? {} : {notes}), ...(referral === undefined ? {} : {referral})};
+  return {type, stage, savedAt,
+    ...(application ? {application} : {}),
+    ...(posting ? {posting:{title:posting.title,company:posting.company,url:posting.url}} : {}), ...(notes === undefined ? {} : {notes}), ...(referral === undefined ? {} : {referral})};
 }
 
 function readDraft({connection, followup}) {
@@ -86,7 +96,7 @@ export function readWorkspaceBackup(json, demoProfile) {
   if (profile.id !== demoProfile.id) {
     throw new Error('This backup belongs to a different demo profile. Switch to that profile to restore it.');
   }
-  if (!profileFields.every(field => text(profile[field])) || !profile.name.trim() ||
+  if (!profileFields.every(field => text(profile[field]) || (field==='initials' && profile.id.startsWith('account-') && profile[field]===undefined)) || !profile.name.trim() ||
       !Array.isArray(profile.skills) || !profile.skills.every(text) || typeof onboarded !== 'boolean') throw invalid();
 
   const restoredProfile = {...demoProfile, skills: profile.skills};

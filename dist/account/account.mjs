@@ -69,7 +69,13 @@ async function openDashboard(values, ticket) {
       const result=await client.rpc('atlas_role_titles',{p_employer:employer}).abortSignal(AbortSignal.timeout(12000));
       if(ticket!==generation)throw Error('Session changed');
       return result;
-    }, careerStyleStore(session.user, ticket));
+    }, careerStyleStore(session.user, ticket), async params=>{
+      if(ticket!==generation || session?.user?.id!==dashboardOwner)throw Error('Account changed');
+      const {data,error}=await client.rpc('sync_career_progress',{...params,p_owner:dashboardOwner})
+        .abortSignal(AbortSignal.timeout(12000));
+      if(error||ticket!==generation||session?.user?.id!==dashboardOwner)throw Error('Sync unavailable');
+      return data;
+    });
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
