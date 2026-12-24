@@ -1,0 +1,46 @@
+/* Network maps inside Social Capital. Loaded on demand by network-lenses-view.mjs. */
+.lens-section .section-heading{align-items:flex-end}
+.lens-tabs{margin:10px 0 12px;flex-wrap:wrap}
+.lens-filters{margin:0 0 10px;gap:8px;flex-wrap:wrap}
+.lens-filters .search-wrap{flex:1 1 260px}
+.lens-toggle.is-on{background:var(--primary);border-color:var(--primary);color:#fff}
+.lens-coverage{margin:10px 0}
+.lens-count{margin:0 0 10px}
+.lens-layout{align-items:start}
+.lens-canvas{position:relative;width:100%;aspect-ratio:1000/640;min-height:380px}
+.lens-lines{position:absolute;inset:0;width:100%;height:100%}
+.lens-lines line{stroke:var(--line);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.lens-you{position:absolute;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:var(--deep,#2c3038);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;z-index:1}
+.lens-node{position:absolute;transform:translate(-50%,-50%);width:var(--size);height:var(--size);z-index:2}
+.lens-node:hover{transform:translate(-50%,-52%)}
+.lens-node span{max-width:calc(var(--size) - 12px);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lens-node.unknown{background:repeating-linear-gradient(45deg,#f4f5f7,#f4f5f7 6px,#e9ecf0 6px,#e9ecf0 12px);border:1px dashed #b9c0c9;color:#5b6470}
+.lens-empty{min-height:160px;display:grid;place-content:center;text-align:center}
+.lens-group-title{font:500 1.3rem/1.2 Georgia,serif;margin:0;outline:0}
+.lens-advice{font-size:12px;line-height:1.6;border-left:3px solid var(--accent);padding-left:10px;margin:10px 0;color:var(--accent-ink)}
+.lens-breakdown{margin:12px 0;display:grid;gap:5px}
+.lens-breakdown .eyebrow{margin:0 0 2px}
+.lens-bar{display:grid;grid-template-columns:minmax(0,38%) 1fr auto;gap:8px;align-items:center;font-size:11px}
+.lens-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lens-bar i{height:8px;border-radius:4px;background:var(--primary);min-width:4px;justify-self:start}
+.lens-people{list-style:none;margin:10px 0 0;padding:0;max-height:440px;overflow:auto}
+.lens-person{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #e9ecf0}
+.lens-person:last-child{border-bottom:0}
+.lens-person .info{flex:1;min-width:0}
+.lens-person strong{font-size:12px}
+.lens-link{font-size:11px;white-space:nowrap}
+.lens-gaps{margin-top:12px}
+.lens-paste{min-height:200px}
+#lensDetailsForm,#lensPasteForm{display:grid;gap:12px}
+#lensDetailsForm label{display:grid;gap:5px;font-size:12px}
+.lens-guide{margin:12px 0;font-size:12px;line-height:1.7}
+.lens-guide summary{cursor:pointer;font-weight:600}
+.lens-guide ol{margin:8px 0;padding-left:20px}
+@media(max-width:760px){
+  .lens-layout{grid-template-columns:1fr}
+  .lens-canvas{aspect-ratio:auto;min-height:0}
+  .lens-lines,.lens-you{display:none}
+  .lens-nodes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .lens-node{position:static;transform:none}
+  .lens-node:hover{transform:translateY(-2px)}
+}
