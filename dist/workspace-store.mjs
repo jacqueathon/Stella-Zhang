@@ -131,7 +131,7 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
         }
         if (changed) {
           const record={...latest,revision:latest.revision+1,state:next};
-          if(restore)record.sync={enabled:false,original:record.sync?.original??exportWorkspace(latest.state)};
+          if(restore){record.sync={enabled:false,original:record.sync?.original??exportWorkspace(latest.state)};record.careerVault={...record.careerVault,enabled:false};}
           return record;
         }
       });
@@ -188,3 +188,4 @@ export function createWorkspaceStore(findProfile, storage, locks, transact, {onS
 
   return {read, snapshot, write, checkpoint, isSessionOnly: id => memory.has(id)};
 }
+

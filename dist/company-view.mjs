@@ -53,7 +53,7 @@ function roleCards(company, pack, role, base) {
 }
 
 function baseForm(base, sample, cloud) {
-  return `<section class="panel"><h3>${base ? 'Your main resume' : 'Start with your main resume'}</h3><p>Paste your full resume, or add a Word file. Each posting then gets its own copy. ${cloud ? 'Saving synchronises the résumé text and posting versions to your signed-in account. No external AI is used; the uploaded file itself stays on your device.' : 'It stays in this browser.'}</p>
+  return `<section class="panel"><h3>${base ? 'Your main resume' : 'Start with your main resume'}</h3><p>Paste your full resume, or add a Word file. Each posting then gets its own copy. ${cloud ? 'Your résumé text and saved posting versions sync automatically to your signed-in account unless paused. No external AI is used; the uploaded file itself stays on your device.' : 'It stays in this browser.'}</p>
     <form id="companyResumeForm"><label>Resume text<textarea name="resume" rows="12" maxlength="20000" required placeholder="Paste your resume. Keep the section headings and the bullet points.">${esc(base)}</textarea></label>
     <p id="companyResumeError" class="form-error" role="alert" hidden></p>
     <div class="company-row-actions"><button class="btn" type="submit">Save main resume</button><label class="btn outline company-file">Add a Word file<input id="companyResumeFile" type="file" accept=".docx,.txt"></label>${sample ? button('company-sample', 'Use a made-up sample', '', 'text-button') : ''}${base ? button('company-base-close', 'Cancel', '', 'text-button') : ''}</div></form></section>`;
@@ -131,4 +131,5 @@ export function homeCard(company, pack) {
   const open = unlocked(pack), next = open ? (Object.keys(pack.resumes).length ? 'Practice for the interview' : 'Tailor your first resume') : pack.people.length ? 'Ask for an introduction' : 'Find your first contact';
   return `<section class="company-card panel"><div><p class="eyebrow">TARGET A COMPANY</p><strong>${esc(company.name)}: ${esc(company.track.toLowerCase())}</strong><p class="facts">Next: ${esc(next.toLowerCase())}. Company research, tailored resumes and interview prep in one place.</p></div>${button('company-open', 'Open package')}</section>`;
 }
+
 
