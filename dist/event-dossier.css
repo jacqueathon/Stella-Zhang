@@ -81,3 +81,11 @@
   .dossier-general:not([open])>*{display:block}
   .dossier-speaker,.dossier-timeline li,.dossier .panel{break-inside:avoid}
 }
+
+/* After the event: people the student met. */
+.dossier-met-list{list-style:none;margin:0;padding:6px 20px}
+.dossier-met{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--soft)}
+.dossier-met:last-child{border-bottom:0}
+.dossier-met .facts{margin:2px 0 0}
+.dossier-met-actions{display:flex;gap:16px;flex-wrap:wrap}
+@media print{[data-action="dossier-met"],.dossier-met-actions{display:none !important}}

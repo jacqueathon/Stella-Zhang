@@ -96,7 +96,8 @@ function familyCard(item, jobs, rank) {
 }
 
 // style: stored questionnaire state. profile: the student's profile. jobs: roles already in the app.
-export function resultsView(style, profile, jobs = []) {
+// extra: optional HTML placed after the kinds of work, such as matching events.
+export function resultsView(style, profile, jobs = [], extra = '') {
   const result = scoreStyle(style.answers), view = describeStyle(result);
   const matches = matchFamilies(result, profile, style.about || {});
   const letters = result.letters.includes('·') ? '' : result.letters;
@@ -111,6 +112,7 @@ export function resultsView(style, profile, jobs = []) {
       <p class="facts">Each score compares your answers with the style a kind of work tends to reward. Your stated focus and skills nudge the order. A lower score means a different day-to-day, not that you could not do it.</p>
       <div class="style-families">${matches.slice(0, 5).map((item, rank) => familyCard(item, jobs, rank)).join('')}</div>
       <details class="style-rest"><summary>See all ${matches.length} kinds of work</summary><ol>${matches.map(item => `<li><span>${esc(item.name)}</span><b>${item.score}</b></li>`).join('')}</ol></details></section>
+    ${extra}
     <p class="facts">${disclaimer}</p>
     <div class="modal-actions"><button type="button" class="btn" data-action="style-task" data-family="${esc(matches[0].id)}">Add a next step to To-do</button>
       <button type="button" class="btn outline" data-action="style-retake">Retake the questions</button>

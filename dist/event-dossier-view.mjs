@@ -82,8 +82,20 @@ function preparation(dossier) {
     <div class="grid-3 dossier-steps">${column('Before', dossier.checklist.before)}${column('On the day', dossier.checklist.during)}${column('Afterwards', dossier.checklist.after)}</div></section>`;
 }
 
+// After the event: the people the student recorded meeting there. `met` is null on builds
+// without own contacts, which leaves the section out.
+function followUp(dossier, met) {
+  if (!met) return '';
+  const rows = met.map(person => `<li class="dossier-met"><div><strong>${esc(person.name)}</strong><p class="facts">${esc([person.title, person.company].filter(Boolean).join(' · '))}${person.notes ? ` · ${esc(person.notes)}` : ''}</p></div>
+    <div class="dossier-met-actions"><button type="button" class="text-button" data-action="person" data-id="${esc(person.id)}">Open contact</button>
+      <button type="button" class="text-button" data-action="dossier-thanks" data-id="${esc(person.id)}">Add thank-you to To-do</button></div></li>`).join('');
+  return `<section aria-labelledby="dossierMet"><div class="section-heading"><div><p class="eyebrow">AFTER THE EVENT</p><h2 id="dossierMet">Who did you meet?</h2></div>
+      <button type="button" class="btn outline" data-action="dossier-met">Add someone you met</button></div>
+    ${met.length ? `<ul class="panel dossier-met-list">${rows}</ul>` : `<p class="facts dossier-note">${dossier.upcoming ? 'Come back after the event and add the people you spoke to.' : 'Add the people you spoke to while you still remember the conversation.'} They join your contacts and your network map, and you can add a thank-you to your To-do list.</p>`}</section>`;
+}
+
 // saved: whether the event is in My progress. Custom events can be removed.
-export function renderDossier(dossier, {saved = false} = {}) {
+export function renderDossier(dossier, {saved = false, met = null} = {}) {
   const {event} = dossier;
   const source = safeUrl(event.sourceUrl), page = safeUrl(event.url);
   const checked = event.lastChecked ? `Details checked ${day(event.lastChecked)}.` : 'You entered these details yourself.';
@@ -99,7 +111,7 @@ export function renderDossier(dossier, {saved = false} = {}) {
     ${event.description ? `<p class="dossier-summary">${esc(event.description)}</p>` : ''}
     ${facts(event)}
     <div class="notice amber"><span>${esc(event.caution || 'Check the details with the organiser.')} ${esc(checked)} Saving or opening a dossier does not register you.</span></div>
-    ${relevance(dossier)}${timeline(dossier)}${speakers(dossier)}${preparation(dossier)}
+    ${relevance(dossier)}${timeline(dossier)}${speakers(dossier)}${preparation(dossier)}${followUp(dossier, met)}
     <footer class="dossier-foot"><p class="facts">Questions and relevance notes are written by fixed rules from the event details and your profile. No AI service is called and nothing is sent anywhere.
       ${source ? `<a class="source-link" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Source for this event ↗</a>` : ''}</p>
       ${event.custom ? `<button type="button" class="text-button" data-action="dossier-remove" data-id="${esc(event.id)}">Remove this event</button>` : ''}</footer>

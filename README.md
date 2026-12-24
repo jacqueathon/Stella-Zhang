@@ -12,7 +12,7 @@ Developed by the **Stella Zhang team**, the project combines ideas and research 
 
 `/` is the customer-facing homepage, with feature explanations, FAQs and account calls to action. It follows the existing Career Atlas cover: slate surfaces, editorial typography, thin rules, numbered rows and Freezing Blue accents. **Start your workspace** opens `/account/?view=signup`; **Sign in** opens `/account/`. The homepage is static HTML and remains useful without JavaScript; a small module reuses the product's terrain renderer for a labelled, keyboard-accessible illustrative skill comparison. No demo profile or browser workspace is initialized just by visiting the homepage.
 
-Customer accounts require the public service configuration and matching-field migration described in [customer accounts](docs/customer-accounts.md). If that service is unavailable, account entry offers a route back to the homepage or the demo. After confirmation, customers enter a name, career goal, focus and skills; preferred location, graduation month and next step are optional. These workspace fields sync to the account and inform the same transparent job ranking used in the demo. Tasks and leads stay in the current browser. The homepage explains that storage boundary.
+Customer accounts require the public service configuration and matching-field migration described in [customer accounts](docs/customer-accounts.md). If that service is unavailable, account entry offers a route back to the homepage or the demo. After confirmation, customers enter a name, career goal, focus and skills; preferred location, graduation month and next step are optional. These workspace fields sync to the account and inform the same transparent job ranking used in the demo. Tasks and saved opportunities stay in the current browser until the signed-in customer explicitly enables cloud sync. The homepage explains the storage boundary.
 
 ## Explore the demo
 
@@ -159,7 +159,7 @@ For UI changes, also check the relevant flows in a browser: profile switching, s
 
 ## Deployment
 
-The team demo is hosted at [hydrastack2.vercel.app](https://hydrastack2.vercel.app/). To deploy this repository as a static site on Vercel, use the project's existing configuration:
+The team demo is hosted at [hydrastack.vercel.app](https://hydrastack.vercel.app/). To deploy this repository as a static site on Vercel, use the project's existing configuration:
 
 | Setting | Value |
 | --- | --- |

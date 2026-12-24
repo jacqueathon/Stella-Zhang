@@ -22,7 +22,7 @@ import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
-import {normalizeContacts,saveContact,removeContact,connectionRows} from './own-contacts.mjs';
+import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
 import {contactForm,contactDetail} from './own-contacts-view.mjs';
 import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
 import {installNetworkMapMotion} from './network-map-motion.mjs';
@@ -35,6 +35,9 @@ import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
 import {styleQuestions,aboutFrom,normalizeStyle,scoreStyle,matchFamilies,jobFamilies} from './career-style.mjs';
 import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
+import {linkStyleToEvents,eventPicks,eventPicksSection} from './style-events.mjs';
+// Dossiers judge events with the profile plus what the career style questionnaire adds.
+linkStyleToEvents(()=>styleState());
 import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
 import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,detailKey} from './network-lenses.mjs';
@@ -241,7 +244,7 @@ function styleShow(){
     openModal('About you',aboutForm(quiz.about||{name:state.profile.name},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
     $('#styleAboutForm input[name="name"]')?.focus();
   }else if(quiz.step==='results'){
-    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile)),'CAREER STYLE');
+    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile),eventPicksSection(eventPicks(allEvents(),state.profile,styleState(),localDay()))),'CAREER STYLE');
   }else{
     openModal('How do you like to work?',questionStep(quiz.step,quiz.answers),'CAREER STYLE');
     $('#styleQuestion')?.focus({preventScroll:true});
@@ -523,7 +526,7 @@ function eventCard(event) {
 
 function eventList() {
   const open = dossierId && findEvent(dossierId);
-  if (open) return renderDossier(buildDossier(open, state.profile, {today: localDay()}), {saved: Boolean(state.leads[open.id])});
+  if (open) return renderDossier(buildDossier(open, state.profile, {today: localDay()}), {saved: Boolean(state.leads[open.id]), met: metAt(state.contacts, open.id)});
   dossierId = null;
   return `<div class="notice">${icon('calendar')}<span>Events researched on ${date(eventSnapshotDate)}, plus examples from the 10 November 2026 snapshot. Times are Pacific. Check dates, registration and eligibility on the organiser’s page before making plans.</span></div>
     ${dossierStart()}
@@ -1083,6 +1086,26 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
      delete next.leads[id];
    });
    if(ownsView){if(dossierId===id)dossierId=null;modal.close();renderPage();toast('Event removed');}
+   return;
+ }
+ if(a==='dossier-met'&&state){
+   const open=findEvent(dossierId);
+   if(!open)return;
+   openModal('Add someone you met',contactForm(null,[...new Set(contactList().map(person=>person.industry).filter(Boolean))],
+     {relationship:'Met at an event',notes:`Met at ${open.title}, ${date(open.date)}.`.slice(0,500),eventId:open.id,eventTitle:open.title}),'EVENT FOLLOW-UP');
+   $('#contactForm input[name="name"]')?.focus();
+   return;
+ }
+ if(a==='dossier-thanks'&&state){
+   const person=myContacts().find(item=>item.id===id);
+   if(!person)return;
+   const due=new Date();due.setDate(due.getDate()+2);
+   const title=`Send a thank-you note to ${person.name}${person.eventTitle?` (met at ${person.eventTitle})`:''}`.slice(0,160);
+   const {changed,ownsView}=await writeWorkspace(next=>{
+     if(next.tasks.some(task=>task.title===title))return false;
+     next.tasks=saveTask(next.tasks,{title,due:localDay(due),priority:'High'},crypto.randomUUID());
+   });
+   if(ownsView)toast(changed?'Thank-you added to your To-do list, due in two days':'That thank-you is already on your To-do list');
    return;
  }
  if(a==='networktab')dossierId=null;

@@ -40,6 +40,9 @@ export function contactFrom(values, id, now = new Date().toISOString(), previous
     city: text(values.city, 60), state: '', region: '',
     focus: relationship, relationship: 'You know them', met: relationship,
     notes: text(values.notes, 500),
+    // The event where the student met this person, when added from an event dossier.
+    eventId: /^[a-z0-9-]{1,80}$/.test(String(values.eventId ?? '')) ? String(values.eventId) : previous?.eventId || '',
+    eventTitle: text(values.eventTitle, 140) || previous?.eventTitle || '',
     url, sourceUrl: url, source: 'Added by you',
     addedAt: previous?.addedAt || now, lastChecked: (previous?.addedAt || now).slice(0, 10),
     caution: 'You added this contact. Keep their details up to date yourself.', activity: '',
@@ -55,7 +58,8 @@ export function normalizeContacts(value) {
     try {
       const addedAt = typeof entry.addedAt === 'string' && Number.isFinite(Date.parse(entry.addedAt)) ? entry.addedAt : new Date(0).toISOString();
       kept.push(contactFrom({name: entry.name, title: entry.title === 'Role not listed' ? '' : entry.title, company: entry.company,
-        industry: entry.industry, city: entry.city, relationship: entry.met, notes: entry.notes, url: entry.url}, entry.id, addedAt));
+        industry: entry.industry, city: entry.city, relationship: entry.met, notes: entry.notes, url: entry.url,
+        eventId: entry.eventId, eventTitle: typeof entry.eventTitle === 'string' ? entry.eventTitle.slice(0, 140) : ''}, entry.id, addedAt));
       seen.add(entry.id);
     } catch { /* skip a damaged entry */ }
     if (kept.length === contactLimit) break;
@@ -75,6 +79,8 @@ export function saveContact(contacts, values, id, now) {
   return [contact, ...list];
 }
 
+// People the student recorded meeting at one event, newest first.
+export const metAt = (contacts, eventId) => normalizeContacts(contacts).filter(contact => contact.eventId && contact.eventId === eventId);
 export const removeContact = (contacts, id) => normalizeContacts(contacts).filter(contact => contact.id !== id);
 
 // Rows in the shape Social Capital reads from a LinkedIn export, so added contacts
