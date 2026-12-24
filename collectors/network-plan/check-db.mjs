@@ -13,7 +13,7 @@ create table hydra_ai_pilot.control(enabled boolean);
 insert into hydra_ai_pilot.control values(false);
 create table hydra_ai_pilot.nodes(owner_id uuid,enabled boolean,name text,kinds text[]);
 insert into hydra_ai_pilot.nodes values ('${w}',true,'jordan','{event}');`);
-await db.exec(await readFile(new URL('staging.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../../supabase/migrations/20261224221214_network_plan_and_locked_jordan_trial.sql',import.meta.url),'utf8'));
 const key='a'.repeat(64);
 await db.exec(`insert into hydra_ai_pilot.plan_events values ('${key}','{"title":"Career fair","speakers":[]}',current_date+1);
 insert into hydra_ai_pilot.plans(key) values ('${key}')`);
@@ -55,5 +55,27 @@ await call(a,'request',req);
 const stale=await call(w,'claim');
 await call(a,'delete');
 await assert.rejects(call(w,'fail',{ticket:stale.ticket}));
+await db.exec(`insert into network_pilot.trials(key,personal) values ('${key}',false)`);
+const token='d'.repeat(64);
+async function rpc(action,payload={},secret=token){
+  await db.exec('set role anon');
+  try{return (await db.query('select public.network_trial($1,$2,$3) as r',[secret,action,JSON.stringify(payload)])).rows[0].r;}
+  finally{await db.exec('reset role');}
+}
+assert.equal((await rpc('claim')).state,'locked');
+await db.exec(`update network_pilot.device set fingerprint=encode(sha256(convert_to('${token}','UTF8')),'hex'),expires=now()+interval '1 day',enabled=true`);
+assert.equal((await rpc('claim',{},'b'.repeat(64))).state,'locked');
+const test=await rpc('claim');
+assert.deepEqual(Object.keys(test).sort(),['context','event','ticket']);
+assert.equal((await rpc('claim')).state,'busy');
+await assert.rejects(rpc('submit',{ticket:test.ticket,result:{...result,evidence:'Invented'}}));
+await rpc('submit',{ticket:test.ticket,result});
+await assert.rejects(rpc('submit',{ticket:test.ticket,result}));
+assert.equal((await rpc('claim')).state,'idle');
+await db.exec('set role anon');
+await assert.rejects(db.query('select * from network_pilot.trials'));
+await db.exec('reset role');
+await db.exec('update network_pilot.device set expires=now()');
+assert.equal((await rpc('claim')).state,'locked');
 await db.close();
 console.log('Database integration passed');

@@ -1,37 +1,40 @@
-# Networking plans
+# Jordan’s limited networking trial
 
-This is an optional pilot. The A4 plan works with all switches off. No existing collector, workflow or matching code is required to run the worker.
+The new worker only processes the curated public programme and a synthetic selection. It has no path to publish drafts, administer the database or read member jobs through its device credential. The member plan, client flag and shared master switch stay disabled. The existing A4 plan works independently.
 
-1. A project owner reviews the curated public events, including webinar or seminar agendas and named speakers. One shared draft is generated for each distinct programme. The catalogue uses the eight researched records at this checkpoint. Pasted events remain local. This is a snapshot, with no new discovery schedule.
-2. The instant A4 view uses the active dossier's profile fit, speaker ranking, introduction, itinerary and checklist. Users can print this immediately. A reviewed event note and panel question can be reused once enabled.
-3. Only an explicit request for an upcoming, approved programme sends a focus code, a skill category and a speaker index. The worker sees that selection and public event facts with a temporary ticket. Only the requesting member sees their approved result in the app. Database owners can review drafts. Do not log requests. Deletion invalidates outstanding tickets. A changed profile hides mismatched results. Reopen the plan to refresh.
+## Setup
 
-## Jordan's local checks
+The migration in supabase/migrations/20261224221214_network_plan_and_locked_jordan_trial.sql requires distributed-ai/queue.sql. It is already applied to HydraStack. Never repeat it on the live project. From a checkout with Node 22+, run node collectors/network-plan/catalog.mjs in an empty working directory using the appropriate path. Review catalog.sql and trials.sql before loading them in that order. The first creates the shared event records, the second selects just these eight programmes for a separate trial. Recheck the fixed synthetic profile mapping before changing the snapshot. For the local PostgreSQL test install @electric-sql/pglite outside the application and run node collectors/network-plan/check-db.mjs.
 
-Use Python 3.10+, Ollama on loopback and qwen2.5:14b. From the repository or extracted bundle root run the following in PowerShell.
+The distribution includes the project’s public publishable key in publishable.txt, beside nightly.py. It supplies no device authorisation. Do not commit it or use a service key. Device pairing generates a 256-bit local credential stored under the Windows account using DPAPI. Only the SHA-256 fingerprint should leave the PC during pairing. Confirm the fingerprint directly with Jordan. The launcher transmits the credential to the project RPC over HTTPS for authorised runs. The worker reads one leased ticket at a time and submits short drafts for manual review. Never print request bodies or tokens.
 
-    py -3 -m unittest discover -s .\collectors\network-plan
-    py -3 .\collectors\network-plan\nightly.py --smoke
+## Owner only
 
-The smoke check runs two synthetic examples. It never contacts Supabase. Stop here until separately authorised.
-
-## Owner runbook for a future pilot
-
-- Test in an isolated PostgreSQL 15+ sandbox with the existing pilot schema. Review staging.sql and apply once there. The optional check-db.mjs runs against an in-memory test database with stub authentication and @electric-sql/pglite installed separately. No deployment script imports it.
-- In a repo checkout with Node 22+, run `node collectors/network-plan/catalog.mjs`. Inspect catalog.sql for source quality and event dates before loading into the sandbox. It stages shared work only for current and future programmes. Repeat on programme changes. Remove superseded keys and related plans after review.
-- Before release, verify separate worker access and consent, restrict the dedicated Jordan account to events, review the existing pilot's other jobs and test sign-out and deletion with two synthetic accounts. The worker inherits the project URL in distributed-ai/pilot.py. Use a separate copy pointing only to the test project and check the destination before entering test credentials.
-- The existing pilot master switch and the new plan gate both default off. An enabled Jordan event node is also required for claims. The client switch networkAIEnabled in dist/network-plan.mjs is false. Changing any gate requires a separate owner decision. Avoid enabling unrelated jobs. No live credentials are included.
-- After authorisation only, run `py -3 .\collectors\network-plan\nightly.py --run` interactively. One run per night is a reasonable starting point. Each run stops on an empty queue, error, 100 claims or an hour between claims. No daemon or automatic startup. Claims expire after six minutes and have three attempts. A shared draft needs approval before a member can request a personal one, so that request may need another run.
-- For a restricted reviewer, inspect the following in the database owner's console. Check every claim against the source and confirm the question suits the speaker and profile categories. Reject unsupported statements, invented credentials or personal details. Replace the placeholder only for a reviewed row.
+After confirming Jordan's fingerprint and the revised two-output smoke check, use the following once in the owner SQL console with the placeholder replaced. The example restricts access to seven days. No other queue needs activation.
 
 ```sql
-select p.id, e.event, p.context, p.result
-from hydra_ai_pilot.plans p join hydra_ai_pilot.plan_events e using(key)
-where not p.approved and p.result is not null and e.ends >= current_date
-and (p.expires is null or p.expires > now());
-
-update hydra_ai_pilot.plans set approved=true
-where id='<reviewed-uuid>' and result is not null and not approved;
+update network_pilot.device set fingerprint='<confirmed fingerprint>',
+  expires=now()+interval '7 days',enabled=true
+where name='jordan' and not enabled and fingerprint is null
+returning name,enabled,expires;
 ```
 
-For rejection clear the result for the selected ID and leave approval false. Inspect held items before any manual retry. Private access ends after 30 days or at the end of the event date (database calendar). Expired rows are removed on claim and matching member requests. Schedule and verify owner housekeeping before launch for periods when workers are offline. Use `delete from hydra_ai_pilot.plans where expires<=now()` and remove expired catalogue records to cascade their plans. Disabling the plan gate stops claims and submissions. Member deletion via the RPC remains available even with the gate off. A printed PDF is a separate local copy.
+To revoke access immediately run the following.
+
+```sql
+update network_pilot.device set enabled=false, fingerprint=null, expires=null where name='jordan';
+```
+
+Review the results privately.
+
+```sql
+select e.event, t.personal, t.context, t.attempts, t.result, t.finished
+from network_pilot.trials t join hydra_ai_pilot.plan_events e using(key)
+order by e.ends,t.personal;
+```
+
+A lease lasts 12 minutes. Three generation attempts per claim and three claims maximum. A fresh Qwen call evaluates groundedness, benefit, audience and unsupported claims. It is the same model and can make correlated mistakes. A null result after three claims needs inspection. The model receives a programme and optionally two categories and a speaker index. Require a practical benefit, question grounded in the programme, correct speaker and no invented facts. Review all 16 manually. Never promote synthetic advice to real members. Future public activation needs its own decision, member consent tests, expiry housekeeping and a separate member worker. No automatic publication.
+
+## Jordan on Windows
+
+From the extracted folder use the supplied Claude instructions. Run device.py pair locally first. Only after approval, check device.py status, run device.py trial interactively and then use Schedule.ps1. It checks pairing and registers a limited task at 23:00 local time. The PC must be awake with Jordan signed in and Ollama running. Keep the installation path stable. Task Scheduler will skip overlapping runs. Logs in %LOCALAPPDATA%\HydraStack\NetworkingTrial\latest.log are overwritten on each run. The worker stops when idle, after 100 claims or after an hour between jobs. Use Schedule.ps1 -Remove to unregister. Stop the schedule when the pilot ends.

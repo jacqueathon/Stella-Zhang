@@ -12,3 +12,16 @@ for(const event of researchedEvents){
     insert into hydra_ai_pilot.plans(key) select key from hydra_ai_pilot.plan_events where key='${key}' and ends>=current_date on conflict do nothing;\n`;
 }
 await writeFile('catalog.sql',sql+'commit;\n');
+// Only the fixed public snapshot is eligible for the synthetic trial.
+const focus=['entrepreneurship','marketing','finance','healthcare','cybersecurity','marketing','careers','data'];
+const trial=[];
+for(const [i,event] of researchedEvents.entries()){
+  if(!focus[i])throw Error('Review new events before expanding the pilot');
+  const key=await eventKey(event);
+  const context={focus:focus[i],skill:i%2?'data':'marketing',speaker:event.speakers?.length?0:-1};
+  trial.push(`insert into network_pilot.trials(key,personal,context)
+    select key,flag,case when flag then '${JSON.stringify(context)}'::jsonb end
+    from hydra_ai_pilot.plan_events cross join (values (true),(false)) t(flag)
+    where key='${key}' and ends>=current_date on conflict do nothing;`);
+}
+await writeFile('trials.sql',trial.join('\n')+'\n');

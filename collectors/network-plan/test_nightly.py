@@ -7,15 +7,27 @@ import nightly as n
 class Tests(unittest.TestCase):
     @patch.object(n.pilot,'request')
     def test_smoke(self, send):
-        raw = dict(note='Listen carefully',question='Which metrics?',evidence='Retention research')
+        raw = dict(note='Use retention research to choose customer interview topics.',question='How can retention research guide interviews?',evidence='Retention research')
+        verdict=dict(grounded=True,specific_benefit=True,audience_fit=True,no_invented_details=True)
         for ctx in (None,n.CONTEXT):
             if ctx:
                 raw.update(intro='Good morning',prep='Read up',follow='Send thanks')
-            send.return_value = dict(response=json.dumps(raw))
+            send.side_effect=[{'response':json.dumps(x)} for x in (raw,dict(verdict,grounded=False),raw,verdict)]
             self.assertEqual(n.draft(n.SAMPLE,ctx),raw)
             self.assertEqual(send.call_args.args[0],'http://127.0.0.1:11434/api/generate')
-        send.return_value = dict(response=json.dumps(dict(raw,evidence='Invented')))
-        self.assertRaises(ValueError,n.draft,n.SAMPLE,n.CONTEXT)
+        self.assertEqual(send.call_count,8)
+
+    @patch.object(n.pilot,'request')
+    def test_bad_questions(self,send):
+        for question in ['What about customer satisfaction in your role?', 'What about retention in your role?']:
+            send.return_value=dict(response=json.dumps(dict(note='Use retention research to plan interviews.',question=question,evidence='Retention research')))
+            self.assertRaises(ValueError,n.draft,n.SAMPLE,None)
+        self.assertEqual(send.call_count,6)
+
+    @patch.object(n.pilot,'request')
+    def test_generic(self,send):
+        send.return_value=dict(response=json.dumps(dict(note='This event is useful.',question='How can retention research guide interviews?',evidence='Retention research')))
+        self.assertRaises(ValueError,n.draft,n.SAMPLE,None)
 
     def test_disabled(self):
         client=Mock()
@@ -27,5 +39,18 @@ class Tests(unittest.TestCase):
     def test_bad_result(self, model):
         client=Mock()
         client.call.return_value=dict(ticket='example',event=n.SAMPLE,context=None)
-        self.assertFalse(n.run_one(client))
+        self.assertTrue(n.run_one(client))
         client.call.assert_called_with('fail',ticket='example')
+
+    @patch.object(n,'draft',return_value={'note':'Reviewed'})
+    def test_isolated_submission(self, model):
+        client=Mock()
+        client.call.return_value=dict(ticket='example',event=n.SAMPLE,context=n.CONTEXT)
+        self.assertTrue(n.run_one(client))
+        client.call.assert_called_with('submit',ticket='example',result={'note':'Reviewed'})
+
+    def test_locked(self):
+        client=Mock()
+        client.call.return_value={'state':'locked'}
+        self.assertRaises(RuntimeError,n.run_one,client)
+        client.call.assert_called_once_with('claim')
