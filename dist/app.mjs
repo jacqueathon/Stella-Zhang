@@ -27,6 +27,7 @@ import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
 import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
+import {createCompanyPackages} from './company-app.mjs';
 import {customerProfile} from './account/profile.mjs';
 import {researchPanel,searchBoards,monthLabel} from './career-research.mjs';
 import {loadCareerModel} from './career-coach.mjs';
@@ -269,7 +270,7 @@ function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==
 function home(){
   const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
   return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? (newsroomEnabled ? '<a class="btn" href="/account/?view=newsroom">Newsroom ↗</a>' : '') : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
-    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}
+    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}${companies.card()}
     ${customer?'<div class="coach-actions">'+coachButton('paths')+coachButton('plan')+'</div>':''}
     ${customer ? '<div class="jobs-shortcut"><div><strong>Live job matches</strong><p>Search current openings with your saved profile.</p></div><button class="btn" data-action="nav" data-view="jobs">Explore live jobs '+icon('arrow')+'</button></div><p class="eyebrow">ARCHIVED RESEARCH · NOV 2026</p>' : ''}
     ${styleCard(styleState(),p)}
@@ -283,13 +284,20 @@ function home(){
     <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
 }
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
+// Company packages: network first, then research, resumes and interview prep for one employer.
+const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
+  known:()=>[state.contacts||[],capital.owner===current&&!capital.ui.demo?capital.net?.people||[]:[]],
+  open:()=>{jobTab='package';navigate('jobs');},
+  refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
+  download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
   const title=customer ? heading('Jobs & companies','Search current openings or browse previous research.','CAREER ATLAS / JOBS')
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
-  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies']]
-    : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>']];
+  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies'],['package','Target a company']]
+    : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>'],['package','Target a company']];
   const menu='<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
+  if (jobTab==='package') return title+menu+companies.page();
   if (jobTab==='feed' && customer) return title+menu+'<section id="job-feed" aria-label="Collected jobs"></section>';
   if (jobTab==='live' && customer) return title+menu+'<section id="live-careers" aria-live="polite">'+careerContent()+'</section>';
   if (jobTab==='companies') return title+menu+(customer&&atlas?'<div class="coach-actions">'+coachButton('companies')+'</div>':'')+companyList();

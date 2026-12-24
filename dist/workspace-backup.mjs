@@ -7,6 +7,7 @@ import {normalizeCustomEvents} from './event-dossier.mjs';
 import {normalizeStyle} from './career-style.mjs';
 const product = 'Hydra Stack demo';
 export const maxBackupBytes = 10 * 1024 * 1024;
+import {normalizePackages, resumeLimit} from './company-package.mjs';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string';
@@ -107,6 +108,9 @@ export function readWorkspaceBackup(json, demoProfile) {
       // Events the student added for a dossier. Absent from older exports.
       ...(normalizeCustomEvents(backup.state.customEvents).length ? {customEvents: normalizeCustomEvents(backup.state.customEvents)} : {}),
       onboarded,
+      // Company packages and the main resume. Absent from older exports.
+      ...(Object.keys(normalizePackages(backup.state.companies)).length ? {companies: normalizePackages(backup.state.companies)} : {}),
+      ...(text(backup.state.resumeText) && backup.state.resumeText.trim() ? {resumeText: backup.state.resumeText.slice(0, resumeLimit)} : {}),
     },
   };
 }
