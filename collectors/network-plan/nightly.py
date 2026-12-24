@@ -16,7 +16,8 @@ CONTEXT = dict(focus='marketing', skill='data', speaker=0)
 
 
 def generate(event, context, attempt, feedback):
-    fields = dict(note='Explain the fit', question='One useful question ending in ?',
+    fields = dict(note='Write one full sentence of 10 to 18 words naming a programme topic and what attendees can decide or do. Use at least four distinct meaningful words.',
+                  question='Ask one concrete question using at least three distinct meaningful words and ending in ?',
                   evidence='Copy a short exact phrase from title, description or sessions')
     data = dict(event=event)
     if context:
@@ -30,17 +31,23 @@ def generate(event, context, attempt, feedback):
               'Return only JSON with these fields, each a string of 4 to 135 characters. No links or contacts. '
               'Both note and question must each reuse specific topic words verbatim from title, description or sessions. '
               'Explain what the audience can decide or do with this knowledge. Avoid generic networking advice. '
-              'Never add related topics that are absent. For a group never say "in your role". '
-              + feedback + json.dumps(fields) + '\nInput ' + json.dumps(data, ensure_ascii=False))
+              'Only discuss topics explicitly named in the programme. Do not infer related topics or metrics '
+              'such as satisfaction unless explicitly listed. For a group never say "in your role". '
+              'Write original values. Never copy field instructions. '
+              + feedback + '\nField instructions:\n' + '\n'.join(f'{k}: {v}' for k,v in fields.items()) + '\nInput ' + json.dumps(data, ensure_ascii=False))
     reply = pilot.request(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
                           format='json', options=dict(temperature=0.15, seed=71+attempt, num_ctx=8192, num_predict=650)), timeout=130)
     result = json.loads(reply['response'])
-    if (not isinstance(result, dict) or result.keys() != fields.keys()
-        or any(not isinstance(v, str) or not 4 <= len(v.strip()) <= 135 or len(v)>135
-               or any(c in v.lower() for c in ('<','>','@','http:','https:')) for v in result.values())
-        or not result['question'].endswith('?')
-        or not any(result['evidence'] in s for s in [event['title'],event['description'],*event['sessions']] if s)):
-        raise ValueError('Invalid draft')
+    if not isinstance(result, dict) or result.keys() != fields.keys():
+        raise ValueError('Return exactly these JSON keys: '+', '.join(fields))
+    for key, value in result.items():
+        if (not isinstance(value, str) or not 4 <= len(value.strip()) <= 135 or len(value)>135
+                or any(c in value.lower() for c in ('<','>','@','http:','https:'))):
+            raise ValueError(key+': use 4 to 135 plain text characters without links, contacts or markup')
+    if not result['question'].endswith('?'):
+        raise ValueError('question: end with ?')
+    if not any(result['evidence'] in s for s in [event['title'],event['description'],*event['sessions']] if s):
+        raise ValueError('evidence: copy an exact programme phrase')
     quality.check(event,context,result)
     quality.review(pilot.request,pilot.LOCAL+'/api/generate',MODEL,data,result)
     return result
@@ -102,9 +109,17 @@ def main():
         print(state)
         return 0 if state=='paired' else 2
     if not args.trial:
-        for ctx in (None, CONTEXT):
-            print(json.dumps(draft(SAMPLE,ctx),ensure_ascii=False,indent=2))
-        return
+        failed = False
+        for label, ctx in [('Shared', None), ('Personalised', CONTEXT)]:
+            try:
+                result = draft(SAMPLE, ctx)
+            except ValueError:
+                print(label, 'FAILED after three attempts')
+                failed = True
+            else:
+                print(label, 'PASSED including AI review')
+                print(json.dumps(result,ensure_ascii=False,indent=2))
+        return int(failed)
     client = Trial()
     stop = time.monotonic()+3600
     for _ in range(100):

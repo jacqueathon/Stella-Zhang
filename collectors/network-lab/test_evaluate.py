@@ -13,6 +13,26 @@ def replies(*rows):
 
 class Tests(unittest.TestCase):
     @patch.object(lab.pilot,'request')
+    def test_copied_note_repaired_in_every_variant(self,req):
+        for variant in lab.PROMPTS:
+            for ctx in (None, lab.nightly.CONTEXT):
+                valid=dict(answer,note='Use retention research to decide which customer interviews to conduct first.')
+                if ctx:
+                    valid.update(intro='I enjoy marketing data.',prep='Prepare interview questions.',follow='Share research notes.')
+                req.reset_mock()
+                req.side_effect=replies(dict(valid,note='Explain the fit'),dict(valid,note='Retention research'),valid,yes)
+                result=lab.evaluate(dict(task,context=ctx),variant)
+                self.assertEqual(result['outcome'],'passed')
+                prompts=[c.args[1]['prompt'] for c in req.call_args_list]
+                self.assertNotIn('Explain the fit',prompts[0])
+                self.assertIn('10 to 18 words',prompts[0])
+                self.assertIn('satisfaction unless explicitly listed',prompts[0])
+                self.assertIn('topic words in note',prompts[1])
+                self.assertIn('four distinct meaningful words',prompts[2].split('Field instructions')[0])
+                self.assertIn('independent editor',prompts[3])
+
+
+    @patch.object(lab.pilot,'request')
     def test_rejection(self,req):
         req.side_effect=replies(answer,dict(yes,grounded=False))*3
         result=lab.evaluate(task,'control')

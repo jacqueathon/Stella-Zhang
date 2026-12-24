@@ -5,6 +5,16 @@ import nightly as n
 
 
 class Tests(unittest.TestCase):
+    @patch('sys.argv',['nightly.py','--smoke'])
+    @patch('builtins.print')
+    @patch.object(n.pilot,'installed')
+    @patch.object(n,'draft',side_effect=[ValueError(),{'note':'Reviewed'}])
+    def test_smoke_continues_but_fails_if_shared_rejected(self,draft,installed,output):
+        self.assertEqual(n.main(),1)
+        self.assertEqual([call.args[1] for call in draft.call_args_list],[None,n.CONTEXT])
+        output.assert_any_call('Personalised','PASSED including AI review')
+
+
     @patch.object(n.pilot,'request')
     def test_smoke(self, send):
         raw = dict(note='Use retention research to choose customer interview topics.',question='How can retention research guide interviews?',evidence='Retention research')
