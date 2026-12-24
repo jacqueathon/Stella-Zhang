@@ -1,3 +1,5 @@
+import {careerVaultEnabled} from '../career-vault.mjs';
+import {resumeVaultRequest} from './resume-vault-store.mjs';
 import {newsroomEnabled} from '../newsroom/feature.mjs';
 import {installSchoolPicker} from './schools.mjs';
 import { projectUrl, publicKey } from './config.mjs';
@@ -75,7 +77,7 @@ async function openDashboard(values, ticket) {
         .abortSignal(AbortSignal.timeout(12000));
       if(error||ticket!==generation||session?.user?.id!==dashboardOwner)throw Error('Sync unavailable');
       return data;
-    });
+    }, careerVaultEnabled ? resumeVaultRequest(client,session.user.id,()=>ticket===generation&&session?.user?.id===dashboardOwner) : undefined);
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -599,3 +601,5 @@ window.addEventListener('hashchange', () => { if (location.hash) location.reload
 window.addEventListener('pagehide', () => { clearPrivate(); show(null, 'Checking session…'); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 start();
+
+

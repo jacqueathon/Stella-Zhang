@@ -1,0 +1,30 @@
+name: Jordan daily event collection
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jordan-public-event-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: ${{ vars.JORDAN_EVENTS_PAUSED != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        working-directory: collectors/daily-events
+        run: python -m unittest -v
+      - name: Collect public event candidates
+        run: python collectors/daily-events/collect.py --output event-batch
+      - name: Upload public candidate batch and coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jordan-public-events
+          path: event-batch/
+          if-no-files-found: warn
+          retention-days: 14
