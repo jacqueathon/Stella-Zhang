@@ -47,6 +47,8 @@ async function openEntry(search = '', hash = '', configured = true, dataService)
   const context = {
     document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
     readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns,
+    // The school picker and newsroom flag are separate modules; entry tests only need inert stand-ins.
+    installSchoolPicker: () => () => {}, newsroomEnabled: false,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
     publicSettings() { if (!configured) throw new Error('No public settings'); return {url:'http://localhost', key:'sb_publishable_fixture'}; },
     history: {replaceState() {}}, crypto: {randomUUID: () => 'fixture'},
