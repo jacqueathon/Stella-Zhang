@@ -1,3 +1,4 @@
+import {leadershipSources} from './directory-source-policy.mjs';
 import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 
@@ -20,9 +21,9 @@ export function directoryPeople(base,rows){
   const seen=new Set(base.map(key)), result=[...base];
   for(const row of rows){
     if(!/^net-[a-f0-9]{24}$/.test(row.id)||!['name','company','title','topic','source_url','school','checked_on'].every(k=>typeof row[k]==='string'))continue;
-    if(!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
+    if(!(Object.hasOwn(leadershipSources,row.source_url)&&leadershipSources[row.source_url]===row.company)&&!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
     seen.add(key(row));
-    const speaker=row.kind==='speaker', source=speaker?'Event programme':'Company leadership';
+    const speaker=row.kind==='speaker', source=speaker?'Event programme':'Organisation leadership';
     result.push({id:row.id,type:'person',name:row.name,title:row.title,company:row.company,
       focus:row.topic,industry:groups(row.topic+' '+row.title)[0]||source,school:row.school,
       url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,

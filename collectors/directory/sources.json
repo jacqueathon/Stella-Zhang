@@ -1,0 +1,135 @@
+[
+  {
+    "company": "Edwards Lifesciences",
+    "url": "https://www.edwards.com/about-us/our-leaders",
+    "mode": "legacy"
+  },
+  {
+    "company": "Ingram Micro",
+    "url": "https://www.ingrammicro.com/en-us/company/about-us/leadership-team.html",
+    "mode": "pairs",
+    "start": "meet our leadership team"
+  },
+  {
+    "company": "Ingram Micro",
+    "url": "https://www.ingrammicro.com/en-us/company/about-us/leadership-team",
+    "mode": "pairs",
+    "start": "meet our leadership team",
+    "fallback": true
+  },
+  {
+    "company": "Ingram Micro",
+    "url": "https://www.ingrammicro.com/en-us/company/overview.html",
+    "mode": "pairs",
+    "start": "meet our leadership team",
+    "fallback": true
+  },
+  {
+    "company": "University of California, Irvine",
+    "url": "https://uci.edu/about/leadership.php",
+    "mode": "comma",
+    "start": "chancellor",
+    "stop": "about uc irvine",
+    "topic": "University leadership"
+  },
+  {
+    "company": "University of California, Irvine",
+    "url": "https://merage.uci.edu/why-merage/senior-leadership.html",
+    "mode": "merage",
+    "start": "our leadership",
+    "stop": "about us",
+    "topic": "Business school leadership"
+  },
+  {
+    "company": "Experian",
+    "url": "https://www.experianplc.com/about-us/board-and-senior-management",
+    "mode": "pairs",
+    "start": "group operating committee",
+    "stop": "contact information"
+  },
+  {
+    "company": "Capital Group",
+    "url": "https://www.capitalgroup.com/about-us/our-people.html",
+    "mode": "pairs",
+    "start": "management committee",
+    "stop": "investment professional profiles"
+  },
+  {
+    "company": "TTM Technologies",
+    "url": "https://www.ttm.com/en/about-ttm/corporate-structure",
+    "mode": "pairs",
+    "start": "our executive leadership team",
+    "stop": "board of directors"
+  },
+  {
+    "company": "Hyundai Capital America",
+    "url": "https://www.hyundaicapitalamerica.com/OurCompany/Leadership.html",
+    "mode": "pairs",
+    "start": "meet our executive leaders"
+  },
+  {
+    "company": "Rivian",
+    "url": "https://rivian.com/our-company",
+    "mode": "pairs",
+    "start": "meet our leadership"
+  },
+  {
+    "company": "Alteryx",
+    "url": "https://www.alteryx.com/about-us/leadership",
+    "mode": "pairs",
+    "start": "alteryx leadership"
+  },
+  {
+    "company": "Masimo",
+    "url": "https://www.masimo.com/company/about",
+    "mode": "pairs",
+    "start": "meet our leadership team",
+    "stop": "our mission & values"
+  },
+  {
+    "company": "ITT Inc.",
+    "url": "https://investors.itt.com/governance",
+    "mode": "pairs",
+    "start": "executive management",
+    "stop": "board of directors",
+    "topic": "ITT group leadership"
+  },
+  {
+    "company": "Western Digital",
+    "url": "https://www.westerndigital.com/en-gb/company/leadership",
+    "mode": "pairs",
+    "start": "executive leadership",
+    "stop": "board of directors"
+  },
+  {
+    "company": "CalOptima Health",
+    "url": "https://www.caloptima.org/ar-eg/about-us/board-and-leadership/executive-management",
+    "mode": "pairs",
+    "start": "executive management"
+  },
+  {
+    "company": "Pacific Life",
+    "url": "https://www.pacificlife.com/home/about/leadership.html",
+    "mode": "pairs",
+    "start": "executive leadership"
+  },
+  {
+    "company": "PIMCO",
+    "url": "https://www.pimco.com/us/en/about-us/experts",
+    "mode": "pairs",
+    "start": "executive committee",
+    "stop": "investment leadership"
+  },
+  {
+    "company": "Chipotle",
+    "url": "https://ir.chipotle.com/management",
+    "mode": "pairs",
+    "start": "management"
+  },
+  {
+    "company": "Robert Half",
+    "url": "https://www.roberthalf.com/us/en/about/leadership",
+    "mode": "comma",
+    "start": "company officers"
+  }
+]

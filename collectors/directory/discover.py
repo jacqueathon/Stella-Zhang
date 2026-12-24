@@ -8,6 +8,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib import request, robotparser
+from leadership import pairs
 
 events = Path(__file__).resolve().parents[1] / 'daily-events'
 sys.path.insert(0, str(events))
@@ -35,8 +36,10 @@ def row(name, title, company, topic, url, checked, kind, school=''):
 
 def speakers(page, source, url, today):
     # Check each individual Event with the existing public collector's validity rules.
-    for node in web.nodes(page.scripts):
-        if node.get('@type') != 'Event':
+    nodes=list(web.nodes(page.scripts))
+    by_id={n['@id']:n for n in nodes if isinstance(n.get('@id'),str)}
+    for node in nodes:
+        if not any(t == 'Event' or (isinstance(t,str) and t.endswith('Event')) for t in ([node.get('@type')] if isinstance(node.get('@type'),str) else node.get('@type',[]))):
             continue
         single = web.Page('')
         single.scripts = [node]
@@ -45,10 +48,13 @@ def speakers(page, source, url, today):
         for field in ('performer', 'speaker'):
             entries = node.get(field, [])
             for p in entries if isinstance(entries, list) else [entries]:
-                if not isinstance(p, dict) or p.get('@type') != 'Person':
+                if isinstance(p,dict) and isinstance(p.get('@id'),str):
+                    p={**by_id.get(p['@id'],{}),**p}
+                if not isinstance(p,dict) or 'Person' not in ([p.get('@type')] if isinstance(p.get('@type'),str) else p.get('@type',[])):
                     continue
                 def label(key):
                     obj = p.get(key, '')
+                    if isinstance(obj,dict) and isinstance(obj.get('@id'),str): obj={**by_id.get(obj['@id'],{}),**obj}
                     return obj.get('name') if isinstance(obj, dict) else obj
                 yield row(p.get('name'), p.get('jobTitle'), label('worksFor'),
                           node.get('name'), url, today.isoformat(), 'speaker', label('alumniOf'))
@@ -91,48 +97,72 @@ def leaders(body, company, url, today):
                   today.isoformat(), 'leadership')
 
 
-def discover():
-    today = dt.datetime.now(dt.timezone.utc).date()
-    opener = request.build_opener(web.NoRedirect())
-    rows, checked = {}, 0
-    sources = json.loads((events/'sources.json').read_text())
-    for url, name in [(EDWARDS, 'Edwards Lifesciences'), (INGRAM, 'Ingram Micro')]:
-        sources.append(dict(name=name, listing=url, host=web.u.urlsplit(url).hostname))
+def discover(today=None, fetcher=None, delay=0.5):
+    today=today or dt.datetime.now(dt.timezone.utc).date()
+    opener=request.build_opener(web.NoRedirect())
+    fetcher=fetcher or (lambda url,host:web.fetch(url,host,opener))
+    sources=json.loads((Path(__file__).parent/'sources.json').read_text())
+    events_sources=json.loads((events/'sources.json').read_text())
+    rows,checked,robots_cache,success_companies={},0,{},set()
+    def fetch_allowed(url,host):
+        if host not in robots_cache:
+            try:
+                rp=robotparser.RobotFileParser()
+                rp.parse(fetcher('https://'+host+'/robots.txt',host).splitlines())
+                robots_cache[host]=rp
+            except Exception:
+                robots_cache[host]=None
+        rp=robots_cache[host]
+        if rp is None or not rp.can_fetch(web.USER_AGENT,url):
+            raise ValueError('robots unavailable or excluded')
+        time.sleep(delay)
+        return fetcher(url,host)
+    def accept(items):
+        seen=set()
+        for item in items:
+            if item and item['id'] not in seen:
+                seen.add(item['id'])
+                rows.setdefault(item['id'],item)
+                if len(seen)>=35:break
+        return len(seen)
     for source in sources:
-        host, listing = source['host'], source['listing']
-        errors, accepted = 0, 0
+        company,url=source['company'],source['url']
+        if source.get('fallback') and company in success_companies:continue
+        host=web.u.urlsplit(url).hostname
+        accepted=0
         try:
-            robots = robotparser.RobotFileParser()
-            robots.parse(web.fetch('https://'+host+'/robots.txt', host, opener).splitlines())
-            if not robots.can_fetch(web.USER_AGENT, listing):
-                raise ValueError('excluded')
-            urls = [listing]
-            if 'pattern' in source:
-                urls = web.candidates(web.Page(web.fetch(listing, host, opener)), source)[:10]
-            for url in urls:
-                if not robots.can_fetch(web.USER_AGENT, url):
-                    continue
+            body=fetch_allowed(url,host);checked+=1
+            if source['mode']=='legacy':items=leaders(body,company,url,today)
+            else:
+                items=(row(n,t,company,source.get('topic','Executive leadership'),url,today.isoformat(),'leadership') for n,t in pairs(body,source))
+            accepted=accept(items)
+            if accepted:success_companies.add(company)
+            print(f"{company}: {url} accepted {accepted} errors 0")
+        except Exception as exc:
+            print(f"{company}: {url} accepted 0 errors 1 ({type(exc).__name__} {getattr(exc,'code','')})")
+    for source in events_sources:
+        host,listing=source['host'],source['listing']
+        errors=accepted=0
+        try:
+            page=web.Page(fetch_allowed(listing,host))
+            # Preserve published listing order and prioritise configured upcoming event seeds.
+            ordered=[]
+            for href in source.get('seeds',[])+page.links:
                 try:
-                    time.sleep(1)
-                    body = web.fetch(url, host, opener)
-                    results = (speakers(web.Page(body), source, url, today)
-                               if 'pattern' in source else leaders(body, source['name'], url, today))
-                    for item in results:
-                        if item:
-                            rows[item['id']] = item
-                            accepted += 1
-                    checked += 1
-                except Exception:
-                    errors += 1
-        except Exception:
-            errors += 1
-        print(host, 'accepted', accepted, 'errors', errors)
-    if not checked or len(rows) > 150:
+                    url=web.safe_url(web.u.urljoin(listing,href),host)
+                    if re.fullmatch(source['pattern'],web.u.urlsplit(url).path) and url not in ordered:ordered.append(url)
+                except (ValueError,TypeError):pass
+            for url in ordered[:12]:
+                try:
+                    body=fetch_allowed(url,host);checked+=1
+                    accepted+=accept(speakers(web.Page(body),source,url,today))
+                except Exception:errors+=1
+        except Exception:errors+=1
+        print(host,'event speakers accepted',accepted,'errors',errors)
+    if not checked or len(rows)>400:
         raise RuntimeError('Check source coverage or unexpected volume')
-    if not rows:
-        print('::warning::No structured professionals found. Retaining existing directory.')
-    Path('directory.json').write_text(json.dumps(list(rows.values())), encoding='utf8')
-
+    if not rows:print('::warning::No structured professionals found. Retaining existing directory.')
+    return list(rows.values())
 
 if __name__ == '__main__':
-    discover()
+    Path('directory.json').write_text(json.dumps(discover(),ensure_ascii=False), encoding='utf8')
