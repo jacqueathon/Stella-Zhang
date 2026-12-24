@@ -3,6 +3,7 @@ import {normalizeContacts} from './own-contacts.mjs';
 import {normalizeTasks, taskPriorities, validDueDate} from './tasks.mjs';
 import {normalizeCustomEvents} from './event-dossier.mjs';
 
+import {normalizeStyle} from './career-style.mjs';
 const product = 'Hydra Stack demo';
 export const maxBackupBytes = 10 * 1024 * 1024;
 
@@ -97,6 +98,8 @@ export function readWorkspaceBackup(json, demoProfile) {
       ...(normalizeContacts(backup.state.contacts).length ? {contacts: normalizeContacts(backup.state.contacts)} : {}),
       meetings: readMeetings(meetings),
       drafts: readMap(drafts, readDraft),
+      // Career style questionnaire answers. Absent from older exports.
+      ...(normalizeStyle(backup.state.style) ? {style: normalizeStyle(backup.state.style)} : {}),
       tasks: readTasks(tasks),
       // Events the student added for a dossier. Absent from older exports.
       ...(normalizeCustomEvents(backup.state.customEvents).length ? {customEvents: normalizeCustomEvents(backup.state.customEvents)} : {}),

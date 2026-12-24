@@ -172,7 +172,11 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const submittedForm = form;
   for(const listener of handlers.get('submit'))await listener({target: submittedForm, preventDefault() {}});
   await settle();
+  // A newly saved profile is invited to the career style questionnaire once.
+  assert.equal(modal.open, true);
+  await click('style-skip');
   assert.equal(modal.open, false);
+  assert.ok(records.get(alex.id).state.style.skippedAt, 'declining is remembered so the invitation is not repeated');
   assert.equal(records.get(alex.id).state.profile.name, saved.name);
   assert.deepEqual(records.get(alex.id).state.profile.skills, ['Testing', 'Writing']);
   assert.equal(records.has(maya.id), false);
