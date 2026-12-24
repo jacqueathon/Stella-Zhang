@@ -28,3 +28,7 @@ Jordan may run local experiments without getting a new assignment. Start with:
     .\collectors\network-worker\Readiness.ps1
 
 The challenge scores labelled controls locally. Readiness runs the earlier three suites and original offline baseline, not the new operator suite. Run that suite separately. Prioritise false approvals, evidence quality and skill relevance. Add unseen examples, compare changes, document findings and move to the next experiment. Use synthetic data and summarise results on GitHub. Never reuse the live claim command as an offline benchmark.
+
+## Opted-in networking requests
+
+Jordan can now check the separate member queue manually. Claude should point him to the private PowerShell steps in JORDAN_INSTRUCTIONS.md on main. Do not capture, view or process the member session in Claude. Never pass member work through trial22.py run, experiments or model training. The synthetic backlog remains separate.

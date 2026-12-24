@@ -81,7 +81,7 @@ async function openDashboard(values, ticket) {
     async (action,payload)=>{
       const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
       if(!current())throw Error('Session changed');
-      const {data,error}=await client.rpc('network_plan',{p_action:action,p_payload:payload,p_owner:dashboardOwner})
+      const {data,error}=await client.rpc('member_network_plan',{p_action:action,p_payload:payload,p_owner:dashboardOwner})
         .abortSignal(AbortSignal.timeout(12000));
       if(error||!current())throw Error('Plan unavailable');
       return data;

@@ -3,7 +3,7 @@ import {profileThemes, detectThemes, themes} from './event-dossier.mjs';
 import {researchedEvents} from './event-data.mjs';
 
 // Deliberate release gate. Neither printing nor basic personalisation requires an RPC.
-export const networkAIEnabled = false;
+export const networkAIEnabled = true;
 let active;
 export function closePlan() { active?.close(); active?.remove(); active = null; }
 
@@ -93,12 +93,13 @@ export function showPlan(d,p,request) {
     try {
       const key=await eventKey(known);
       if(!dialog.open)return;
-      const res=await request(action,{key,...(action==='request'?ctx:{})});
+      const res=await request(action,{key,...(action==='request'?{...ctx,consent:'jordan-v1'}:{})});
       if(!dialog.open||!res||res.state==='off')return;
       const match=res.context && Object.keys(ctx).every(k=>res.context[k]===ctx[k]);
       paint(res.shared,match?res.personal:null);
       status.textContent=match&&res.personal?'Your AI suggestions are ready.':res.state==='pending'?'Your AI request is pending. Reopen this plan later.':res.state==='held'?'AI review is unavailable. Your instant plan is ready.':'';
-      if(!res.shared)return;
+      if(action==='delete' && !res.context)status.textContent='Request and result deleted.';
+      if(!res.context && res.state!=='available')return;
       const button=document.createElement('button');
       button.type='button';button.className='btn outline small';
       if(res.context){
@@ -108,11 +109,11 @@ export function showPlan(d,p,request) {
       } else {
         const consent=document.createElement('label'),box=document.createElement('input');
         box.type='checkbox';
-        consent.append(box,document.createTextNode(` Share this event, focus (${label(ctx.focus)}), skill area (${ctx.skill==='general'?'general':label(ctx.skill)}) and speaker (${d.speakers[0]?.name||'none'}) with the team’s local AI worker and reviewer. Access lasts up to 30 days or until the event ends. Your name, CV and contact details stay out of this request.`));
+        consent.append(box,document.createTextNode(` I agree to share this event, focus (${label(ctx.focus)}), skill area (${ctx.skill==='general'?'general':label(ctx.skill)}) and speaker (${d.speakers[0]?.name||'none'}) with Jordan for local AI processing and human review of this plan only. No training, name, CV or contact details. Access ends after 30 days or when the event ends, whichever comes first. Delete here to withdraw. Processing may already have started.`));
         options.append(consent);
         button.disabled=true;button.textContent='Request personalised AI plan';
         box.onchange=()=>button.disabled=!box.checked;
-        button.onclick=()=>{if(box.checked)update('request');};
+        button.onclick=()=>{if(box.checked){button.disabled=true;update('request');}};
       }
       options.append(button);
     } catch {if(dialog.open)status.textContent='AI service unavailable. You can still print your instant plan.';}
