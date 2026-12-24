@@ -1,5 +1,6 @@
 import {storageKey} from './core.mjs';
 import {normalizeTasks, taskPriorities, validDueDate} from './tasks.mjs';
+import {normalizeCustomEvents} from './event-dossier.mjs';
 
 const product = 'Hydra Stack demo';
 export const maxBackupBytes = 10 * 1024 * 1024;
@@ -94,6 +95,8 @@ export function readWorkspaceBackup(json, demoProfile) {
       meetings: readMeetings(meetings),
       drafts: readMap(drafts, readDraft),
       tasks: readTasks(tasks),
+      // Events the student added for a dossier. Absent from older exports.
+      ...(normalizeCustomEvents(backup.state.customEvents).length ? {customEvents: normalizeCustomEvents(backup.state.customEvents)} : {}),
       onboarded,
     },
   };
