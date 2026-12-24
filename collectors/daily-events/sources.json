@@ -1,0 +1,4 @@
+[
+  {"name":"UC Irvine ICS events","listing":"https://ics.uci.edu/events/","host":"ics.uci.edu","pattern":"^/event/[^/]+/?$","seeds":[]},
+  {"name":"UC Irvine Merage School events","listing":"https://merage.uci.edu/events/","host":"merage.uci.edu","pattern":"^/events/20[0-9]{2}/[0-9]{2}/[^/]+\\.html$","seeds":["https://merage.uci.edu/events/2027/01/stella-zhang-nvc-workshop-4-011227.html","https://merage.uci.edu/events/2027/01/stella-zhang-nvc-workshop-5-011927.html","https://merage.uci.edu/events/2027/01/stella-zhang-nvc-workshop-6-012627.html"]}
+]
