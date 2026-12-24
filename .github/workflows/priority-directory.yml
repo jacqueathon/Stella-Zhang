@@ -15,6 +15,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   directory:
+    permissions:
+      contents: read
+      id-token: write
     if: github.ref == 'refs/heads/main' && vars.PRIORITY_DIRECTORY_PAUSED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -23,10 +26,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s collectors/directory
+      - run: node --test tests/directory-publisher.test.mjs
       - run: python3 collectors/directory/discover.py
       - name: Upsert professional facts only
         if: github.event_name == 'schedule' || inputs.publish
         run: node collectors/directory/publish.mjs
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
