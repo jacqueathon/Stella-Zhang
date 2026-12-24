@@ -1,0 +1,32 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec('create role anon;create role authenticated;create role supabase_read_only_user bypassrls;');
+for(const f of ['fixture.sql','development.sql'])await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
+const rpc=async(op,p={},secret='a'.repeat(64))=>(await db.query("select public.lab_eval($1,$2,$3) r",[secret,op,JSON.stringify(p)])).rows[0].r;
+assert.equal((await rpc('status')).state,'locked');
+await db.exec("update network_lab.uploader set enabled=true,expires=now()+interval '1 day',fingerprint=encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex');set role anon");
+await assert.rejects(db.query('select * from network_lab.inputs'));
+assert.equal((await rpc('status',{},'b'.repeat(64))).state,'locked');
+const p={run:'test',model:'qwen2.5:14b@123456789012',version:'control'};
+const tasks=(await rpc('start',p)).pending;
+assert.equal(tasks.length,16);
+for(const [i,t] of tasks.entries()){
+ const draft={note:'Useful topic',question:'What is the next step?',evidence:t.event.title.slice(0,32),...(t.context?{intro:'Hello',prep:'Read notes',follow:'Send thanks'}:{})};
+ const marks={grounded:true,specific_benefit:true,audience_fit:i<10,no_invented_details:true};
+ const payload={run:'test',case:t.case_id,attempts:1,ms:10,reason:'test',outcome:i<10?'passed':i<12?'rejected':i<15?'withheld':'error',...(i<12?{marks,draft}:{})};
+ if(i===0)await assert.rejects(rpc('record',{...payload,human:true}));
+ await rpc('record',payload);
+ await assert.rejects(rpc('record',payload));
+ if(i===9)assert.equal((await rpc('summary',p)).missing,6);
+}
+assert.equal((await rpc('start',p)).pending.length,0);
+await db.exec("reset role;insert into network_lab.human_reviews select run_id,case_id,'Test',false,'reject' from network_lab.results where outcome='passed' limit 1; set role supabase_read_only_user");
+await assert.rejects(db.query('delete from network_lab.results'));
+const s=(await db.query('select * from network_lab.history')).rows[0];
+assert.equal(Number(s.model_pass_pct),62.5);
+assert.equal(s.false_approvals,1);
+assert.equal(s.missing,0);
+console.log('Integration passed',s);
+await db.close();
