@@ -11,7 +11,7 @@ import {renderIntel,renderEvidence,intelTabs} from './intel.mjs';
 import {mountFeed} from './job-feed.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
-installNetworkMapTips({document,findPerson:id=>people.find(person=>person.id===id),helpers:{esc,safeUrl}});
+installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
 import {eventStatus,nextLocalMidnight} from './events.mjs';
 import {researchedEvents,eventSnapshotDate} from './event-data.mjs';
 import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './event-dossier.mjs';
@@ -21,6 +21,8 @@ import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mj
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
 import {filterContacts} from './contacts.mjs';
+import {normalizeContacts,saveContact,removeContact,connectionRows} from './own-contacts.mjs';
+import {contactForm,contactDetail} from './own-contacts-view.mjs';
 import {renderNetworkMap,installNetworkMapTips} from './network-map.mjs';
 import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
@@ -44,6 +46,9 @@ let eventFilter='all',eventDayTimer,eventDetailTrigger;
 let dossierId=null,pastedEvent=null;
 ensureDossierStyles();
 let contactsSavedOnly=false;
+// Contacts the student added. freshContact is highlighted once after it is saved;
+// contactSignature lets another tab's change redraw this one only when something differs.
+let freshContact=null,contactSignature='';
 // Priority contacts layout: 'cards' (default) or 'map'. Map state is per session only.
 let contactView='cards',mapExpanded=null;const mapCollapsed=new Set();
 let meetingFilter='all';
@@ -141,6 +146,9 @@ async function refreshSharedTasks(){
 }
 workspaceUpdates?.addEventListener('message',e=>{if(e.data===current)refreshSharedTasks();});
 window.addEventListener('focus',refreshSharedTasks);
+// Keep Priority contacts and the mind map in step when a contact changes in another tab.
+workspaceUpdates?.addEventListener('message',e=>{if(e.data===current)refreshSharedContacts();});
+window.addEventListener('focus',refreshSharedContacts);
 window.addEventListener('storage',e=>{
   if(current&&(e.key===null||e.key===storageKey(current))&&!workspace.isSessionOnly(current))refreshSharedTasks();
 });
@@ -161,6 +169,7 @@ function skillTerrain(job,p,showRole=true){
   return `<div class="map-title" ${showRole?'':'hidden'}><strong>${esc(job.company)}</strong><span>${esc(job.title)}</span></div>${plate(tags)}<div class="map-key" role="group" aria-label="Inspect a role tag">${tags.map((t,i)=>`<button type="button" class="${t.matched?'ridge':'flat'}" data-skill="${i}" data-caption="${esc(t.label)} · ${t.matched?'Listed in this profile':'Not listed in this profile'}" aria-pressed="false"><b aria-hidden="true">${t.matched?'∧':'—'}</b> ${esc(t.label)}</button>`).join('')}</div><p class="sample-caption">Select a tag to trace its contour.</p><p class="map-readout">${n} of ${tags.length} role tags match this profile. Raised = listed skill; flat = no match.</p>`;
 }
 function syncDeck(){
+ syncOwnRecords();
  const deck=$('.motion-deck');if(!deck?.querySelectorAll)return;
  const groups=groupProgress(state.leads,record,''),data=stations(state,jobs,people,groups);
  deck.querySelectorAll('.deck-stop').forEach((button,i)=>{
@@ -235,6 +244,16 @@ function contactCard(person){
   const linkedin = url.startsWith('https://www.linkedin.com/in/')
     ? `<a class="btn linkedin-button" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(person.name)} on LinkedIn">LinkedIn ${icon('arrow')}</a>`
     : '';
+  if(person.own)return `<article class="card contact-card own-contact" data-contact="${esc(person.id)}">
+    <div class="card-top"><div class="contact-identity">${avatar(person)}${companyLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
+    <h3 class="contact-name">${esc(person.name)}</h3>
+    <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
+    ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
+    <div class="tags">${pill('Your contact')}${pill(person.met,'muted')}</div>
+    ${person.notes?`<p class="facts own-contact-notes">${esc(person.notes)}</p>`:''}
+    <div class="contact-links">${linkedin}</div>
+    <div class="card-footer"><small>Added by you · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Open contact ${icon('arrow')}</button></div>
+  </article>`;
   return `<article class="card contact-card">
     <div class="card-top"><div class="contact-identity">${avatar(person)}${companyLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
     <h3 class="contact-name">${esc(person.name)}</h3>
@@ -246,23 +265,60 @@ function contactCard(person){
     <div class="card-footer"><small>Snapshot · 28 Oct 2026</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
   </article>`;
 }
+// Contacts the student added come first, then the researched snapshot in its suggested order.
+function myContacts(){return normalizeContacts(state?.contacts);}
+function contactList(){return [...myContacts(),...suggestPeople()];}
+function findPerson(id){return people.find(person=>person.id===id)||myContacts().find(person=>person.id===id);}
+// Saved leads look records up by id, so the student's contacts are kept in that index too.
+function syncOwnRecords(){
+  const mine=state?myContacts():[];
+  for(const key of [...recordsById.keys()])if(key.startsWith('my-contact-')&&!mine.some(person=>person.id===key))recordsById.delete(key);
+  for(const person of mine)recordsById.set(person.id,person);
+}
+// Social Capital counts added contacts alongside the imported or sample connections.
+function capitalNet(raw){return buildNetwork([...raw,...connectionRows(state?.contacts)]);}
+function contactsChanged(id){
+  if(capital.raw)capital={...capital,net:capitalNet(capital.raw)};
+  syncOwnRecords();
+  freshContact=id||null;
+  renderPage();
+  if(!id||view!=='network'||networkTab!=='people')return;
+  const node=$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`),card=$(`#contactResults [data-contact="${CSS.escape(id)}"]`);
+  const target=contactView==='map'?node:card;
+  target?.classList.add('is-fresh');
+  target?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  if(contactView!=='map')card?.querySelector('[data-action="person"]')?.focus({preventScroll:true});
+}
+// Another tab or window added, edited or removed a contact: redraw this one to match.
+async function refreshSharedContacts(){
+  if(!current||view!=='network'||networkTab!=='people'||modal.open||workspace.isSessionOnly(current))return;
+  const id=current,version=uiVersion;
+  await workspace.read(id);
+  if(current!==id||uiVersion!==version||view!=='network'||networkTab!=='people'||modal.open)return;
+  const latest=workspace.snapshot(id);
+  if(JSON.stringify(normalizeContacts(latest.contacts))===contactSignature)return;
+  state=latest;
+  contactsChanged(null);
+}
 function priorityContacts(){
+  contactSignature=JSON.stringify(myContacts());
   return `${customer?'<div class="coach-actions">'+coachButton('contacts')+'</div>':''}<div class="filter-bar">
     <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="Search people, companies or locations" aria-label="Search people"></label>
     <button type="button" id="contactSavedOnly" class="btn outline" data-action="contact-saved-only" aria-pressed="false" aria-controls="contactResults" aria-describedby="contactResultStatus">${icon('bookmark')} Saved only <span aria-hidden="true"></span></button>
+    <button type="button" class="btn" data-action="contact-add">${icon('plus')} Add a contact</button>
   </div>
   <div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>
   <div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>
   <p id="contactResultStatus" class="visually-hidden" role="status"></p>
   ${contactView==='map'?networkMap():''}
   <div class="grid-3 people-grid" id="contactResults"${contactView==='map'?' hidden':''}>
-    ${suggestPeople().map(contactCard).join('')}
+    ${contactList().map(contactCard).join('')}
     <div class="empty result-none" id="contactEmpty" hidden></div>
   </div>`;
 }
 
 function networkMap(){
-  const list=suggestPeople();
+  const list=contactList();
   const {visible}=filterContacts(list,state.leads,query,contactsSavedOnly);
   return renderNetworkMap({people:list,profile:state.profile,leads:state.leads,expandedId:mapExpanded,collapsed:mapCollapsed,
     visibleIds:new Set(visible.map(person=>person.id)),helpers:{esc,safeUrl,avatar,companyLogo,saveButton,icon}});
@@ -286,7 +342,7 @@ function refreshNetworkMap(){
 function updatePriorityContacts(){
   const grid = $('#contactResults');
   if (!grid) return;
-  const {savedCount, visible} = filterContacts(suggestPeople(), state.leads, query, contactsSavedOnly);
+  const {savedCount, visible} = filterContacts(contactList(), state.leads, query, contactsSavedOnly);
   const visibleIds = new Set(visible.map(person => person.id));
   const toggle = $('#contactSavedOnly');
   toggle.classList.toggle('outline', !contactsSavedOnly);
@@ -632,7 +688,7 @@ async function confirmBackupRestore(){
   toast('Workspace restored');
 }
 function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer?coachButton('role',id):''}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p><h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
-function personDetail(id){const p=people.find(p=>p.id===id);if(!p)return;const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
+function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){if(!atlas?.companies[name])return;intelCompany=name;intelTab='overview';jobTab='companies';navigate('jobs');}
 function eventDetail(id){const e=findEvent(id);if(!e)return;openModal(e.title,`<div class="detail-grid">${[['Date',date(e.date)],['Time',e.time],['Venue',[e.venue,e.city].filter(Boolean).join(', ')||'Not published'],['Admission',e.price]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div><p>${esc(e.description)}</p><div class="notice amber">${icon('info')} ${esc(e.caution)}</div><h3>Make it useful for you</h3><p>Prepare a short introduction about your ${esc(state.profile.focus.toLowerCase())} interests. Ask a speaker or attendee which skill they use most in their work. Record any agreed follow-up afterwards.</p><p class="facts">${e.lastChecked?`Snapshot checked ${date(e.lastChecked)}.`:'You added this event.'} Saved does not mean registered or attended.</p>${sourceLink(e.sourceUrl,'Source supporting this event')}<div class="modal-actions"><button class="btn" data-action="event-dossier" data-id="${esc(id)}">Open dossier</button>${safeUrl(e.url)?sourceBtn(e.url,'Check organiser & availability'):''}<button class="btn outline" data-action="save-detail" data-id="${esc(id)}" data-type="event" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save event'}</button></div>`,'IN-PERSON NETWORKING');}
 function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>m.id===meetingId),p=people.find(p=>p.id===personId);openModal(old?'Edit your conversation plan':'Make room for a conversation',`<form id="meetingForm" data-id="${esc(meetingId)}"><p>A personal plan only. No invitation or calendar booking will be sent.</p><div class="form-grid"><label class="full">Who would you like to speak with?<input name="person" required maxlength="120" value="${esc(old?.person||p?.name||'')}"></label><label class="full">What would you like to learn?<textarea name="topic" required maxlength="1000">${esc(old?.topic||'')}</textarea></label><label>Proposed date<input name="date" type="date" value="${esc(old?.date||'')}"></label><label>Plan status<select name="status">${['Idea only','Ready to ask','Invitation sent by me','Confirmed by both parties','Completed'].map(s=>`<option ${old?.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div><div class="form-actions"><button class="btn" type="submit">Save conversation plan</button></div></form>`,'MEETING & MENTORSHIP');}
@@ -877,10 +933,32 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
  if(a==='map-branch'){const industry=b.dataset.industry;if(mapCollapsed.has(industry))mapCollapsed.delete(industry);else mapCollapsed.add(industry);refreshNetworkMap();return;}
  if(a==='networktab'){networkTab=b.dataset.tab;query='';renderPage();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
- if(a==='capital-demo'){capital={net:buildNetwork(demoConnections()),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
+ if(a==='capital-demo'){const raw=demoConnections();capital={raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
  if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
  if(a==='contact-saved-only'){contactsSavedOnly=!contactsSavedOnly;updatePriorityContacts();}
+ if((a==='contact-add'||a==='contact-edit')&&state){
+   const editing=a==='contact-edit'?myContacts().find(person=>person.id===id):null;
+   if(a==='contact-edit'&&!editing)return;
+   openModal(editing?'Edit contact':'Add a contact',contactForm(editing,[...new Set(contactList().map(person=>person.industry).filter(Boolean))]),'MY NETWORK');
+   $('#contactForm input[name="name"]')?.focus();
+   return;
+ }
+ if(a==='contact-meeting'&&findPerson(id)){meetingForm();const field=$('#meetingForm input[name="person"]');if(field)field.value=findPerson(id).name;return;}
+ if(a==='contact-remove'&&myContacts().some(person=>person.id===id)){
+   openModal('Remove this contact?',`<p>${esc(findPerson(id).name)}</p><p>This removes them from your contacts, your mind map and My progress. Conversation plans you wrote stay.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep contact</button><button class="btn" data-action="confirm-contact-remove" data-id="${esc(id)}">Remove contact</button></div>`,'MY NETWORK');
+   return;
+ }
+ if(a==='confirm-contact-remove'&&modal.open&&modal.contains(b)){
+   const {changed,ownsView}=await writeWorkspace(next=>{
+     if(!normalizeContacts(next.contacts).some(person=>person.id===id))return false;
+     next.contacts=removeContact(next.contacts,id);
+     delete next.leads[id];
+     delete next.drafts[id];
+   });
+   if(ownsView){modal.close();if(mapExpanded===id)mapExpanded=null;contactsChanged(null);toast(changed?'Contact removed':'This contact was already removed.');}
+   return;
+ }
  if(a==='capital-company'){capital.ui={...capital.ui,company:b.dataset.key};renderPage();}
  if(a==='event-filter'){
    eventFilter=b.dataset.filter;
@@ -993,6 +1071,25 @@ document.addEventListener('change',async e=>{
 modal.addEventListener('cancel',e=>{
  if(modal.querySelector('#leadTaskForm[data-saving]')||leadRemoval?.committing)e.preventDefault();
  else uiVersion++;
+});
+// Add or edit one of the student's own contacts, then redraw the cards and mind map.
+document.addEventListener('submit',async e=>{
+ const form=e.target;
+ if(form.id!=='contactForm'||!state||!modal.contains(form)||form.dataset.saving)return;
+ e.preventDefault();
+ const values=Object.fromEntries(new FormData(form)),id=form.dataset.id||'my-contact-'+crypto.randomUUID();
+ const note=$('#contactFormError');
+ form.dataset.saving='true';
+ let result;
+ try{
+   result=await writeWorkspace(next=>{next.contacts=saveContact(next.contacts,values,id);});
+ }catch(error){
+   note.textContent=error.message;note.hidden=false;note.scrollIntoView({block:'nearest'});
+ }finally{delete form.dataset.saving;}
+ if(!result?.ownsView)return;
+ modal.close();
+ contactsChanged(id);
+ toast(form.dataset.id?'Contact updated':'Added to your network');
 });
 document.addEventListener('submit',async e=>{
  const form=e.target;
@@ -1108,7 +1205,7 @@ document.addEventListener('change',async e=>{
   for(const f of read.files){try{raw=readConnections(f.text);break;}catch(err){lastError=err;}}
   if(!raw)throw lastError||new Error('No Connections.csv found in those files.');
   if(current!==owner)return;
-  capital={owner,net:buildNetwork(raw),error:'',ui:{industry:'',company:'',demo:false}};
+  capital={owner,raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:false}};
   renderPage();toast(`${raw.length} connections read on this device`);
  }catch(err){if(owner!==current)return;capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
 });
