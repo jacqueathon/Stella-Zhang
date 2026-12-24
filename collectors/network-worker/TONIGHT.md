@@ -1,28 +1,30 @@
-# Jordan's assignment | 24 December 2026
+# Jordan's Networking AI backlog
 
-- ID: NET-20261224-02
-- Window: 24 December 2026 through noon 25 December 2026 Pacific time. Otherwise HOLD.
-- Action: TRIAL22
-- Repository: jacqueathon/Stella-Zhang
-- Code branch: xzacutionar/network-report-v22
-- Code SHA: bfa3fa69f51fc3e28dec3591a7f0c95bd714f57b
-- Replaces NET-20261224-01. The 16/16 offline baseline is complete. Do not repeat it.
+Standing assignment. Jordan controls priorities and timing. Start from the latest reviewed main. No nightly owner prompt, date window or renewal is required.
 
-Read JORDAN_INSTRUCTIONS.md at this same instructions commit. Jordan must explicitly authorise the change from local-only mode to limited synthetic trial reporting. No approval means HOLD. Use a clean isolated checkout of the pinned code, not the operator branch. Show the exact proposed commands and obtain Jordan's approval. No downloads of new models, pairing, scheduling or background jobs.
+## Initial batch NET-20261224-02
 
-From the pinned repository root, run each step only if the preceding step succeeded:
+Check existing results before doing anything. If the V2.2 batch is complete, skip it. If it is in progress, do not launch another copy. If interrupted, inspect the error and remaining work before resuming. The earlier V2.0 offline baseline is separate and already complete.
 
-```powershell
-git rev-parse HEAD
-ollama list
-py -3 -m unittest discover -s collectors/network-operator
-py -3 collectors/network-operator/trial22.py status
-py -3 collectors/network-operator/trial22.py run
-py -3 collectors/network-operator/challenge.py
-```
+With Jordan's approval, from the repository root, check each exit code before continuing:
 
-Verify SHA, eight new tests and paired status before run. The run command includes two smoke checks and automatically submits limited synthetic trial drafts and diagnostic counts to the owner-authorised Supabase trial only. Use the existing Windows account. If an installed non-Qwen instruction model is available and Jordan agrees, append --reviewer with its exact tag to run for an extra review. Otherwise disclose rules-only independent checking. Do not install anything.
+    git rev-parse HEAD
+    ollama list
+    py -3 -m unittest discover -s collectors/network-operator
+    py -3 collectors/network-operator/trial22.py status
 
-One invocation only. Stop on a nonzero exit, mismatch, already attempted assignment, expired access, error or unclear response. Do not use the legacy worker or silently retry. A failed claim may already have been recorded. Do not send raw credentials or logs to anyone.
+Only if paired, tests pass and Jordan approves the live synthetic submissions:
 
-Report confirmed submissions, rejects, missing work and any issues to Jordan. Challenge tests reviewer behaviour locally on 48 controls. After seeing errors, propose one narrow improvement for the next GitHub assignment. Never edit the worker or weaken checks. Do not claim that model weights were trained. The owner can retrieve trial metrics directly from Supabase.
+    py -3 collectors/network-operator/trial22.py run
+
+This runs both smoke checks and automatically submits limited reports to Supabase. A second already-installed non-Qwen instruction model can be supplied with --reviewer EXACT_TAG. Otherwise record that independent checks were Python rules only. Do not publish to members. Stop on unconfirmed submissions and inspect before any retry.
+
+## Ongoing development
+
+Jordan may run local experiments without getting a new assignment. Start with:
+
+    py -3 collectors/network-operator/challenge.py
+    py -3 collectors/network-operator/trial22.py smoke
+    .\collectors\network-worker\Readiness.ps1
+
+The challenge scores labelled controls locally. Readiness runs the earlier three suites and original offline baseline, not the new operator suite. Run that suite separately. Prioritise false approvals, evidence quality and skill relevance. Add unseen examples, compare changes, document findings and move to the next experiment. Use synthetic data and summarise results on GitHub. Never reuse the live claim command as an offline benchmark.

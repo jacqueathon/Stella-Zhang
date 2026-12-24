@@ -1,5 +1,9 @@
 # Networking operator changes
 
+## Standing development handover | 24 December 2026
+
+Jordan owns Networking AI development and experiments. Use main for current instructions. The initial synthetic batch is finite. The paired device no longer requires periodic renewal. No scheduler change.
+
 ## V2.2 | 24 December 2026
 
 TRIAL22 adds operator-approved synthetic reporting and independent checks. The offline baseline is complete. No change to scheduling.
