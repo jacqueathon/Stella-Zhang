@@ -1,21 +1,28 @@
 # Jordan's assignment | 24 December 2026
 
-- ID: NET-20261224-01
-- Window: 24 December 2026 00:00 through 25 December 2026 11:59, Jordan's local time. Otherwise HOLD.
-- Action: READINESS
-- Code: df19987ae50afda261421c23b4ce26c7cd0c1096 (PR #108, includes #107)
-- Goal: establish the original offline 16-case baseline before any further prompt changes.
+- ID: NET-20261224-02
+- Window: 24 December 2026 through noon 25 December 2026 Pacific time. Otherwise HOLD.
+- Action: TRIAL22
+- Repository: jacqueathon/Stella-Zhang
+- Code branch: xzacutionar/network-report-v22
+- Code SHA: bfa3fa69f51fc3e28dec3591a7f0c95bd714f57b
+- Replaces NET-20261224-01. The 16/16 offline baseline is complete. Do not repeat it.
 
-First check whether the V2.0 readiness run at this commit is already in progress or has been attempted. If so, use that report or wait for it. Do not launch a duplicate. The earlier V73 two-draft smoke report alone is not this benchmark.
+Read JORDAN_INSTRUCTIONS.md at this same instructions commit. Jordan must explicitly authorise the change from local-only mode to limited synthetic trial reporting. No approval means HOLD. Use a clean isolated checkout of the pinned code, not the operator branch. Show the exact proposed commands and obtain Jordan's approval. No downloads of new models, pairing, scheduling or background jobs.
 
-Follow JORDAN_INSTRUCTIONS.md. Show Jordan the command and wait for approval. From a clean, verified checkout of the code commit above, with local Ollama and qwen2.5:14b already available, run once:
+From the pinned repository root, run each step only if the preceding step succeeded:
 
 ```powershell
-.\collectors\network-worker\Readiness.ps1
+git rev-parse HEAD
+ollama list
+py -3 -m unittest discover -s collectors/network-operator
+py -3 collectors/network-operator/trial22.py status
+py -3 collectors/network-operator/trial22.py run
+py -3 collectors/network-operator/challenge.py
 ```
 
-Expect 8 network-plan, 8 network-lab and 12 network-worker tests. Both smoke drafts must pass before the local benchmark starts. The script exits non-zero if any benchmark case fails. Preserve partial results. Do not rerun to replace failures.
+Verify SHA, eight new tests and paired status before run. The run command includes two smoke checks and automatically submits limited synthetic trial drafts and diagnostic counts to the owner-authorised Supabase trial only. Use the existing Windows account. If an installed non-Qwen instruction model is available and Jordan agrees, append --reviewer with its exact tag to run for an extra review. Otherwise disclose rules-only independent checking. Do not install anything.
 
-Report both smoke drafts and check for invented people, whether the note addresses the member and whether the question connects their skill to the target session. Count passed cases out of 8 shared, 8 personal and 16 total using the case suffixes. Include withheld, rejected, errors, missing cases, attempts and reasons. Distinguish model pass rates from human review. The script prints case outcomes, not every benchmark draft or per-case timing. Do not infer unseen details.
+One invocation only. Stop on a nonzero exit, mismatch, already attempted assignment, expired access, error or unclear response. Do not use the legacy worker or silently retry. A failed claim may already have been recorded. Do not send raw credentials or logs to anyone.
 
-Stop after reporting locally, regardless of outcome. No scheduling, pairing or uploads.
+Report confirmed submissions, rejects, missing work and any issues to Jordan. Challenge tests reviewer behaviour locally on 48 controls. After seeing errors, propose one narrow improvement for the next GitHub assignment. Never edit the worker or weaken checks. Do not claim that model weights were trained. The owner can retrieve trial metrics directly from Supabase.
