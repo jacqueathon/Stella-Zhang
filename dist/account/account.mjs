@@ -54,8 +54,9 @@ async function openDashboard(values, ticket) {
   await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs',
     async (filters, signal) => {
       if (!filters.listing_id) {
-        const {h1b, ...base} = filters;
-        return h1b ? client.rpc('explore_h1b_jobs', filters).abortSignal(signal)
+        const {scope,h1b,...base} = filters;
+        if(scope) return client.rpc('hs_remote_jobs',filters).abortSignal(signal);
+        return h1b ? client.rpc('explore_h1b_jobs', {h1b,...base}).abortSignal(signal)
           : client.rpc('explore_jobs', base).abortSignal(signal);
       }
       const {data,error} = await client.rpc('explore_job_detail', filters).abortSignal(signal);
@@ -617,5 +618,3 @@ window.addEventListener('hashchange', () => { if (location.hash) location.reload
 window.addEventListener('pagehide', () => { clearPrivate(); show(null, 'Checking session…'); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 start();
-
-

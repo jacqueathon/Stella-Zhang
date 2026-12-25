@@ -426,7 +426,7 @@ function contactCard(person){
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
     <div class="tags">${pill(person.focus,'muted')}</div>
     <div class="match-reason">${icon('people')}<span>${person.priority ? (person.priority.points?'<strong>Why this person</strong><br>'+person.priority.reasons.map(esc).join('<br>'):'Directory contact · No direct match yet') : esc(person.relationship)+' · Hiring link unconfirmed'}</span></div>
-    <div class="contact-links">${person.directory?sourceLink(url,person.source):linkedin}</div>
+    <div class="contact-links">${person.directory?sourceLink(url,person.source):linkedin}${person.directory&&person.education?sourceLink(person.education.url,'Education source'):''}</div>
     <div class="card-footer"><small>${person.priority?.stale?'Recheck role':'Source checked'} · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
   </article>`;
 }
@@ -1616,5 +1616,3 @@ document.addEventListener('submit',async e=>{
   const count=Object.keys(updates).length;
   toast(`${count===1?'Details saved':`Details saved for ${count} people`}.${report?' '+report:''}`);
 });
-
-
