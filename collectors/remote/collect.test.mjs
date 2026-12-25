@@ -37,3 +37,13 @@ test('SmartRecruiters confirms US remote detail',async()=>{
   }:{totalFound:1,content:[x]});
   assert.equal(r.items[0].scope,'ca');
 });
+
+test('general application skipped, exact legacy Greenhouse posting upgraded, mismatch rejected',async()=>{
+  const row={id:123,title:'Apply Here',location:{name:'Irvine, CA (Open to Remote)'},
+    content:'Description',absolute_url:'http://boards.greenhouse.io/sample/jobs/123?gh_jid=123'};
+  const run=x=>collect(board('greenhouse'),async()=>({jobs:[{...row,...x}]}));
+  assert.deepEqual(await run({title:'Salesforce Developer - Future Opportunities'}),{listed_count:1,items:[]});
+  assert.deepEqual(await run({}),{listed_count:1,items:[]});
+  assert.equal((await run({title:'Analyst'})).items[0].url,'https://boards.greenhouse.io/sample/jobs/123?gh_jid=123');
+  await assert.rejects(run({id:234,title:'Analyst'}));
+});

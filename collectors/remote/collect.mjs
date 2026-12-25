@@ -67,6 +67,8 @@ export async function collect({provider:p,board_token:token,max_jobs:cap},read=j
     const country=smart?loc?.country:x.country||x.address?.postalAddress?.addressCountry;
     const mode=x.workplaceType||(x.isRemote?'remote':'');
     check(typeof location==='string'&&typeof title==='string');
+    // A general expression of interest is not a vacancy.
+    if(/^(apply here|general application|join our talent community)$| - future opportunities$/i.test(title.trim()))continue;
     const region=scope(location,mode,country,title);
     if(!region)continue;
     let url=x.hostedUrl||x.jobUrl||x.absolute_url,description;
@@ -86,6 +88,10 @@ export async function collect({provider:p,board_token:token,max_jobs:cap},read=j
       console.warn('::warning::Unreviewed posting host omitted');
       continue;
     }
+    // Upgrade only exact legacy Greenhouse board + job identities.
+    if(p==='greenhouse'&&link.protocol==='http:'&&link.hostname==='boards.greenhouse.io'&&
+      !link.port&&!link.username&&!link.password&&/^\d+$/.test(x.id)&&
+      link.pathname==='/'+token+'/jobs/'+x.id)link.protocol='https:';
     check(link.protocol==='https:'&&!link.username&&!link.password&&!link.port&&description.trim());
     if(!/\bremote\b/i.test(location))location+=' · Remote';
     if(country&&!/\b(?:US|USA|United States)\b/i.test(location))location+=' · US';
