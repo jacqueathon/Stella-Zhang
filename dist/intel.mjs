@@ -79,7 +79,7 @@ export function renderIntel(atlas,{company,tab='overview',query='',profile,saved
    </div>
    <header class="intel-company"><div class="intel-company-name">${companyLogo(selected)}<div><h2>${esc(selected)}</h2></div></div><button class="btn outline" data-action="save" data-id="${esc('company:'+selected)}" data-type="company" aria-pressed="${saved}">${saved?'✓ Following company':'+ Follow company'}</button></header>
    <hs-company-story employer="${esc(selected)}">${timeline(ev)}</hs-company-story>
-   <hs-wave-summary employer="${esc(selected)}">${waveSummary({},selected)}</hs-wave-summary>
+   <hs-wave-summary employer="${esc(selected)}">${waveSummary({},selected,null,'Loading')}</hs-wave-summary>
    <details class="intel-accordion regional-more"><summary>Archived research · ${date(c.asOf)} · Not a live feed</summary>
      ${archive}${dossier(selected)}
    </details>
@@ -87,32 +87,62 @@ export function renderIntel(atlas,{company,tab='overview',query='',profile,saved
 }
 
 
-// Search effort and uncalibrated model assessments cannot supply these figures.
 const waveYear=2027;
-export function waveSummary(data,company) {
+function fresh(feed,now){
+  const age=now-Date.parse(feed?.as_of);
+  return Array.isArray(feed?.rows)&&age>=-300000&&age<=72*3600000;
+}
+export function waveSummary(data,company,feed=null,status='',now=Date.now()) {
   const rows=data?.[company.trim().toLowerCase()];
-  const values=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'].map((period,i)=>{
-    const q=i+1;
-    const row=rows?.[q];
-    const value=rating(row,waveYear,q)==='Unrated' ? null : Math.round(row.probability*100);
-    return {period,q,value};
+  const estimates=fresh(feed,now)?feed.rows.filter(r=>r?.employer===company&&r.year===waveYear):[];
+  let experimental=false;
+  const cards=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'].map((period,i)=>{
+    const q=i+1, row=rows?.[q];
+    const matches=estimates.filter(r=>r.quarter===q);
+    const sample=matches.length===1?matches[0]:null;
+    let label=status||'Insufficient data', value=null, level='missing';
+    if(rating(row,waveYear,q)!=='Unrated'){
+      value=row.probability;
+      label='Validated';
+      level='validated';
+    }else if(Number.isSafeInteger(sample?.samples)&&sample.samples>0&&Number.isFinite(sample.probability)&&sample.probability>=0&&sample.probability<=1){
+      value=sample.probability;
+      label='Experimental · Low confidence';
+      level='experimental';
+      experimental=true;
+    }
+    return `<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':Math.round(value*100)+'%'}</strong><span class="wave-${level}">${esc(label)}</span></div>`;
   });
-  const missing=values.some(item=>item.value===null);
   return `<section class="regional-waves" aria-label="Hiring wave probabilities">
     <h3>Probability of a hiring wave · ${waveYear}</h3>
-    <div class="wave-grid">${values.map(({period,q,value})=>`<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':value+'%'}</strong></div>`).join('')}</div>
-    ${missing?'<p>— No reviewed probability available for this quarter.</p>':''}
+    <div class="wave-grid">${cards.join('')}</div>
+    ${experimental?'<p>Experimental estimates use limited posting history across similar employers. They may share figures and have yet to be calibrated.</p>':''}
   </section>`;
 }
-let pending;
+let reader, pending, expires=0, session=0;
+export function configureWaves(read){
+  session++;
+  reader=read;
+  pending=null;
+  expires=0;
+}
 if(typeof customElements!=='undefined'&&!customElements.get('hs-wave-summary')){
   customElements.define('hs-wave-summary',class extends HTMLElement{
     async connectedCallback(){
-      pending??=fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(8000)})
-        .then(r=>r.ok?r.json():null).catch(()=>null);
-      const data=await pending;
-      if(!data)pending=null;
-      if(this.isConnected)this.innerHTML=waveSummary(data,this.getAttribute('employer')||'');
+      const token=session;
+      if(!pending||Date.now()>=expires){
+        expires=Date.now()+300000;
+        pending=Promise.all([
+          fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(8000)})
+            .then(r=>r.ok?r.json():null).catch(()=>null),
+          reader?Promise.resolve().then(reader).catch(()=>null):null
+        ]);
+      }
+      const [data,feed]=await pending;
+      if(token!==session||!this.isConnected)return;
+      const failed=!data||!fresh(feed,Date.now());
+      if(failed)expires=0;
+      this.innerHTML=waveSummary(data,this.getAttribute('employer')||'',feed,failed?'Temporarily unavailable':'');
     }
   });
 }
