@@ -1,0 +1,36 @@
+name: Collector health and public board verification
+on:
+  schedule:
+    - cron: '8 1,5,9,13,17,21 * * *'
+  workflow_dispatch:
+    inputs:
+      record:
+        description: Record independent observations in the guard schema
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: hs-independent-guard
+  cancel-in-progress: false
+jobs:
+  guard:
+    if: github.ref == 'refs/heads/main' && vars.HS_GUARD_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: hydrastack-collector
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test collectors/guard/verify.test.mjs
+      - name: Check health and recheck public boards
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          RECORD: ${{ github.event_name == 'schedule' || inputs.record }}
+        run: node collectors/guard/verify.mjs
