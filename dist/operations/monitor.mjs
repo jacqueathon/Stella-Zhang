@@ -4,6 +4,58 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const time=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'}):'None recorded';
 const statuses=['ready','active','done','review','stale'];
 const groups=[['zal','Queue 7','Job descriptions'],['zal','Queue 7','Headlines'],['zal','Queue 8','Job descriptions'],['zal','Queue 8','Headlines'],['jordan','Trials','General trials'],['jordan','Trials','Personalised trials'],['jordan','Members','Opt-in requests']];
+import {rating} from '../role-outlook.mjs';
+
+// Same Pacific Q4 rollover as the Top Companies view.
+function forecastYear(data){
+ const stamp=Date.parse(data.outlook?.as_of);
+ const age=Date.parse(data.checked)-stamp;
+ if(!Array.isArray(data.outlook?.rows)||!Number.isFinite(age)||age< -300000||age>72*3600000)
+   return Math.max(2027,new Date(data.checked).getUTCFullYear());
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric',year:'numeric'}).formatToParts(stamp);
+ const part=k=>Number(parts.find(p=>p.type===k).value);
+ return Math.max(2027,part('year')+Number(part('month')>=10));
+}
+function forecastRows(data,validated){
+ const year=forecastYear(data), feed=data.outlook;
+ const age=Date.parse(data.checked)-Date.parse(feed?.as_of);
+ const fresh=Array.isArray(feed?.rows)&&age>=-300000&&age<=72*3600000;
+ const rows=data.targets.map(t=>{
+   const quarters=[1,2,3,4].map(q=>{
+     if(rating(validated?.[t.name.trim().toLowerCase()]?.[q],year,q)!=='Unrated')return 'Validated';
+     const samples=fresh?feed.rows.filter(x=>x.employer===t.name&&x.year===year&&x.quarter===q):[];
+     const s=samples.length===1?samples[0]:null;
+     if(s&&Number.isSafeInteger(s.samples)&&s.samples>0&&Number.isFinite(s.probability)&&s.probability>=0&&s.probability<=1)return s.validation==='prospective-v1'&&Date.parse(s.issued_at)<=Date.parse(feed.as_of)?'Validated':'Experimental';
+     return fresh&&validated?'Missing':'Unknown';
+   });
+   return {...t,cells:quarters,missing:quarters.filter(x=>x==='Missing').length};
+ });
+ return rows.sort((a,b)=>b.missing-a.missing||a.dated-b.dated||a.name.localeCompare(b.name));
+}
+
+function renderBacklog(data,count){
+ const ops=data.backlog;
+ const tile=(label,n,note,cls='')=>`<div><span class="label">${label}</span><strong class="${cls}">${n}</strong><p>${note}</p></div>`;
+ const companies=ops?.targets?.length?forecastRows(ops,data.validated):[];
+ const unknown=companies.some(c=>c.cells.includes('Unknown'));
+ const incomplete=companies.filter(c=>c.missing>0).length;
+ const missing=companies.reduce((sum,c)=>sum+c.missing,0);
+ const known=companies.length&&!unknown;
+ const review=count('zal','review');
+ $('pending').innerHTML=[
+   tile('ZAL · READY',num(count('zal','ready')),'Queue 7 · '+num(count('zal','ready','Queue 7'))+' &nbsp; Queue 8 · '+num(count('zal','ready','Queue 8'))+'<br>'+num(count('zal','ready',null,'Job descriptions'))+' jobs · '+num(count('zal','ready',null,'Headlines'))+' headlines<br>'+num(review)+' in review or delayed','queue'),
+   tile('JORDAN · READY',num(count('jordan','ready')),num(count('jordan','ready','Trials'))+' trials · '+num(count('jordan','ready','Members'))+' member requests<br>'+num(count('jordan','review'))+' in review or delayed','network'),
+   tile('NEW JOB INPUTS',ops?num(ops.intake.new):'—',ops?'Outside both Zal queues<br>'+num(ops.intake.review)+' similar revisions to review':'Intake unavailable'),
+   tile('FORECAST GAPS',known?incomplete+' / '+companies.length:'—',known?'Employers missing at least one estimate<br>'+missing+' missing quarters':'Coverage unavailable')
+ ].join('');
+ $('checked').textContent=ops?'Intake and forecasts checked '+time(ops.checked):'Intake and forecasts unavailable';
+ $('gaps').innerHTML=companies.length?`<p><b>${forecastYear(ops)} hiring waves</b> · ${unknown?'Some estimates could not be checked.':companies.length-incomplete+' employers have all four estimates.'} Experimental estimates are unvalidated. Missing quarters do not imply a zero probability.</p>
+ <p>Historical collection · ${ops.files.done} of ${ops.files.total} files processed · ${ops.files.pending} pending. Dated postings and sampled quarters indicate history coverage, not a forecast release date.</p>
+ <div class="scroll"><table><thead><tr><th>Employer</th><th>Dated postings</th><th>Quarters sampled</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>
+ ${companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+num(c.dated)+'</td><td>'+num(c.quarters)+'</td>'+c.cells.map(x=>'<td class="'+(x==='Missing'?'missing':x==='Unknown'?'':'covered')+'">'+x+'</td>').join('')+'</tr>').join('')}
+ </tbody></table></div>`:'<p>Coverage could not be checked. Worker counts are still available.</p>';
+}
+
 let filter='all',current;
 // Save only the visible values for the duration of this refresh.
 const values='.badge,.current b,.score strong,.score p,.metrics b,.chart b,.chart small';
@@ -34,6 +86,7 @@ function render(data){
    ?{cards:[...$('cards').children],rows:$('rows').cloneNode(true),recent:[...$('recent').children]}:null;
  current=data;
  const count=(key,status,lane,kind)=>data.counts.filter(r=>r.worker===key&&r.status===status&&(!lane||r.lane===lane)&&(!kind||r.kind===kind)).reduce((n,r)=>n+r.n,0);
+ renderBacklog(data,count);
  $('cards').innerHTML=['zal','jordan'].map(key=>{
   const zal=key==='zal';
   const [ready,active,done,review,stale]=statuses.map(s=>count(key,s));
@@ -72,12 +125,14 @@ $('filters').onclick=e=>{
 };
 import {projectUrl,publicKey} from '../account/config.mjs';
 import {publicSettings} from '../account/settings.mjs';
-let client,version=0;
+let client,version=0,cache=null;
 function clear(message){
  version++;
+ cache=null;
  current=null;
+ $('coverage').open=false;
  $('content').hidden=true;
- for(const id of ['cards','rows','recent'])$(id).replaceChildren();
+ for(const id of ['cards','rows','recent','pending','gaps','checked'])$(id).replaceChildren();
  $('stamp').textContent=message;
 }
 async function refresh(){
@@ -87,7 +142,20 @@ async function refresh(){
   const {data,error}=await client.rpc('hs_worker_overview').abortSignal(AbortSignal.timeout(12000));
   if(ticket!==version)return;
   if(error||!data)throw Error();
-  render(data);
+  if(!cache||Date.now()>=cache.until){
+   try{
+    const [extra,validated]=await Promise.all([
+     client.rpc('hs_ops_backlog').abortSignal(AbortSignal.timeout(6000)),
+     fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(6000)})
+       .then(r=>r.ok?r.json():null).catch(()=>null)
+    ]);
+    if(ticket!==version)return;
+    if(!extra.error&&extra.data?.intake&&extra.data?.files&&Array.isArray(extra.data?.targets))
+     cache={backlog:extra.data,validated,until:Date.now()+300000};
+    else cache=null;
+   }catch{if(ticket!==version)return;cache=null;}
+  }
+  render({...data,backlog:cache?.backlog,validated:cache?.validated});
   $('stamp').textContent='Updated '+time(data.at)+' · Every 60s';
  }catch{if(ticket===version)clear('Unavailable. Sign in to Career Atlas with an authorised account and retry.')}
 }
@@ -101,7 +169,7 @@ try{
      else $('stamp').textContent='Signed out';
    }
  });
- $('refresh').onclick=refresh;
+ $('refresh').onclick=()=>{cache=null;return refresh()};
  setInterval(refresh,60000);
  document.addEventListener('visibilitychange',()=>document.hidden?clear('Paused'):refresh());
  window.addEventListener('pagehide',()=>clear('Paused'));

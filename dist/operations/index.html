@@ -2,7 +2,14 @@
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>AI operations | HydraStack</title><link rel="stylesheet" href="./monitor.css"></head>
 <body><header><nav><div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#68e0c6"/><path d="M8 8v16m16-16v16M8 16h16" stroke="#102538" stroke-width="5"/></svg>hydrastack</div><span class="internal">INTERNAL</span><a href="/account/">Career Atlas ↗</a></nav></header>
 <main><section class="heading"><div><div class="label">OPERATIONS / AI WORKERS</div><h1>Processing overview</h1></div><div class="tools"><span id="stamp" role="status">Checking access…</span><button id="refresh">↻ Refresh</button></div></section>
-<div id="content" hidden><div id="cards"></div>
+<div id="content" hidden><section class="box backlog" aria-labelledby="backlog-heading">
+  <div class="row"><h2 id="backlog-heading">Pending work</h2><small id="checked"></small></div>
+  <div id="pending"></div>
+  <details id="coverage"><summary>Quarterly forecast coverage</summary>
+    <div id="gaps"></div>
+  </details>
+</section>
+<div id="cards"></div>
 <section class="box ledger"><div class="row"><h2>Workload breakdown</h2><div id="filters"><button data-filter="all" aria-pressed="true">All</button><button data-filter="zal">Zal</button><button data-filter="jordan">Jordan</button></div></div>
 <div class="scroll"><table><thead><tr><th>Worker</th><th>Queue</th><th>Input</th><th>Ready</th><th>Active</th><th>Drafted</th><th>Review / delay</th><th>Stale</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="box ledger"><div class="row"><h2>Recent Zal assignments</h2><span class="label">LATEST FIRST</span></div><div id="recent"></div></section>
