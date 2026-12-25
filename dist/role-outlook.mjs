@@ -58,6 +58,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 export function rolePanel(name){
   return name?'<hs-role-outlook employer="'+esc(name)+'"></hs-role-outlook>':'';
 }
+// Share the existing per-account title cache between the timeline and dossier.
+export function timelineListings(name){return current(context,name)}
 async function current(ctx,name){
   if(!ctx.read)return null;
   const cached=ctx.cache.get(name);

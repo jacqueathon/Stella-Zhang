@@ -1,4 +1,5 @@
 import {dossier} from './dossier.mjs';
+import {rating,timelineListings} from './role-outlook.mjs';
 import {renderCompanyBackground} from './intel-background.mjs';
 import {renderNetworking} from './intel-networking.mjs';
 import {milestoneStyle,extraDrawings} from './intel-vectors.mjs';
@@ -15,7 +16,44 @@ export function timelineFor(evidence){return evidence.map(e=>({...e,timelineDate
 export function cycleCounts(evidence){const counts=new Map();for(const e of evidence){const cycle=/^C\d+/.exec(e.id)?.[0]||'Other';counts.set(cycle,(counts.get(cycle)||0)+1);}return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([label,count])=>({label,count}));}
 export function renderEvidence(e){return `<article class="intel-evidence"><span class="intel-kicker">${esc(e.id)} · Published ${date(e.published)} · Checked ${date(e.observed)}</span>${para(e.fact)}${e.limitation?`<p class="intel-caution">${esc(e.limitation)}</p>`:''}${link(e.url)}</article>`;}
 function chart(evidence){const bins=cycleCounts(evidence),max=Math.max(1,...bins.map(b=>b.count));return `<figure class="intel-chart"><figcaption><span class="intel-kicker">RESEARCH COVERAGE</span><h3>Evidence across reviews</h3><p>Records retained for this company by research cycle.</p></figcaption><div class="intel-bars" role="img" aria-label="${esc(bins.map(b=>`${b.label}: ${b.count} evidence records`).join('; ')||'No evidence records')}">${bins.map(b=>`<div class="intel-bar-row"><span>${esc(b.label)}</span><div><i style="width:${b.count/max*100}%"></i></div><b>${b.count}</b></div>`).join('')}</div><p class="intel-caption">Counts describe this archive, not job openings, hiring growth or the chance of an offer.</p></figure>`;}
-function timeline(evidence){const items=timelineFor(evidence);const colours=['#9fc3f4','#7ed5ce','#c6db8e','#f3cd76','#dba8d9','#f1a88c'];return `<section class="intel-panel intel-story" aria-label="Company timeline"><div class="intel-section-head"><div><span class="intel-kicker">THE COMPANY STORY</span><h3>From signals to your next move</h3><p>Explore the evidence in time. Click a milestone for its full briefing.</p></div><div class="intel-scroll-controls"><button class="btn outline small" data-action="intel-scroll" data-direction="-1" aria-label="Earlier milestones">←</button><button class="btn outline small" data-action="intel-scroll" data-direction="1" aria-label="Later milestones">→</button></div></div><div class="intel-timeline intel-visual-timeline" tabindex="0" aria-label="Scrollable evidence timeline">${items.map((e,i)=>{const style=milestoneStyle({title:e.fact}),drawing=extraDrawings[style.icon]||extraDrawings.document;return `<button class="intel-milestone intel-visual-milestone ${i%2?'below':'above'}" style="--milestone:${colours[i%colours.length]}" data-action="intel-evidence" data-id="${esc(e.id)}"><span class="intel-milestone-copy"><span class="intel-year">${e.timelineDate?e.timelineDate.slice(0,4):'Undated'}</span><span class="intel-date">${date(e.timelineDate)}</span><span class="intel-kicker">${e.timelineDate?e.dateKind:'Undated'} evidence · ${esc(e.id)}</span><strong>${esc(style.title)}</strong><span class="intel-preview">${esc(e.fact)}</span><span class="intel-expand">Expand briefing ↗</span></span><span class="intel-vector"><svg viewBox="0 0 130 130" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg><span class="intel-node">${i+1}</span></span><span class="intel-connector"></span><span class="intel-track-dot"></span></button>`;}).join('')||'<p>No dated evidence available.</p>'}</div><p class="intel-caption">Scroll left to right. Colours distinguish milestones, not evidence quality. Equal spacing is illustrative; publication and discovery dates are labelled separately.</p></section>`;}
+const colours=['#9fc3f4','#7ed5ce','#c6db8e','#f3cd76','#dba8d9','#f1a88c'];
+function milestone(e,i){
+  const style=e.count||e.live ? {icon:'job',title:e.heading||'Local listings observed'} : milestoneStyle({title:e.fact});
+  const drawing=extraDrawings[style.icon]||extraDrawings.document;
+  return `<button class="intel-milestone intel-visual-milestone ${i%2?'below':'above'}" style="--milestone:${colours[i%colours.length]}" data-date="${esc(e.timelineDate)}" data-action="intel-evidence" data-id="${esc(e.id)}"><span class="intel-milestone-copy"><span class="intel-year">${e.timelineDate?e.timelineDate.slice(0,4):'Undated'}</span><span class="intel-date">${date(e.timelineDate)}</span><span class="intel-kicker">${e.timelineDate?e.dateKind:'Undated'} evidence · ${esc(e.count?"Job snapshot":e.live?"Job feed":e.id)}</span><strong>${esc(e.heading||style.title)}</strong><span class="intel-preview">${esc(e.fact)}</span><span class="intel-expand">Expand briefing ↗</span></span><span class="intel-vector"><svg viewBox="0 0 130 130" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg><span class="intel-node">${i+1}</span></span><span class="intel-connector"></span><span class="intel-track-dot"></span></button>`;
+}
+function timeline(evidence){
+  // Preserve the first and last observations and changes in listing counts.
+  const items=timelineFor(evidence).filter((e,i,all)=>!e.count||i===all.length-1||e.count!==all[i-1]?.count);
+  return `<section class="intel-panel intel-story" aria-label="Company timeline"><div class="intel-section-head"><div><span class="intel-kicker">THE COMPANY STORY</span><h3>From signals to your next move</h3><p>Explore the evidence in time. Click a milestone for its full briefing.</p></div><div class="intel-scroll-controls"><button class="btn outline small" data-action="intel-latest" aria-label="Jump to latest milestones">Latest</button><button class="btn outline small" data-action="intel-scroll" data-direction="-1" aria-label="Earlier milestones">←</button><button class="btn outline small" data-action="intel-scroll" data-direction="1" aria-label="Later milestones">→</button></div></div><div class="intel-timeline intel-visual-timeline" tabindex="0" aria-label="Scrollable evidence timeline">${items.map(milestone).join('')||'<p>No dated evidence available.</p>'}</div><p class="intel-caption">Scroll left to right. Colours distinguish milestones, not evidence quality. Equal spacing is illustrative; publication and discovery dates are labelled separately.</p></section>`;}
+
+export function listingBrief(name,data,now=Date.now()){
+  const time=Date.parse(data?.observed);
+  if(!Number.isFinite(time)||time>now||now-time>48*3600000||!data.titles?.length)return null;
+  const count=data.titles.reduce((sum,[,n])=>sum+n,0);
+  if(!Number.isSafeInteger(count)||count<1)return null;
+  const examples=data.titles.slice(0,3).map(([title])=>title.slice(0,100)).join(' · ');
+  const observed=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'}).format(time);
+  return {id:'Recent job scan',live:true,observed,heading:'Latest job scan',
+    fact:name+' · '+count+(count===1?' listing':' listings')+' in the feed. '+examples,
+    limitation:'Latest observation across the listings shown. Examples may include multi-location roles. Listing counts do not measure new hires.'};
+}
+
+if(typeof customElements!=='undefined'&&!customElements.get('hs-company-story')){
+  customElements.define('hs-company-story',class extends HTMLElement{
+    async connectedCallback(){
+      const name=this.getAttribute('employer');
+      const track=this.querySelector('.intel-timeline');
+      if(!name||!track)return;
+      const brief=listingBrief(name,await timelineListings(name));
+      if(!brief||!this.isConnected||track.querySelector('[data-id="Recent job scan"]'))return;
+      if(Array.from(track.children).some(node=>node.dataset.date>brief.observed))return;
+      const [entry]=timelineFor([brief]);
+      track.insertAdjacentHTML('beforeend',milestone(entry,track.children.length));
+      track.lastElementChild.listingEvidence=brief;
+    }
+  });
+}
 
 export function renderPredictionStrength(forecast){
  const level=String(forecast?.strength||'').trim().toUpperCase();
@@ -26,11 +64,52 @@ function predictions(c){return `<div class="intel-forecast"><span class="intel-k
 function patterns(evidence){const years=new Map();for(const e of timelineFor(evidence)){const year=validDate(e.published)?e.published.slice(0,4):'Publication date unknown';if(!years.has(year))years.set(year,[]);years.get(year).push(e);}return `<div class="intel-two">${chart(evidence)}<article class="intel-case"><span class="intel-kicker">READ THE PATTERN CAREFULLY</span><h3>Research history, not a hiring calendar.</h3><p>Explore dated announcements, role requirements and programme evidence below. Repeated research checks do not establish seasonal hiring or net-new jobs.</p><p>Missing years mean this snapshot has no linked evidence for that year. They do not mean the employer stopped hiring.</p></article></div>${[...years].sort(([a],[b])=>a.localeCompare(b)).map(([year,items])=>`<details class="intel-accordion"><summary><span>${esc(year)}</span><small>${items.length} evidence records</small></summary>${items.map(renderEvidence).join('')}</details>`).join('')}`;}
 function actions(c,profile){return `<div class="intel-action"><span class="intel-kicker">TURN RESEARCH INTO A CONVERSATION</span><h3>A more informed next move.</h3>${para(c.action)}</div><div class="intel-steps"><article><b>01</b><h4>Check the opportunity</h4><p>Reopen the employer’s source. Confirm availability, graduation dates and role-specific eligibility.</p></article><article><b>02</b><h4>Prepare your evidence</h4><p>Choose a project relevant to ${esc(profile?.focus?.toLowerCase()||'your career goals')}. Explain your contribution and a measurable result.</p></article><article><b>03</b><h4>Find the right conversation</h4><p>Ask who owns the relevant work and what an early-career candidate should demonstrate.</p><button class="text-button" data-action="nav" data-view="network">Explore my network →</button></article></div><p class="intel-caption">The archived company recommendation uses the original marketing/MSBA reference profile. The preparation prompt reflects your selected profile; it is not a new AI assessment.</p>`;}
 export function renderIntel(atlas,{company,tab='overview',query='',profile,saved=false}={}){
- const names=Object.keys(atlas.companies||{}).filter(n=>!query||n.toLowerCase().includes(query.toLowerCase()));
+ const names=Object.keys(atlas.companies||{}).filter(n=>!query||n.toLowerCase().includes(query.trim().toLowerCase()));
  const selected=names.includes(company)?company:names[0];const c=atlas.companies[selected];
- const search=`<div class="intel-controls"><label class="search-wrap"><input data-search="companies" type="search" value="${esc(query)}" placeholder="Find a company" aria-label="Find a company"></label>${c?`<label class="intel-select">Choose a company<select id="intelCompany">${names.map(n=>`<option ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}</div>`;
+ const search=`<div class="intel-controls"><label class="search-wrap"><input data-search="companies" type="search" value="${esc(query)}" placeholder="Search companies" aria-label="Find a company"></label>${c?`<label class="intel-select"><select aria-label="Choose a company" id="intelCompany">${names.map(n=>`<option ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}</div>`;
  if(!c)return search+'<div class="empty">No companies match this search. <button class="text-button" data-action="clear">Clear filters</button></div>';
  const ev=evidenceFor(atlas,selected),active=intelTabs.includes(tab)?tab:'overview';
- const body=active==='overview'?`<div class="intel-two"><article class="intel-case"><span class="intel-kicker">THE CURRENT PICTURE</span><h3>What the research says</h3>${para(c.assessment)}<p class="intel-caption">Original reference: marketing-experienced MSBA student graduating August 2027. Not recalculated for each demo profile.</p></article>${chart(ev)}</div>`:active==='predictions'?predictions(c):active==='patterns'?`<div class="intel-original"><p class="archive-label">HISTORICAL RESEARCH · COLLECTED 31 OCT 2026 · NOT LIVE</p>${renderCompanyBackground(atlas,selected)}</div>`:actions(c,profile)+`<div class="intel-original">${renderNetworking(selected)}</div>`;
- return `<div class="intel-workspace"><section class="intel-hero"><div><span class="intel-kicker">ATLAS.ai / COMPANY INTELLIGENCE</span><h2>See the story.<br><em>Find your next move.</em></h2><p>Connect company signals, the evidence behind them and the conversations worth starting.</p></div><div class="intel-orbit" aria-hidden="true"><span>ATLAS<span>.ai</span></span><i></i><i></i><i></i></div><div class="intel-status"><span class="intel-live-dot"></span> Archived review ${esc(atlas.cycle)} · ${date(atlas.asOf)} · ${Object.keys(atlas.companies).length} companies · Not a live feed</div></section>${search}<header class="intel-company"><div class="intel-company-name">${companyLogo(selected)}<div><span class="intel-kicker">SELECTED COMPANY</span><h2>${esc(selected)}</h2></div></div><button class="btn outline" data-action="save" data-id="${esc('company:'+selected)}" data-type="company" aria-pressed="${saved}">${saved?'✓ Following company':'+ Follow company'}</button></header>${dossier(selected)}<div class="intel-metrics"><div><strong>${ev.length}</strong><span>Linked evidence records</span></div><div><strong>${new Set(ev.map(e=>e.url).filter(Boolean)).size}</strong><span>Distinct source URLs</span></div><div><strong>${date(c.asOf)}</strong><span>Last archived review</span></div></div>${timeline(ev)}<div class="intel-tabs" role="tablist" aria-label="Company intelligence sections">${intelTabs.map(t=>`<button id="intel-tab-${t}" role="tab" aria-selected="${t===active}" aria-controls="intel-panel-${t}" tabindex="${t===active?0:-1}" data-action="intel-tab" data-tab="${t}">${labels[t]}</button>`).join('')}</div><section class="intel-tab-panel" id="intel-panel-${active}" role="tabpanel" aria-labelledby="intel-tab-${active}">${body}</section><details class="intel-accordion"><summary>Sources & full dossier <small>${ev.length} records</small></summary>${ev.map(renderEvidence).join('')}<a class="btn outline small" href="atlas-data.json" download>Download research snapshot</a></details><details class="intel-accordion"><summary>About these insights</summary><p>Public-source research retained from Zal Career Command. This demo uses the ${esc(atlas.cycle)} snapshot dated ${date(atlas.asOf)}; reloading does not run new research. Source dates and discovery dates are different. Recheck current roles and requirements before acting.</p>${para(c.audit)}</details></div>`;
+ const body=c.localSnapshot?'':active==='overview'?`<div class="intel-two"><article class="intel-case"><span class="intel-kicker">THE CURRENT PICTURE</span><h3>What the research says</h3>${para(c.assessment)}<p class="intel-caption">Original reference: marketing-experienced MSBA student graduating August 2027. Not recalculated for each demo profile.</p></article>${chart(ev)}</div>`:active==='predictions'?predictions(c):active==='patterns'?`<div class="intel-original"><p class="archive-label">HISTORICAL RESEARCH · COLLECTED 31 OCT 2026 · NOT LIVE</p>${renderCompanyBackground(atlas,selected)}</div>`:actions(c,profile)+`<div class="intel-original">${renderNetworking(selected)}</div>`;
+ const archive = c.localSnapshot ? ev.map(renderEvidence).join('') : `<div class="intel-tabs" role="tablist" aria-label="Company intelligence sections">${intelTabs.map(t=>`<button id="intel-tab-${t}" role="tab" aria-selected="${t===active}" aria-controls="intel-panel-${t}" tabindex="${t===active?0:-1}" data-action="intel-tab" data-tab="${t}">${labels[t]}</button>`).join('')}</div><section class="intel-tab-panel" id="intel-panel-${active}" role="tabpanel" aria-labelledby="intel-tab-${active}">${body}</section><details class="intel-accordion"><summary>Sources & full dossier <small>${ev.length} records</small></summary>${ev.map(renderEvidence).join('')}<a class="btn outline small" href="atlas-data.json" download>Download research snapshot</a></details><details class="intel-accordion"><summary>About these insights</summary><p>Public-source research retained from Zal Career Command. This demo uses the ${esc(atlas.cycle)} snapshot dated ${date(atlas.asOf)}; reloading does not run new research. Source dates and discovery dates are different. Recheck current roles and requirements before acting.</p>${para(c.audit)}</details>`;
+ return `<div class="intel-workspace regional">
+   <div class="regional-heading"><h2>Top companies</h2><span>Orange County &amp; Los Angeles · ${names.length} ${names.length===1?'company':'companies'}</span></div>
+   ${search}
+   <header class="intel-company"><div class="intel-company-name">${companyLogo(selected)}<div><h2>${esc(selected)}</h2></div></div><button class="btn outline" data-action="save" data-id="${esc('company:'+selected)}" data-type="company" aria-pressed="${saved}">${saved?'✓ Following company':'+ Follow company'}</button></header>
+   <hs-company-story employer="${esc(selected)}">${timeline(ev)}</hs-company-story>
+   <hs-wave-summary employer="${esc(selected)}">${waveSummary({},selected)}</hs-wave-summary>
+   <details class="intel-accordion regional-more"><summary>Archived research · ${date(c.asOf)} · Not a live feed</summary>
+     ${archive}${dossier(selected)}
+   </details>
+ </div>`;
+}
+
+
+// Search effort and uncalibrated model assessments cannot supply these figures.
+const waveYear=2027;
+export function waveSummary(data,company) {
+  const rows=data?.[company.trim().toLowerCase()];
+  const values=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'].map((period,i)=>{
+    const q=i+1;
+    const row=rows?.[q];
+    const value=rating(row,waveYear,q)==='Unrated' ? null : Math.round(row.probability*100);
+    return {period,q,value};
+  });
+  const missing=values.some(item=>item.value===null);
+  return `<section class="regional-waves" aria-label="Hiring wave probabilities">
+    <h3>Probability of a hiring wave · ${waveYear}</h3>
+    <div class="wave-grid">${values.map(({period,q,value})=>`<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':value+'%'}</strong></div>`).join('')}</div>
+    ${missing?'<p>— No reviewed probability available for this quarter.</p>':''}
+  </section>`;
+}
+let pending;
+if(typeof customElements!=='undefined'&&!customElements.get('hs-wave-summary')){
+  customElements.define('hs-wave-summary',class extends HTMLElement{
+    async connectedCallback(){
+      pending??=fetch('/company-waves.json',{credentials:'omit',signal:AbortSignal.timeout(8000)})
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      const data=await pending;
+      if(!data)pending=null;
+      if(this.isConnected)this.innerHTML=waveSummary(data,this.getAttribute('employer')||'');
+    }
+  });
 }
