@@ -55,7 +55,9 @@ class Tests(unittest.TestCase):
             self.assertRaises(TimeoutError,n.generate,n.SAMPLE,ctx,0,'')
             schema=send.call_args.args[1]['format']
             self.assertEqual((len(schema['required']),set(schema['required'])),(count,set(schema['properties'])))
-            self.assertEqual(schema['properties']['evidence']['enum'],n.phrases(n.SAMPLE))
+            about=n.SAMPLE['speakers'][0]['session'] if ctx else ''
+            self.assertEqual(schema['properties']['evidence']['enum'],n.phrases(n.SAMPLE,about=about))
+        self.assertNotIn('Product discovery seminar',n.phrases(n.SAMPLE,about='Retention research'))
         ticketed=dict(n.SAMPLE,sessions=['Strategy workshops (All-Access tickets)','Creator tracks and AI tools'])
         self.assertFalse([p for p in n.phrases(ticketed) if 'workshop' in p.lower()])
 
