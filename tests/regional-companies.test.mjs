@@ -59,3 +59,14 @@ test('recent role samples use Pacific scan dates and reject stale or missing dat
   assert.equal(listingBrief('Experian',latest,now+48*3600000),null);
   assert.equal(listingBrief('Experian',latest,now-24*3600000),null);
 });
+
+test('Top companies has one labelled picker with the full list and no search field',()=>{
+  const atlas=regionalAtlas(source);
+  const html=renderIntel(atlas,{company:'The Trade Desk'});
+  const picker=html.match(/<select[^>]*id="intelCompany"[^>]*>[\s\S]*?<\/select>/g);
+  assert.equal(picker?.length,1);
+  assert.match(picker[0],/aria-label="Choose a company"/);
+  assert.equal(picker[0].match(/<option\b/g).length,Object.keys(atlas.companies).length);
+  assert.match(picker[0],/<option selected>The Trade Desk<\/option>/);
+  assert.doesNotMatch(html,/data-search="companies"|Search companies|Find a company/);
+});

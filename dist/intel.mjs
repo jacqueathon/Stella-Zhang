@@ -66,14 +66,17 @@ function actions(c,profile){return `<div class="intel-action"><span class="intel
 export function renderIntel(atlas,{company,tab='overview',query='',profile,saved=false}={}){
  const names=Object.keys(atlas.companies||{}).filter(n=>!query||n.toLowerCase().includes(query.trim().toLowerCase()));
  const selected=names.includes(company)?company:names[0];const c=atlas.companies[selected];
- const search=`<div class="intel-controls"><label class="search-wrap"><input data-search="companies" type="search" value="${esc(query)}" placeholder="Search companies" aria-label="Find a company"></label>${c?`<label class="intel-select"><select aria-label="Choose a company" id="intelCompany">${names.map(n=>`<option ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}</div>`;
- if(!c)return search+'<div class="empty">No companies match this search. <button class="text-button" data-action="clear">Clear filters</button></div>';
+ if(!c)return '<div class="empty">No companies match this search. <button class="text-button" data-action="clear">Clear filters</button></div>';
  const ev=evidenceFor(atlas,selected),active=intelTabs.includes(tab)?tab:'overview';
  const body=c.localSnapshot?'':active==='overview'?`<div class="intel-two"><article class="intel-case"><span class="intel-kicker">THE CURRENT PICTURE</span><h3>What the research says</h3>${para(c.assessment)}<p class="intel-caption">Original reference: marketing-experienced MSBA student graduating August 2027. Not recalculated for each demo profile.</p></article>${chart(ev)}</div>`:active==='predictions'?predictions(c):active==='patterns'?`<div class="intel-original"><p class="archive-label">HISTORICAL RESEARCH · COLLECTED 31 OCT 2026 · NOT LIVE</p>${renderCompanyBackground(atlas,selected)}</div>`:actions(c,profile)+`<div class="intel-original">${renderNetworking(selected)}</div>`;
  const archive = c.localSnapshot ? ev.map(renderEvidence).join('') : `<div class="intel-tabs" role="tablist" aria-label="Company intelligence sections">${intelTabs.map(t=>`<button id="intel-tab-${t}" role="tab" aria-selected="${t===active}" aria-controls="intel-panel-${t}" tabindex="${t===active?0:-1}" data-action="intel-tab" data-tab="${t}">${labels[t]}</button>`).join('')}</div><section class="intel-tab-panel" id="intel-panel-${active}" role="tabpanel" aria-labelledby="intel-tab-${active}">${body}</section><details class="intel-accordion"><summary>Sources & full dossier <small>${ev.length} records</small></summary>${ev.map(renderEvidence).join('')}<a class="btn outline small" href="atlas-data.json" download>Download research snapshot</a></details><details class="intel-accordion"><summary>About these insights</summary><p>Public-source research retained from Zal Career Command. This demo uses the ${esc(atlas.cycle)} snapshot dated ${date(atlas.asOf)}; reloading does not run new research. Source dates and discovery dates are different. Recheck current roles and requirements before acting.</p>${para(c.audit)}</details>`;
  return `<div class="intel-workspace regional">
    <div class="regional-heading"><h2>Top companies</h2><span>Orange County &amp; Los Angeles · ${names.length} ${names.length===1?'company':'companies'}</span></div>
-   ${search}
+   <div class="intel-controls">
+     <select aria-label="Choose a company" class="intel-select" id="intelCompany">
+       ${names.map(n=>`<option ${n===selected?'selected':''}>${esc(n)}</option>`).join('')}
+     </select>
+   </div>
    <header class="intel-company"><div class="intel-company-name">${companyLogo(selected)}<div><h2>${esc(selected)}</h2></div></div><button class="btn outline" data-action="save" data-id="${esc('company:'+selected)}" data-type="company" aria-pressed="${saved}">${saved?'✓ Following company':'+ Follow company'}</button></header>
    <hs-company-story employer="${esc(selected)}">${timeline(ev)}</hs-company-story>
    <hs-wave-summary employer="${esc(selected)}">${waveSummary({},selected)}</hs-wave-summary>
