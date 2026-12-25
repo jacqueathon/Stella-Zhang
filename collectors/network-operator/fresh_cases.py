@@ -109,8 +109,8 @@ ROWS={
 }
 
 
-def cases():
-    for pid,(event,ctx,shared,personal,badq,badf,assumed,weak) in ROWS.items():
+def cases(rows=None):
+    for pid,(event,ctx,shared,personal,badq,badf,assumed,weak,*claim) in (rows or ROWS).items():
         group=[dict(note=n,question=q,evidence=e) for n,q,e in shared]
         own=[dict(note=n,question=q,evidence=e,prep=p,follow=f,intro=f"I'm interested in {ctx['focus']} and {ctx['skill']}.")
              for n,q,e,p,f in personal]
@@ -124,3 +124,5 @@ def cases():
         yield pid,event,None,dict(group[0],evidence=weak),'irrelevant evidence'
         yield pid,event,ctx,dict(own[0],question=group[0]['question']),'skill ignored'
         yield pid,event,ctx,dict(own[0],follow='Ask Dana Reyes for one more example.'),'unknown person'
+        if claim:
+            yield pid,event,ctx,dict(own[0],intro=claim[0]),'assumed background'
