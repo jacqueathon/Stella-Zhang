@@ -34,6 +34,21 @@ class Tests(TestCase):
         for event,ctx,d,expected in rows:
             self.assertEqual(t.audit(event,ctx,d),expected)
 
+    def test_split_topic_phrase(self):
+        events={c['event']['id']:c['event'] for c in cases()}
+        five,four=events['sznvc-workshop-5-2027'],events['sznvc-workshop-4-2027']
+        d=dict(note='Attendees can decide which credible data sources to use for validating their startup idea.',
+               question='Which library databases will be most useful for your market research?',
+               evidence='validate a startup idea with market and industry research')
+        self.assertIsNone(t.audit(five,None,d))
+        d=dict(note='Attendees can decide to focus on market research during business model exercises.',
+               question='What market research techniques will be covered in the business model exercises?',
+               evidence='business model exercises')
+        self.assertEqual(t.audit(four,None,d),'topic')
+        health=events['uci-health-care-forecast-2027']
+        self.assertEqual(t.audit(health,None,dict(note='Compare patient care options.',
+            question='How does medical debt affect patient care?',evidence='medical debt')),'topic')
+
     def test_actual_baseline_failures(self):
         e,c,d,_=list(examples())[1]
         self.assertEqual(t.audit(e,c,dict(d,follow='Share insights with the team.')),'assumption')
