@@ -1124,7 +1124,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='person')personDetail(id);
  if(a==='company')companyDetail(id);
  if(a==='intel-tab'){intelTab=b.dataset.tab;renderPage();document.querySelector('.regional-more')?.setAttribute('open','');document.getElementById('intel-tab-'+intelTab)?.focus({preventScroll:true});}
- if(a==='intel-evidence'){const evidence=atlas?.evidence.find(e=>e.id===id)||regionalEvidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),'ATLAS.ai · EVIDENCE');}
+ if(a==='intel-evidence'){const evidence=b.listingEvidence||atlas?.evidence.find(e=>e.id===id)||regionalEvidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),'ATLAS.ai · EVIDENCE');}
+ if(a==='intel-latest'){
+   const track=b.closest('.intel-story')?.querySelector('.intel-timeline');
+   if(track)track.scrollTo({left:track.scrollWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
  if(a==='intel-scroll')document.querySelector('.intel-timeline')?.scrollBy({left:Number(b.dataset.direction)*320,behavior:'smooth'});
  if(a==='event-dossier'){openDossier(id);return;}
  if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();recordRoute(true);$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}

@@ -26,7 +26,29 @@ const observations = {
   'Veeva Systems': {"17":3,"18":3,"19":3,"20":3,"21":3,"22":3,"23":3,"24":3},
   'ZipRecruiter': {"17":20,"18":20,"19":20,"20":20,"21":20,"22":19,"23":19,"24":19}
 };
-export const regionalEvidence = [];
+// Short factual notes checked against the original agency pages. No private
+// article bodies or model output. Published dates and scan dates are distinct.
+const announcements = [
+  ['Experian','FTC-2023','2023-08-14','Marketing email complaint',
+   'The FTC reported a complaint against Experian Consumer Services over marketing emails that lacked an opt-out.',
+   'https://www.ftc.gov/news-events/news/press-releases/2023/08/ftc-charges-experian-spamming-consumers-who-signed-company-accounts-marketing-emails-they-couldnt'],
+  ['Match Group','FTC-2025','2025-08-05','Subscription settlement',
+   'The FTC announced that Match Group agreed to pay $14 million and simplify cancellation for Match.com customers.',
+   'https://www.ftc.gov/news-events/news/press-releases/2025/08/match-group-agrees-pay-14-million-permanently-stop-deceptive-advertising-cancellation-billing'],
+  ['PlayStation Global','CMA-2022','2022-04-13','PlayStation Plus subscriptions',
+   'The UK Competition and Markets Authority reported that Sony agreed to protect customers with inactive PlayStation Plus subscriptions.',
+   'https://www.gov.uk/government/news/cma-welcomes-sony-and-nintendo-s-gaming-subscription-improvements'],
+  ['SpaceX','NASA-CRS35','2026-10-13','Space station resupply',
+   'NASA reported that SpaceX launched its 35th commercial resupply mission from Florida.',
+   'https://www.nasa.gov/news-release/nasa-science-cargo-launch-on-35th-spacex-resupply-mission-to-station/'],
+  ['Rocket Lab','NASA-GDC','2026-12-08','Space weather contract',
+   'NASA selected Rocket Lab to carry four science instruments on a Photon spacecraft for its space weather programme.',
+   'https://www.nasa.gov/news-release/nasa-selects-first-vendors-for-space-weather-constellation/']
+];
+export const regionalEvidence = announcements.map(([company,id,published,heading,fact,url])=>({
+  company,id,published,heading,fact,url,observed:'2026-12-24',
+  limitation:'Company context only. This announcement does not establish local hiring.'
+}));
 const employers = {};
 for (const [name, days] of Object.entries(observations)) {
   const evidence = [];
@@ -49,7 +71,9 @@ export function regionalAtlas(atlas, query='') {
   for (const name of [...researchNames,...Object.keys(employers)].sort((a,b)=>a.localeCompare(b))) {
     if (!name.toLowerCase().includes(filter)) continue;
     const record = atlas.companies?.[name] || employers[name];
-    if (record) companies[name] = record;
+    if (!record) continue;
+    const additions = regionalEvidence.filter(e=>e.company===name && !atlas.evidence?.some(x=>x.url===e.url && record.evidence?.includes(x.id)));
+    companies[name] = {...record, evidence:[...(record.evidence||[]),...additions.map(e=>e.id)]};
   }
   return {...atlas, companies, evidence:[...(atlas.evidence||[]),...regionalEvidence]};
 }
