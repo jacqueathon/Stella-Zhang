@@ -23,14 +23,23 @@ def main(path=Path('practice-report.txt')):
     lines=[f'Practice run | {t.nightly.MODEL} {digest[:12]} | rules, checker and up to 3 tries']
     seen=[]
     original=t.nightly.generate
+    request=t.pilot.request
+    raw=[]
+
+    def keep(*args,**kwargs):
+        reply=request(*args,**kwargs)
+        raw.append(reply.get('response'))
+        return reply
 
     def record(event,ctx,attempt,feedback):
         row=dict(draft=None,why=None)
         seen.append(row)
+        raw.clear()
         try:
             row['draft']=original(event,ctx,attempt,feedback)
         except Exception as exc:
             row['why']=str(exc) if type(exc) is ValueError else type(exc).__name__
+            row['draft']=raw[0] if raw else None
             raise
         return row['draft']
     screen=t.screen
@@ -40,7 +49,7 @@ def main(path=Path('practice-report.txt')):
         if problem:
             seen[-1]['why']=' '.join(problem).strip()
         return problem
-    t.nightly.generate,t.screen=record,judged
+    t.nightly.generate,t.screen,t.pilot.request=record,judged,keep
     totals,reasons=Counter(),Counter()
     try:
         for name,event,ctx in cases():
@@ -59,7 +68,7 @@ def main(path=Path('practice-report.txt')):
                     reasons[row['why'].split()[0].rstrip('.:')]+=1
             print('.',end='',flush=True)
     finally:
-        t.nightly.generate,t.screen=original,screen
+        t.nightly.generate,t.screen,t.pilot.request=original,screen,request
     done=totals['shared accepted']+totals['personal accepted']
     lines.append(f"\nSUMMARY accepted {done}/16, shared {totals['shared accepted']}/{totals['shared']}, "
                  f"personal {totals['personal accepted']}/{totals['personal']}, first try {totals['first try']}")

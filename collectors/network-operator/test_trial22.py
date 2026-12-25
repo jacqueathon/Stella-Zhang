@@ -49,6 +49,13 @@ class Tests(TestCase):
         self.assertEqual(t.audit(health,None,dict(note='Compare patient care options.',
             question='How does medical debt affect patient care?',evidence='medical debt')),'topic')
 
+    def test_plural_and_general_skill(self):
+        event=dict(title='Fair',description='',sessions=['Employers discuss internships'],speakers=[])
+        d=dict(note='You can use the fair to choose.',question='Which employer offers an internship?',
+               evidence='Employers discuss internships',follow='Ask the organiser.')
+        self.assertIsNone(t.audit(event,dict(skill='general',speaker=-1),d))
+        self.assertEqual(t.audit(event,dict(skill='data',speaker=-1),d),'skill')
+
     def test_actual_baseline_failures(self):
         e,c,d,_=list(examples())[1]
         self.assertEqual(t.audit(e,c,dict(d,follow='Share insights with the team.')),'assumption')

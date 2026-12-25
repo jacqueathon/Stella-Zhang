@@ -65,3 +65,13 @@ Changed after the exam: three-letter subject words are now seen ("tax law" was t
 members.py: every member draft now also passes this checker before Jordan sees it. Human approval, consent, leases and database rules are unchanged. No schema change, live run, pairing or schedule.
 
 Next: py -3 collectors/network-operator/practice.py runs the 16 public cases offline for human scoring.
+
+## First practice run | 25 December 2026 | 4 of 16 accepted, 0 of 8 personal
+
+The writer was told to write "attendees" in every note while the rules required "you" in personal notes. It was never told to use the skill word or how to open the follow-up. Failed tries: evidence 14, skill 11, topic 9, follow 2, restriction 2.
+
+# Jordan Version 9 | Writer instructions match the rules
+
+nightly.generate now gives separate personal instructions, lists exact evidence phrases, and restores the programme's own wording when only case, quotes or dashes differ. This changes the prompt for every networking tool.
+
+Rule changes, checked on all 263 used cases with no known wrong draft newly accepted by the word checks: singular and plural match for evidence and session topics, "healthcare" matches "health care", more everyday words, and the literal skill word is not required when a member chose "general". Before this, every general-skill draft needed the word "general" in its question.

@@ -57,11 +57,13 @@ run saw say see set she sit six sum ten the too top try two use via was way who 
 def unknown(event,ctx,text):
     """Meaningful words in the text that neither the programme nor the member choices contain."""
     source=json.dumps([event,ctx],ensure_ascii=False).lower()
-    allowed=quality.terms(source)|ADVICE
+    words=re.findall(r'\w+',source)
+    # "health care" in the programme also covers "healthcare".
+    allowed=quality.terms(source)|{a+b for a,b in zip(words,words[1:])}|ADVICE
     stems={w.rstrip('s') for w in allowed}
     found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems}
     # quality.terms skips three-letter words, which hid subjects such as "tax law".
-    short=set(re.findall(r'\b[a-z]{3}\b',text.lower()))-set(re.findall(r'\w+',source))-SHORT
+    short=set(re.findall(r'\b[a-z]{3}\b',text.lower()))-set(words)-SHORT
     return sorted(found|short)
 
 
@@ -90,7 +92,9 @@ short should show shown shows similar simple simpler small solutions some soon s
 still strategies study suggest suit suits support supports surprise take takes tailor teach techniques tell than thanks
 then there these thing things think those through time times tips together tried types understand understanding upcoming
 used useful uses using usually very visit want wants watch week well were whether while within without wording work working
-works would year years advice afterwards conduct inform informs collaboration collaborations companies company contact departments exchange future information
+works would year years advice afterwards conduct inform informs adapt adapted address addressed addressing applied applying
+challenge challenges collaborators concrete connections criteria daily goal goals integrate life network networking practice
+practices real select strategic strategically success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
 meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
 skill skills summary validate validating visited""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}

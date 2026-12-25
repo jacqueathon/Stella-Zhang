@@ -34,12 +34,16 @@ def listed(phrase,source):
     return re.search(r'\b'+r'\W+(?:\w+\W+){0,2}'.join(map(re.escape,phrase.split()))+r'\b',source) is not None
 
 
+def stems(text):
+    return {w.rstrip('s') for w in quality.terms(text)-GENERIC}
+
+
 def audit(event,ctx,d):
     source=' '.join(filter(None,[event['title'],event.get('description'),*event['sessions']])).lower()
     text=' '.join(d[k] for k in d if k!='evidence').lower()
     question=d['question'].lower()
     evidence=d['evidence'].lower()
-    if evidence not in source or not ((quality.terms(evidence)&quality.terms(question))-GENERIC):
+    if evidence not in source or not stems(evidence)&stems(question):
         return 'evidence'
     if re.search(r'\b(the team|your team|your (?:crisis communication |medical debt )?(?:findings|plan|research|results))\b',text):
         return 'assumption'
@@ -49,15 +53,15 @@ def audit(event,ctx,d):
     if 'all-access' in source and 'workshop' in text and 'all-access' not in text:
         return 'restriction'
     if ctx:
-        if not re.search(r'\byou\b',d['note'],re.I) or not re.search(r'\b'+re.escape(ctx['skill'])+r'\b',question,re.I):
+        if not re.search(r'\byou\b',d['note'],re.I) or (ctx['skill']!='general' and not re.search(r'\b'+re.escape(ctx['skill'])+r'\b',question,re.I)):
             return 'skill'
         target=event['speakers'][ctx['speaker']] if ctx['speaker']>=0 else None
         name=target['name'].split()[0] if target else 'organiser'
         if not re.search(r'\b'+re.escape(name)+r'\b',d['follow'],re.I):
             return 'follow'
         if target:
-            terms=quality.terms(target['session'])-GENERIC
-            if terms and not terms & quality.terms(question):
+            terms=stems(target['session'])
+            if terms and not terms & stems(question):
                 return 'skill'
             if not terms and re.search(r'\b(keynote (covers|will|discusses|on)|in your keynote)\b',text):
                 return 'topic'

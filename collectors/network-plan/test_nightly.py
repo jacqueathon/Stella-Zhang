@@ -39,6 +39,29 @@ class Tests(unittest.TestCase):
         send.return_value=dict(response=json.dumps(dict(note='This event is useful.',question='How can retention research guide interviews?',evidence='Retention research')))
         self.assertRaises(ValueError,n.draft,n.SAMPLE,None)
 
+    def test_evidence_uses_programme_wording(self):
+        event=dict(title='Fair',description='Visitors’ guide: Zero Trust, data protection.',sessions=['Lunch','Talk: Fixing Big Systems'])
+        self.assertEqual(n.exact(event,'"zero trust."'),'Zero Trust')
+        self.assertEqual(n.exact(event,"visitors' guide"),'Visitors’ guide')
+        self.assertEqual(n.exact(event,'zero doubt'),'zero doubt')
+        options=n.phrases(event)
+        self.assertIn('Fixing Big Systems',options)
+        self.assertNotIn('Lunch',options)
+        self.assertTrue(all(any(o in s for s in [event['description'],*event['sessions']]) for o in options))
+
+    @patch.object(n.pilot,'request',side_effect=TimeoutError)
+    def test_instructions_match_the_rules(self,send):
+        def prompt(ctx):
+            self.assertRaises(TimeoutError,n.generate,n.SAMPLE,ctx,0,'')
+            return send.call_args.args[1]['prompt'].split('Field instructions:')[1].split('\nInput')[0]
+        personal=prompt(n.CONTEXT)
+        for text in ('"You can use"','exact word "data"','"Ask Alex"','"I\'m interested in"'):
+            self.assertIn(text,personal)
+        self.assertNotIn('what attendees',personal)
+        self.assertNotIn('exact word',prompt(dict(n.CONTEXT,skill='general')))
+        self.assertIn('Ask the organiser',prompt(dict(n.CONTEXT,speaker=-1)))
+        self.assertIn('attendees can decide',prompt(None))
+
     def test_disabled(self):
         client=Mock()
         client.call.return_value={'state':'off'}
