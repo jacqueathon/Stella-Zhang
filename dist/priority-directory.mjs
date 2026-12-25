@@ -17,15 +17,30 @@ const groupPatterns=[
 const groups=s=>groupPatterns.filter(([,pattern])=>pattern.test(norm(s))).map(([name])=>name);
 const tokens=s=>new Set(norm(s).split(' ').filter(w=>w.length>3&&!/^(business|career|exploration|manager|director|senior|role|jobs|company|chief|officer|vice|president|work|with|analyst|team|internship|associate|student|professional|from|operations?)$/.test(w)));
 const key=p=>norm(p.name)+'|'+normCompany(p.company);
+// Review exact public identities and degree evidence. Never infer from employment.
+const degrees = new Map([
+  ['net-decd536fdcccb41f499d8c90', {
+    name:'Sherry Main',company:'University of California, Irvine',
+    schools:['University of California, Irvine','University of California, Davis'],
+    url:'https://merage.uci.edu/events/2023/04/API-Initiative-The-Unspoken-Rules-Conversation-with-Merage-School-Alumni-041323.html'
+  }],
+  ['net-48187842d6eeb031e3c01f8f', {
+    name:'RJ Scaringe',company:'Rivian',schools:['Massachusetts Institute of Technology'],
+    url:'https://meche.mit.edu/news-media/alumni-profile-rj-scaringe-sm-%E2%80%9907-phd-%E2%80%9809'
+  }]
+]);
+
 export function directoryPeople(base,rows){
   const seen=new Set(base.map(key)), result=[...base];
   for(const row of rows){
     if(!/^net-[a-f0-9]{24}$/.test(row.id)||!['name','company','title','topic','source_url','school','checked_on'].every(k=>typeof row[k]==='string'))continue;
     if(!(Object.hasOwn(leadershipSources,row.source_url)&&leadershipSources[row.source_url]===row.company)&&!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
     seen.add(key(row));
+    const candidate=degrees.get(row.id);
+    const education=candidate?.name===row.name&&candidate.company===row.company?candidate:null;
     const speaker=row.kind==='speaker', source=speaker?'Event programme':'Organisation leadership';
     result.push({id:row.id,type:'person',name:row.name,title:row.title,company:row.company,
-      focus:row.topic,industry:groups(row.topic+' '+row.title)[0]||source,school:row.school,
+      focus:row.topic,industry:groups(row.topic+' '+row.title)[0]||source,school:row.school,education,
       url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,
       activity:source+' · '+row.topic,caution:'Check current role and affiliation at the source.',
       relationship:source,city:'',state:'',region:'',directory:true});
@@ -59,7 +74,8 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now()){
       if(similarSaved)add(10,'Same field as a saved role · '+similarSaved);
       else if(similarLive)add(7,'Same field as a live match · '+similarLive);
     }
-    if(person.school && mentionsSchool(person.school,profile.university||''))add(15,'Education · '+person.school);
+    const school=[person.school,...(person.education?.schools||[])].find(s=>s&&mentionsSchool(s,profile.university||''));
+    if(school)add(15,'Education · '+school);
     const sector=fields.find(g=>industries.includes(g));
     if(sector&&!shared)add(8,'Industry · '+sector);
     if([person.city,person.region].some(x=>norm(x)&&norm(x)===norm(profile.location)))add(4,'Location · '+profile.location);

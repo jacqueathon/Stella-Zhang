@@ -1,0 +1,48 @@
+name: HydraStack US remote jobs
+on:
+  schedule:
+    - cron: '37 1-23/4 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Save to Supabase (requires the repository switch)
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hydrastack-remote
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && vars.HYDRA_REMOTE_PAUSED != 'true' && (github.event_name == 'workflow_dispatch' || vars.HYDRA_COLLECTOR_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: collectors/remote
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check isolated adapters
+        run: |
+          npm ci --prefix ../hydrastack/v52 --ignore-scripts --no-audit --no-fund
+          node --test collect.test.mjs
+      - name: Scan remote boards
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SAVE: ${{ vars.HYDRA_COLLECTOR_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.save) }}
+        run: |
+          if [[ "$SAVE" == true ]]; then node collect.mjs --save; else node collect.mjs; fi
