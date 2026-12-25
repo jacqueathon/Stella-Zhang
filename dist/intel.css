@@ -13,3 +13,49 @@
 .intel-strength-value{display:block;font-size:clamp(1.8rem,4vw,2.5rem);font-weight:800;line-height:1.15;letter-spacing:.03em}
 .intel-strength-strong{color:#39ff88}.intel-strength-medium{color:#ffad42}.intel-strength-weak{color:#ffe45c}.intel-strength-pending{color:#c9d4e5}
 .intel-strength p{margin:0;color:#e0e7ef}.intel-strength .intel-caption{color:#b4c2d3}
+
+/* Regional company explorer */
+.regional .regional-heading,.regional .intel-company{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}
+.regional .regional-heading h2,.regional .intel-company h2{font-size:22px;font-weight:700;line-height:1.25;margin:0;letter-spacing:-.03em}
+.regional-heading span,.regional-waves p{color:#58667a;font-size:13px}
+.regional .intel-controls{display:grid;margin:12px 0;align-items:center;grid-template-columns:1fr 1fr}
+.regional .intel-controls :is(input,select){margin:0;width:100%;height:44px}
+.regional .intel-select{min-width:0;margin:0}
+.regional .intel-story{padding:16px;margin:0;border-radius:16px}
+.regional .intel-story .intel-section-head{padding:0 2px 12px}
+.regional .intel-story .intel-kicker{color:#f5d284}
+.regional .intel-visual-timeline{min-height:0;padding:0 0 8px}
+.regional .intel-visual-milestone{height:390px;flex:0 0 clamp(215px,22%,256px)}
+.regional .intel-visual-milestone:after{top:194px}
+.regional .intel-track-dot{top:189px}
+.regional .intel-vector{width:54px;height:54px;left:calc(50% - 27px)}
+.regional .intel-vector svg{width:36px;height:36px}
+.regional .above .intel-vector{top:128px}
+.regional .above .intel-connector{top:182px}
+.regional .below .intel-connector{top:196px;height:12px}
+.regional .below .intel-vector{top:208px}
+.regional .above .intel-milestone-copy{top:auto;bottom:272px}
+.regional .below .intel-milestone-copy{top:272px}
+.regional .intel-milestone-copy{gap:4px}
+.regional .intel-milestone-copy .intel-date{font-size:12px;font-weight:700;color:var(--milestone)}
+.regional .intel-preview{font-size:12px}
+.regional .intel-expand{display:none}
+.regional .intel-caption{margin:9px 0 0}
+.regional hs-wave-summary{display:block}
+.regional-waves{margin:16px 0;background:white;border:1px solid #d6dee8;border-radius:16px;padding:20px}
+.regional-waves h3{font-size:19px;letter-spacing:-.02em;margin:0 0 14px}
+.wave-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.wave-grid>div{padding:14px 16px;border-radius:10px;background:#eef5fc;color:#163655}
+.wave-grid small{font-size:12px;color:#526679;margin-left:3px}
+.wave-grid strong{font-size:26px;display:block;margin-top:6px}
+.regional-waves p{margin:10px 0 0}
+@media(max-width:640px){
+ .regional .intel-controls{grid-template-columns:1fr;gap:8px}
+ .regional .intel-company{flex-direction:row}
+ .regional .intel-company h2{font-size:19px}
+ .regional .intel-story{padding:12px}
+ .wave-grid{grid-template-columns:1fr 1fr}
+ .wave-grid>div{padding:11px}
+ .regional-waves{padding:14px}
+ .regional-waves h3{font-size:17px}
+}
