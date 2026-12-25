@@ -121,8 +121,8 @@ def unknown(event,ctx,text):
 
 def strangers(event,ctx,draft):
     """Names in the follow-up that are not in the programme."""
-    known=t.quality.terms(json.dumps(event,ensure_ascii=False))
-    return [w for w in re.findall(r'(?<=\s)[A-Z][a-z]{2,}',draft['follow']) if w.lower() not in known|{'linkedin'}]
+    known=set(re.findall(r'\w+',json.dumps(event,ensure_ascii=False).lower()))|{'linkedin'}
+    return [w for w in re.findall(r'(?<=\s)[A-Z]\w{2,}',draft['follow']) if w.lower() not in known]
 
 
 def filtered(event,ctx,draft):

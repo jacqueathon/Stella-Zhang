@@ -91,6 +91,11 @@ class Tests(TestCase):
                 lab.t.quality.check(event,ctx,d)
                 self.assertIsNone(lab.t.audit(event,ctx,d),(pid,d))
 
+    def test_names(self):
+        event=dict(title='Talk',speakers=[dict(name='Ana Li Moreno')])
+        self.assertEqual(lab.strangers(event,None,dict(follow='Connect with Ana Moreno on LinkedIn.')),[])
+        self.assertEqual(lab.strangers(event,None,dict(follow='Ask Ana about Bo Peters.')),['Peters'])
+
     def test_background(self):
         for ok in ("I'm interested in law.","I am keen to learn how data helps.","I'd like to explore finance.","I’m curious about data."):
             self.assertFalse(lab.background(ok),ok)
