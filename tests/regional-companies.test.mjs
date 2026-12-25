@@ -89,3 +89,12 @@ test('quarterly levels prefer reviewed probabilities, isolate companies and fail
     assert.equal(result.includes('76%'),name==='SpaceX');
   }
 });
+
+test('prospective grades require an issued forecast and follow the Pacific reporting year',()=>{
+  const now=Date.parse('2027-10-01T08:00Z');
+  const sample={employer:'SpaceX',year:2028,quarter:1,probability:.41,samples:120,validation:'prospective-v1'};
+  const show=row=>waveSummary({},'SpaceX',{as_of:new Date(now).toISOString(),rows:[row]},'',now);
+  assert.match(show(sample),/Experimental/);
+  assert.match(show({...sample,issued_at:'2027-10-01T07:30Z'}),/41%.*Validated/);
+  assert.doesNotMatch(show({...sample,issued_at:'2027-10-02T07:30Z'}),/Validated/);
+});
