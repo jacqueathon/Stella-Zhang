@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Forecast pipeline | HydraStack</title><link rel="stylesheet" href="../monitor.css"><link rel="stylesheet" href="./forecast.css"></head>
+<body><header><nav><div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#68e0c6"/><path d="M8 8v16m16-16v16M8 16h16" stroke="#102538" stroke-width="5"/></svg>hydrastack</div><span class="internal">INTERNAL</span><a href="/operations/">AI operations ↗</a></nav></header>
+<main>
+<section class="heading"><div><div class="label">OPERATIONS / HIRING INTELLIGENCE</div><h1>Forecast pipeline</h1></div>
+<div class="tools"><span id="stamp" role="status">Checking access…</span><button id="refresh">↻ Refresh</button></div></section>
+<div id="workspace" hidden>
+<section class="box" id="summary" aria-label="All employers"></section>
+<div class="strip" id="schedule"></div>
+<div class="tabs" aria-label="Views">
+<button data-tab="coverage" aria-pressed="true">Employer coverage</button>
+<button data-tab="collection" aria-pressed="false">Historical collection</button>
+<button data-tab="activity" aria-pressed="false">Activity log</button>
+</div>
+<section id="coverage" class="box panel">
+<div class="row"><h2 id="year">Hiring waves</h2><span id="total"></span></div>
+<form id="criteria">
+<label>Company<select id="company"></select></label>
+<label>Forecast level<select id="level"></select></label>
+<label>Data source<select id="source"></select></label>
+<label>Processing stage<select id="stage"></select></label>
+<button type="reset">Clear</button></form>
+<p class="guide">Each quarter shows a hiring-wave probability. The sample size (n) counts comparable outcomes. Missing estimates are unknown, never zero. Select an employer to inspect its history and missing quarters.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Company forecasts"><table><thead><tr><th>Employer</th><th>History</th><th>Stage</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody id="companies"></tbody></table></div>
+</section>
+<section id="collection" class="box panel" hidden><h2>Historical collection</h2><div id="archive"></div></section>
+<section id="activity" class="box panel" hidden><h2>Recent pipeline activity</h2><div id="log"></div></section>
+<section class="box panel management"><div class="row"><h2>Pipeline stages</h2><span id="access"></span></div>
+<p class="guide">Schedules use UTC. A manual run applies across the pipeline, regardless of filters. It leaves the scheduled runs in place.</p>
+<div id="controls"></div><p id="result" role="status"></p></section>
+<footer>History requires at least one eligible posting in each of the last four completed calendar quarters. The model also needs comparable outcomes for each forecast horizon. It runs independently of the AI workers.</footer>
+</div></main>
+<dialog id="confirm"><form method="dialog"><h2 id="actionTitle"></h2><p id="actionBody"></p><div class="tools"><button value="cancel" autofocus>Cancel</button><button value="run" class="primary">Run once</button></div></form></dialog>
+<script src="../../account/supabase.js"></script><script type="module" src="./forecast.mjs"></script></body></html>

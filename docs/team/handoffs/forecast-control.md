@@ -1,0 +1,9 @@
+# Shaun Version 92 - Forecast pipeline console
+
+Shaun · xzacutionar/forecast-control · base 1a47e5b · exact checkpoint in PR.
+
+Open /operations/forecasts/ from AI operations. Existing readers see the target registry, shared historical intake, missing quarters, forecast levels, schedule health and recent activity. The page refreshes every five minutes while visible. Source filters select employers with that source anywhere in collected or eligible history. A changed input means the completed-quarter posting count or category breadth differs from the last active model panel. It can coexist with older estimates or incomplete history. File processing alone cannot guarantee new estimates.
+
+The additive migration is already applied on HydraStack. Do not reapply. Other environments require the operations reader registry, atlas_top and atlas_auto pipelines, pg_cron and the existing outlook RPC. Only explicitly approved reader UUIDs in hs_ops_monitor.forecast_operators can run stages. The owner was enabled separately. Delete that membership to revoke controls. No identity or snapshot in source. Manual runs affect the entire pipeline. Check scheduled activity and any recent requests first. A timeout may leave a completed run. Check activity before retrying. The action guard checks current cron activity and serialises manual requests but cannot prevent a scheduled run starting later. Existing stage guards remain in effect.
+
+Verified with node --test tests/forecast-console.test.mjs tests/operations.test.mjs (8 passed), Chromium with stubbed transport (filters, mobile, details, refresh, cancel, single request, reader controls and logout), live read and restricted-access checks. No live stage triggered. No changes to workers, scoring, matching or automation schedules. After merge, verify the authenticated page on production. To revert the UI revert the checkpoint and revoke operator membership. Retain action records.
