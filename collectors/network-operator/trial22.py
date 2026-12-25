@@ -28,6 +28,11 @@ RULES={
 BASE=' '.join(RULES.values())+' '
 GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers'}
 
+def listed(phrase,source):
+    # Allow up to two joining words, so "market and industry research" supports "market research".
+    return re.search(r'\b'+r'\W+(?:\w+\W+){0,2}'.join(map(re.escape,phrase.split()))+r'\b',source) is not None
+
+
 def audit(event,ctx,d):
     source=' '.join(filter(None,[event['title'],event.get('description'),*event['sessions']])).lower()
     text=' '.join(d[k] for k in d if k!='evidence').lower()
@@ -38,7 +43,7 @@ def audit(event,ctx,d):
     if re.search(r'\b(the team|your team|your (?:crisis communication |medical debt )?(?:findings|plan|research|results))\b',text):
         return 'assumption'
     for phrase in ('market research','patient care','next five years','trends','satisfaction'):
-        if phrase in text and phrase not in source:
+        if phrase in text and not listed(phrase,source):
             return 'topic'
     if 'all-access' in source and 'workshop' in text and 'all-access' not in text:
         return 'restriction'
