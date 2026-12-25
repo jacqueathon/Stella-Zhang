@@ -9,10 +9,11 @@ from pathlib import Path
 from urllib.request import build_opener, ProxyHandler
 
 HERE=Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE.parent/'network-plan'))
+sys.path[:0]=[str(HERE),str(HERE.parent/'network-plan')]
 import nightly
 import device
 from nightly import pilot, quality
+import reviewer as checker
 
 ASSIGNMENT='NET-20261224-02'
 RULES={
@@ -74,6 +75,12 @@ def independent(model,event,ctx,d):
     return isinstance(verdict,dict) and set(verdict)=={'accept'} and verdict['accept'] is True
 
 
+def screen(event,ctx,draft):
+    """Fixed rules, then the checker. None when sound, otherwise (reason, hint). Shared by every networking tool."""
+    reason=audit(event,ctx,draft)
+    return (reason,'') if reason else checker.check(event,ctx,draft)
+
+
 def make(job,reviewer,clock=time.monotonic):
     start=clock()
     errors=[]
@@ -84,12 +91,12 @@ def make(job,reviewer,clock=time.monotonic):
             break
         try:
             draft=nightly.generate(event,ctx,i,BASE+feedback)
-            reason=audit(event,ctx,draft)
+            reason,hint=screen(event,ctx,draft) or (None,'')
             if not reason and reviewer and not independent(reviewer,event,ctx,draft):
                 reason='review'
             if not reason:
                 return draft,i+1,errors
-            feedback='Correct the previous error. '+RULES[reason]+' '
+            feedback='Correct the previous error. '+RULES[reason]+' '+hint+' '
         except (ValueError,KeyError,TypeError,IndexError) as exc:
             reason='generator'
             feedback=(str(exc) if type(exc) is ValueError else RULES[reason])+' '
@@ -142,7 +149,7 @@ def run(call,digest,reviewer):
         start=time.monotonic()
         result,tries,reasons=make(job,reviewer)
         metrics=dict(assignment=ASSIGNMENT,model_digest=digest,tries=tries,reasons=reasons,
-                     reviewer='rules_plus_model' if reviewer else 'rules',
+                     reviewer='rules_plus_model',
                      elapsed_ms=int(1000*(time.monotonic()-start)))
         action='submit' if result else 'fail'
         reply=call(action,ticket=job['ticket'],metrics=metrics,**({'result':result} if result else {}))

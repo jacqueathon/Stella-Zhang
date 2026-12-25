@@ -11,10 +11,11 @@ import sys
 import time
 
 HERE=Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE.parent/'network-plan'))
+sys.path[:0]=[str(HERE.parent/'network-plan'),str(HERE.parent/'network-operator')]
 import device
 import nightly
 import pilot
+import trial22
 
 URL='https://tntnzmocmlvrbyhvltiz.supabase.co/rest/v1/rpc/lab_eval'
 LOCAL='http://127.0.0.1:11434/api/generate'
@@ -67,9 +68,15 @@ def evaluate(task,variant):
         data=dict(case=task['case_id'],attempts=attempt+1)
         try:
             pilot.request=capture
-            draft=nightly.generate(task['event'],task['context'],attempt,PROMPTS[variant]+feedback)
-            data.update(outcome='passed',draft=draft,marks=replies[1])
-            break
+            draft=nightly.generate(task['event'],task['context'],attempt,trial22.BASE+PROMPTS[variant]+feedback)
+            marks=replies[1]
+            # The same rules and checker that guard the live tools.
+            problem=trial22.screen(task['event'],task['context'],draft)
+            if not problem:
+                data.update(outcome='passed',draft=draft,marks=marks)
+                break
+            data.update(outcome='withheld',draft=draft,reason=f'Checker {problem[0]}. {problem[1]}'.strip()[:240])
+            feedback='Rewrite. '+trial22.RULES[problem[0]]+' '+problem[1]+' '
         except (ValueError,KeyError,IndexError,TypeError) as exc:
             reason=str(exc) if type(exc) is ValueError else 'Malformed output'
             verdict=replies[1] if len(replies)==2 else None
@@ -112,7 +119,7 @@ def decision(baseline,trial):
 
 def batch(model,day,variant,deadline,call=rpc):
     version=variant+'_'+hashlib.sha256((HERE/'evaluate.py').read_bytes()+
-        Path(nightly.__file__).read_bytes()+Path(nightly.quality.__file__).read_bytes()).hexdigest()[:10]
+        b''.join(Path(m.__file__).read_bytes() for m in (nightly,nightly.quality,trial22,trial22.checker))).hexdigest()[:10]
     run=day+'_'+model[-12:]+'_'+version
     for task in call('start',run=run,model=model,version=version)['pending']:
         if time.monotonic()>=deadline:

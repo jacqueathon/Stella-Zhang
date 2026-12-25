@@ -98,10 +98,10 @@ class Tests(TestCase):
 
     def test_background(self):
         for ok in ("I'm interested in law.","I am keen to learn how data helps.","I'd like to explore finance.","I’m curious about data."):
-            self.assertFalse(lab.background(ok),ok)
+            self.assertFalse(lab.reviewer.background(ok),ok)
         for bad in ('I manage a kitchen.','I chair a board and like data.','After five years in shipping, I am interested in data.',
                     "I'm interested in data for my company.","I'm interested in data and I own a shop.",'Experienced analyst.'):
-            self.assertTrue(lab.background(bad),bad)
+            self.assertTrue(lab.reviewer.background(bad),bad)
 
     @patch.object(lab.t.pilot,'request')
     def test_layered(self,request):

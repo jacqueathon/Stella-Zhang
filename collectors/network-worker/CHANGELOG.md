@@ -19,3 +19,7 @@ Introduced local readiness, optional scheduling and development reporting. Only 
 ## V73 | 7790776
 
 Updated draft prompts and independent smoke reporting.
+
+## Checker in nightly evaluation | 25 December 2026
+
+Nightly evaluation now applies the same fixed rules, checker and base prompt as the live drafting tool. Scores from earlier versions are not comparable. See docs/team/handoffs/network-reviewer-lab.md.

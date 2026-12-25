@@ -18,9 +18,12 @@ class Tests(unittest.TestCase):
             for ctx in (None, lab.nightly.CONTEXT):
                 valid=dict(answer,note='Use retention research to decide which customer interviews to conduct first.')
                 if ctx:
-                    valid.update(intro='I enjoy marketing data.',prep='Prepare interview questions.',follow='Share research notes.')
+                    valid.update(note='You can use retention research to decide which customer interviews to conduct first.',
+                                 question='How can data from retention research guide interviews?',intro='I enjoy marketing data.',
+                                 prep='Prepare interview questions.',follow='Ask Alex about retention research.')
                 req.reset_mock()
-                req.side_effect=replies(dict(valid,note='Explain the fit'),dict(valid,note='Retention research'),valid,yes)
+                req.side_effect=replies(dict(valid,note='Explain the fit'),dict(valid,note='Retention research'),valid,yes,
+                                          dict(unsupported=[],assumes_history=False))
                 result=lab.evaluate(dict(task,context=ctx),variant)
                 self.assertEqual(result['outcome'],'passed')
                 prompts=[c.args[1]['prompt'] for c in req.call_args_list]
@@ -57,6 +60,18 @@ class Tests(unittest.TestCase):
         self.assertNotIn('marks',result)
         req.side_effect=replies({'private':'unexpected'})*3
         self.assertNotIn('draft',lab.evaluate(task,'control'))
+
+    @patch.object(lab.pilot,'request')
+    def test_checker_withholds_with_a_reason_the_database_accepts(self,req):
+        wrong=dict(answer,question='How can retention research guide aircraft seating?')
+        req.side_effect=replies(wrong,yes)*3
+        result=lab.evaluate(task,'control')
+        self.assertEqual((result['outcome'],result['attempts']),('withheld',3))
+        self.assertIn('aircraft, seating',result['reason'])
+        self.assertLessEqual(len(result['reason']),240)
+        self.assertEqual(result['draft'],wrong)
+        self.assertNotIn('marks',result)
+        self.assertIn('aircraft, seating',req.call_args_list[2].args[1]['prompt'])
 
     @patch.object(lab.pilot,'request',side_effect=TimeoutError)
     def test_error(self,req):

@@ -51,3 +51,17 @@ Branch jordan/network-reviewer-v2. Adds `layered` to the offline lab only. Pytho
 Limits set in advance: at most 2 of 48 wrong approved and 3 of 24 sound rejected. The final exam is skipped if practice on 191 used cases exceeds 5% wrong approved or 12.5% sound rejected.
 
 Limit: word matching cannot see a false claim made only from programme words, such as swapped sessions. Human approval stays required. The live tools are unchanged.
+
+## Final exam | 25 December 2026 | PASSED
+
+qwen2.5:14b 7cdf5a0187d5, layered plus fixed rules. Practice on 191 used cases: 0 of 127 wrong approved, 1 of 64 sound rejected. Final exam: 1 of 48 wrong approved (limit 2), 2 of 24 sound rejected (limit 3). final_cases.py is now used; write new cases after further tuning.
+
+# Jordan Version 8 | Checker in the drafting tools
+
+reviewer.py holds the checker. trial22.screen runs the fixed rules, then the checker, and is used by trial22.make (synthetic batch and members.py) and by network-lab evaluate (nightly worker). Retry messages now name the offending words. The nightly control prompt now includes trial22.BASE so it measures the same prompt as the live tool. Earlier lab scores are not comparable.
+
+Changed after the exam: three-letter subject words are now seen ("tax law" was the wrong approval), a few everyday words were added, and "I enjoy" counts as an interest. Replaying the word checks on all 263 used cases rejects no sound draft. These edits have not had their own unseen exam.
+
+members.py: every member draft now also passes this checker before Jordan sees it. Human approval, consent, leases and database rules are unchanged. No schema change, live run, pairing or schedule.
+
+Next: py -3 collectors/network-operator/practice.py runs the 16 public cases offline for human scoring.
