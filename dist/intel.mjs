@@ -87,12 +87,18 @@ export function renderIntel(atlas,{company,tab='overview',query='',profile,saved
 }
 
 
-const waveYear=2027;
+function displayYear(feed,now){
+  if(!fresh(feed,now))return Math.max(2027,new Date(now).getUTCFullYear());
+  const pacific=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric',year:'numeric'}).formatToParts(new Date(feed.as_of));
+  const part=k=>Number(pacific.find(p=>p.type===k).value);
+  return Math.max(2027,part('year')+Number(part('month')>=10));
+}
 function fresh(feed,now){
   const age=now-Date.parse(feed?.as_of);
   return Array.isArray(feed?.rows)&&age>=-300000&&age<=72*3600000;
 }
 export function waveSummary(data,company,feed=null,status='',now=Date.now()) {
+  const waveYear=displayYear(feed,now);
   const rows=data?.[company.trim().toLowerCase()];
   const estimates=fresh(feed,now)?feed.rows.filter(r=>r?.employer===company&&r.year===waveYear):[];
   let experimental=false;
@@ -107,9 +113,14 @@ export function waveSummary(data,company,feed=null,status='',now=Date.now()) {
       level='validated';
     }else if(Number.isSafeInteger(sample?.samples)&&sample.samples>0&&Number.isFinite(sample.probability)&&sample.probability>=0&&sample.probability<=1){
       value=sample.probability;
-      label='Experimental · Low confidence';
-      level='experimental';
-      experimental=true;
+      if(sample.validation==='prospective-v1'&&Date.parse(sample.issued_at)<=Date.parse(feed.as_of)){
+        label='Validated · Tested against observed outcomes';
+        level='validated';
+      }else{
+        label='Experimental · Low confidence';
+        level='experimental';
+        experimental=true;
+      }
     }
     return `<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':Math.round(value*100)+'%'}</strong><span class="wave-${level}">${esc(label)}</span></div>`;
   });
