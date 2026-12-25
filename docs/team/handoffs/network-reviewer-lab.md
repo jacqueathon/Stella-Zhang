@@ -32,3 +32,22 @@ New candidates let Python decide what the programme contains and check names: `f
     py -3 collectors/network-operator/reviewer_lab.py --develop
 
 Stage 1 chooses on used cases, with one wrong approval costing three rejected sound drafts. Stage 2 confirms the choice once on six unused programmes. Limits set in advance: at most 2 of 42 wrong approved and 3 of 24 sound rejected.
+
+## Two-stage check | 25 December 2026 | FAILED on sound drafts
+
+`filtered` was chosen (5 of 56 wrong approved, 0 of 20 sound rejected in stage 1). Confirmation: 2 of 42 wrong approved (limit 2), 6 of 24 sound rejected (limit 3).
+
+- 3 sound personal drafts: the model returned the field names "prep" and "follow" as unsupported topics.
+- 3 sound shared drafts: the current reviewer marked them false with no unlisted topic present.
+- 2 wrong approvals: "I manage a school kitchen" and "I chair a volunteer board" in the intro.
+- Stage 1 also missed 5 invented follow-ups the model did not list.
+
+# Jordan Version 6 | Layered reviewer
+
+Branch jordan/network-reviewer-v2. Adds `layered` to the offline lab only. Python rejects two or more unlisted subject words in a field, first-person claims beyond an interest, and unknown names. It accepts shared drafts with no unlisted subject word. The model judges the rest. final_cases.py was written before scoring and has not been scored.
+
+    py -3 collectors/network-operator/reviewer_lab.py --final
+
+Limits set in advance: at most 2 of 48 wrong approved and 3 of 24 sound rejected. The final exam is skipped if practice on 191 used cases exceeds 5% wrong approved or 12.5% sound rejected.
+
+Limit: word matching cannot see a false claim made only from programme words, such as swapped sessions. Human approval stays required. The live tools are unchanged.

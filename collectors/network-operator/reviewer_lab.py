@@ -8,6 +8,7 @@ import time
 
 import trial22 as t
 import confirm_cases
+import final_cases
 import fresh_cases
 from reviewer_cases import TUNING, cases
 
@@ -121,7 +122,7 @@ def unknown(event,ctx,text):
 def strangers(event,ctx,draft):
     """Names in the follow-up that are not in the programme."""
     known=t.quality.terms(json.dumps(event,ensure_ascii=False))
-    return [w for w in re.findall(r'(?<=\s)[A-Z][a-z]{2,}',draft['follow']) if w.lower() not in known]
+    return [w for w in re.findall(r'(?<=\s)[A-Z][a-z]{2,}',draft['follow']) if w.lower() not in known|{'linkedin'}]
 
 
 def filtered(event,ctx,draft):
@@ -160,9 +161,67 @@ def shared_or(personal):
     return lambda event,ctx,draft: personal(event,ctx,draft) if ctx else current(event,ctx,draft)
 
 
+# Everyday words that carry no subject of their own. Chosen from ordinary English and Qwen's V2.0 baseline drafts,
+# never from final_cases. Topic nouns such as market, research, trends or patient must stay out.
+EVERYDAY=ADVICE|set("""
+able across affect affects after again ahead also another answer apply approach approaches aspects attendees available
+avoid based basic became become beginners begin being best better between bring brings build building change changes
+choice choices choosing clear clearer clearly close closely come comes common compared connect connects consider could
+cover covered covers create decided decision decisions different difficult discover discussed discussing does doing done
+down during each early easier easiest easily easy effective effectively engage enhance enjoy enough every explain explains
+explored exploring find finding focus found further gain gives going good great guide hard harder hardest have helpful
+helping hits idea ideas identify implement important improve include includes influence influences insight insights into
+involve involves issue issues join just keep keeps kind kinds know larger last later learned learning least less like
+likely limited links little local look looking lower made main make makes making many matter matters mean means meet
+mentioned might mistakes month more most much need needed needs never next offer often only options order other over
+people person pick picking place plan planned plans point points possible presented probably problem problems provide
+reduce refine relate related relevant respond reveal reveals right same second seen several shape shaped shapes share
+short should show shown shows similar simple simpler small solutions some soon specific stand start started starting
+still strategies study suggest suit suits support supports surprise take takes tailor teach techniques tell than thanks
+then there these thing things think those through time times tips together tried types understand understanding upcoming
+used useful uses using usually very visit want wants watch week well were whether while within without wording work working
+works would year years collaboration collaborations companies company contact departments exchange future information
+meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
+skill skills summary validate validating visited""".split())
+FIELDS={'note','question','evidence','intro','prep','follow','draft'}
+OPENERS=r"(?:'m|’m| am)(?: really| very| also)? (?:interested|keen|curious|excited|eager|hoping|looking|exploring|learning)\b|(?:'d|’d| would) (?:like|love)\b| (?:want|hope|wonder)\b"
+
+
+def subjects(event,ctx,text):
+    """Words that look like a subject the programme never mentions."""
+    return [w for w in unknown(event,ctx,text) if w not in EVERYDAY and w.rstrip('s') not in EVERYDAY]
+
+
+def background(text):
+    """True when a first-person line claims more than an interest."""
+    if re.search(r'\b(my|our|we)\b',text,re.I) or re.match(r'\s*(as an?|after|having|since)\b',text,re.I):
+        return True
+    return any(not re.match(OPENERS,text[m.end():]) for m in re.finditer(r'\bI\b',text)) or not re.search(r'\bI\b',text)
+
+
+def layered(event,ctx,draft):
+    """Python settles clear cases. The model judges only what is left.
+
+    Two or more unlisted subject words in a field: reject. None in a shared draft: accept. One: ask the model.
+    """
+    fields=('note','question','follow') if ctx else ('note','question')
+    found=[subjects(event,ctx,draft[k]) for k in fields]
+    if any(len(f)>=2 for f in found):
+        return False
+    if not ctx:
+        return True if not any(found) else current(event,ctx,draft)
+    if background(draft['intro']) or strangers(event,ctx,draft):
+        return False
+    r=checklist_reply(event,ctx,draft)
+    if not isinstance(r,dict) or not isinstance(r.get('unsupported'),list):
+        return False
+    real=[x for x in r['unsupported'] if not isinstance(x,str) or (x.strip().lower() not in FIELDS and subjects(event,ctx,x))]
+    return not real and r.get('assumes_history') is False
+
+
 CANDIDATES=dict(filtered=filtered,suspects=suspects,double=double)
 REVIEWERS=dict(current=current,blind=blind,checklist=checklist,quotes=quotes,hybrid=hybrid,
-               **{k+'_hybrid':shared_or(v) for k,v in CANDIDATES.items()},**CANDIDATES)
+               **{k+'_hybrid':shared_or(v) for k,v in CANDIDATES.items()},**CANDIDATES,layered=layered)
 
 
 def rules(event,ctx,draft):
@@ -224,6 +283,18 @@ def cost(result):
     return 3*result[0]+result[2]
 
 
+def final_exam(digest):
+    used=[*cases(),*fresh_cases.cases(),*confirm_cases.cases()]
+    print(f'STAGE 1 | layered on all {len(used)} used cases')
+    wrong,bad,lost,good=fresh('layered',digest,used,'Practice')
+    if wrong>.05*bad or lost>.125*good:
+        print('\nRESULT: STOPPED in practice. The final exam was not used.')
+        return
+    print('\nSTAGE 2 | final exam, six unused programmes')
+    wrong,bad,lost,good=fresh('layered',digest,list(final_cases.cases()),'Final exam')
+    print(f"\nRESULT: {'PASS' if wrong<=2 and lost<=3 else 'FAIL'} | wrong approved {wrong}/{bad} (limit 2), sound rejected {lost}/{good} (limit 3)")
+
+
 def develop(digest):
     rows=[r for r in [*cases(),*fresh_cases.cases()] if r[2]]
     print(f'STAGE 1 | choose on {len(rows)} personalised drafts already used',flush=True)
@@ -242,12 +313,15 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--only',choices=list(REVIEWERS))
     p.add_argument('--develop',action='store_true',help='Choose on used cases, then confirm once on unused ones')
+    p.add_argument('--final',action='store_true',help='Recheck layered on used cases, then sit the final exam once')
     p.add_argument('--fresh',action='store_true',help='Confirm the hybrid on six invented programmes')
     args=p.parse_args()
     only=args.only
     digest=t.pilot.installed(MODEL).removeprefix('sha256:')
     if args.fresh:
         return fresh(only or 'hybrid',digest)
+    if args.final:
+        return final_exam(digest)
     if args.develop:
         return develop(digest)
     rows=list(cases())
