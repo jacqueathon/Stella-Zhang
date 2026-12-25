@@ -223,7 +223,7 @@ async function getJSON(url) {
 // 4. GREENHOUSE ADAPTER
 // =============================================
 
-async function fetchGreenhouse(board) {
+async function fetchGreenhouse(board, audit) {
   const token = encodeURIComponent(board);
 
   const data = await getJSON(
@@ -233,6 +233,9 @@ async function fetchGreenhouse(board) {
   if (!Array.isArray(data.jobs)) {
     throw new Error('Invalid Greenhouse response');
   }
+
+  audit.complete = !data.next && !data.more &&
+    (data.meta?.total == null || data.meta.total === data.jobs.length);
 
   return data.jobs.map(job => ({
     provider: 'greenhouse',
@@ -249,7 +252,7 @@ async function fetchGreenhouse(board) {
 // 5. LEVER ADAPTER
 // =============================================
 
-async function fetchLever(board) {
+async function fetchLever(board, audit) {
   const token = encodeURIComponent(board);
   const all = [];
 
@@ -278,6 +281,7 @@ async function fetchLever(board) {
     await sleep(250);
   }
 
+  audit.complete = true;
   return all.map(job => ({
     provider: 'lever',
     external_id: String(job.id),
@@ -296,7 +300,7 @@ async function fetchLever(board) {
 // 6. ASHBY ADAPTER
 // =============================================
 
-async function fetchAshby(board) {
+async function fetchAshby(board, audit) {
   const token = encodeURIComponent(board);
 
   const data = await getJSON(
@@ -307,6 +311,8 @@ async function fetchAshby(board) {
     throw new Error('Invalid Ashby response');
   }
 
+  audit.complete = !data.next && !data.more &&
+    (data.meta?.total == null || data.meta.total === data.jobs.length);
   return data.jobs
     .filter(job => job.isListed !== false)
     .map(job => ({
@@ -324,20 +330,20 @@ async function fetchAshby(board) {
 // 7. AUTOMATIC ADAPTER SELECTION
 // =============================================
 
-async function fetchFromProvider(source) {
+async function fetchFromProvider(source, audit) {
   switch (source.provider) {
     case 'workday':
     case 'smartrecruiters':
       return require('./extended.cjs')(source, isLocal);
 
     case 'greenhouse':
-      return fetchGreenhouse(source.board_token);
+      return fetchGreenhouse(source.board_token, audit);
 
     case 'lever':
-      return fetchLever(source.board_token);
+      return fetchLever(source.board_token, audit);
 
     case 'ashby':
-      return fetchAshby(source.board_token);
+      return fetchAshby(source.board_token, audit);
 
     default:
       throw new Error(
@@ -625,6 +631,7 @@ async function main() {
   let localJobs = 0;
   let savedJobs = 0;
   let failed = 0;
+  const zeroSelections = [];
 
   for (const source of sources) {
     console.log('\n------------------------------------');
@@ -632,7 +639,8 @@ async function main() {
     console.log('Provider:', source.provider);
 
     try {
-      const all = await fetchFromProvider(source);
+      const audit = {};
+      const all = await fetchFromProvider(source, audit);
 
       // Reject malformed records
       const valid = all.filter(job =>
@@ -671,6 +679,19 @@ async function main() {
         );
       }
 
+      // Only report fully parsed regional boards. Keep the original save path separate.
+      if (SAVE && !ALL_REGIONS && !selected.length && source.id &&
+          source.region_filter === 'oc_la' && audit.complete &&
+          valid.length === all.length && all.length < (source.max_jobs || 5000) &&
+          valid.every(job => String(job.location || '').trim() &&
+            !['undefined','null'].includes(job.external_id)) &&
+          new Set(valid.map(job => job.external_id)).size === valid.length) {
+        zeroSelections.push({
+          id: source.id, provider: source.provider, token: source.board_token,
+          checked: new Date().toISOString(), listed: valid.length
+        });
+      }
+
       if (SAVE && selected.length > 0) {
         const written = await saveJobs(
           source,
@@ -692,6 +713,20 @@ async function main() {
     }
 
     await sleep(REQUEST_DELAY_MS);
+  }
+
+  // One bounded, best-effort write after all employers. Missing telemetry
+  // remains a gap. It cannot stop existing saves, change exit status or queue AI.
+  if (zeroSelections.length) {
+    try {
+      const result = await db.rpc('hs_guard_zero_selections', {p_rows: zeroSelections})
+        .abortSignal(AbortSignal.timeout(6000));
+      if (result.error || result.data !== zeroSelections.length) {
+        console.warn('Regional coverage incomplete. Check the guard report.');
+      }
+    } catch {
+      console.warn('Regional coverage unavailable. Check the guard report.');
+    }
   }
 
   console.log('\n====================================');
