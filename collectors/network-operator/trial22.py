@@ -29,6 +29,9 @@ RULES={
 BASE=' '.join(RULES.values())+' '
 GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers'}
 
+BANNED=('market research','patient care','next five years','trends','satisfaction')
+
+
 def listed(phrase,source):
     # Allow up to two joining words, so "market and industry research" supports "market research".
     return re.search(r'\b'+r'\W+(?:\w+\W+){0,2}'.join(map(re.escape,phrase.split()))+r'\b',source) is not None
@@ -47,7 +50,7 @@ def audit(event,ctx,d):
         return 'evidence'
     if re.search(r'\b(the team|your team|your (?:crisis communication |medical debt )?(?:findings|plan|research|results))\b',text):
         return 'assumption'
-    for phrase in ('market research','patient care','next five years','trends','satisfaction'):
+    for phrase in BANNED:
         if phrase in text and not listed(phrase,source):
             return 'topic'
     if 'all-access' in source and 'workshop' in text and 'all-access' not in text:
@@ -79,10 +82,26 @@ def independent(model,event,ctx,d):
     return isinstance(verdict,dict) and set(verdict)=={'accept'} and verdict['accept'] is True
 
 
+def hint(reason,event,ctx,draft):
+    """Tell the writer exactly what to change. Fixed rules otherwise return only a category."""
+    if reason=='topic':
+        source=' '.join(filter(None,[event['title'],event.get('description'),*event['sessions']])).lower()
+        text=' '.join(v for k,v in draft.items() if k!='evidence').lower()
+        banned=[p for p in BANNED if p in text and not listed(p,source)]
+        return 'Do not write '+', '.join(f'"{p}"' for p in banned)+'.' if banned else ''
+    if reason=='evidence':
+        return 'Ask about this phrase and reuse its words: "'+draft['evidence']+'".'
+    if reason=='restriction':
+        return 'Do not mention workshops.'
+    if reason=='skill' and ctx:
+        return f'Address the reader as you in note. Put the word "{ctx["skill"]}" in question.'
+    return ''
+
+
 def screen(event,ctx,draft):
     """Fixed rules, then the checker. None when sound, otherwise (reason, hint). Shared by every networking tool."""
     reason=audit(event,ctx,draft)
-    return (reason,'') if reason else checker.check(event,ctx,draft)
+    return (reason,hint(reason,event,ctx,draft)) if reason else checker.check(event,ctx,draft)
 
 
 def make(job,reviewer,clock=time.monotonic):
@@ -95,12 +114,12 @@ def make(job,reviewer,clock=time.monotonic):
             break
         try:
             draft=nightly.generate(event,ctx,i,BASE+feedback)
-            reason,hint=screen(event,ctx,draft) or (None,'')
+            reason,note=screen(event,ctx,draft) or (None,'')
             if not reason and reviewer and not independent(reviewer,event,ctx,draft):
                 reason='review'
             if not reason:
                 return draft,i+1,errors
-            feedback='Correct the previous error. '+RULES[reason]+' '+hint+' '
+            feedback='Correct the previous error. '+RULES[reason]+' '+note+' '
         except (ValueError,KeyError,TypeError,IndexError) as exc:
             reason='generator'
             feedback=(str(exc) if type(exc) is ValueError else RULES[reason])+' '

@@ -23,15 +23,24 @@ sessions speaker speakers sponsor time tracks welcome""".split())
 SAME = str.maketrans('‘’“”–—', '\'\'""--')
 
 
-def phrases(event, limit=8):
-    """Exact programme phrases that can support a question, sessions first."""
+def phrases(event, limit=8, about=''):
+    """Exact programme phrases that can support a question, sessions first. With about, only phrases sharing its words."""
     found = []
+    ticketed = 'all-access' in json.dumps(event).lower()
     for source in [*event['sessions'], event.get('description') or '', event['title']]:
         for part in re.split(r'[.;:,]\s+', source):
-            part = part.strip(' .')
+            part = re.sub(r'^(?:with|including|plus|and|ending with) ', '', part.strip(' .'))
+            if ticketed and 'workshop' in part.lower():
+                continue  # Steer advice away from sessions many readers cannot attend.
             if 8 <= len(part) <= 135 and len(quality.terms(part)-LOGISTICS) >= 2 and part not in found:
                 found.append(part)
+    if about:
+        found = [p for p in found if quality.terms(p) & (quality.terms(about)-LOGISTICS)]
     return found[:limit]
+
+
+def choose(options):
+    return 'Choose the ONE phrase your question is about:'+''.join('\n  - '+p for p in options)
 
 
 def exact(event, text):
@@ -45,9 +54,10 @@ def exact(event, text):
 
 
 def generate(event, context, attempt, feedback):
+    options = phrases(event) or [event['title'][:135]]
     fields = dict(note='Write one full sentence of 10 to 18 words naming a programme topic and what attendees can decide or do. Use at least four distinct meaningful words.',
                   question='Ask one concrete question using at least three distinct meaningful words and ending in ?. Reuse a word from evidence',
-                  evidence='Copy one of these exactly, choosing the one your question is about: '+' | '.join(phrases(event) or [event['title']]))
+                  evidence=choose(options))
     if 'all-access' in json.dumps(event).lower():
         fields['question'] += '. If any field mentions a workshop, the question must say it needs an All-Access ticket'
     data = dict(event=event)
@@ -60,6 +70,8 @@ def generate(event, context, attempt, feedback):
         if context['skill'] != 'general':
             fields['question'] += f'. It must contain the exact word "{context["skill"]}"'
         if i >= 0 and quality.terms(event['speakers'][i]['session'])-LOGISTICS:
+            options = phrases(event, about=event['speakers'][i]['session']) or options
+            fields['evidence'] = choose(options)
             fields['question'] += f'. Make it about "{event["speakers"][i]["session"]}"'
         fields.update(intro='One sentence starting "I\'m interested in" about the focus or skill only',
                       prep='One action before the event about a listed topic. Never mention the reader\'s own work, ideas or documents',
@@ -74,8 +86,13 @@ def generate(event, context, attempt, feedback):
               'such as satisfaction unless explicitly listed. For a group never say "in your role". '
               'Write original values. Never copy field instructions. '
               + feedback + '\nField instructions:\n' + '\n'.join(f'{k}: {v}' for k,v in fields.items()) + '\nInput ' + json.dumps(data, ensure_ascii=False))
+    # Ollama enforces this schema, so every field is present and evidence is always the programme's own wording.
+    # Evidence comes first so the question is written about it.
+    order = ['evidence', 'question', 'note', *[k for k in fields if k not in ('evidence', 'question', 'note')]]
+    schema = dict(type='object', required=order, additionalProperties=False,
+                  properties={k: dict(type='string', **(dict(enum=options) if k == 'evidence' else {})) for k in order})
     reply = pilot.request(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
-                          format='json', options=dict(temperature=0.15, seed=71+attempt, num_ctx=8192, num_predict=650)), timeout=130)
+                          format=schema, options=dict(temperature=0.15, seed=71+attempt, num_ctx=8192, num_predict=650)), timeout=130)
     result = json.loads(reply['response'])
     if not isinstance(result, dict) or result.keys() != fields.keys():
         raise ValueError('Return exactly these JSON keys: '+', '.join(fields))

@@ -50,6 +50,16 @@ class Tests(unittest.TestCase):
         self.assertTrue(all(any(o in s for s in [event['description'],*event['sessions']]) for o in options))
 
     @patch.object(n.pilot,'request',side_effect=TimeoutError)
+    def test_schema_requires_every_field_and_listed_evidence(self,send):
+        for ctx,count in ((None,3),(n.CONTEXT,6)):
+            self.assertRaises(TimeoutError,n.generate,n.SAMPLE,ctx,0,'')
+            schema=send.call_args.args[1]['format']
+            self.assertEqual((len(schema['required']),set(schema['required'])),(count,set(schema['properties'])))
+            self.assertEqual(schema['properties']['evidence']['enum'],n.phrases(n.SAMPLE))
+        ticketed=dict(n.SAMPLE,sessions=['Strategy workshops (All-Access tickets)','Creator tracks and AI tools'])
+        self.assertFalse([p for p in n.phrases(ticketed) if 'workshop' in p.lower()])
+
+    @patch.object(n.pilot,'request',side_effect=TimeoutError)
     def test_instructions_match_the_rules(self,send):
         def prompt(ctx):
             self.assertRaises(TimeoutError,n.generate,n.SAMPLE,ctx,0,'')

@@ -49,6 +49,11 @@ class Tests(TestCase):
         self.assertEqual(t.audit(health,None,dict(note='Compare patient care options.',
             question='How does medical debt affect patient care?',evidence='medical debt')),'topic')
 
+    def test_hints_name_the_problem(self):
+        e,c,d,_=list(examples())[1]
+        self.assertIn('"trends"',t.screen(e,c,dict(d,prep='Read about trends.'))[1])
+        self.assertIn('"data"',t.screen(e,c,dict(d,question='How can we use retention research?'))[1])
+
     def test_plural_and_general_skill(self):
         event=dict(title='Fair',description='',sessions=['Employers discuss internships'],speakers=[])
         d=dict(note='You can use the fair to choose.',question='Which employer offers an internship?',

@@ -94,7 +94,7 @@ then there these thing things think those through time times tips together tried
 used useful uses using usually very visit want wants watch week well were whether while within without wording work working
 works would year years advice afterwards conduct inform informs adapt adapted address addressed addressing applied applying
 challenge challenges collaborators concrete connections criteria daily goal goals integrate life network networking practice
-practices real select strategic strategically success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
+practices real select strategic strategically ensure ensures pursue roles upcoming success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
 meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
 skill skills summary validate validating visited""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}

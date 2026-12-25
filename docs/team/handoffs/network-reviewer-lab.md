@@ -75,3 +75,11 @@ The writer was told to write "attendees" in every note while the rules required 
 nightly.generate now gives separate personal instructions, lists exact evidence phrases, and restores the programme's own wording when only case, quotes or dashes differ. This changes the prompt for every networking tool.
 
 Rule changes, checked on all 263 used cases with no known wrong draft newly accepted by the word checks: singular and plural match for evidence and session topics, "healthcare" matches "health care", more everyday words, and the literal skill word is not required when a member chose "general". Before this, every general-skill draft needed the word "general" in its question.
+
+## Second practice run | 25 December 2026 | 11 of 16 accepted, 3 of 8 personal
+
+Shared drafts passed 8 of 8. Remaining personal failures: missing JSON fields, several evidence phrases joined together, retries that did not name the banned word, and a ticketed workshop.
+
+# Jordan Version 10 | Enforced draft format
+
+nightly.generate sends Ollama a JSON schema, so every field is present and evidence must be one listed programme phrase, written before the question. For a speaker with a named topic, only matching phrases are offered. Ticketed workshops are no longer offered as evidence. Retry messages name the exact word or phrase to change. The checker is unchanged apart from four everyday words.
