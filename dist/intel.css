@@ -38,3 +38,7 @@
  .regional-waves{padding:14px}
  .regional-waves h3{font-size:17px}
 }
+
+.wave-grid>div>span{display:block;margin-top:5px;font-size:12px;line-height:1.4;font-weight:600;color:#465b72}
+.wave-grid .wave-validated{color:#10614f}
+.wave-grid .wave-experimental{color:#854500}

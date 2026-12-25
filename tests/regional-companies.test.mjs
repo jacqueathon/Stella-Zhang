@@ -70,3 +70,22 @@ test('Top companies has one labelled picker with the full list and no search fie
   assert.match(picker[0],/<option selected>The Trade Desk<\/option>/);
   assert.doesNotMatch(html,/data-search="companies"|Search companies|Find a company/);
 });
+
+test('quarterly levels prefer reviewed probabilities, isolate companies and fail closed',()=>{
+  const reviewed={target:'local-wave-v1',year:2027,quarter:1,probability:0,reviewed:true,calibrated:true};
+  const sample={employer:'SpaceX',year:2027,quarter:2,probability:.76024,samples:9};
+  const show=(rows,age=0)=>waveSummary({spacex:{1:reviewed}},'SpaceX',{as_of:new Date(Date.now()-age).toISOString(),rows});
+  const html=show([sample,{...sample,quarter:1}]);
+  assert.match(html,/>0%.*Validated/);
+  assert.match(html,/>76%.*Experimental · Low confidence/);
+  assert.equal(html.match(/Insufficient data/g).length,2);
+  for(const patch of [{year:2026},{quarter:5},{employer:'Twitch'},{samples:0},{probability:-1},{probability:'0.5'},{probability:2}]){
+    assert.doesNotMatch(show([{...sample,...patch}]),/Experimental/);
+  }
+  assert.doesNotMatch(show([sample,sample]),/Experimental/);
+  assert.doesNotMatch(show([sample],73*3600000),/Experimental/);
+  for(const name of Object.keys(regionalAtlas(source).companies)){
+    const result=waveSummary({},name,{as_of:new Date().toISOString(),rows:[sample]});
+    assert.equal(result.includes('76%'),name==='SpaceX');
+  }
+});

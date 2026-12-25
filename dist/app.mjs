@@ -8,7 +8,7 @@ import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
 import {groupProgress,progressStages} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
-import {renderIntel,renderEvidence,intelTabs} from './intel.mjs';
+import {configureWaves,renderIntel,renderEvidence,intelTabs} from './intel.mjs';
 import {mountFeed} from './job-feed.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
@@ -130,6 +130,7 @@ export function clearResearch() {
   resumeVault?.stop();resumeVault=undefined;
   configureHistory(null);
   configureOutlook(null);
+  configureWaves(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -1488,7 +1489,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1498,6 +1499,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   feedSearch = {};
   customer = customerProfile(id, values);
   configureOutlook(customer,readTitles);
+  configureWaves(readWaves);
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;

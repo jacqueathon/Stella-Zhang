@@ -86,6 +86,11 @@ async function openDashboard(values, ticket) {
         .abortSignal(AbortSignal.timeout(12000));
       if(error||!current())throw Error('Plan unavailable');
       return data;
+    },async()=>{
+      if(ticket!==generation)throw Error('Session changed');
+      const {data,error}=await client.rpc('atlas_top_outlook_v1').abortSignal(AbortSignal.timeout(8000));
+      if(error||ticket!==generation)throw Error('Forecast unavailable');
+      return data;
     });
   if (ticket !== generation) return;
   dashboardVisible(true);
