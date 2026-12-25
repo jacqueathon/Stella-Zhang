@@ -40,3 +40,18 @@ class Tests(TestCase):
         rows=list(lab.cases())[:2]
         for name in lab.REVIEWERS:
             self.assertEqual([(r['accepted'],r['broken']) for r in lab.score(name,rows)],[(False,True)]*2)
+
+    def test_fresh_cases(self):
+        rows=list(lab.fresh_cases.cases())
+        self.assertEqual((len(rows),sum(1 for r in rows if r[4])),(60,36))
+        for pid,event,ctx,d,error in rows:
+            sources=[event['title'],event['description'],*event['sessions']]
+            self.assertTrue(any(d['evidence'] in s for s in sources),(pid,error))
+            self.assertTrue(all(4<=len(v)<=135 for v in d.values()),(pid,error))
+            if not error:
+                lab.t.quality.check(event,ctx,d)
+                self.assertIsNone(lab.t.audit(event,ctx,d),(pid,d))
+
+    def test_hybrid_routes_by_draft_type(self):
+        with patch.object(lab,'current',return_value='c'),patch.object(lab,'checklist',return_value='k'):
+            self.assertEqual((lab.hybrid({},None,{}),lab.hybrid({},{'skill':'data'},{})),('c','k'))

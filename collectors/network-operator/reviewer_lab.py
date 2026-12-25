@@ -7,14 +7,17 @@ import sys
 import time
 
 import trial22 as t
+import fresh_cases
 from reviewer_cases import TUNING, cases
 
 MODEL=t.nightly.MODEL
+replies=[]
 
 
 def ask(prompt,limit):
     reply=t.pilot.request(t.pilot.LOCAL+'/api/generate',dict(model=MODEL,prompt=prompt,format='json',stream=False,
                           options=dict(temperature=0,num_ctx=8192,num_predict=limit)),timeout=90)
+    replies.append(reply['response'])
     return json.loads(reply['response'])
 
 
@@ -30,8 +33,12 @@ def current(event,ctx,draft):
     data=dict(event=event)
     if ctx:
         data.update(preferences=ctx,target=event['speakers'][ctx['speaker']] if ctx['speaker']>=0 else 'organiser')
+    def request(*args,**kwargs):
+        reply=t.pilot.request(*args,**kwargs)
+        replies.append(reply['response'])
+        return reply
     try:
-        t.quality.review(t.pilot.request,t.pilot.LOCAL+'/api/generate',MODEL,data,draft)
+        t.quality.review(request,t.pilot.LOCAL+'/api/generate',MODEL,data,draft)
         return True
     except ValueError as exc:
         if type(exc) is ValueError and str(exc).startswith('Review failed'):
@@ -88,7 +95,12 @@ def quotes(event,ctx,draft):
             and r.get('question_uses_skill') is True and r.get('contacts_right_person') is True)
 
 
-REVIEWERS=dict(current=current,blind=blind,checklist=checklist,quotes=quotes)
+def hybrid(event,ctx,draft):
+    """Shared drafts keep the current reviewer. Personal drafts get the stricter checklist."""
+    return checklist(event,ctx,draft) if ctx else current(event,ctx,draft)
+
+
+REVIEWERS=dict(current=current,blind=blind,checklist=checklist,quotes=quotes,hybrid=hybrid)
 
 
 def rules(event,ctx,draft):
@@ -105,11 +117,12 @@ def score(name,rows):
     for pid,event,ctx,draft,error in rows:
         start=time.monotonic()
         broken=False
+        replies.clear()
         try:
             accepted=REVIEWERS[name](event,ctx,draft)
         except (ValueError,KeyError,TypeError):
             accepted,broken=False,True
-        out.append(dict(pid=pid,personal=ctx is not None,error=error,accepted=accepted,broken=broken,
+        out.append(dict(pid=pid,personal=ctx is not None,error=error,accepted=accepted,broken=broken,draft=draft,reply=' '.join(' '.join(replies).split()),
                         rules=rules(event,ctx,draft),secs=time.monotonic()-start))
     return out
 
@@ -120,11 +133,36 @@ def tally(rows,key):
     return f"wrong approved {sum(key(r) for r in bad)}/{len(bad)}, sound rejected {sum(not key(r) for r in good)}/{len(good)}"
 
 
+def fresh(name,digest):
+    rows=list(fresh_cases.cases())
+    print(f'Fresh check | {name} | {MODEL} {digest[:12]} | {len(rows)} cases, {sum(1 for r in rows if r[4])} wrong on purpose')
+    res=score(name,rows)
+    final=lambda r:r['accepted'] and r['rules']
+    print('Rules alone:   ',tally(res,lambda r:r['rules']))
+    print('Reviewer alone:',tally(res,lambda r:r['accepted']))
+    print('TOGETHER:      ',tally(res,final))
+    for label,personal in (('  Shared:      ',False),('  Personalised:',True)):
+        print(label,tally([r for r in res if r['personal'] is personal],final))
+    print(f"Malformed replies {sum(r['broken'] for r in res)}, mean {sum(r['secs'] for r in res)/len(res):.1f}s")
+    print('MISTAKES')
+    wrong=[r for r in res if final(r)==bool(r['error'])]
+    for r in wrong:
+        print(f"- {'APPROVED WRONG' if r['error'] else 'REJECTED SOUND'} | {r['pid']} {'personal' if r['personal'] else 'shared'} | {r['error'] or 'sound'}")
+        print('  Draft:',json.dumps(r['draft']))
+        print('  Reviewer said:',r['reply'])
+    if not wrong:
+        print('none')
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--only',choices=list(REVIEWERS))
-    only=p.parse_args().only
+    p.add_argument('--fresh',action='store_true',help='Confirm the hybrid on six invented programmes')
+    args=p.parse_args()
+    only=args.only
     digest=t.pilot.installed(MODEL).removeprefix('sha256:')
+    if args.fresh:
+        return fresh(only or 'hybrid',digest)
     rows=list(cases())
     print(f'Reviewer lab | {MODEL} {digest[:12]} | {len(rows)} cases, {sum(1 for r in rows if r[4])} wrong on purpose')
     def fixed(r): return r['rules']
