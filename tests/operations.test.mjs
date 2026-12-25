@@ -20,6 +20,13 @@ test('read only, escapes titles, separates workers, clears on logout',async()=>{
  assert.match(elements.cards.innerHTML,/4 of 4 drafted/);
  assert.match(elements.cards.innerHTML,/8 cases waiting/);
  assert.match(elements.recent.innerHTML,/&lt;img/);
+ // Unchanged totals must not trigger another animation.
+ assert.doesNotMatch(elements.cards.innerHTML,/class="[^"]*changed/);
+ data.counts[2].n=7;
+ data.counts.push({worker:'jordan',lane:'Trials',kind:'General trials',status:'done',n:1});
+ await elements.refresh.onclick();
+ assert.match(elements.cards.innerHTML,/1 of 8 drafted/);
+ assert.deepEqual(calls,['hs_worker_overview','hs_worker_overview']);
  auth('SIGNED_OUT');
  assert.equal(elements.content.hidden,true);
  assert.equal(elements.recent.innerHTML,'');

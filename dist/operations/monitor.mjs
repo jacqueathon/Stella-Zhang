@@ -5,7 +5,33 @@ const time=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',
 const statuses=['ready','active','done','review','stale'];
 const groups=[['zal','Queue 7','Job descriptions'],['zal','Queue 7','Headlines'],['zal','Queue 8','Job descriptions'],['zal','Queue 8','Headlines'],['jordan','Trials','General trials'],['jordan','Trials','Personalised trials'],['jordan','Members','Opt-in requests']];
 let filter='all',current;
+// Save only the visible values for the duration of this refresh.
+const values='.badge,.current b,.score strong,.score p,.metrics b,.chart b,.chart small';
+function animateUpdate(before){
+ const changed=(root,selector,previous)=>{
+   const old=[...previous.querySelectorAll(selector)];
+   root.querySelectorAll(selector).forEach((el,i)=>{
+     if(old[i]&&el.textContent!==old[i].textContent)el.classList.add('changed');
+   });
+ };
+ const bars='.bar,.track div';
+ before.cards.forEach((prev,i)=>{
+   const next=$('cards').children[i];
+   changed(next,values,prev);
+   const old=prev.querySelectorAll(bars);
+   next.querySelectorAll(bars).forEach((bar,index)=>{
+     const prop=bar.classList.contains('bar')?'height':'width';
+     const from=old[index]?.style[prop],to=bar.style[prop];
+     if(from&&from!==to&&bar.animate)bar.animate([{[prop]:from},{[prop]:to}],{duration:560,easing:'ease-out'});
+   });
+ });
+ changed($('rows'),'td',before.rows);
+ const seen=new Set(before.recent.map(row=>row.textContent));
+ for(const row of $('recent').children)if(!seen.has(row.textContent))row.classList.add('incoming');
+}
 function render(data){
+ const before=current&&current!==data&&typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: no-preference)').matches
+   ?{cards:[...$('cards').children],rows:$('rows').cloneNode(true),recent:[...$('recent').children]}:null;
  current=data;
  const count=(key,status,lane,kind)=>data.counts.filter(r=>r.worker===key&&r.status===status&&(!lane||r.lane===lane)&&(!kind||r.kind===kind)).reduce((n,r)=>n+r.n,0);
  $('cards').innerHTML=['zal','jordan'].map(key=>{
@@ -36,6 +62,7 @@ function render(data){
  $('rows').innerHTML=groups.filter(([key])=>filter==='all'||key===filter).map(([key,lane,kind])=>`<tr class="${key==='jordan'?'purple':''}"><td>${key==='zal'?'Zal':'Jordan'}</td><td>${lane}</td><td>${kind}</td>${statuses.map(s=>'<td>'+num(count(key,s,lane,kind))+'</td>').join('')}</tr>`).join('');
  $('recent').innerHTML=data.recent.map(r=>`<div class="recent"><span class="badge ${r.state==='leased'?'active':''}">${r.state==='leased'?'Active':'Drafted'}</span><b>${esc([r.employer,r.title].filter(Boolean).join(' · '))}</b><small>Q${Number(r.q)} · ${esc(r.model||'Model unreported')}</small><small>${time(r.changed)}</small></div>`).join('')||'<p>No assignments recorded.</p>';
  $('content').hidden=false;
+ if(before)animateUpdate(before);
 }
 $('filters').onclick=e=>{
  if(!e.target.dataset.filter||!current)return;
