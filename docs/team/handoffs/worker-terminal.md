@@ -1,7 +1,7 @@
-# Worker terminal
+# Dashboard refresh feedback
 
-Shaun Version 86, xzacutionar/worker-terminal from 963bf47 after integrating the company dropdown. See the PR for the checkpoint SHA. Follow the AI operations handoff for access and data definitions.
+Shaun Version 87 on xzacutionar/worker-terminal supersedes the terminal layout in Version 86. The PR records the checkpoint SHA. The original /operations/ layout and the access rules in the AI operations handoff remain unchanged.
 
-The /operations/ view uses the same authenticated RPC, display-only controls and 60-second foreground refresh. Two hourly charts scale independently. The activity feed combines the latest Zal assignments with only the latest aggregate Jordan draft and report timestamps. An active assignment can have no reported model. No new worker calls, permissions, schedules or database changes.
+A refresh compares rendered values in memory. Only new rows, changed numbers and moving bars animate. Initial loads, filter changes and reduced-motion sessions skip the effects. No new requests, event storage, worker calls or schedule changes.
 
-Node syntax and tests/operations.test.mjs passed. Synthetic timestamps cover Jordan’s report and draft transition. The real worker had no submitted trials at verification. Snapshot layouts and all three queue filters were tested at 1280 and 390 pixels. Recheck the production layout after merge.
+Run node --test tests/operations.test.mjs and node --check dist/operations/monitor.mjs. In Chromium, replayed two recorded responses, verified a stationary identical refresh, unchanged Jordan panel, all queue filters and the mobile reduced-motion setting. No operational data is committed.

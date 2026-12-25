@@ -5,7 +5,33 @@ const time=t=>t?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',
 const statuses=['ready','active','done','review','stale'];
 const groups=[['zal','Queue 7','Job descriptions'],['zal','Queue 7','Headlines'],['zal','Queue 8','Job descriptions'],['zal','Queue 8','Headlines'],['jordan','Trials','General trials'],['jordan','Trials','Personalised trials'],['jordan','Members','Opt-in requests']];
 let filter='all',current;
+// Save only the visible values for the duration of this refresh.
+const values='.badge,.current b,.score strong,.score p,.metrics b,.chart b,.chart small';
+function animateUpdate(before){
+ const changed=(root,selector,previous)=>{
+   const old=[...previous.querySelectorAll(selector)];
+   root.querySelectorAll(selector).forEach((el,i)=>{
+     if(old[i]&&el.textContent!==old[i].textContent)el.classList.add('changed');
+   });
+ };
+ const bars='.bar,.track div';
+ before.cards.forEach((prev,i)=>{
+   const next=$('cards').children[i];
+   changed(next,values,prev);
+   const old=prev.querySelectorAll(bars);
+   next.querySelectorAll(bars).forEach((bar,index)=>{
+     const prop=bar.classList.contains('bar')?'height':'width';
+     const from=old[index]?.style[prop],to=bar.style[prop];
+     if(from&&from!==to&&bar.animate)bar.animate([{[prop]:from},{[prop]:to}],{duration:560,easing:'ease-out'});
+   });
+ });
+ changed($('rows'),'td',before.rows);
+ const seen=new Set(before.recent.map(row=>row.textContent));
+ for(const row of $('recent').children)if(!seen.has(row.textContent))row.classList.add('incoming');
+}
 function render(data){
+ const before=current&&current!==data&&typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: no-preference)').matches
+   ?{cards:[...$('cards').children],rows:$('rows').cloneNode(true),recent:[...$('recent').children]}:null;
  current=data;
  const count=(key,status,lane,kind)=>data.counts.filter(r=>r.worker===key&&r.status===status&&(!lane||r.lane===lane)&&(!kind||r.kind===kind)).reduce((n,r)=>n+r.n,0);
  $('cards').innerHTML=['zal','jordan'].map(key=>{
@@ -21,30 +47,22 @@ function render(data){
    'Member queue '+(data.gate?'enabled':'disabled')+' · '+num(count(key,'ready','Members'))+' waiting · '+num(data.reports)+' reports';
   const series=Array.from({length:24},(_,i)=>data.hours.find(r=>r.worker===key&&r.ago===23-i)?.n||0);
   const peak=Math.max(1,...series),sum=series.reduce((a,b)=>a+b,0);
-  const status=active?'Processing':!zal&&!data.paired?'Disabled':ready?'Waiting':'Idle';
-  return `<article class="box worker ${key}">
-   <div class="row"><div class="group"><h2>${zal?'Zal 2.0':'Jordan'}</h2><span class="code">${zal?'Jobs / headlines':'Networking AI'}</span></div>
-   <span class="badge ${active?'active':''}">${status}</span></div>
-   <div class="current"><b>${esc(text)}</b><div class="meta">${esc(note)}</div></div>
-   <div class="split"><div><div class="score"><strong>${total?pct.toFixed(1)+'%':'—'}</strong><small>${num(done)} of ${num(total)} drafted</small></div>
-    <div class="track"><div style="width:${pct}%"></div></div></div>
-    <div><div class="axis"><span>24H · ${num(sum)} DRAFTS</span><span>1H · ${num(series[23])}</span></div>
-    <div class="bars" role="img" aria-label="Hourly drafts, oldest first: ${series.join(', ')}">${series.map((n,i)=>'<div class="bar '+(n?'':'empty')+'" style="height:'+100*n/peak+'%" title="'+(24-i)+'–'+(23-i)+' hours ago · '+num(n)+' drafts"></div>').join('')}</div></div></div>
-   <div class="metrics">${[ready,active,review,stale].map((n,i)=>'<div><span class="label">'+['READY','ACTIVE','REVIEW / DELAY','STALE'][i]+'</span><b>'+num(n)+'</b></div>').join('')}</div>
-   <div class="meta bottom">Latest draft · ${time(zal?data.lastZal:data.lastJordan)}</div></article>`;
+  return `<article class="box worker ${key}"><div class="row"><div class="person"><span class="avatar">${zal?'Z':'J'}</span><div><h2>${zal?'Zal 2.0':'Jordan'}</h2><p>${zal?'Jobs & company headlines':'Networking AI'}</p></div></div>
+   <span class="badge ${active?'active':''}">${active?'Processing':ready?'Waiting':'Idle'}</span></div>
+   <p style="margin-top:16px;min-height:40px">${zal?'Extracts pay, sponsorship terms, skills and duties from job descriptions and summarises company headlines.':'Prepares event notes, conversation questions and supporting evidence. Opt-in requests also include introductions and follow-ups.'}</p>
+   <div class="current"><div class="label">${zal?'CURRENT ASSIGNMENT':'NETWORKING QUEUE'}</div><b>${esc(text)}</b><small>${esc(note)}</small></div>
+   <div class="score"><strong>${total?pct.toFixed(1)+'%':'—'}</strong><p>${num(done)} of ${num(total)} drafted</p></div>
+   <div class="track"><div style="width:${pct}%"></div></div>
+   <div class="metrics">${[ready,active,review,stale].map((n,i)=>'<div><small>'+['Ready','Active','Review / delay','Stale'][i]+'</small><b>'+num(n)+'</b></div>').join('')}</div>
+   <div class="chart"><div class="row"><b>Drafts in 24 hours</b><b>${num(sum)}</b></div>
+   <div class="bars">${series.map((n,i)=>'<div class="bar '+(n?'':'empty')+'" style="height:'+100*n/peak+'%" title="'+(24-i)+'–'+(23-i)+' hours ago · '+num(n)+' drafts"></div>').join('')}${sum?'':'<span>No drafts in this window</span>'}</div>
+   <div class="row"><small>24h ago</small><small>Last hour · ${series[23]}</small></div></div>
+   <p style="margin-top:14px">Latest draft · ${time(zal?data.lastZal:data.lastJordan)}</p></article>`;
  }).join('');
  $('rows').innerHTML=groups.filter(([key])=>filter==='all'||key===filter).map(([key,lane,kind])=>`<tr class="${key==='jordan'?'purple':''}"><td>${key==='zal'?'Zal':'Jordan'}</td><td>${lane}</td><td>${kind}</td>${statuses.map(s=>'<td>'+num(count(key,s,lane,kind))+'</td>').join('')}</tr>`).join('');
- const feed=data.recent.map(r=>({
-  key:'zal',time:r.changed,worker:'Zal · Q'+Number(r.q),state:r.state==='leased'?'Active':'Drafted',
-  label:[r.employer,r.title].filter(Boolean).join(' · '),model:r.model||'—'
- }));
- // Only aggregate events are available from the networking worker.
- if(data.lastJordan)feed.push({key:'jordan',worker:'Jordan',time:data.lastJordan,state:'Drafted',label:'Networking draft saved',model:'—'});
- if(data.lastReport)feed.push({key:'jordan',worker:'Jordan',time:data.lastReport,state:'Report',label:'Networking report received',model:'—'});
- feed.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
- const entries=feed.map(r=>`<tr class="${r.key==='jordan'?'purple':r.state==='Active'?'hot':''}"><td>${time(r.time)}</td><td>${esc(r.worker)}</td><td><span class="badge ${r.state==='Active'?'active':''}">${r.state}</span></td><td>${esc(r.label)}</td><td>${esc(r.model)}</td></tr>`).join('');
- $('recent').innerHTML='<table><thead><tr><th>Time</th><th>Worker</th><th>Status</th><th>Assignment or event</th><th>Reported model</th></tr></thead><tbody>'+(entries||'<tr><td colspan="5">No activity recorded</td></tr>')+'</tbody></table>';
+ $('recent').innerHTML=data.recent.map(r=>`<div class="recent"><span class="badge ${r.state==='leased'?'active':''}">${r.state==='leased'?'Active':'Drafted'}</span><b>${esc([r.employer,r.title].filter(Boolean).join(' · '))}</b><small>Q${Number(r.q)} · ${esc(r.model||'Model unreported')}</small><small>${time(r.changed)}</small></div>`).join('')||'<p>No assignments recorded.</p>';
  $('content').hidden=false;
+ if(before)animateUpdate(before);
 }
 $('filters').onclick=e=>{
  if(!e.target.dataset.filter||!current)return;
