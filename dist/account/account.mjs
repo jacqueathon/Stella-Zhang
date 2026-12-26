@@ -94,7 +94,7 @@ async function openDashboard(values, ticket) {
     },async (params,signal)=>{
       const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
       if(!current())return null;
-      const {data,error}=await client.rpc('atlas_published_v1',params).abortSignal(signal);
+      const {data,error}=await client.rpc('z9_company_activity',params).abortSignal(signal);
       return !error&&current()?data:null;
     });
   if (ticket !== generation) return;

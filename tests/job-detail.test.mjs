@@ -15,7 +15,7 @@ test('details are optional, escaped and matched against the current profile only
 });
 test('AI excerpts are rendered as text and missing terms remain unknown',()=>{
   const html=jobDetail({description:'Test',analysis:{responsibilities:['<img onerror=test>']}});
-  assert.match(html,/AI-selected/);
+  assert.doesNotMatch(html,/AI-selected|Selected excerpts/);
   assert.match(html,/No explicit terms detected/);
   assert.doesNotMatch(html,/<img/);
 });

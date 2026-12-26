@@ -1,6 +1,5 @@
-import {firstStep,jobPath} from './job-path.mjs';
+import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
 import {jobsNav} from './jobs-nav.mjs';
-import {configureRelease} from './atlas-release.mjs';
 import {newsroomEnabled} from './newsroom/feature.mjs';
 import {configureOutlook} from './role-outlook.mjs';
 import {dossier,dossierLabel} from './dossier.mjs';
@@ -136,7 +135,7 @@ export function clearResearch() {
   configureHistory(null);
   configureOutlook(null);
   configureWaves(null);
-  configureRelease(null);
+  configureJobContext(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -1510,7 +1509,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readRelease) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1521,7 +1520,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   customer = customerProfile(id, values);
   configureOutlook(customer,readTitles);
   configureWaves(readWaves);
-  configureRelease(readRelease);
+  configureJobContext(readActivity);
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;

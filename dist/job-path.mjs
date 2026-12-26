@@ -3,7 +3,7 @@ import {networkButton,teamFor} from './job-network.mjs';
 import {dossier} from './dossier.mjs';
 import {regionalAtlas} from './regional-companies.mjs';
 import {evidenceFor} from './intel.mjs';
-import {releaseReader} from './atlas-release.mjs';
+import {activity,advice,companyNote,paragraph,recent as dated} from './job-intelligence.mjs';
 
 export const firstStep='<h4 class="z-step"><span>1</span>Role details</h4>';
 const unknown='The reason is unconfirmed. Ask whether the team is growing or filling an existing position.';
@@ -28,19 +28,19 @@ export function development(source,name,headlines=[],now=Date.now()){
   const key=name==='Anduril Industries'?'Anduril':name;
   const records=evidenceFor(Object.hasOwn(regional.companies,key)?regional:source,key);
   const recent=(day,days)=>Number.isFinite(Date.parse(day))&&Date.parse(day)<=now&&now-Date.parse(day)<=days*86400000;
-  const news=[...headlines,...records].filter(e=>recent(e.published,365)&&
-    safeUrl(e.url).startsWith('https:')&&e.fact&&
+  const news=[...headlines,...records].filter(e=>dated(e.published,120,now)&&
+    /^https:\/\/[^@\s/]+\//i.test(safeUrl(e.url))&&e.fact&&
     (e.id==='Reviewed headline'||/\b(?:expansion|expand\w*|acquir\w*|acquisition|campus|contract|new facility|restructur\w*|layoffs?|closed|closure|launch\w*|award\w*|selected)\b/i.test(e.fact)))
     .sort((a,b)=>b.published.localeCompare(a.published))[0];
   if(news)return `<small>Company news · ${esc(news.published)}</small><p>${esc(news.fact)}</p>
     <a href="${esc(safeUrl(news.url))}" target="_blank" rel="noopener noreferrer">Read source ↗</a>
-    <small>Company context only. A link to this vacancy is unconfirmed.</small>`;
+    <small>A link to this vacancy is unconfirmed.</small>`;
   const scans=records.filter(e=>e.count>0&&recent(e.observed,30)).sort((a,b)=>a.observed.localeCompare(b.observed));
   if(scans.length>1){
     const a=scans[0],b=scans.at(-1);
     return `<small>Local listing snapshots · OC &amp; LA</small><p>${esc(a.count)} ads on ${esc(a.observed)} → ${esc(b.count)} on ${esc(b.observed)}.</p><small>Reposts and replacements can affect counts.</small>`;
   }
-  return '<small>No recent company development available.</small>';
+  return '<small>No recent company update I can verify. I’d start with the posting itself.</small>';
 }
 
 export function jobPath(job,actions='',back=''){
@@ -48,14 +48,15 @@ export function jobPath(job,actions='',back=''){
   const team=teamFor(job.title||'');
   return `<section class="z-path">
     <h4 class="z-step"><span>2</span>Why is this role open?</h4>
-    <p data-role-reason>${reason(job.remoteText||job.excerpt)}</p>
-    <z-job-context employer="${esc(name)}"><small>Checking company developments…</small></z-job-context>
+    <z-job-context employer="${esc(name)}" role-title="${esc(job.title||'')}" ${back?'archived':''}><small>Checking company developments…</small></z-job-context>
     <h4 class="z-step"><span>3</span>Company hiring outlook</h4>
+    <p data-activity hidden></p>
     <div data-wave-slot></div>
     <small>These estimates cover local hiring across teams. Your odds of getting this job are unknown.</small>
     <details class="z-company"><summary>Search planner and company research</summary>${dossier(name)}</details>
     <h4 class="z-step"><span>4</span>What to do next</h4>
     <p data-next-step>${back?'Check that this archived vacancy is still open before preparing your application.':'Check eligibility and tailor one CV bullet to a requirement in the posting.'}</p>
+    <p data-question hidden></p>
     <div class="z-actions">${actions}</div>
     <h4 class="z-step"><span>5</span>Who to contact</h4>
     <dl class="z-contacts">
@@ -68,7 +69,33 @@ export function jobPath(job,actions='',back=''){
   </section>`;
 }
 
-let archive;
+let archive, session;
+export function configureJobContext(read){
+  session=typeof read==='function'?{read,cache:new Map()}:null;
+}
+async function observations(ctx,name){
+  if(!ctx||!name)return null;
+  const last=ctx.cache.get(name);
+  if(last&&Date.now()-last.time<300000)return last.promise;
+  const promise=Promise.resolve().then(()=>ctx.read({p_employer:name},AbortSignal.timeout(5000))).catch(()=>null);
+  ctx.cache.set(name,{promise,time:Date.now()});
+  return promise;
+}
+export function briefing(name,title,description,skills,source,now=Date.now()){
+  const note=companyNote(name,title,now);
+  const direct=reason(description);
+  const tips=advice(title,description,skills,note);
+  const header='<div class="z9-kicker">Z2.0ai · Your briefing</div>';
+  const context=note?paragraph('What changed',note.fact)+
+    '<a class="z9-source" href="'+esc(note.url)+'" target="_blank" rel="noopener noreferrer">'+esc(note.source)+' · '+esc(note.published)+' ↗</a>':
+    development(source||{},name,[],now);
+  const why=!description?'':direct===unknown?paragraph('Possible reason',tips.hypothesis)+
+    '<small>I couldn’t verify whether this is a new position or a replacement.</small>':'<p>'+direct+'</p>';
+  const outlook=note?paragraph('Outlook',note.outlook):'';
+  const fit=description?paragraph('Your angle',tips.fit):'';
+  const columns='<div>'+context+outlook+'</div>'+(why||fit?'<div>'+why+fit+'</div>':'');
+  return {html:header+'<div class="z9-story">'+columns+'</div>',ask:tips.ask};
+}
 if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
   customElements.define('z-job-context',class extends HTMLElement{
     connectedCallback(){
@@ -83,19 +110,47 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
         panel.addEventListener('toggle',open);
       }
     }
+    setRole(description,skills){
+      this.description=description;
+      this.skills=skills;
+      this.draw();
+    }
+    draw(){
+      if(!this.isConnected||!this.started||session!==this.ctx)return;
+      const section=this.closest('.z-path');
+      if(!section)return;
+      const {html,ask}=briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
+        this.description||'',this.skills||[],this.archive);
+      this.innerHTML=html;
+      if(this.description&&!this.hasAttribute('archived')){
+        const tip=section.querySelector('[data-next-step]');
+        tip.textContent='Ask the hiring team';
+        const question=section.querySelector('[data-question]');
+        question.textContent='“'+ask+'”';
+        question.hidden=false;
+      }
+    }
     async load(){
       if(!this.isConnected||this.started)return;
       this.started=true;
+      this.ctx=session;
       const name=this.getAttribute('employer');
-      const slot=this.closest('.z-path').querySelector('[data-wave-slot]');
-      slot.innerHTML='<hs-wave-summary employer="'+esc(name)+'">Checking forecast…</hs-wave-summary>';
-      const reader=releaseReader();
+      const section=this.closest('.z-path');
+      section.querySelector('[data-wave-slot]').innerHTML='<hs-wave-summary employer="'+esc(name)+'">Checking forecast…</hs-wave-summary>';
+      this.draw();
+      if(!this.hasAttribute('archived'))observations(this.ctx,name).then(data=>{
+        if(!this.isConnected||this.ctx!==session||name!==this.getAttribute('employer'))return;
+        const summary=activity(data,name);
+        if(!summary)return;
+        const row=section.querySelector('[data-activity]');
+        row.textContent=summary+' Listings can include reposts and don’t measure hires.';
+        row.hidden=false;
+      });
       archive??=fetch('/atlas-data.json',{credentials:'omit',signal:AbortSignal.timeout(8000)})
         .then(r=>r.ok?r.json():null).catch(()=>null);
-      const [data,news]=await Promise.all([archive,reader?reader('company',name):null]);
-      if(!data)archive=null;
-      if(!this.isConnected)return;
-      this.innerHTML=development(data||{},name,reader===releaseReader()?news||[]:[]);
+      this.archive=await archive;
+      if(!this.archive)archive=null;
+      this.draw();
     }
   });
 }

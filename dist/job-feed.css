@@ -96,20 +96,6 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
   #job-feed .hiring-sidebar > hs-dossier {grid-row:3}
 }
 
-#job-feed .job-insight .atlas-reviewed {
-  border:1px solid #c4d9e6;border-radius:12px;padding:16px;background:#f5faff;
-  color:#15334b;overflow-wrap:anywhere;
-}
-#job-feed .atlas-reviewed h4 {margin:0 0 12px}
-#job-feed .atlas-reviewed dl {margin:0}
-#job-feed .atlas-reviewed dl > div {display:grid;grid-template-columns:minmax(95px,25%) 1fr;gap:5px 15px;padding:10px 0;border-top:1px solid #d6e4ee}
-#job-feed .atlas-reviewed dt {font-weight:650;color:#245776}
-#job-feed .atlas-reviewed dd {grid-column:2;margin:0;line-height:1.5}
-@media(max-width:700px) {
-  #job-feed .atlas-reviewed dl > div {display:block}
-  #job-feed .atlas-reviewed dd {margin-top:5px}
-}
-
 /* Jobs only. Keep the shared dashboard shell and non-Jobs views unchanged. */
 .z-jobs {margin:4px 0 22px}
 .z-jobs h1 {font-weight:750;font-size:clamp(1.55rem,3vw,2rem);line-height:1.15;letter-spacing:-.035em;margin:0 0 18px}
@@ -181,3 +167,13 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 .z-contacts dt {font-weight:650;color:#183c54}
 .z-contacts dd {margin:0}
 @container(max-width:500px){.z-contacts div{grid-template-columns:1fr;gap:4px}}
+.z-path z-job-context {padding:clamp(15px,3cqi,24px);border:1px solid #c6deda;background:#f4faf9;color:#153b42;border-radius:14px}
+.z-path .z9-kicker {color:#0c6159;font-size:.82rem;font-weight:750;letter-spacing:.035em;margin-bottom:10px}
+.z-path z-job-context p,.z-path [data-activity] {max-width:80ch;line-height:1.55;margin:8px 0}
+.z-path z-job-context p strong {display:block;color:#12334a;margin-top:14px}
+.z-path z-job-context a {color:#155973;font-size:.83rem;text-underline-offset:3px}
+.z-path [data-question] {color:#165a55;font-weight:600;margin:6px 0 14px}
+@container(min-width:850px){
+ .z-path .z9-story:has(>div+div) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+ .z-path .z9-story>div+div {border-left:1px solid #c6deda;padding-left:28px}
+}
