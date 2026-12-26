@@ -32,6 +32,15 @@ export function personLocation(person) {
   return [person.city, person.state].filter(Boolean).join(', ');
 }
 
+// The map opens with industries only. An industry shows its people once the person opens it,
+// or while a search or Saved only matches someone inside it (unless they fold it again).
+export function foldedIndustries(people, {opened = new Set(), closed = new Set(), matches = null} = {}) {
+  const folded = new Set(people.map(industryOf));
+  for (const industry of opened) folded.delete(industry);
+  if (matches) for (const person of people) if (matches.has(person.id) && !closed.has(industryOf(person))) folded.delete(industryOf(person));
+  return folded;
+}
+
 // Groups people by industry in first-seen order, so the map follows the
 // same ranking the card view uses.
 export function groupByIndustry(people) {
@@ -79,7 +88,10 @@ export function mapLayout(people, {width = mapSize.width, height = mapSize.heigh
     const moved = mapEdits.positions.get(group.industry);
     if (moved) for (const leaf of leaves) { leaf.x += moved.x - x; leaf.y += moved.y - y; }
     // People dragged on their own, or pushed aside by another node, keep that spot.
-    for (const leaf of leaves) { const spot = mapEdits.people.get(leaf.person.id); if (spot) { leaf.x = spot.x; leaf.y = spot.y; } }
+    for (const leaf of leaves) { const spot = mapEdits.people.get(leaf.person.id); if (!spot) continue;
+      // If the industry moved while it was folded, its people move by the same amount.
+      leaf.x = spot.x + (spot.branch ? (moved?.x ?? x) - spot.branch.x : 0);
+      leaf.y = spot.y + (spot.branch ? (moved?.y ?? y) - spot.branch.y : 0); }
     return {industry: group.industry, angle, x: moved?.x ?? x, y: moved?.y ?? y, leaves, total: count, more: count - shown.length};
   });
   return {width, height, center, branches};
@@ -124,7 +136,7 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
     nodes.push(`<button type="button" class="netmap-node netmap-branch${isCollapsed ? ' is-collapsed' : ''}" data-action="map-branch" data-industry="${esc(branch.industry)}"
       data-x="${branch.x.toFixed(1)}" data-y="${branch.y.toFixed(1)}" aria-keyshortcuts="Delete"
       aria-expanded="${!isCollapsed}" aria-controls="${branchId}" style="left:${pct(branch.x, width)};top:${pct(branch.y, height)}">
-      <span>${esc(branch.industry)}</span><small>${branch.total} ${branch.total === 1 ? 'lead' : 'leads'}${branch.more ? ` · ${branch.leaves.length} shown` : ''}</small></button>`);
+      <span>${esc(branch.industry)}</span><small>${branch.total} ${branch.total === 1 ? 'lead' : 'leads'}${branch.more && !isCollapsed ? ` · ${branch.leaves.length} shown` : ''}</small></button>`);
     const leafMarkup = [];
     for (const leaf of branch.leaves) {
       if (isCollapsed) continue;
@@ -138,7 +150,7 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
 
   const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">Hover or tab to a person for a summary. Click a person to expand their lead card, or an industry to fold its branch. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.</p>
+    <p class="netmap-help">Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.</p>
     <div class="netmap-canvas"${intro ? ' data-intro="pending"' : ''}>
       <div class="netmap-stage" style="transform:translate(${mapPan.x}px,${mapPan.y}px)">
         <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>

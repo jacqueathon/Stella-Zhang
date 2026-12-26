@@ -3,8 +3,8 @@
 //  1. Intro  – the profile name fades and scales in at the centre of the canvas.
 //  2. Spin   – after 1.2 s (or a click) the name spins 360° on a spring while every
 //              letter except the initials folds away, landing on the root node.
-//  3. Bloom  – industries spring out from the root, then people from their industry,
-//              each with its Bezier link drawing in.
+//  3. Bloom  – industries spring out from the root, each with its Bezier link drawing in.
+//              People stay folded until their industry is opened, then spring out from it.
 // After that the canvas can be dragged to pan. "Replay intro" and "Recenter" sit in
 // the corner. Nothing here changes saved data. Installed once by app.mjs.
 
@@ -373,7 +373,11 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
       if (n.root || !n.el) continue;
       const pos = {x: +n.el.dataset.x, y: +n.el.dataset.y};
       if (n.key.startsWith('branch:')) mapEdits.positions.set(n.key.slice(7), pos);
-      else mapEdits.people.set(n.key.slice(7), pos);
+      else {
+        const group = n.el.closest('.netmap-leaves');
+        const branch = group && d.canvas.querySelector(`[aria-controls="${CSS.escape(group.id)}"]`);
+        mapEdits.people.set(n.key.slice(7), {...pos, branch: branch ? {x: +branch.dataset.x, y: +branch.dataset.y} : null});
+      }
     }
     d.physics = null;
   }
@@ -479,6 +483,28 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     if (Obs && doc.body) new Obs(() => { watch(); for (const c of doc.querySelectorAll('.netmap-canvas:not([data-settled]):not([data-intro])')) { if (c.classList.contains('is-animating')) continue; c.dataset.settled = '1'; settle(c, {animate: false}); } }).observe(doc.body, {childList: true, subtree: true});
   }
   api.settle = settle;
+
+  // Someone opened an industry: its people spring out from it, with their links drawing in.
+  api.open = industry => {
+    const branch = doc.querySelector(`#contactMap .netmap-branch[data-industry="${CSS.escape(industry)}"]`);
+    const canvas = branch?.closest('.netmap-canvas');
+    if (!canvas || reduced() || narrow() || canvas.classList.contains('is-animating')) return;
+    const stage = canvas.querySelector('.netmap-stage');
+    const from = center(branch.getBoundingClientRect());
+    const spring = springCurve({stiffness: 190, damping: 17});
+    pieces(stage, branch).people.forEach((wrap, i) => {
+      const to = center(wrap.getBoundingClientRect()), delay = i * 60;
+      // Ignore the pointer until it lands, so passing under the mouse doesn't open its summary.
+      wrap.style.pointerEvents = 'none';
+      const flight = wrap.animate(springFrames(spring, p => ({
+        transform: `translate(-50%,-50%) translate(${lerp(from.x - to.x, 0, p)}px,${lerp(from.y - to.y, 0, p)}px) scale(${lerp(.3, 1, Math.min(p, 1.06))})`,
+        opacity: Math.min(1, p * 2.2),
+      })), {duration: spring.duration, delay, fill: 'backwards'});
+      flight.onfinish = flight.oncancel = () => { wrap.style.pointerEvents = ''; };
+      stage.querySelector(`[data-link-for="${CSS.escape(wrap.dataset.personId)}"]`)
+        ?.animate([{opacity: 0}, {opacity: 0, offset: .35}, {}], {duration: 520, delay, fill: 'backwards'});
+    });
+  };
 
   // Keyboard: Delete or Backspace on a focused industry sends it to the trash.
   doc.addEventListener('keydown', e => {

@@ -100,3 +100,32 @@ test('moved industries keep their new spot, removed ones leave the map until res
   assert.equal(mapEdits.removed.size + mapEdits.positions.size, 0);
   assert.match(renderNetworkMap({people, profile: {}, helpers}), /data-industry="Video games"/);
 });
+
+test('the map starts with industries only, and opening or searching reveals people', async () => {
+  const {foldedIndustries} = await import('../dist/network-map.mjs');
+  const industries = new Set(people.map(person => person.industry));
+  const render = options => renderNetworkMap({people, profile: {name: 'Jordan Cheng'}, collapsed: foldedIndustries(people, options), helpers});
+  const start = render();
+  assert.equal((start.match(/data-action="map-branch"/g) || []).length, industries.size);
+  assert.doesNotMatch(start, /data-action="map-person"/);
+  assert.doesNotMatch(start, /data-link-for=/);
+  const games = people.filter(person => person.industry === 'Video games');
+  const opened = render({opened: new Set(['Video games'])});
+  assert.equal((opened.match(/data-action="map-person"/g) || []).length, games.length);
+  assert.equal((opened.match(/aria-expanded="true"/g) || []).length, 1);
+  // A search opens the industry that holds a match, unless it was folded again.
+  const matches = new Set([games[0].id]);
+  assert.match(render({matches}), new RegExp(`data-id="${games[0].id}"`));
+  assert.doesNotMatch(render({matches, closed: new Set(['Video games'])}), /data-action="map-person"/);
+});
+
+test('people follow an industry that was moved while folded', async () => {
+  const {mapEdits, resetMapEdits, mapLayout} = await import('../dist/network-map.mjs');
+  resetMapEdits();
+  const person = people.find(item => item.industry === 'Video games');
+  mapEdits.positions.set('Video games', {x: 300, y: 300});
+  mapEdits.people.set(person.id, {x: 340, y: 360, branch: {x: 200, y: 280}});
+  const leaf = mapLayout(people).branches.find(branch => branch.industry === 'Video games').leaves.find(item => item.person.id === person.id);
+  assert.deepEqual([leaf.x, leaf.y], [440, 380]);
+  resetMapEdits();
+});
