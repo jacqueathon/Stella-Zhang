@@ -42,7 +42,7 @@ export function listing(job, bookmark) {
         ${firstStep}
         <div>${job.id?'':job.remoteText?'<details><summary>Employer description</summary>'+esc(job.remoteText).replaceAll('\n','<br>')+'</details>':esc(job.title)+' · '+esc(job.location||'Location not listed')}</div>
         ${jobPath(job,`<a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-          aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>`)}
+          aria-label="Apply now for ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Apply now ↗</a>`)}
       </section>
     </details>
   </li>`;
