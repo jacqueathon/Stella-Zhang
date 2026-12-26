@@ -51,7 +51,7 @@ const themes=[
   [/paid media|performance marketing/i,/campaign|attribution|paid media|ad spend/i,
    'work out which campaigns earn their budget','a campaign where your analysis changed how you spent the next dollar','Which decision about ad spend takes the team too long today?'],
   [/marketing|brand|talent acquisition/i,/recruitment marketing|employer brand|talent acquisition/i,
-   'turn interest in the company into qualified applicants','a campaign where you tracked who took the next step after seeing the message','Which roles are hardest to attract the right applicants for?'],
+   'turn interest in the company into qualified applicants','a campaign where you measured how many people went from seeing a message to taking action','Which roles are hardest to attract the right applicants for?'],
   [/internal communications|employee communications/i,/employees|internal communications/i,
    'help employees act on changes across teams','a change you explained and how you checked that people understood it','Which message do people struggle to act on today?'],
   [/pre.sales|sales engineer|growth solutions/i,/RFP|pre.sales|discovery/i,
@@ -63,7 +63,7 @@ const themes=[
   [/analyst|analytics|data|business intelligence/i,/reporting|dashboard|metrics|insight|analysis/i,
    'turn scattered data into decisions people can trust','a decision someone changed after seeing your analysis','Which decision needs better data first?'],
   [/sales|account executive|business development/i,/pipeline|revenue|customer|client/i,
-   'move promising conversations towards revenue','a deal you helped move forward and what changed for the buyer','Where do prospects usually drop out?'],
+   'move promising conversations towards revenue','a deal you helped move forward by solving a buyer’s problem','Where do prospects usually drop out?'],
   [/finance|accounting|FP&A|accountant/i,/budget|forecast|variance|reconcil/i,
    'catch gaps between plans and actual results earlier','a variance you traced to its cause and the action that followed','Which assumptions are hardest to forecast?'],
   [/manufactur|quality|production|technician|test engineer/i,/defect|test|yield|inspection|quality/i,
@@ -86,12 +86,13 @@ export function advice(title,description,skills=[],context=null){
   let hypothesis=goal?'My read is that the team may need someone to '+goal+'.':'I’d ask what changed on the team before assuming this is a new position.';
   if(context && goal){
     if(context.source==='TIKR'&&theme===themes[0])hypothesis='With subscriber growth slowing, the team may want to see which ads lead to paying customers. '+(/automat/i.test(description)?'The posting’s focus on automation suggests they want that answer faster.':'');
-    if(context.source==='Anduril'&&theme===themes[1])hypothesis='As programmes move into delivery, recruiting the right specialists can become a bottleneck. This internship could help turn brand awareness into qualified applicants.';
+    if(context.source==='Anduril'&&theme===themes[1])hypothesis='As programmes move into delivery, recruiting the right specialists can become a bottleneck. This role could help turn brand awareness into qualified applicants.';
+    if(context.source==='Mach Industries'&&theme===themes[5])hypothesis='As production scales, small software failures can disrupt more work. The emphasis on monitoring suggests the team may need someone to catch AI errors early.';
     if(context.source==='Investor results'&&theme===themes[3])hypothesis='With revenue growth uneven, the team may need help showing advertisers what they’ll gain before they commit more budget.';
   }
-  if(!description)hypothesis='I’d check which project this hire would own before linking the opening to company news.';
-  let fit=tools?'Your profile and the posting both mention '+tools+'. '+(proof?'I’d use '+proof+' to show how you work.':'Pick one of those skills and show what you changed with it.'):
-    proof?'I’d look for '+proof+' in your experience.':'Pick one responsibility below and think of a result you can show for similar work.';
+
+  let fit=tools?'Your profile and the posting both mention '+tools+'. '+(proof?'Could you walk the team through '+proof+'?':'Pick one of those skills and show what you changed with it.'):
+    proof?'Can you think of '+proof+'? I’d lead with that.':'Pick one responsibility below and think of a result you can show for similar work.';
   if(theme===themes[0]&&overlap.some(s=>/^(SQL|Python|Tableau|Power BI)$/i.test(s))){
     fit='You’ve listed '+tools+'. I’d show how you could connect campaign spend to sign-ups, then explain which channel you’d back with the next $1,000.';
   }
