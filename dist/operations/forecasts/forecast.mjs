@@ -1,6 +1,7 @@
 import {renderStudy} from './study.mjs';
 import {coverage} from './coverage.mjs';
 import {requestStatus,probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
+import {renderLedger} from './ledger.mjs';
 import {projectUrl,publicKey} from '../../account/config.mjs';
 import {publicSettings} from '../../account/settings.mjs';
 const $=id=>document.getElementById(id);
@@ -141,7 +142,7 @@ function clear(message){
  rows=[];
  expanded='';
  $('workspace').hidden=true;
- for(const id of [...criteria,'controls','archive','log','summary','schedule','total','companies','result','access'])$(id).replaceChildren();
+ for(const id of [...criteria,'controls','archive','log','ledger','summary','schedule','total','companies','result','access'])$(id).replaceChildren();
  $('stamp').textContent=message;
 }
 function attachStudy(ticket){
@@ -179,6 +180,18 @@ async function marketSummary(ticket){
    }));
  }catch{if(panel.isConnected)panel.textContent='External indicators unavailable.';}
 }
+async function refreshLedger(ticket){
+ const panel=$('ledger');
+ if(!panel)return;
+ try{
+  const {data,error}=await client.rpc('hs_forward_tracker_v1').abortSignal(AbortSignal.timeout(9000));
+  if(ticket!==version)return;
+  if(error||!data)throw Error();
+  renderLedger(panel,data,table,time);
+ }catch{
+  if(ticket===version)panel.textContent='Tracker unavailable. Refresh to retry.';
+ }
+}
 async function refresh(){
  if(reading||running||dialog.open||document.hidden)return;
  const ticket=version;
@@ -196,6 +209,7 @@ async function refresh(){
    return;
   }
   render(data,curated);
+  void refreshLedger(ticket);
   void marketSummary(ticket);
   attachStudy(ticket);
   $('stamp').textContent=time(data.checked)+' · Every 5 min';
