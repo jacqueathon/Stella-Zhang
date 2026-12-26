@@ -75,7 +75,7 @@ export function releasedBrief(groups,reviewFields=[]) {
     sections.push('<div><dt>'+title+'</dt>'+groups[field].map(q=>'<dd>'+esc(q)+'</dd>').join('')+'</div>');
   }
   if(!sections.length)return null;
-  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Z2.0ai · From the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
+  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Z2.0ai · Selected excerpts from the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
 }
 async function appendBrief(reader,id,data,target,signal){
   const groups=await reader('job',id,data.description,signal);
@@ -84,11 +84,7 @@ async function appendBrief(reader,id,data,target,signal){
   const anchor=target.querySelector('.job-insight > p');
   if(!brief||!anchor)return;
   anchor.insertAdjacentHTML('afterend',brief.html);
-  // Keep profile matches, eligibility and the original posting intact.
-  for(const key of brief.keys){
-    const field=target.querySelector('[data-original-field="'+key+'"]');
-    (field?.closest('.z-more')||field)?.remove();
-  }
+  // The brief is selective. Full field sections, profile matches and eligibility stay available.
 }
 
 export function jobDetail(data,profileSkills=[]) {

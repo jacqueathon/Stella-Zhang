@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReader,configureRelease,releaseReader,releaseId} from '../dist/atlas-release.mjs';
-import {releasedBrief,jobDetail} from '../dist/job-detail.mjs';
+import {releasedBrief,jobDetail,installDetails} from '../dist/job-detail.mjs';
 import {timelineFor,renderEvidence,insertHeadlines} from '../dist/intel.mjs';
 
 const batch='synthetic-batch',key='listing-1',description='Create SQL reports for the <sales> team. Pay is $32 per hour.';
@@ -10,7 +10,7 @@ const job={status:'approved',description_sha256:createHash('sha256').update(desc
   evidence:[{field:'duty',quote:'Create SQL reports for the <sales> team.'},{field:'pay',quote:'Pay is $32 per hour.'}]};
 const feed={batch,key,kind:'job',status:'published',rows:[job]};
 const read=(response,body=description)=>createReader(batch,async()=>response)('job',key,body);
-test('pre-release build makes no release calls and leaves job output unchanged',()=>{
+test('disabled configuration makes no release calls and leaves job output unchanged',()=>{
   let called=false;
   configureRelease(releaseId ? null : ()=>{called=true});
   assert.equal(releaseReader(),null);
@@ -105,4 +105,44 @@ test('enabled build ignores late company responses and resets readers at sign-ou
   assert.equal(touched,false);
   api.configureRelease(null);
   assert.equal(api.releaseReader(),null);
+});
+
+test('jobs-only snapshot skips company traffic and preserves original details',async()=>{
+  let calls=0;
+  const reader=createReader('jobs-test',async()=>{calls++;return {...feed,batch:'jobs-test'}});
+  assert.equal(await reader('company','Employer'),null);
+  assert.equal(calls,0);
+  const groups=await reader('job',key,description);
+  assert.equal(calls,1);
+  assert.match(releasedBrief(groups).html,/Selected excerpts/);
+  assert.equal(await reader('job',key,description+' updated'),null);
+});
+
+test('active job brief leaves existing sections and profile matches in place',async t=>{
+  if(!releaseId?.startsWith('jobs-'))return t.skip('requires jobs snapshot');
+  const desc='Develop and maintain analytical tools for forecasting.';
+  const original='Prepare reports for the planning team.';
+  const row={status:'approved',description_sha256:createHash('sha256').update(desc).digest('hex'),
+    evidence:[{field:'duty',quote:desc}]};
+  let show,added='',notify;
+  const ready=new Promise(resolve=>{notify=resolve});
+  const anchor={insertAdjacentHTML(position,html){added=html;notify()}};
+  let removed=false;
+  const target={isConnected:true,querySelector(selector){
+    if(selector==='.job-insight > p')return anchor;
+    if(selector.includes('data-original-field'))return {closest:()=>null,remove(){removed=true}};
+    return null;
+  }};
+  const panel={open:true,matches:()=>true,dataset:{job:key},querySelector:s=>s==='div'?target:{}};
+  const root={contains:()=>true,addEventListener:(name,fn)=>{show=fn},removeEventListener(){}};
+  configureRelease(async()=>({batch:releaseId,key,kind:'job',status:'published',rows:[row]}));
+  const cleanup=installDetails(root,async()=>({data:{description:desc,review_fields:[],
+    analysis:{responsibilities:[original],skills:['SQL']}},profileSkills:['sql']}));
+  t.after(()=>{cleanup();configureRelease(null)});
+  await show({target:panel});
+  await ready;
+  assert.ok(target.innerHTML.includes(original));
+  assert.ok(target.innerHTML.includes('Also in your profile'));
+  assert.ok(added.includes(desc));
+  assert.equal(removed,false);
 });

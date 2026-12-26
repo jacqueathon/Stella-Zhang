@@ -1,5 +1,5 @@
 // Set only to a specific, audited batch at release. Never use URL or storage overrides.
-export const releaseId = null;
+export const releaseId = 'jobs-20261226-a';
 let current = null;
 export function configureRelease(read) {
   current = releaseId && typeof read === 'function' ? createReader(releaseId, read) : null;
@@ -50,6 +50,7 @@ export function createReader(batch,read) {
   if(!batch||typeof read!=='function')return null;
   return async (kind,key,description,signal)=>{
     try {
+      if(batch.startsWith('jobs-') && kind!=='job')return null;
       if(!['job','company'].includes(kind)||!plain(key,200)||signal?.aborted)return null;
       const timeout=AbortSignal.timeout(5000);
       const scoped=signal?AbortSignal.any([signal,timeout]):timeout;
