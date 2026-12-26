@@ -12,6 +12,17 @@ export const steps={
 export const labels={collect:'Needs history',process:'Awaiting processing',ready:'Ready for scoring',published:'Forecast available',partial:'Partial forecast',check:'Check forecast'};
 export const levels={validated:'Validated',experimental:'Experimental',missing:'Missing',unknown:'Unavailable'};
 export const period=q=>'Q'+(1+Math.floor((Number(q.slice(5,7))-1)/3))+' '+q.slice(0,4);
+export function timeline(anchor,history){
+ if(!anchor||history===undefined)return [];
+ const last=Number(anchor.slice(0,4));
+ const counts=new Map((history??[]).map(x=>[x.q,x.ads]));
+ return [last-2,last-1,last].map(year=>({
+  year,quarters:['01','04','07','10'].map(month=>{
+   const q=year+'-'+month+'-01';
+   return {q,ads:q>anchor?null:counts.get(q)??0,current:q===anchor};
+  })
+ }));
+}
 export function build(data,curated){
  const feed=data.outlook;
  const age=Date.parse(data.checked)-Date.parse(feed?.as_of);
@@ -43,7 +54,7 @@ export function build(data,curated){
    if(unknown)reasons.push('Some results cannot be verified. Check the feed age, quarterly records and the validated file.');
    if(enough&&!changed&&!unknown&&available<4)reasons.push('History meets the four-quarter requirement. Missing estimates can reflect an unissued horizon or insufficient comparable outcomes. Check the activity log.');
    if(available)reasons.push(available+' of 4 estimates available. Experimental values have not passed prospective validation.');
-   return {...c,gaps,enough,changed,available,stage,quarters,reasons,providers:[...new Set([...Object.keys(c.archives).map(x=>x.replace(/^professional\//,'')),...Object.keys(c.sources)])]};
+   return {...c,years:timeline(data.anchor,c.history),gaps,enough,changed,available,stage,quarters,reasons,providers:[...new Set([...Object.keys(c.archives).map(x=>x.replace(/^professional\//,'')),...Object.keys(c.sources)])]};
  });
  return {year,companies,fresh};
 }
@@ -55,6 +66,7 @@ export function matches(c,{company,level,source,stage}){
 export function failure(code){
  if(!code)return '';
  if(code==='http-403'||code==='http-429')return 'Access refused or rate limited. The collector waits at least 24 hours.';
+ if(code==='parse-23514')return 'A data constraint rejected the file. Check posting and observation dates before retrying.';
  if(code.startsWith('parse-'))return 'Unexpected file format. Check the source schema.';
  if(code==='http-timeout')return 'Download timed out. Check the next scheduled retry.';
  if(code.startsWith('http-'))return 'Download or file-size check failed. Review the source response.';

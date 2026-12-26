@@ -49,3 +49,10 @@ dialog p{margin:14px 0 24px}dialog .tools{justify-content:flex-end}
 #coverage .scroll:focus-visible{outline:2px solid #154d76}
 .primary:hover{background:#265075}
 @media(max-width:700px){.detail td>p,.detail .quarters{max-width:calc(93vw - 74px)}nav{gap:7px}nav a{font-size:12px}.internal{padding-left:7px}}
+.history-grid{margin:18px 0;max-width:min(560px,calc(93vw - 74px))}
+#coverage .history-grid table{table-layout:fixed;border-collapse:separate;border-spacing:3px;margin:6px 0}
+#coverage .history-grid th,#coverage .history-grid td{position:static;text-align:center;border:0;padding:6px 2px;border-radius:5px;font-size:12px}
+#coverage .history-grid th{background:transparent}
+.history-grid .present{background:#def6ed;color:#07695d;font-weight:700}
+.history-grid .empty{background:#eaf0f6;color:#526780}
+.history-grid small{font-size:12px}

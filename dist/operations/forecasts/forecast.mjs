@@ -14,10 +14,20 @@ function options(id,all,list){
 function counts(obj){
  return Object.entries(obj).map(([name,n])=>esc(name)+' ('+n+')').join(' · ')||'None recorded';
 }
+function historyGrid(years){
+ if(!years.length)return '<p>Quarterly history unavailable.</p>';
+ return '<section class="history-grid" aria-label="Three years of eligible postings"><strong>Eligible postings by quarter</strong>'+
+ '<table><thead><tr><th>Year</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>'+
+ years.map(y=>'<tr><th scope="row">'+y.year+'</th>'+y.quarters.map(x=>
+  '<td class="'+(x.ads?'present':'empty')+'">'+(x.ads===null?'—':esc(x.ads||'·'))+(x.current?'*':'')+'</td>').join('')+'</tr>').join('')+
+ '</tbody></table><small>· No qualifying record found &nbsp; * Quarter in progress &nbsp; — Future quarter</small>'+
+ '<small>Gaps can reflect limited sources. They do not establish that hiring stopped.</small></section>';
+}
 function detail(c){
  return '<tr class="detail"><td colspan="7">'+c.reasons.map(s=>'<p>'+esc(s)+'</p>').join('')+
  '<div class="quarters">'+c.periods.map(x=>'<div><b>'+period(x.q)+'</b><small>'+(x.ads??0)+' eligible · '+(x.staged??0)+' in model</small>'+
  (x.changed?'Changed':x.ads?'Included':'Missing')+'</div>').join('')+'</div>'+
+ historyGrid(c.years)+
  '<p><strong>Collected history</strong> · '+c.records+' records, '+c.dated+' dated · '+counts(c.archives)+'</p>'+
  '<p><strong>Eligible history</strong> · '+counts(c.sources)+' · Latest posting '+esc(c.last_eligible||'unknown')+'</p>'+
  '<p>Eligible counts cover the full evidence window. The model combines sources, removes duplicates and uses dated local professional roles. Internships and the current incomplete quarter cannot fill gaps.</p></td></tr>';
