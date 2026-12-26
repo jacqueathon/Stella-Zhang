@@ -1,0 +1,66 @@
+name: HydraStack public indicators
+on:
+  schedule:
+    - cron: '43 11 * * 6'
+    - cron: '43 15 12 * *'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Source
+        type: choice
+        options: [contracts, sec, qcew, qwi]
+        required: true
+      save:
+        description: Append validated observations
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    if: github.ref == 'refs/heads/main' && vars.HS_MARKET_PAUSED != 'true'
+    environment: hydrastack-collector
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        source: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.source) || github.event.schedule == '43 11 * * 6' && '["contracts","sec"]' || '["qcew","qwi"]') }}
+    concurrency:
+      group: hs-public-indicators-${{ matrix.source }}
+      cancel-in-progress: false
+    env:
+      SOURCE: ${{ matrix.source }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: collectors/hydrastack/market
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check offline fixtures
+        run: python3 -m unittest -v test_market
+      - name: Collect validated public aggregates
+        id: fetch
+        env:
+          SEC_CONTACT: ${{ vars.SEC_CONTACT || format('{0}@users.noreply.github.com', github.repository_owner) }}
+        run: |
+          rm -f observations.json
+          status=0
+          python3 collect.py "$SOURCE" | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then exit "$status"; fi
+          test -s observations.json
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Append new revisions only
+        if: github.event_name == 'schedule' || inputs.save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 save.py "$SOURCE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Flag partial source coverage
+        if: steps.fetch.outputs.status == '2'
+        run: exit 1

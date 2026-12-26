@@ -1,0 +1,19 @@
+# Shaun Version 102 - Public market indicators
+
+Branch xzacutionar/public-market-signals · baseline 77b4e78 · final SHA in PR
+
+## Operating guide
+
+Migration 20261226185827 already applied to the HydraStack project. Do not replay. No changes to job feeds, AI queues, historical archives, scoring, matching or publication. The new workflow runs only on main. In Actions → HydraStack public indicators, choose one source and leave save off for a preview. To append observations, enable save. Contracts and SEC run Saturdays at 11:43 UTC. BLS and Census run on the 12th at 15:43 UTC. Only the isolated save step uses existing hydrastack-collector environment secrets SUPABASE_URL and SUPABASE_SECRET_KEY. A service-role compatible key and environment approval if configured are required. Use SEC_CONTACT for a monitored research contact. Set repository variable HS_MARKET_PAUSED=true to pause just this workflow. No new subscriptions or Census key.
+
+Each provider is independent. See Actions summaries for tasks skipped or unavailable. Successful tasks can save before a partial failure is reported. A denied or rate-limited source stops further requests to that provider. Retry only that source. No evidence is removed when a response disappears. The internal forecast console shows the last data change, not a heartbeat. Imports pause at 325,000,000 database bytes. Investigate capacity without deleting historical observations.
+
+## Meaning and limits
+
+- [USAspending](https://api.usaspending.gov/docs/endpoints) federal prime contract actions A–D from January 2022 through the last closed quarter. Reviewed UEI and legal name pairs only. Dimension is recipient UEI. Sum signed transaction obligations in cents, including reductions. Search coverage may omit affiliates, new identifiers and delayed defence reports. Recheck older quarters on each run. More than 100 results on a single boundary day or ambiguous modifications fail closed. Review identifiers before extending RECIPIENTS.
+- [BLS QCEW](https://www.bls.gov/cew/additional-resources/open-data/) private employment in the third month of the quarter, establishments and average weekly wage. [Census LEHD QWI](https://lehd.ces.census.gov/data/qwi/latest_release/ca/) unadjusted private all-age, all-sex hires and separations with status 1 only. Orange and LA counties, selected NAICS sectors. Dimension is industry. Exclude suppressed and missing values. Regional hiring is not attributable to individual firms. Credit BLS and US Census Bureau, LEHD. Revisions, lag and differing definitions matter.
+- [SEC Company Facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) reviewed CIKs. USD facts per filing accession and start date. Period is fiscal end. Keep annual and quarterly values separate. Use one available accession per period, one revenue concept per issuer and check consolidation boundaries. A parent company can cover more than one brand. Never sum repeated comparative disclosures or infer missing Q4s. Review CIKs against the SEC issuer directory before adding mappings.
+
+Use hs_market.observations for research. Restrict observed_at to the prediction cutoff BEFORE choosing the latest revision per provider, entity, period and dimension. Also enforce filing dates. Historical periods ingested today do not establish availability five years ago. hs_market.latest is for monitoring current observations only. Evaluate on identical held-out quarters before considering model use. No automatic forecast promotion.
+
+Tests from collectors/hydrastack/market — python3 -m unittest -v test_market. From repository root — node --test tests/forecast-console.test.mjs tests/history-coverage.test.mjs and python3 tests/test_history_readiness.py. After merge verify Actions and the signed-in External indicators panel. Reverting the workflow and UI leaves all private vintages intact.

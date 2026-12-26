@@ -84,6 +84,7 @@ function recovery(a){
  '<p>Separate signals · UCI fairs '+(a.signals?.uci_fair??0)+' · Merage '+(a.signals?.uci_merage??0)+' · Labour applications '+(a.signals?.dol_lca??0)+'</p>'+
  '<p>Lightcast · '+(a.lightcast?a.lightcast+' licensed aggregate rows':'No licensed export imported')+'</p>'+
  coverage(a.coverage,table)+
+ '<section id="market-summary">Checking external indicators…</section>'+
  '<h3>Shared forecast files</h3>';
 }
 function render(d,curated){
@@ -141,6 +142,22 @@ function clear(message){
  for(const id of [...criteria,'controls','archive','log','summary','schedule','total','companies','result','access'])$(id).replaceChildren();
  $('stamp').textContent=message;
 }
+async function marketSummary(ticket){
+ const panel=$('market-summary');
+ if(!panel)return;
+ try{
+  const {data,error}=await client.rpc('hs_market_summary_v1').abortSignal(AbortSignal.timeout(10000));
+  if(ticket!==version||!panel.isConnected)return;
+  if(error)throw Error();
+  const labels={contracts:'Federal contracts',sec:'SEC filings',qcew:'Private payrolls',qwi:'Hiring and separations'};
+  panel.innerHTML='<h3>External indicators</h3><p>Research only. Regional measures cover Orange and Los Angeles counties. Period dates can precede publication. Last change excludes unchanged checks.</p>'+
+   table(['Source','Coverage','Records','First period','Latest period','Last change'],Object.entries(labels).map(([key,label])=>{
+    const item=data?.[key];
+    return item?[label,item.entities+(['qcew','qwi'].includes(key)?' counties':' employers'),item.series,item.earliest,item.latest,time(item.changed)]:
+     [label,'Awaiting data','—','—','—','—'];
+   }));
+ }catch{if(panel.isConnected)panel.textContent='External indicators unavailable.';}
+}
 async function refresh(){
  if(reading||running||dialog.open||document.hidden)return;
  const ticket=version;
@@ -158,6 +175,7 @@ async function refresh(){
    return;
   }
   render(data,curated);
+  void marketSummary(ticket);
   $('stamp').textContent=time(data.checked)+' · Every 5 min';
  }catch{if(ticket===version)clear('Unable to read pipeline. Refresh to retry.')}
  finally{if(ticket===version)reading=false;}
