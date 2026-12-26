@@ -39,3 +39,10 @@ test('tailors advice to the work and never infers a guaranteed opening from a co
   assert.doesNotMatch(s.html,/your profile|guarantee/i);
   assert.match(story('The Trade Desk','Director of Growth Solutions','Guide technical pre-sales and discovery.').html,/advertisers/);
 });
+
+test('suggests examples without assuming a candidate has professional experience',()=>{
+  const brief=story('Mach Industries','AI Platform Engineer','Improve retrieval and monitoring in production.',[]);
+  assert.match(brief.html,/Can you think of a failure/);
+  assert.match(brief.html,/production scales/);
+  assert.doesNotMatch(brief.html,/in your experience|You’ve listed/);
+});
