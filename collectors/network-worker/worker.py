@@ -1,5 +1,6 @@
 """Opt-in development lab only. One bounded tick per Windows task invocation."""
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 import hashlib
 import json
@@ -128,6 +129,7 @@ def tick(now):
     if state.get('done') or state['tries']>=3:
         beat(state.get('outcome','failed'),state.get('release',BUNDLED))
         return 0 if state.get('done') else 1
+    lab.nightly.SEED = 71  # The smoke check always uses the same seeds, also on a retry.
     policy = beat('checking',BUNDLED)
     deadline = time.monotonic()+7200
     before = state['tries']
@@ -145,6 +147,8 @@ def tick(now):
             raise RuntimeError('Configuration changed during recovery')
         state.update(config=config,release=release,tries=state['tries']+1)
         save('state.json',state)
+        # After the fixed smoke check. Both batches share the day's seeds, so the comparison stays paired.
+        lab.nightly.SEED = 1000+3*day.toordinal()
         control = run_batch(model,stamp,'control',prefix,release,deadline)
         variant = policy['challenger']
         if variant=='adaptive':
@@ -193,6 +197,26 @@ def offline():
     return 0 if passed==16 else 1
 
 
+def quiet(run=None, sleep=time.sleep, now=datetime.now):
+    """Scheduled entry point without a window. Retries a failed day, for example while Ollama is starting."""
+    run = run or tick
+    with (HOME/'latest.log').open('w',encoding='utf8',buffering=1) as log, redirect_stdout(log), redirect_stderr(log):
+        for attempt in range(3):
+            print(now().isoformat(timespec='seconds'),'attempt',attempt+1)
+            try:
+                code = run(now())
+                print('finished',code)
+                return code
+            except PermissionError:
+                print('Locked or paused. No retry.')
+                return 1
+            except Exception as exc:
+                print('failed',type(exc).__name__)
+            if attempt<2:
+                sleep(600)
+    return 1
+
+
 def main(action):
     if action in ('check','offline'):
         lab.pilot.installed(lab.nightly.MODEL)
@@ -208,12 +232,12 @@ def main(action):
         if action=='status':
             beat('idle',BUNDLED)
             return 0
-        return tick(datetime.now())
+        return quiet() if action=='scheduled' else tick(datetime.now())
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action',choices=['check','offline','status','tick'])
+    parser.add_argument('action',choices=['check','offline','status','tick','scheduled'])
     try:
         sys.exit(main(parser.parse_args().action))
     except PermissionError:

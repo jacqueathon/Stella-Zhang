@@ -18,6 +18,7 @@ class WorkerTests(unittest.TestCase):
     def setUp(self):
         folder=TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        self.addCleanup(setattr,w.lab.nightly,'SEED',71)
         self.enterPatch(w,'HOME',Path(folder.name))
         self.beat=self.enterPatch(w,'beat',return_value=POLICY)
         self.model=self.enterPatch(w.lab.pilot,'installed',return_value='a'*64)
@@ -63,6 +64,46 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(len(self.started),2)
         w.tick(datetime(2026,12,25,2))
         self.assertEqual(len(self.started),4)
+
+    def test_seeds_differ_by_day_but_not_between_batches(self):
+        used={}
+        def server(op,**data):
+            if op=='start':
+                used.setdefault(data['run'][:8],[]).append(w.lab.nightly.SEED)
+            return self.server(op,**data)
+        self.rpc.side_effect=server
+        smoke=[]
+        self.generate.side_effect=lambda *a,**k: smoke.append(w.lab.nightly.SEED) or {}
+        for day in (24,25):
+            w.tick(datetime(2026,12,day,9))
+        first,second=used['20261224'],used['20261225']
+        self.assertEqual((len(set(first)),len(set(second))),(1,1))
+        self.assertGreaterEqual(abs(first[0]-second[0]),3)
+        self.assertEqual(set(smoke),{71})
+
+    def test_quiet_retries_then_stops(self):
+        naps=[]
+        outcomes=iter([OSError('private detail'),0])
+        def run(now):
+            result=next(outcomes)
+            if isinstance(result,Exception):
+                raise result
+            print('worked')
+            return result
+        self.assertEqual(w.quiet(run,naps.append),0)
+        self.assertEqual(naps,[600])
+        log=(w.HOME/'latest.log').read_text(encoding='utf8')
+        self.assertIn('failed OSError',log)
+        self.assertIn('worked',log)
+        self.assertNotIn('private detail',log)
+        def broken(now):
+            raise ValueError
+        naps.clear()
+        self.assertEqual((w.quiet(broken,naps.append),naps),(1,[600,600]))
+        def locked(now):
+            raise PermissionError
+        naps.clear()
+        self.assertEqual((w.quiet(locked,naps.append),naps),(1,[]))
 
     def test_resume_identical_run(self):
         self.rpc.side_effect=[dict(pending=[]),OSError()]

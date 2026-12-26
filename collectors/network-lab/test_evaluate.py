@@ -82,8 +82,10 @@ class Tests(unittest.TestCase):
 
     def test_decision(self):
         control=dict(assigned=16,missing=0,passed=10,dataset='a',model='m',errors=0,false_approvals=0)
-        better=dict(control,passed=11)
+        better=dict(control,passed=13)
         self.assertIn('human review',lab.decision(control,better))
+        self.assertIn('Keep control',lab.decision(control,dict(better,passed=12)))
+        self.assertEqual({lab.candidate({},day) for day in range(3)},{'topic','audience','concise'})
         for change in [dict(missing=1),dict(dataset='b'),dict(errors=1),dict(passed=9),dict(false_approvals=1)]:
             self.assertIn('Keep control',lab.decision(control,dict(better,**change)))
 
