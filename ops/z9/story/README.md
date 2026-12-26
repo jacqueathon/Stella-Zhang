@@ -18,8 +18,8 @@ Check verifies that the three model tags are installed. Smoke tries a fictional 
 
 - The Trade Desk. For an account manager, uneven revenue is a reason to ask how the team protects client budgets. It does not establish why the role opened.
 - Anduril Industries. A contract ceiling is not revenue or a hiring budget. Do not assume that the selected team works on that contract.
-- DoorDash. One recent observation cannot establish a hiring trend. Look for a question specific to the selected account or partnerships role.
-- Figma. A title can suggest a useful interview question even when both historical samples are missing. Reject any invented company news.
+- DoorDash. The company reports higher order volume. One recent listing observation cannot establish a hiring trend. Look for a question specific to the selected account or partnerships role.
+- Figma. A title can suggest a useful interview question even when both historical samples are missing. The reported number of large customers is company-wide. It does not identify a specific team’s needs.
 - Red Bull. Check that the advice distinguishes merchandising from campus marketing and account sales.
 
 Keep a story only when the proposed problem is plausible for that title, the suggestion is actionable, and the interview question could disprove the theory. Verify factual claims independently. The human reader decides if the voice works. A model pass is not a fact check or permission to publish.
@@ -34,7 +34,7 @@ The pilot is reused. At least four of the five must clear model review before sc
 
 ## Recovery and privacy
 
-Rerun the same command after a stop. A partial stage may repeat its last unsaved call. Each completed stage is checkpointed in %LOCALAPPDATA%\HydraStackZ9\states. Each batch directory has results.json and review.html. Held cases stay private and are skipped on resume. Do not delete the history or repeat runs to fish for a pass. After a hold, review the issue and change the relevant prompt or evidence before the next trial. Model digest, input or prompt changes start new checkpoints. No estimates of speed or quality are valid until the real PC run.
+Rerun the same command after a stop. A partial stage may repeat its last unsaved call. Each completed stage is checkpointed in %LOCALAPPDATA%\HydraStackZ9\states. Each batch directory has results.json and review.html. Held cases stay private and are skipped on resume. Do not delete the history or repeat runs to fish for a pass. After a hold, review the issue and change the relevant prompt or evidence before the next trial. Model digest, input or prompt changes start new checkpoints. The pilot prints an estimate of remaining local processing time after at least three complete paths. This scales average measured stage times by outstanding stages, excluding held cases and completed work. Model loading can inflate a small sample. It cannot predict editorial review time or a launch date.
 
 If a model is missing, check ollama list. On an HTTP or memory error, inspect Ollama locally and retry after resolving it. Do not restart V8 or enable old queues for this workflow. For remote troubleshooting, provide just the summary counts and the error, never keys or private folders.
 
@@ -42,6 +42,6 @@ If a model is missing, check ollama list. On an HTTP or memory error, inspect Ol
 
 This is a dated, manually started batch. There is no cron, online queue, database client, profile access or publication route. Only the loopback Ollama endpoint is called. No model receives an article body, CV, contact or source URL. Personal fit stays with the existing signed-in experience.
 
-For a new batch, an authorised operator can run export.sql as a read-only query and save the single packet value as employers.json (the JSON object itself, without a result array). The private distribution includes this file. Keep it out of Git. Review notes.json against the approved editorial notes in dist/job-intelligence.mjs when building the next packet. The worker honours the product scope and 120-day limit as of the export date. Run py -3 .\story.py --preview to rebuild Evidence.html. Treat old snapshots as historical. Never publish straight from a local review file.
+For a new batch, an authorised operator can run export.sql as a read-only query and save the single packet value as employers.json (the JSON object itself, without a result array). The private distribution includes this file. Keep it out of Git. The pilot supplements the five original jobs notes with 28 dated primary-source summaries. Review notes.json against each cited source when building the next packet. An employer note must not be applied automatically to every role. Distinct titles count unique trimmed title strings up to 160 characters, including any embedded locations. They cannot measure headcount. The worker honours the product scope and 120-day limit as of the export date. Run py -3 .\story.py --preview to rebuild Evidence.html. Treat old snapshots as historical. Never publish straight from a local review file.
 
 For development, run python -m unittest -b from this directory. Tests use fictional responses. The live snapshot is unnecessary for unit tests.

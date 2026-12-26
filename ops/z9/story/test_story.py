@@ -120,5 +120,34 @@ class Story(unittest.TestCase):
             self.assertIn("Customer Retention Analyst", payload)
 
 
+    def test_distinct_titles_are_bounded(self):
+        item = s.DEMO["employers"][0]
+        for n in (0, 8, True):
+            with self.assertRaises(ValueError):
+                s.prepare(s.DEMO | {"employers": [item | {"distinct_titles": n}]}, {})
+        row = s.prepare(s.DEMO | {"employers": [item | {"distinct_titles": 2}]}, {})[0]
+        self.assertIn("2 distinct titles", s.facts(row))
+
+    def test_timing_skips_held_finished_and_partly_complete(self):
+        rows = [ROW | {"employer": str(i)} for i in range(7)]
+        pilot = s.execute(rows, TAGS, self.out, good, limit=5)
+        for item in pilot:
+            item["seconds"] = {"focus": 10, "draft": 20, "review": 30}
+        s.save(self.out / "states" / (s.cache_id(rows[5], TAGS) + ".json"),
+               {"state": "pending", "focus": FOCUS})
+        self.assertAlmostEqual(s.estimate_minutes(rows, pilot, TAGS, self.out), 110/60)
+        s.save(self.out / "states" / (s.cache_id(rows[6], TAGS) + ".json"), {"state": "held"})
+        self.assertAlmostEqual(s.estimate_minutes(rows, pilot, TAGS, self.out), 50/60)
+        self.assertIsNone(s.estimate_minutes(rows, pilot[:2], TAGS, self.out))
+
+    def test_sources_are_dated_and_distinct(self):
+        notes = s.read(s.HERE / "notes.json")
+        self.assertEqual(len(notes), len({note["url"] for note in notes.values()}))
+        for note in notes.values():
+            self.assertTrue(note["url"].startswith("https://"))
+            self.assertTrue(note["fact"] and note["source"] and note["outlook"])
+            self.assertEqual(s.date.fromisoformat(note["date"]).isoformat(), note["date"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ with clock as (
   from career_feed.listings l join public.jobs j on j.id=l.id group by 1,2
 ), records as (
   select c.name,
+    (select count(*) from roles where company_id=c.id and length(title)>0) as distinct_titles,
     coalesce((select sum(n) from roles where company_id=c.id),0) as listings,
     array(select title from roles where company_id=c.id and length(title)>0
       order by (c.name='SpaceX' and title ilike '%starlink%') desc,n desc,title limit 4) as titles,
