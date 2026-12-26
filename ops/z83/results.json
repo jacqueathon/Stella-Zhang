@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-26",
+  "audit": [
+    {
+      "category": "headline",
+      "total": 277,
+      "excerpts": "277",
+      "shortlist": 0,
+      "high_risk": 40,
+      "high_shortlist": 0,
+      "q7_clear": 0,
+      "unavailable": 2,
+      "exact_source": 275,
+      "reasons": {
+        "identity_review": 13,
+        "repeat_headline": 79,
+        "non_draft_origin": 6,
+        "publisher_review": 277,
+        "source_changed_or_missing": 2
+      },
+      "audit_digest": "294715a324b780531b90feebbfe0d19d"
+    },
+    {
+      "category": "job",
+      "total": 1137,
+      "excerpts": "3393",
+      "shortlist": 506,
+      "high_risk": 294,
+      "high_shortlist": 161,
+      "q7_clear": 479,
+      "unavailable": 0,
+      "exact_source": 1137,
+      "reasons": {
+        "held_field": 197,
+        "boilerplate": 25,
+        "non_draft_origin": 17,
+        "unsupported_field": 7,
+        "eligibility_review": 142,
+        "fragment_or_heading": 395
+      },
+      "audit_digest": "9dc544b57bc90a8a34f7bf7898944510"
+    }
+  ],
+  "independent_eligibility": [
+    {
+      "q": 7,
+      "state": "candidate",
+      "checked": 1293,
+      "eligible": 479,
+      "headlines": 0
+    },
+    {
+      "q": 8,
+      "state": "manual review",
+      "checked": 29,
+      "eligible": 0,
+      "headlines": 0
+    },
+    {
+      "q": 8,
+      "state": "source review",
+      "checked": 10,
+      "eligible": 0,
+      "headlines": 0
+    },
+    {
+      "q": 8,
+      "state": "candidate",
+      "checked": 121,
+      "eligible": 27,
+      "headlines": 0
+    },
+    {
+      "q": 7,
+      "state": "manual review",
+      "checked": 59,
+      "eligible": 0,
+      "headlines": 0
+    }
+  ],
+  "staged": 0,
+  "active": 0
+}
