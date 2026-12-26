@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model comparison</title>
+<style>
+:root{--ink:#22303a;--muted:#5b6b77;--line:#cfd9e0;--blue:#315b77;--soft:#eef4f8}
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 110px}h1{margin:0 0 4px;font-size:1.6rem}h2{margin:0;font-size:1.1rem}
+p{margin:4px 0}.muted{color:var(--muted)}section{margin:26px 0;padding-top:18px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:12px}
+.card{display:flex;flex-direction:column;padding:14px;background:#fff;border:2px solid var(--line);border-radius:10px}
+.card.best{border-color:var(--blue);background:var(--soft)}.body{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+dl{margin:8px 0}dt{color:var(--muted);font-size:.8rem;font-weight:600}dd{margin:0 0 8px}
+button{min-height:40px;padding:8px 14px;border:1px solid var(--blue);border-radius:8px;background:#fff;color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--blue);color:#fff}button:focus-visible{outline:3px solid #8cc4e8;outline-offset:2px}
+.none{margin-top:10px}footer{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line)}
+footer div{max-width:1240px;margin:auto;padding:12px 20px;display:flex;gap:14px;align-items:center;justify-content:space-between}
+pre{padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;font:14px/1.5 Consolas,monospace}
+</style></head><body><main>
+<h1>Which draft is best?</h1>
+<p class="muted">Model names are hidden and the order changes each time, so A is not always the same model. Pick the draft you would actually use, or None.</p>
+<div id="items"></div><div id="results" tabindex="-1" hidden><h2>Results</h2><pre id="text"></pre><button class="main" id="copy">Copy results</button></div>
+</main><footer><div><span id="count" role="status"></span><button class="main" id="show">Show results</button></div></footer>
+<script>
+const data=/*DATA*/null;
+const labels={note:'Why go',question:'Question to ask',intro:'Introduction',prep:'Prepare',follow:'Follow up',evidence:'From the programme'};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
+const picks=data.items.map(()=>null),box=document.getElementById('items');let shown=false;
+data.items.forEach((item,i)=>{
+  const s=el('section');s.append(el('h2',`${i+1}. ${item.title}`),el('p',item.about,'muted'));
+  const row=el('div','','row'),buttons=[];
+  const choose=n=>{picks[i]=picks[i]===n?null:n;buttons.forEach(([b,v])=>{b.setAttribute('aria-pressed',picks[i]===v);b.closest('.card')?.classList.toggle('best',picks[i]===v);});update();};
+  item.options.forEach((o,n)=>{
+    const card=el('div','','card'),name=el('strong','Option '+'ABCDEFGH'[n]),body=el('div','','body');name.dataset.model=o.model;
+    if(o.draft){const dl=el('dl');for(const k of Object.keys(labels))if(o.draft[k])dl.append(el('dt',labels[k]),el('dd',o.draft[k]));body.append(dl);}
+    else body.append(el('p',o.text||'No draft passed the checks.',o.text?'':'muted'));
+    card.append(name,body);
+    if(o.draft||o.text){const b=el('button','Best');b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Option '+'ABCDEFGH'[n]+' is best for '+item.title);b.onclick=()=>choose(n);buttons.push([b,n]);card.append(b);}
+    row.append(card);});
+  const none=el('button','None is good enough','none');none.setAttribute('aria-pressed','false');none.onclick=()=>choose(-1);buttons.push([none,-1]);
+  s.append(row,none);box.append(s);});
+function summary(){
+  const wins={};let none=0;data.items.forEach((item,i)=>{item.options.forEach(o=>wins[o.model]??=0);if(picks[i]===-1)none++;else if(picks[i]!==null)wins[item.options[picks[i]].model]++;});
+  return data.report+'\nYOUR PICKS\n'+Object.entries(wins).sort((a,b)=>b[1]-a[1]).map(([m,n])=>`  ${m}: ${n}`).join('\n')+`\n  none good enough: ${none}\n  not scored: ${picks.filter(p=>p===null).length}\n`;}
+function update(){document.getElementById('count').textContent=`${picks.filter(p=>p!==null).length} of ${picks.length} scored`;if(shown)document.getElementById('text').textContent=summary();}
+document.getElementById('show').onclick=()=>{shown=true;document.querySelectorAll('[data-model]').forEach(e=>{if(!e.dataset.done){e.textContent+=' | '+e.dataset.model;e.dataset.done=1;}});
+  const r=document.getElementById('results');r.hidden=false;update();r.scrollIntoView();r.focus({preventScroll:true});};
+document.getElementById('copy').onclick=async e=>{const t=document.getElementById('text');try{await navigator.clipboard.writeText(t.textContent);e.target.textContent='Copied';}catch{getSelection().selectAllChildren(t);e.target.textContent='Selected. Press Ctrl + C';}};
+update();
+</script></body></html>
