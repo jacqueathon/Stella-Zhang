@@ -100,10 +100,7 @@ def evaluate(task,variant):
 
 
 def candidate(summary,day):
-    if summary['withheld']>summary['rejected']:
-        return 'topic'
-    if summary['rejected']:
-        return 'audience'
+    """Rotate through the variants, so each gets a fair number of days."""
     return ('topic','audience','concise')[day%3]
 
 
@@ -112,7 +109,8 @@ def decision(baseline,trial):
         return 'Incomparable runs. Keep control.'
     if any(s['missing'] or s['errors'] or s['assigned']!=16 for s in (baseline,trial)):
         return 'Incomplete or failed run. Keep control.'
-    if trial['passed']>baseline['passed'] and trial['false_approvals']==0:
+    # One or two drafts either way is ordinary variation between runs.
+    if trial['passed']>=baseline['passed']+3 and trial['false_approvals']==0:
         return 'Candidate improved the model score. Request human review.'
     return 'Keep control.'
 

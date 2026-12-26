@@ -11,6 +11,7 @@ import pilot
 import quality
 
 MODEL = 'qwen2.5:14b'
+SEED = 71  # The daily evaluation changes this so each day samples different drafts.
 SAMPLE = dict(title='Product discovery seminar', description='Customer interviews and retention',
               sessions=['Retention research'], speakers=[dict(name='Alex Example', session='Retention research')])
 CONTEXT = dict(focus='marketing', skill='data', speaker=0)
@@ -124,7 +125,7 @@ def generate(event, context, attempt, feedback, review=True):
     schema = dict(type='object', required=order, additionalProperties=False,
                   properties={k: dict(type='string', **(dict(enum=options) if k == 'evidence' else {})) for k in order})
     reply = pilot.request(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
-                          format=schema, options=dict(temperature=0.15+0.2*attempt, seed=71+attempt, num_ctx=8192, num_predict=650)), timeout=130)
+                          format=schema, options=dict(temperature=0.15+0.2*attempt, seed=SEED+attempt, num_ctx=8192, num_predict=650)), timeout=130)
     result = json.loads(reply['response'])
     if not isinstance(result, dict) or result.keys() != fields.keys():
         raise ValueError('Return exactly these JSON keys: '+', '.join(fields))
