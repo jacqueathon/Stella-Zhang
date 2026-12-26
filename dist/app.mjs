@@ -1,3 +1,4 @@
+import {jobsNav} from './jobs-nav.mjs';
 import {configureRelease} from './atlas-release.mjs';
 import {newsroomEnabled} from './newsroom/feature.mjs';
 import {configureOutlook} from './role-outlook.mjs';
@@ -167,15 +168,15 @@ function careerContent() {
   const times=careerIndex?.sources.map(source=>source.checked).filter(Boolean).sort();
   const checked=times?.length ? new Date(times.at(-1)).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
   return `<div class="job-search-header">
-    <div><p class="eyebrow">YOUR SEARCH PROFILE</p><h2>${esc(p.roles||p.focus)}</h2>
-    <p>${esc(p.goal)}</p>
+    <div><p class="eyebrow">YOUR TARGET</p><h2>${esc(p.roles||p.focus)}</h2>
+    ${p.goal&&p.goal!==(p.roles||p.focus)?'<p>'+esc(p.goal)+'</p>':''}
     ${choices.length?'<p class="subtitle">'+esc(choices.join(' · '))+'</p>':''}
     <a class="text-button" href="/account/?view=workspace&from=jobs">Edit search preferences</a><div class="coach-actions">${coachButton('compare')}</div></div>
     <div class="job-search-controls">
       <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
-      <small>${checked?'Last checked '+esc(checked):'10 employer boards · On demand'}</small>
+      <small>${checked?'Last checked '+esc(checked):'10 employer boards'}</small>
     </div></div>
-    ${careerIndex===undefined?'<p class="subtitle">Search current postings using your saved profile. Employers never receive your profile from this search.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton)}`;
+    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton)}`;
 }
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
@@ -331,7 +332,11 @@ function prepareCollectedJob(job) {
   if (!customer || view!=='jobs' || jobTab!=='feed') return;
   return openCoach('role',{profile:customer,job},openModal,modal);
 }
-function renderPage(){const main=$('#main');if(!main)return;syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+function renderPage(){const main=$('#main');if(!main)return;
+  const mast=document.querySelector('.atlas-mast .mast-title');
+  if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career Atlas';
+  main.classList.toggle('z-scope',view==='jobs');
+  syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
     ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton) : undefined;
@@ -362,18 +367,18 @@ const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,o
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
-  const title=customer ? heading('Jobs & companies','Search current openings or browse previous research.','CAREER ATLAS / JOBS')
+  const title=customer ? jobsNav(jobTab)
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
-  const tabs=customer ? [['live','Live matches'],['feed','Explore jobs'],['jobs','Archive'],['companies','Companies'],['package','Target a company']]
-    : [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">ATLAS.ai</span>'],['package','Target a company']];
-  const menu='<div class="tabs job-tabs">'+tabs.map(([key,label])=>
+  const tabs=
+    [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>'],['package','Target a company']];
+  const menu=customer?'':'<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
   if (jobTab==='package') return title+menu+companies.page();
   if (jobTab==='feed' && customer) return title+menu+'<section id="job-feed" aria-label="Collected jobs"></section>';
   if (jobTab==='live' && customer) return title+menu+'<section id="live-careers" aria-live="polite">'+careerContent()+'</section>';
   if (jobTab==='companies') return title+menu+(customer&&atlas?'<div class="coach-actions">'+coachButton('companies')+'</div>':'')+companyList();
   return title+menu+`<div class="filter-bar"><label class="search-wrap">${icon('search')}<input id="jobSearch" data-search="jobs" type="search" placeholder="Search roles, companies or skills" value="${esc(query)}" aria-label="Search jobs"></label><select id="region" aria-label="Filter by location"><option value="">All locations</option><option ${region==='Orange County'?'selected':''}>Orange County</option><option ${region==='Inland Empire'?'selected':''}>Inland Empire</option></select><button class="btn ${savedOnly?'':'outline'}" data-action="saved-filter">${icon('bookmark')} Saved only</button></div><div class="notice">${icon('info')}<span>These are dated research leads, not a live jobs feed. Current availability, eligibility and sponsorship need rechecking. Matching shows skill overlap, not a hiring probability.</span></div><div class="list-meta"><span>${list.length} opportunities · sorted for ${esc(state.profile.name.split(' ')[0])}</span><span>Sources checked Oct–Nov 2026</span></div><div class="grid-3">${list.length?list.map(jobCard).join(''):`<div class="empty result-none"><strong>No matching opportunities</strong>Try another keyword or location.<br><button class="btn outline small" data-action="clear">Clear filters</button></div>`}</div>`;}
-function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const regional=regionalAtlas(atlas);const names=Object.keys(regional.companies);if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(regional,{company:intelCompany,tab:intelTab,profile:state.profile,saved:!!state.leads['company:'+intelCompany]});}
+function companyList(){if(!atlas)return `<div class="empty"><strong>${atlasError?'Company research could not load':'Loading the research snapshot…'}</strong>${atlasError?'<button class="btn outline" data-action="reload-atlas">Try again</button>':''}</div>`;const regional=regionalAtlas(atlas);const names=Object.keys(regional.companies);if(!names.includes(intelCompany)&&names.length)intelCompany=names[0];return renderIntel(regional,{company:intelCompany,tab:intelTab,profile:state.profile,canBrowse:!!customer,saved:!!state.leads['company:'+intelCompany]});}
 function liveRoles(){
   return customer&&careerIndex?recommend(careerIndex,customer).map(result=>result.job):[];
 }
@@ -1120,14 +1125,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='job-network' && state){
    const imported=capital.owner===current && !capital.ui.demo ? capital.net?.people : null;
-   showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people],customer ? searchPeople : null);
+   showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people],customer ? searchPeople : null,view==='jobs');
    return;
  }
  if(a==='job')jobDetail(id);
  if(a==='person')personDetail(id);
  if(a==='company')companyDetail(id);
  if(a==='intel-tab'){intelTab=b.dataset.tab;renderPage();document.querySelector('.regional-more')?.setAttribute('open','');document.getElementById('intel-tab-'+intelTab)?.focus({preventScroll:true});}
- if(a==='intel-evidence'){const evidence=b.listingEvidence||atlas?.evidence.find(e=>e.id===id)||regionalEvidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),'ATLAS.ai · EVIDENCE');}
+ if(a==='intel-evidence'){const evidence=b.listingEvidence||atlas?.evidence.find(e=>e.id===id)||regionalEvidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),view==='jobs'?'Z2.0ai · Evidence':'ATLAS.ai · EVIDENCE');}
  if(a==='intel-latest'){
    const track=b.closest('.intel-story')?.querySelector('.intel-timeline');
    if(track)track.scrollTo({left:track.scrollWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -1201,6 +1206,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='save'||a==='save-detail')saveLead(b);
  if(a==='jobtab' && jobTab!==b.dataset.tab){
+   if(customer && jobTab==='companies' && b.dataset.tab==='feed' && b.hasAttribute('data-company-jobs')){
+     feedSearch.params={keywords:'',company:intelCompany,place:'',scope:'',h1b:'',page_number:1};
+   }
    jobTab=b.dataset.tab;
    query='';
    renderPage();recordRoute();

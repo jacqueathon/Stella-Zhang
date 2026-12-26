@@ -1,4 +1,4 @@
-import {dossier,dossierLabel} from './dossier.mjs';
+import {dossier} from './dossier.mjs';
 import {historyBadge} from './h1b.mjs';
 import {networkButton} from './job-network.mjs';
 import {installDetails} from './job-detail.mjs';
@@ -39,7 +39,7 @@ export function listing(job, bookmark) {
       ${networkButton(job)}
       ${typeof bookmark==='function'?bookmark(job):''}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><div></div><aside class="hiring-sidebar" aria-label="Hiring outlook and company details">${dossier(job.employer)}</aside></section></details>` : `<details class="feed-no-id"><summary>${dossierLabel(job.employer)}</summary><section class="atlas-job-pair"><div>${job.remoteText?'<h4>Employer description</h4>'+esc(job.remoteText).replaceAll('\n','<br>'):esc(job.title)+' · '+esc(job.location||'Location not listed')}</div><aside class="hiring-sidebar">${dossier(job.employer)}</aside></section></details>`}
+    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job brief</summary><section class="atlas-job-pair"><div></div><aside class="hiring-sidebar"><details class="z-company"><summary>Company hiring outlook</summary>${dossier(job.employer)}</details></aside></section></details>` : `<details class="feed-no-id"><summary>Job brief</summary><section class="atlas-job-pair"><div>${job.remoteText?'<h4>Employer description</h4>'+esc(job.remoteText).replaceAll('\n','<br>'):esc(job.title)+' · '+esc(job.location||'Location not listed')}</div><aside class="hiring-sidebar"><details class="z-company"><summary>Company hiring outlook</summary>${dossier(job.employer)}</details></aside></section></details>`}
   </li>`;
 }
 
@@ -49,11 +49,12 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
   root.innerHTML = `
     <form role="search" aria-label="Search collected jobs">
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
-      <label>Job collection<select name="scope">
+      <label>Area<select name="scope">
         <option value="">Orange County &amp; Los Angeles</option>
         <option value="us">US remote · includes state restrictions</option>
         <option value="ca">Remote · California specified</option>
       </select></label>
+      <details class="z-filters"><summary>More filters</summary><div>
       <label>Location<input name="place" type="search" maxlength="80" placeholder="e.g. Irvine"></label>
       <label>Employer<select name="company"><option value="">All employers</option></select></label>
       <label class="feed-history">H-1B history
@@ -63,10 +64,11 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
           <option value="any">Any H-1B approvals</option>
         </select>
       </label>
+      </div><p id="history-help">OC &amp; LA approvals, FY2024–26. Past approvals don’t guarantee sponsorship.</p></details>
       <button type="submit" class="btn">Search</button>
       <button type="reset" class="btn outline">Clear</button>
     </form>
-    <p id="history-help">H-1B history covers employers with recorded approvals in Orange and Los Angeles counties (FY2024–2026). Past approvals do not guarantee sponsorship for a role.</p>
+
     <div class="feed-bar"><div><strong role="status" tabindex="-1"></strong><p></p></div>
       <button type="button" class="btn outline">Refresh</button></div>
     <ul></ul>
@@ -92,6 +94,8 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
   form.elements.keywords.value = params.keywords;
   form.elements.place.value = params.place;
   form.elements.h1b.value = params.h1b || '';
+  const filters=form.querySelector(".z-filters");
+  filters.open=!!(params.company||params.place||params.h1b);
   if (params.company) select.add(new Option(params.company,params.company,false,true));
   let stopDetails;
   let request, timer, last = 0, pageCount = 1, disposed = false, loading = false;
@@ -147,9 +151,11 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});
       }
       status.textContent = total ? total.toLocaleString('en-US')+' '+(total===1?'job':'jobs')+' · Newest first' : 'No jobs found. Try clearing the filters.';
+      const filtersApplied=[params.company,params.place].filter(Boolean);
+      if(filtersApplied.length)status.textContent+=' · '+filtersApplied.join(' · ');
       const applied = params.h1b === 'new' ? 'New employment approvals' : params.h1b === 'any' ? 'Any H-1B approvals' : '';
       if (applied) status.textContent += ' · '+applied;
-      note.textContent = (updated ? 'Latest observation: '+when(updated)+' · ' : '')+(params.scope?'Remote listings may have state or time zone restrictions. Check eligibility with the employer.':'Refreshes every 4 hours. Check availability with the employer.');
+      note.textContent = (updated ? 'Updated '+when(updated)+' · ' : '')+(params.scope?'Remote listings may have state or time zone restrictions. Check eligibility with the employer.':'Refreshes every 4 hours.');
       pages.hidden = count === 1;
       pageCount = count;
       pages.querySelector('span').textContent = 'Page '+params.page_number+' of '+count;
@@ -176,6 +182,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
   form.onsubmit = event => { event.preventDefault(); search(); };
   form.onreset = event => {
     event.preventDefault();
+    filters.open=false;
     form.elements.scope.value = form.elements.keywords.value = form.elements.place.value = form.elements.h1b.value = select.value = '';
     search();
   };

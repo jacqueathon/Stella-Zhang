@@ -218,16 +218,16 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
   const cards=results.map(({job,reasons,cautions})=>`<article class="panel research-card">
     <p class="eyebrow">${e(job.company)}</p><h3>${e(job.title)}</h3><p>${e(job.location)}</p>
     ${historyBadge(job.company)}
-    <p>${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
+    <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     <details><summary>${dossierLabel(job.company)}</summary>
     ${dossier(job.company)}
     <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small></details>
-    <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
+    <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View job ↗</a>
     ${networkButton(job)}
     ${bookmark?.(job)||''}
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}</article>`).join('');
-  return `<section class="career-research"><p class="eyebrow">CAREER ATLAS / EMPLOYER BOARDS</p>
-  <h2>Openings for your goals</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
+  return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
+  <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
   ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
   ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'}
   <details><summary>Sources and coverage</summary><ul>${index.sources.map(s=>`<li>${e(s.company)} · ${s.checked?e(date(s.checked))+' · '+e(s.count)+' listed':'no data'}${s.error?' · refresh failed':''}</li>`).join('')}</ul>

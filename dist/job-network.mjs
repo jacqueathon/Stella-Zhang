@@ -101,11 +101,11 @@ export function message({company,role,name,kind,background,topic,short,school=''
   }
   return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring the '+role+' role at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
-function lookupButton(kind,label){
-  return `<button type="button" class="atlas-lookup" data-lookup="${kind}" aria-label="Search Atlas for ${label}" aria-describedby="atlas-budget" disabled>
+function lookupButton(kind,label,brand){
+  return `<button type="button" class="atlas-lookup" data-lookup="${kind}" aria-label="Search ${brand} for ${label}" aria-describedby="atlas-budget" disabled>
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/>
-    </svg>Search Atlas
+    </svg>Search ${brand}
     <span class="atlas-credit" aria-hidden="true">
       <svg width="22" height="19" viewBox="0 0 24 20" fill="none">
         <path d="M1 7 6 1h12l5 6-11 12Z" fill="#ffcb41" stroke="#a86300" stroke-linejoin="round"/>
@@ -117,7 +117,8 @@ function lookupButton(kind,label){
   </button>`;
 }
 
-export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
+export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,inJobs=false){
+  const brand=inJobs?'Z2.0ai':'Atlas';
   const {employer:company,role,back}=job;
   const team=teamFor(role);
   const rows=contactsFor(company,team,contacts,text(profile.university));
@@ -139,8 +140,8 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
       <div class="coffee-search">${[['manager','Potential hiring managers'],['alumni','Alumni'],['recruiter','Recruiters']].map(([kind,label])=>`
         <div data-group="${kind}">${kind==='alumni'?`<div><strong>Alumni</strong>
           <label>University or college<input data-school maxlength="120" value="${esc(school)}" placeholder="Enter your school to search"></label>
-          <small>Search for alumni at this company. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label)}</div>`).join('')}</div>
-      <div data-matches hidden></div>`:'<a href="/account/">Sign in to search Atlas</a>'}
+          <small>Search for alumni at this company. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label,brand)}</div>`).join('')}</div>
+      <div data-matches hidden></div>`:`<a href="/account/">Sign in to search ${brand}</a>`}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}${p.url?evidenceBadge(p,company,school):''}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}
@@ -157,12 +158,12 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
     <label>Editable message<textarea data-output rows="7" placeholder="Choose a draft above."></textarea></label>
     <div class="coffee-actions"><button class="btn outline" data-clipboard disabled>Copy message</button><span role="status"></span></div>
     <small>Drafts stay in this window. Generating again replaces your edits. Nothing is sent automatically.</small>
-  </section>`,'ATLAS.ai · NETWORKING');
+  </section>`,inJobs?'Z2.0ai · Networking':'ATLAS.ai · NETWORKING');
   const panel=modal.querySelector('.coffee');
   const at=selector=>panel.querySelector(selector);
   const name=at('[data-name]'),kind=at('[data-kind]'),out=at('[data-output]'),copy=at('[data-clipboard]'),status=at('[role=status]');
   let draftSchool=school;
-  if(searchPeople)installLookup(panel,searchPeople,company,value=>{draftSchool=value;});
+  if(searchPeople)installLookup(panel,searchPeople,company,value=>{draftSchool=value;},brand);
   function count(){
     copy.disabled=!out.value.trim();
     status.textContent=Array.from(out.value).length+' characters';
@@ -186,17 +187,17 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople){
   };
 }
 
-export function budgetLabel(data){
-  if(data.status==='disabled')return 'Atlas search is off.';
+export function budgetLabel(data,brand='Atlas'){
+  if(data.status==='disabled')return brand+' search is off.';
   if(data.poolEmpty || data.status==='pool')return 'The shared monthly limit has been reached. Try again next month.';
   if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches this week. Your allowance resets on '+data.reset+' UTC.';
   if(data.status==='busy')return 'A search is already in progress. Reopen this panel when it finishes.';
   if(data.status==='unavailable' && Number.isInteger(data.remaining))return 'Search unavailable. '+data.remaining+' of 5 searches left this week. Please try again later.';
-  if(data.status==='unavailable')return 'Atlas is unavailable. Reopen to check remaining searches.';
+  if(data.status==='unavailable')return brand+' is unavailable. Reopen to check remaining searches.';
   return data.remaining+' of 5 searches left this week across all categories. Only searches that return profiles use a credit. Shared monthly limit applies. Resets Monday, '+data.reset+' UTC.';
 }
 
-function installLookup(panel,lookup,company,selectSchool){
+function installLookup(panel,lookup,company,selectSchool,brand){
   const budget=panel.querySelector('[data-budget]'), matches=panel.querySelector('[data-matches]');
   const buttons=panel.querySelectorAll('[data-lookup]');
   const team=panel.querySelector('[data-team]');
@@ -227,7 +228,7 @@ function installLookup(panel,lookup,company,selectSchool){
       data=await lookup(button?{action:'search',company,kind:button.dataset.lookup,...(alumni?{university}: {team:team.value})}:{action:'quota'});
     }catch{data={status:'unavailable'};}
     if(!panel.isConnected)return;
-    budget.textContent=budgetLabel(data);
+    budget.textContent=budgetLabel(data,brand);
     school.disabled=false;
     available=['ready','done','unavailable'].includes(data.status)&&data.remaining>0&&!data.poolEmpty;
     refresh();

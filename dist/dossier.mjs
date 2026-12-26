@@ -128,6 +128,11 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier-label'))
   customElements.define('hs-dossier-label',class extends HTMLElement{
     async connectedCallback(){
       const info=analysisFor(await read('/atlas-data.json'),this.getAttribute('employer'));
+      if(this.closest('.z-scope')){
+        this.innerHTML=(info?'<span class="atlas-tag">Z2.0ai</span> ':'')+
+          (info?'Company insights':'Hiring activity');
+        return;
+      }
       this.innerHTML=info?'<span class="atlas-tag">Atlas.ai</span> Job Details &amp; Hiring Patterns':pendingLabel;
     }
   });
@@ -148,7 +153,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-dossier')){
       const employer=this.getAttribute('employer'),id=canonical(employer);
       const index=boards.findIndex(b=>canonical(b)===id);
       let outlook=index<0?signal(null):'<div class="activity-pending" role="status">Checking local job activity…</div>';
-      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>ATLAS.AI　 /　 COMPANY DOSSIER</small><h3>'+esc(employer)+'</h3>'+outlook+'<div class="movement"></div>'+historyCard(employer)+body+'</section>'};
+      const draw=body=>{this.shadowRoot.innerHTML=css+'<section aria-label="Company dossier"><small>'+(this.closest('.z-scope')?'Z2.0ai · Company brief':'ATLAS.AI　 /　 COMPANY DOSSIER')+'</small><h3>'+esc(employer)+'</h3>'+outlook+'<div class="movement"></div>'+historyCard(employer)+body+'</section>'};
 
       const info=analysisFor(await read('/atlas-data.json'),employer);
       if(!info)return;
