@@ -1,0 +1,13 @@
+# Shaun Version 105 - Prospective forecast tracker
+
+xzacutionar/prospective-ledger · base bebe4f3 · final SHA in PR
+
+Migration 20261226194103 is applied on HydraStack. Do not replay. The new hs-forward-v1 cron runs independently at 19:24 UTC. It only reads atlas_auto outputs from the last 30 hours in the current Pacific quarter. Never start the original forecast refresh from the tracker. Pause only hs-forward-v1 in Supabase Cron if necessary. Keep the private schema and all snapshots on rollback. Growth guard at 325,000,000 database bytes. Check hs_forward.checks and cron.job_run_details for stale sources, source mismatches, or failed transactions.
+
+The existing model refresh can replace a prediction. The new ledger keeps a shared input panel, score and wave function definitions, issue time, seal time, baseline, sample size and probability. Recompute against the current training panel before sealing. Skip stale or mismatched sources. Store changed inputs or forecasts as additional revisions. Never backdate a seal. Primary evaluation always uses the first recorded issue for each employer, origin and target. Separate leads measure calendar quarter distance. No customer-facing publication or new AI jobs.
+
+After the target quarter and a 14-day reporting allowance, freeze the first complete active atlas_auto.panel window. Require a target and four preceding quarters. No missing outcome is coded as no hiring. A wave requires at least ten observed postings, three categories with at least two postings each, and at least 125% of the median of the prior four quarters. This research outcome follows the issuance panel and is distinct from the separate production validation cohort and Phase 9 replay label. Never mix their scores. The tracker compares forecasts with the same-origin prior on identical outcomes by lead. No threshold or score here authorises publication. A changed production wave rule needs a new version before enrolling more forecasts.
+
+Open Forecast pipeline → Forecast tracker. Filter by employer and target. The first 28 entries are experimental 2027 estimates for seven employers. First eligible scoring date is 15 April 2027 Pacific. No scored predictions at launch. Evidence length and source coverage remain limitations. No Phase 9 replay estimates are enrolled.
+
+Validation — node --test tests/ledger.test.mjs and node --check dist/operations/forecasts/forecast.mjs. Use tests/forward-checks.sql under an unauthenticated operator session. Rollback-only checks exercised replays, revisions, timing guards and four previously completed windows. The combined edit with PR 143 passes a three-way syntax check. Verify authenticated tracker rendering after merge and check the first scheduled run.

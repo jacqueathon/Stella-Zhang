@@ -10,6 +10,7 @@
 <div class="tabs" aria-label="Views">
 <button data-tab="coverage" aria-pressed="true">Employer coverage</button>
 <button data-tab="collection" aria-pressed="false">Historical collection</button>
+<button data-tab="forward" aria-pressed="false">Forecast tracker</button>
 <button data-tab="activity" aria-pressed="false">Activity log</button>
 </div>
 <section id="coverage" class="box panel">
@@ -24,6 +25,7 @@
 <div class="scroll" tabindex="0" role="region" aria-label="Company forecasts"><table><thead><tr><th>Employer</th><th>History</th><th>Stage</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody id="companies"></tbody></table></div>
 </section>
 <section id="collection" class="box panel" hidden><h2>Historical collection</h2><div id="archive"></div></section>
+<section id="forward" class="box panel" hidden><h2>Prospective forecasts</h2><div id="ledger" aria-live="polite"></div></section>
 <section id="activity" class="box panel" hidden><h2>Recent pipeline activity</h2><div id="log"></div></section>
 <section class="box panel management"><div class="row"><h2>Pipeline stages</h2><span id="access"></span></div>
 <p class="guide">Schedules use UTC. A manual run applies across the pipeline, regardless of filters. It leaves the scheduled runs in place.</p>
