@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {timeline,probabilityText,build,matches,failure} from '../dist/operations/forecasts/model.mjs';
+import {requestStatus,timeline,probabilityText,build,matches,failure} from '../dist/operations/forecasts/model.mjs';
 
 const checked='2026-12-25T12:00:00Z';
 const periods=['2025-10','2026-01','2026-04','2026-07'].map(s=>({q:s+'-01',ads:1,changed:false}));
@@ -64,4 +64,10 @@ test('three calendar years preserve unknown, ongoing and future quarters',()=>{
  assert.equal(timeline('2026-10-01',null)[0].quarters[0].ads,0);
  assert.deepEqual(timeline('2026-10-01',undefined),[]);
  assert.match(failure('parse-23514'),/constraint/);
+});
+test('missing captures, service failures and rate limits stay distinct',()=>{
+ assert.match(requestStatus('empty'),/No match/);
+ assert.match(requestStatus('http-504'),/unknown/);
+ assert.match(requestStatus('http-429'),/24 hours/);
+ assert.match(requestStatus('queued'),/Queued/);
 });

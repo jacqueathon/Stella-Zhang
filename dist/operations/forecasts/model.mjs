@@ -72,3 +72,14 @@ export function failure(code){
  if(code.startsWith('http-'))return 'Download or file-size check failed. Review the source response.';
  return code;
 }
+
+export function requestStatus(code){
+ if(code==='empty')return 'No match in this sample';
+ if(code==='captured')return 'References found';
+ if(code==='waiting')return 'Response pending';
+ if(code==='queued')return 'Queued';
+ if(code==='size-limit')return 'Response outside size limits';
+ if(['http-403','http-429'].includes(code))return 'Access or rate limit. Source paused for at least 24 hours.';
+ if(code.startsWith('http-'))return 'Request failed ('+code.slice(5)+'). Coverage unknown.';
+ return failure(code);
+}
