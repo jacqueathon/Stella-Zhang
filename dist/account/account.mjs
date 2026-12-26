@@ -91,6 +91,11 @@ async function openDashboard(values, ticket) {
       const {data,error}=await client.rpc('atlas_top_outlook_v1').abortSignal(AbortSignal.timeout(8000));
       if(error||ticket!==generation)throw Error('Forecast unavailable');
       return data;
+    },async (params,signal)=>{
+      const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
+      if(!current())return null;
+      const {data,error}=await client.rpc('atlas_published_v1',params).abortSignal(signal);
+      return !error&&current()?data:null;
     });
   if (ticket !== generation) return;
   dashboardVisible(true);

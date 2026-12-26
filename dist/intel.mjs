@@ -1,3 +1,4 @@
+import {releaseReader} from './atlas-release.mjs';
 import {dossier} from './dossier.mjs';
 import {rating,timelineListings} from './role-outlook.mjs';
 import {renderCompanyBackground} from './intel-background.mjs';
@@ -39,15 +40,48 @@ export function listingBrief(name,data,now=Date.now()){
     limitation:'Latest observation across the listings shown. Examples may include multi-location roles. Listing counts do not measure new hires.'};
 }
 
+// Insert into the existing timeline without replacing controls or the current focus.
+export function insertHeadlines(track,items){
+  const seen=new Set(Array.from(track.querySelectorAll('.intel-preview'),n=>n.textContent.trim().toLowerCase()));
+  for(const item of timelineFor(items)){
+    const key=item.fact.trim().toLowerCase();
+    if(seen.has(key))continue;
+    seen.add(key);
+    const later=Array.from(track.children).find(n=>!n.dataset.date||n.dataset.date>item.timelineDate);
+    const node=track.ownerDocument.createElement('template');
+    node.innerHTML=milestone(item,0);
+    const button=node.content.firstElementChild;
+    button.listingEvidence=item;
+    track.insertBefore(button,later||null);
+  }
+  track.querySelector(':scope > p')?.remove();
+  Array.from(track.children).forEach((node,i)=>{
+    node.classList.toggle('below',i%2===1);
+    node.classList.toggle('above',i%2===0);
+    node.style.setProperty('--milestone',colours[i%colours.length]);
+    node.querySelector('.intel-node').textContent=String(i+1);
+  });
+}
+
 if(typeof customElements!=='undefined'&&!customElements.get('hs-company-story')){
   customElements.define('hs-company-story',class extends HTMLElement{
     async connectedCallback(){
       const name=this.getAttribute('employer');
       const track=this.querySelector('.intel-timeline');
       if(!name||!track)return;
+      const reader=releaseReader();
+      if(reader)void reader('company',name).then(items=>{
+        if(items?.length&&this.isConnected&&this.getAttribute('employer')===name&&reader===releaseReader())
+          insertHeadlines(track,items);
+      }).catch(()=>{});
       const brief=listingBrief(name,await timelineListings(name));
       if(!brief||!this.isConnected||track.querySelector('[data-id="Recent job scan"]'))return;
-      if(Array.from(track.children).some(node=>node.dataset.date>brief.observed))return;
+      if(Array.from(track.children).some(node=>node.dataset.date>brief.observed)){
+        // A more recent headline may have arrived before the listing feed.
+        if(reader&&reader===releaseReader()&&Array.from(track.children).some(n=>n.listingEvidence?.id==='Reviewed headline'))
+          insertHeadlines(track,[brief]);
+        return;
+      }
       const [entry]=timelineFor([brief]);
       track.insertAdjacentHTML('beforeend',milestone(entry,track.children.length));
       track.lastElementChild.listingEvidence=brief;
