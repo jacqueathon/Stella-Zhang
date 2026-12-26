@@ -1,0 +1,49 @@
+name: HydraStack targeted historical recovery
+on:
+  schedule:
+    - cron: '26 13 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Record snapshot and append new local evidence
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: hs-targeted-recovery
+  cancel-in-progress: false
+jobs:
+  history:
+    if: github.ref == 'refs/heads/main' && vars.HS_RECOVERY_PAUSED != 'true'
+    environment: hydrastack-collector
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+        working-directory: collectors/hydrastack/recovery
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Offline validation
+        run: python3 -m unittest -v test_recover
+      - name: Choose a missing quarter
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 recover.py plan | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Read pinned public snapshot without database credentials
+        run: python3 recover.py fetch | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Validate preview
+        if: github.event_name == 'workflow_dispatch' && !inputs.save
+        run: python3 recover.py preview
+      - name: Record snapshot outcome and recheck gaps
+        if: github.event_name == 'schedule' || inputs.save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python3 recover.py save | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 recover.py plan | tee -a "$GITHUB_STEP_SUMMARY"
