@@ -70,8 +70,10 @@
   font-weight: 700; font-size: .84rem; text-align: center; line-height: 1.2; cursor: pointer; transition: background .15s, box-shadow .15s; }
 .netmap-branch small { color: var(--muted); font-weight: 600; font-size: .7rem; }
 .netmap-branch:hover { background: var(--accent-soft, #e4f3ff); box-shadow: 0 4px 14px #315b7722; }
-.netmap-branch.is-collapsed { border-style: dashed; background: var(--soft); }
-.netmap-branch.is-collapsed small::after { content: ' · folded'; }
+/* Industries start folded. The arrow shows there is more inside; an open one is tinted. */
+.netmap-branch small::after { content: ' \25BE'; }
+.netmap-branch.is-collapsed small::after { content: ' \25B8'; }
+.netmap-branch:not(.is-collapsed) { background: var(--accent-soft, #e4f3ff); }
 
 .netmap-person-wrap { position: absolute; transform: translate(-50%, -50%); z-index: 3; transition: opacity .2s; }
 .netmap-person-wrap.is-expanded { z-index: 6; }
