@@ -26,7 +26,7 @@ function milestone(e,i){
 function timeline(evidence){
   // Preserve the first and last observations and changes in listing counts.
   const items=timelineFor(evidence).filter((e,i,all)=>!e.count||i===all.length-1||e.count!==all[i-1]?.count);
-  return `<section class="intel-panel intel-story" aria-label="Company timeline"><div class="intel-section-head"><div><span class="intel-kicker">THE COMPANY STORY</span><h3>From signals to your next move</h3><p>Explore the evidence in time. Click a milestone for its full briefing.</p></div><div class="intel-scroll-controls"><button class="btn outline small" data-action="intel-latest" aria-label="Jump to latest milestones">Latest</button><button class="btn outline small" data-action="intel-scroll" data-direction="-1" aria-label="Earlier milestones">←</button><button class="btn outline small" data-action="intel-scroll" data-direction="1" aria-label="Later milestones">→</button></div></div><div class="intel-timeline intel-visual-timeline" tabindex="0" aria-label="Scrollable evidence timeline">${items.map(milestone).join('')||'<p>No dated evidence available.</p>'}</div><p class="intel-caption">Scroll left to right. Colours distinguish milestones, not evidence quality. Equal spacing is illustrative; publication and discovery dates are labelled separately.</p></section>`;}
+  return `<section class="intel-panel intel-story" aria-label="Company timeline"><div class="intel-section-head"><div><span class="intel-kicker">THE COMPANY STORY</span><h3>From signals to your next move</h3><p>Select a milestone to see the source.</p></div><div class="intel-scroll-controls"><button class="btn outline small" data-action="intel-latest" aria-label="Jump to latest milestones">Latest</button><button class="btn outline small" data-action="intel-scroll" data-direction="-1" aria-label="Earlier milestones">←</button><button class="btn outline small" data-action="intel-scroll" data-direction="1" aria-label="Later milestones">→</button></div></div><div class="intel-timeline intel-visual-timeline" tabindex="0" aria-label="Scrollable evidence timeline">${items.map(milestone).join('')||'<p>No dated evidence available.</p>'}</div><p class="intel-caption">Dates show publication or discovery. Spacing and colours are illustrative.</p></section>`;}
 
 export function listingBrief(name,data,now=Date.now()){
   const time=Date.parse(data?.observed);
@@ -35,7 +35,7 @@ export function listingBrief(name,data,now=Date.now()){
   if(!Number.isSafeInteger(count)||count<1)return null;
   const examples=data.titles.slice(0,3).map(([title])=>title.slice(0,100)).join(' · ');
   const observed=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'}).format(time);
-  return {id:'Recent job scan',live:true,observed,heading:'Latest job scan',
+  return {id:'Recent job scan',countListings:count,live:true,observed,heading:'Latest job scan',
     fact:name+' · '+count+(count===1?' listing':' listings')+' in the feed. '+examples,
     limitation:'Latest observation across the listings shown. Examples may include multi-location roles. Listing counts do not measure new hires.'};
 }
@@ -74,7 +74,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-company-story'))
         if(items?.length&&this.isConnected&&this.getAttribute('employer')===name&&reader===releaseReader())
           insertHeadlines(track,items);
       }).catch(()=>{});
-      const brief=listingBrief(name,await timelineListings(name));
+      const data=await timelineListings(name).catch(()=>null);
+      const brief=listingBrief(name,data);
+      const scan=this.previousElementSibling?.querySelector('.z-scan > span');
+      if(scan && this.isConnected)scan.textContent=brief
+        ? brief.countListings+(brief.countListings===1?' listing':' listings')+' seen · '+brief.observed
+        : 'No recent listing count. Check current openings.';
       if(!brief||!this.isConnected||track.querySelector('[data-id="Recent job scan"]'))return;
       if(Array.from(track.children).some(node=>node.dataset.date>brief.observed)){
         // A more recent headline may have arrived before the listing feed.
@@ -97,7 +102,7 @@ export function renderPredictionStrength(forecast){
 function predictions(c){return `<div class="intel-forecast"><span class="intel-kicker">POSSIBLE OUTCOME · NOT CONFIRMED</span><h3>What could happen next</h3>${para(c.forecast?.text)}${renderPredictionStrength(c.forecast)}<div class="intel-forecast-meta"><span>Review deadline <b>${date(c.forecast?.deadline)}</b></span></div></div><div class="intel-two"><article class="intel-case positive"><span class="intel-kicker">SUPPORTING CASE</span><h3>Why it could happen</h3>${para(c.bull)}${c.bullLimits?para(c.bullLimits):''}</article><article class="intel-case caution"><span class="intel-kicker">COUNTEREVIDENCE</span><h3>What could get in the way</h3>${para(c.bear)}${c.bearLimits?para(c.bearLimits):''}</article></div><details class="intel-accordion" open><summary>Forecast review & outcome</summary>${para(c.forecast?.outcome)}${para(c.audit)}</details><p class="intel-caption">A research hypothesis is not a vacancy, a hiring probability or a confirmed outcome.</p>`;}
 function patterns(evidence){const years=new Map();for(const e of timelineFor(evidence)){const year=validDate(e.published)?e.published.slice(0,4):'Publication date unknown';if(!years.has(year))years.set(year,[]);years.get(year).push(e);}return `<div class="intel-two">${chart(evidence)}<article class="intel-case"><span class="intel-kicker">READ THE PATTERN CAREFULLY</span><h3>Research history, not a hiring calendar.</h3><p>Explore dated announcements, role requirements and programme evidence below. Repeated research checks do not establish seasonal hiring or net-new jobs.</p><p>Missing years mean this snapshot has no linked evidence for that year. They do not mean the employer stopped hiring.</p></article></div>${[...years].sort(([a],[b])=>a.localeCompare(b)).map(([year,items])=>`<details class="intel-accordion"><summary><span>${esc(year)}</span><small>${items.length} evidence records</small></summary>${items.map(renderEvidence).join('')}</details>`).join('')}`;}
 function actions(c,profile){return `<div class="intel-action"><span class="intel-kicker">TURN RESEARCH INTO A CONVERSATION</span><h3>A more informed next move.</h3>${para(c.action)}</div><div class="intel-steps"><article><b>01</b><h4>Check the opportunity</h4><p>Reopen the employer’s source. Confirm availability, graduation dates and role-specific eligibility.</p></article><article><b>02</b><h4>Prepare your evidence</h4><p>Choose a project relevant to ${esc(profile?.focus?.toLowerCase()||'your career goals')}. Explain your contribution and a measurable result.</p></article><article><b>03</b><h4>Find the right conversation</h4><p>Ask who owns the relevant work and what an early-career candidate should demonstrate.</p><button class="text-button" data-action="nav" data-view="network">Explore my network →</button></article></div><p class="intel-caption">The archived company recommendation uses the original marketing/MSBA reference profile. The preparation prompt reflects your selected profile; it is not a new AI assessment.</p>`;}
-export function renderIntel(atlas,{company,tab='overview',query='',profile,saved=false}={}){
+export function renderIntel(atlas,{company,tab='overview',query='',profile,canBrowse=false,saved=false}={}){
  const names=Object.keys(atlas.companies||{}).filter(n=>!query||n.toLowerCase().includes(query.trim().toLowerCase()));
  const selected=names.includes(company)?company:names[0];const c=atlas.companies[selected];
  if(!c)return '<div class="empty">No companies match this search. <button class="text-button" data-action="clear">Clear filters</button></div>';
@@ -112,6 +117,7 @@ export function renderIntel(atlas,{company,tab='overview',query='',profile,saved
      </select>
    </div>
    <header class="intel-company"><div class="intel-company-name">${companyLogo(selected)}<div><h2>${esc(selected)}</h2></div></div><button class="btn outline" data-action="save" data-id="${esc('company:'+selected)}" data-type="company" aria-pressed="${saved}">${saved?'✓ Following company':'+ Follow company'}</button></header>
+   ${canBrowse?'<div class="z-scan"><span role="status">Checking recent listings…</span><button class="btn" data-company-jobs data-action="jobtab" data-tab="feed">See local jobs →</button></div>':''}
    <hs-company-story employer="${esc(selected)}">${timeline(ev)}</hs-company-story>
    <hs-wave-summary employer="${esc(selected)}">${waveSummary({},selected,null,'Loading')}</hs-wave-summary>
    <details class="intel-accordion regional-more"><summary>Archived research · ${date(c.asOf)} · Not a live feed</summary>

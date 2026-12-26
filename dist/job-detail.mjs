@@ -1,3 +1,4 @@
+import {reason} from './job-path.mjs';
 import {releaseReader} from './atlas-release.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
@@ -74,7 +75,7 @@ export function releasedBrief(groups,reviewFields=[]) {
     sections.push('<div><dt>'+title+'</dt>'+groups[field].map(q=>'<dd>'+esc(q)+'</dd>').join('')+'</div>');
   }
   if(!sections.length)return null;
-  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Atlas.ai · From the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
+  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Z2.0ai · From the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
 }
 async function appendBrief(reader,id,data,target,signal){
   const groups=await reader('job',id,data.description,signal);
@@ -84,7 +85,10 @@ async function appendBrief(reader,id,data,target,signal){
   if(!brief||!anchor)return;
   anchor.insertAdjacentHTML('afterend',brief.html);
   // Keep profile matches, eligibility and the original posting intact.
-  for(const key of brief.keys)target.querySelector('[data-original-field="'+key+'"]')?.remove();
+  for(const key of brief.keys){
+    const field=target.querySelector('[data-original-field="'+key+'"]');
+    (field?.closest('.z-more')||field)?.remove();
+  }
 }
 
 export function jobDetail(data,profileSkills=[]) {
@@ -97,8 +101,10 @@ export function jobDetail(data,profileSkills=[]) {
   const terms = [...new Set([...array(facts.skills),...array(analysis?.skills)].map(normal).filter(Boolean))];
   const matched = terms.filter(t=>saved.has(t));
   const other = terms.filter(t=>!saved.has(t));
+  const chips = items=>items.map(t=>'<span class="term">'+esc(label(t))+'</span>').join('');
   const group = (name,items) => items.length ?
-    '<section><h4>'+name+'</h4>'+items.map(t=>'<span class="term">'+esc(label(t))+'</span>').join('')+'</section>' : '';
+    '<section><h4>'+name+'</h4>'+chips(items.slice(0,4))+
+      (items.length>4?'<details><summary>More skills ('+(items.length-4)+')</summary>'+chips(items.slice(4))+'</details>':'')+'</section>' : '';
   const evidence = (title,key,empty) => {
     const source=typeof facts[key]==='string' ? facts[key].split('\n') : facts[key];
     const quotes = [...new Set([...array(analysis?.[key]),...array(source)].map(s=>s.trim()))];
@@ -108,19 +114,25 @@ export function jobDetail(data,profileSkills=[]) {
       quotes.map(q=>'<p>'+esc(q)+'</p>').join('')+(pending.has(key)?'<p>Additional details are under review.</p>':'') : '<p>'+empty+'</p>')+'</section>';
   };
   return `<div class="job-insight">
+    <div class="z-fit"><strong>${matched.length?matched.length+(matched.length===1?' skill matches':' skills match')+' your profile':terms.length?'Skills to check':'Role overview'}</strong>
+    ${matched.length?'<span>Show how you used '+esc(label(matched[0]))+' and what changed.</span>':''}</div>
     <p>${reviewed?'AI-selected excerpts checked against the posting':analysis?'AI-selected excerpts and keyword matches':'Keyword matches from the posting'} · Check the employer’s wording below.</p>
     ${group('Also in your profile',matched)}
     ${group(saved.size?'Other skills mentioned':'Skills mentioned',other)}
-    ${matched.length?'<p>Resume tip · If relevant, show how you used '+esc(label(matched[0]))+' in a project and quantify the result.</p>':''}
+
     ${pending.has('skills')?'<p>Some skills are still under review.</p>':''}
     ${evidence('Pay mentions','pay',reviewed?'No verified pay details. Check the posting.':'No pay details detected.')}
     ${evidence('Sponsorship and work authorisation','sponsorship',reviewed?'No verified sponsorship information. Confirm with the employer.':'No explicit terms detected. Confirm with the employer.')}
     ${eligibility.length?'<section><h4>Export control requirements</h4>'+eligibility.map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>':''}
     ${evidence('Work arrangement','workMode')}
-    ${evidence('Responsibilities','responsibilities')}
-    ${evidence('Experience and qualifications','qualifications')}
+    ${['responsibilities','qualifications'].map(key=>{
+      const title=key==='responsibilities'?'Responsibilities':'Experience and qualifications';
+      const content=evidence(title,key);
+      return content?'<details class="z-more"><summary>'+title+'</summary>'+content+'</details>':'';
+    }).join('')}
+    <details class="z-more"><summary>Read full job description</summary>
     <section class="job-text"><h4>Full Job Description</h4>${formatDescription(description)}</section>
-    <p>Some sections may be missing. Check the original posting before applying.</p>
+    <p>Some sections may be missing. Check the original posting before applying.</p></details>
   </div>`;
 }
 
@@ -140,13 +152,19 @@ export function installDetails(root,read,prepareJob) {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
+      panel.querySelector('[data-role-reason]').innerHTML=reason(data.description);
+      const tip=target.querySelector('.z-fit span');
+      if(tip){
+        panel.querySelector('[data-next-step]').textContent=tip.textContent;
+        tip.remove();
+      }
       if (prepareJob) {
         const button=document.createElement('button');
         button.type='button';
         button.className='btn outline';
         button.textContent='Prepare for this role';
         button.addEventListener('click',()=>prepareJob(id,data.description),{signal:lifetime.signal});
-        target.querySelector('.job-insight').prepend(button);
+        panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
       const reader=releaseReader();
@@ -154,7 +172,7 @@ export function installDetails(root,read,prepareJob) {
     } catch {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       cache.delete(id);
-      target.textContent='Description unavailable. Reopen to retry or use View job.';
+      target.textContent='Description unavailable. Reopen to retry or visit the employer site.';
     } finally {
       delete panel.dataset.loading;
     }
