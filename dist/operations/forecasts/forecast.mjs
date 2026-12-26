@@ -1,3 +1,4 @@
+import {coverage} from './coverage.mjs';
 import {requestStatus,probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
 import {projectUrl,publicKey} from '../../account/config.mjs';
 import {publicSettings} from '../../account/settings.mjs';
@@ -72,7 +73,7 @@ function recovery(a){
  if(a.space>335000000)warnings.push('Archive requests paused for storage.');
  if(a.space>340000000)warnings.push('Preservation stopped. Review capacity.');
  if(a.recent_failures)warnings.push(a.recent_failures+' failed archive runs in 24 hours.');
- return '<h2>Five-year recovery · 28 employers</h2>'+
+ return '<h2>Five-year recovery · priority employers</h2>'+
  '<p>Dated ads include all locations and role types. Counts are deduplicated by source identifier or URL and may still include reposts. References and captured pages are leads only. A zero means no evidence recovered yet.</p>'+
  table(['Year','Dated ads','Employers','GitHub references','Web captures'],a.years.map(y=>[y.year,y.dated,y.employers,y.references,y.pages]))+
  '<h3>Archive requests</h3>'+
@@ -82,6 +83,7 @@ function recovery(a){
  '<p>Historical source records · '+counts(a.datasets||{})+'</p>'+
  '<p>Separate signals · UCI fairs '+(a.signals?.uci_fair??0)+' · Merage '+(a.signals?.uci_merage??0)+' · Labour applications '+(a.signals?.dol_lca??0)+'</p>'+
  '<p>Lightcast · '+(a.lightcast?a.lightcast+' licensed aggregate rows':'No licensed export imported')+'</p>'+
+ coverage(a.coverage,table)+
  '<h3>Shared forecast files</h3>';
 }
 function render(d,curated){
