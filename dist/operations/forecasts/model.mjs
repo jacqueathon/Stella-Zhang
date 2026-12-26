@@ -1,5 +1,8 @@
 import {rating} from '../../role-outlook.mjs';
 
+const percentage=new Intl.NumberFormat('en-GB',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+export const probabilityText=p=>Number.isFinite(p)&&p>=0&&p<=1?percentage.format(p):'—';
+
 export const steps={
  index:['Index history','Import new source references and regional observations. Existing records are retained.','23 18 * * *','Daily 18:23'],
  fetch:['Fetch next file','Request one eligible archive file. Storage, retry and rate limits still apply.','7 * * * *','Hourly at :07'],

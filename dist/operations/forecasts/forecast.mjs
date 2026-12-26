@@ -1,4 +1,4 @@
-import {build,steps,levels,labels,period,matches,failure} from './model.mjs';
+import {probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
 import {projectUrl,publicKey} from '../../account/config.mjs';
 import {publicSettings} from '../../account/settings.mjs';
 const $=id=>document.getElementById(id);
@@ -32,7 +32,7 @@ function list(){
   return '<tr><td><button class="company" data-id="'+rows.indexOf(c)+'" aria-expanded="'+open+'">'+esc(c.name)+'</button></td>'+
    '<td><span class="range" aria-hidden="true">'+c.periods.map(x=>'<i class="'+(x.ads?'filled':'')+'"></i>').join('')+'</span><small>'+c.periods.filter(x=>x.ads).length+'/4 quarters</small></td>'+
    '<td><span class="pill '+tone+'">'+labels[c.stage]+'</span>'+(c.changed&&c.stage!=='process'?'<small>Changes pending</small>':'')+'</td>'+
-   c.quarters.map(x=>'<td><b class="'+(x.level==='validated'?'valid':x.level)+'">'+(x.p==null?'—':(100*x.p).toFixed(1)+'%')+'</b><small>'+levels[x.level]+(x.samples?' · n='+x.samples:'')+'</small></td>').join('')+
+   c.quarters.map(x=>'<td><b class="'+(x.level==='validated'?'valid':x.level)+'">'+probabilityText(x.p)+'</b><small>'+levels[x.level]+(x.samples?' · n='+x.samples:'')+'</small></td>').join('')+
    '</tr>'+(open?detail(c):'');
  }).join('')||'<tr><td colspan="7">No companies match these filters. Try Clear.</td></tr>';
 }

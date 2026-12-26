@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {build,matches,failure} from '../dist/operations/forecasts/model.mjs';
+import {probabilityText,build,matches,failure} from '../dist/operations/forecasts/model.mjs';
 
 const checked='2026-12-25T12:00:00Z';
 const periods=['2025-10','2026-01','2026-04','2026-07'].map(s=>({q:s+'-01',ads:1,changed:false}));
@@ -49,4 +49,9 @@ test('Q4 rolls the forecast year in Pacific time',()=>{
 test('source issues have actionable explanations',()=>{
  assert.match(failure('http-429'),/24 hours/);
  assert.match(failure('parse-invalid'),/format/);
+});
+
+test('display two decimal places without changing ties or treating gaps as zero',()=>{
+ assert.deepEqual([0.46749,0.7479,0.46749,0,1,null,undefined,NaN].map(probabilityText),
+  ['46.75%','74.79%','46.75%','0.00%','100.00%','—','—','—']);
 });
