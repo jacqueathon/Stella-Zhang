@@ -100,7 +100,7 @@ These rules were built from 11 scored drafts and have not had their own unseen e
 
 ## Fourth practice run | 26 December 2026 | 10 of 16 accepted, 3 of 8 personal
 
-Asking the model not to repeat itself did not work: 8 of 21 failed tries were repetition. Two accepted personal drafts also implied unlisted marketing content ("the panel address marketing strategies", "during the marketing sessions").
+Asking the model not to repeat itself did not work: 9 of 21 failed tries were repetition. Two accepted personal drafts also implied unlisted marketing content ("the panel address marketing strategies", "during the marketing sessions").
 
 # Jordan Version 13 | Planned topics
 
