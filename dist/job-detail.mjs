@@ -1,8 +1,6 @@
-import {reason} from './job-path.mjs';
-import {releaseReader} from './atlas-release.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
-const labels = {sql:'SQL',aws:'AWS',sap:'SAP',sas:'SAS',javascript:'JavaScript',typescript:'TypeScript',
+const labels = {llms:'LLMs',llm:'LLM',sql:'SQL',aws:'AWS',sap:'SAP',sas:'SAS',javascript:'JavaScript',typescript:'TypeScript',
   'power bi':'Power BI',bigquery:'BigQuery',pytorch:'PyTorch',tensorflow:'TensorFlow',matlab:'MATLAB'};
 const label = term => Object.hasOwn(labels,term) ? labels[term] : term.replace(/\b\w/g,c=>c.toUpperCase());
 const normal = x => typeof x==='string' ? x.trim().toLowerCase().replace(/\s+/g,' ') : '';
@@ -62,29 +60,11 @@ function formatDescription(description) {
   return blocks.join('');
 }
 
-const reviewedFields = [
-  ['duty','responsibilities','Responsibilities'],['qualification','qualifications','Qualifications'],
-  ['skill','skills','Skills in the posting'],['pay','pay','Pay'],['sponsorship','sponsorship','Sponsorship and work authorisation']
-];
-export function releasedBrief(groups,reviewFields=[]) {
-  const pending=new Set(array(reviewFields)),keys=[];
-  const sections=[];
-  for(const [field,key,title] of reviewedFields){
-    if(pending.has(key)||pending.has(field)||!groups?.[field]?.length)continue;
-    keys.push(key);
-    sections.push('<div><dt>'+title+'</dt>'+groups[field].map(q=>'<dd>'+esc(q)+'</dd>').join('')+'</div>');
-  }
-  if(!sections.length)return null;
-  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Z2.0ai · Selected excerpts from the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
-}
-async function appendBrief(reader,id,data,target,signal){
-  const groups=await reader('job',id,data.description,signal);
-  if(!groups||reader!==releaseReader()||signal.aborted||!target.isConnected)return;
-  const brief=releasedBrief(groups,data.review_fields);
-  const anchor=target.querySelector('.job-insight > p');
-  if(!brief||!anchor)return;
-  anchor.insertAdjacentHTML('afterend',brief.html);
-  // The brief is selective. Full field sections, profile matches and eligibility stay available.
+function matching(data,profileSkills){
+  const saved=new Set((Array.isArray(profileSkills)?profileSkills:String(profileSkills||'').split(',')).map(normal).filter(Boolean));
+  const facts=Array.isArray(data.review_fields)?{}:data.facts||{};
+  const terms=[...new Set([...array(facts.skills),...array(data.analysis?.skills)].map(normal).filter(Boolean))];
+  return {terms,matched:terms.filter(t=>saved.has(t)),other:terms.filter(t=>!saved.has(t)),saved};
 }
 
 export function jobDetail(data,profileSkills=[]) {
@@ -93,10 +73,7 @@ export function jobDetail(data,profileSkills=[]) {
   const pending=new Set(array(data.review_fields));
   const facts=reviewed ? {} : data.facts || {};
   const eligibility=array(data.export_requirements);
-  const saved = new Set((Array.isArray(profileSkills)?profileSkills:String(profileSkills||'').split(',')).map(normal).filter(Boolean));
-  const terms = [...new Set([...array(facts.skills),...array(analysis?.skills)].map(normal).filter(Boolean))];
-  const matched = terms.filter(t=>saved.has(t));
-  const other = terms.filter(t=>!saved.has(t));
+  const {terms,matched,other,saved}=matching(data,profileSkills);
   const chips = items=>items.map(t=>'<span class="term">'+esc(label(t))+'</span>').join('');
   const group = (name,items) => items.length ?
     '<section><h4>'+name+'</h4>'+chips(items.slice(0,4))+
@@ -106,13 +83,12 @@ export function jobDetail(data,profileSkills=[]) {
     const quotes = [...new Set([...array(analysis?.[key]),...array(source)].map(s=>s.trim()))];
     if (pending.has(key)) empty='Under review. Check the full job description below.';
     if (!quotes.length && !empty) return '';
-    return '<section'+(releaseReader()?' data-original-field="'+key+'"':'')+'><h4>'+title+'</h4>'+(quotes.length ?
+    return '<section><h4>'+title+'</h4>'+(quotes.length ?
       quotes.map(q=>'<p>'+esc(q)+'</p>').join('')+(pending.has(key)?'<p>Additional details are under review.</p>':'') : '<p>'+empty+'</p>')+'</section>';
   };
   return `<div class="job-insight">
     <div class="z-fit"><strong>${matched.length?matched.length+(matched.length===1?' skill matches':' skills match')+' your profile':terms.length?'Skills to check':'Role overview'}</strong>
-    ${matched.length?'<span>Show how you used '+esc(label(matched[0]))+' and what changed.</span>':''}</div>
-    <p>${reviewed?'AI-selected excerpts checked against the posting':analysis?'AI-selected excerpts and keyword matches':'Keyword matches from the posting'} · Check the employer’s wording below.</p>
+    </div>
     ${group('Also in your profile',matched)}
     ${group(saved.size?'Other skills mentioned':'Skills mentioned',other)}
 
@@ -148,12 +124,9 @@ export function installDetails(root,read,prepareJob) {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
-      panel.querySelector('[data-role-reason]').innerHTML=reason(data.description);
-      const tip=target.querySelector('.z-fit span');
-      if(tip){
-        panel.querySelector('[data-next-step]').textContent=tip.textContent;
-        tip.remove();
-      }
+      const story=panel.querySelector('z-job-context');
+      const fit=array(data.review_fields).includes('skills')?[]:matching(data,profileSkills).matched.map(label);
+      story?.setRole?.(data.description,fit);
       if (prepareJob) {
         const button=document.createElement('button');
         button.type='button';
@@ -163,8 +136,6 @@ export function installDetails(root,read,prepareJob) {
         panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
-      const reader=releaseReader();
-      if(reader)void appendBrief(reader,id,data,target,lifetime.signal).catch(()=>{});
     } catch {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       cache.delete(id);

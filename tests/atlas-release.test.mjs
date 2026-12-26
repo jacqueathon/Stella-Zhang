@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReader,configureRelease,releaseReader,releaseId} from '../dist/atlas-release.mjs';
-import {releasedBrief,jobDetail,installDetails} from '../dist/job-detail.mjs';
+import {jobDetail,installDetails} from '../dist/job-detail.mjs';
 import {timelineFor,renderEvidence,insertHeadlines} from '../dist/intel.mjs';
 
 const batch='synthetic-batch',key='listing-1',description='Create SQL reports for the <sales> team. Pay is $32 per hour.';
@@ -19,20 +19,14 @@ test('disabled configuration makes no release calls and leaves job output unchan
   assert.equal(called,false);
   configureRelease(null);
 });
-test('job request sends only batch, kind and listing key and renders escaped, grouped excerpts',async()=>{
+test('legacy reader remains isolated and sends only batch, kind and listing key',async()=>{
   const reader=createReader(batch,async(params,signal)=>{
     assert.deepEqual(params,{p_kind:'job',p_key:key,p_batch:batch});
     assert.ok(signal instanceof AbortSignal);
     return feed;
   });
   const groups=await reader('job',key,description);
-  const brief=releasedBrief(groups);
-  assert.match(brief.html,/&lt;sales&gt;/);
-  assert.match(brief.html,/\$32/);
-  assert.doesNotMatch(brief.html,/<sales>|Sponsorship/);
-  assert.deepEqual(brief.keys,['responsibilities','pay']);
-  assert.doesNotMatch(releasedBrief(groups,['pay']).html,/\$32/);
-  assert.equal(releasedBrief(groups,['pay','responsibilities']),null);
+  assert.deepEqual(groups,{duty:[job.evidence[0].quote],pay:[job.evidence[1].quote]});
 });
 test('rejects drafts, ambiguous IDs, wrong batches and stale or fabricated excerpts',async()=>{
   for(const patch of [{batch:'old'},{key:'other'},{kind:'company'},{status:'draft'},{rows:[job,job]},
@@ -114,35 +108,25 @@ test('jobs-only snapshot skips company traffic and preserves original details',a
   assert.equal(calls,0);
   const groups=await reader('job',key,description);
   assert.equal(calls,1);
-  assert.match(releasedBrief(groups).html,/Selected excerpts/);
+  assert.ok(groups.duty);
   assert.equal(await reader('job',key,description+' updated'),null);
 });
 
-test('active job brief leaves existing sections and profile matches in place',async t=>{
-  if(!releaseId?.startsWith('jobs-'))return t.skip('requires jobs snapshot');
-  const desc='Develop and maintain analytical tools for forecasting.';
-  const original='Prepare reports for the planning team.';
-  const row={status:'approved',description_sha256:createHash('sha256').update(desc).digest('hex'),
-    evidence:[{field:'duty',quote:desc}]};
-  let show,added='',notify;
-  const ready=new Promise(resolve=>{notify=resolve});
-  const anchor={insertAdjacentHTML(position,html){added=html;notify()}};
-  let removed=false;
-  const target={isConnected:true,querySelector(selector){
-    if(selector==='.job-insight > p')return anchor;
-    if(selector.includes('data-original-field'))return {closest:()=>null,remove(){removed=true}};
-    return null;
-  }};
-  const panel={open:true,matches:()=>true,dataset:{job:key},querySelector:s=>s==='div'?target:{}};
+test('V9 delivers local skill matches to the brief without calling the excerpt reader',async t=>{
+  assert.equal(releaseId,null);
+  let show,details,calls=0;
+  const story={setRole:(text,skills)=>{details={text,skills}}};
+  const target={isConnected:true,querySelector:()=>null};
+  const panel={open:true,matches:()=>true,dataset:{job:key},querySelector:s=>s==='div'?target:s==='z-job-context'?story:{}};
   const root={contains:()=>true,addEventListener:(name,fn)=>{show=fn},removeEventListener(){}};
-  configureRelease(async()=>({batch:releaseId,key,kind:'job',status:'published',rows:[row]}));
-  const cleanup=installDetails(root,async()=>({data:{description:desc,review_fields:[],
-    analysis:{responsibilities:[original],skills:['SQL']}},profileSkills:['sql']}));
+  configureRelease(async()=>{calls++});
+  const cleanup=installDetails(root,async()=>({data:{description,review_fields:[],
+    analysis:{responsibilities:['Prepare reports'],skills:['SQL']}},profileSkills:['sql','Private skill']}));
   t.after(()=>{cleanup();configureRelease(null)});
   await show({target:panel});
-  await ready;
-  assert.ok(target.innerHTML.includes(original));
+  assert.deepEqual(details,{text:description,skills:['SQL']});
+  assert.ok(target.innerHTML.includes('Prepare reports'));
   assert.ok(target.innerHTML.includes('Also in your profile'));
-  assert.ok(added.includes(desc));
-  assert.equal(removed,false);
+  assert.doesNotMatch(target.innerHTML,/Private skill|Selected excerpts|atlas-reviewed|data-original-field/);
+  assert.equal(calls,0);
 });
