@@ -1,3 +1,4 @@
+import {releaseReader} from './atlas-release.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
 const labels = {sql:'SQL',aws:'AWS',sap:'SAP',sas:'SAS',javascript:'JavaScript',typescript:'TypeScript',
@@ -60,6 +61,32 @@ function formatDescription(description) {
   return blocks.join('');
 }
 
+const reviewedFields = [
+  ['duty','responsibilities','Responsibilities'],['qualification','qualifications','Qualifications'],
+  ['skill','skills','Skills in the posting'],['pay','pay','Pay'],['sponsorship','sponsorship','Sponsorship and work authorisation']
+];
+export function releasedBrief(groups,reviewFields=[]) {
+  const pending=new Set(array(reviewFields)),keys=[];
+  const sections=[];
+  for(const [field,key,title] of reviewedFields){
+    if(pending.has(key)||pending.has(field)||!groups?.[field]?.length)continue;
+    keys.push(key);
+    sections.push('<div><dt>'+title+'</dt>'+groups[field].map(q=>'<dd>'+esc(q)+'</dd>').join('')+'</div>');
+  }
+  if(!sections.length)return null;
+  return {keys,html:'<section class="atlas-reviewed" aria-label="Reviewed job excerpts"><h4>Atlas.ai · From the employer’s posting</h4><dl>'+sections.join('')+'</dl></section>'};
+}
+async function appendBrief(reader,id,data,target,signal){
+  const groups=await reader('job',id,data.description,signal);
+  if(!groups||reader!==releaseReader()||signal.aborted||!target.isConnected)return;
+  const brief=releasedBrief(groups,data.review_fields);
+  const anchor=target.querySelector('.job-insight > p');
+  if(!brief||!anchor)return;
+  anchor.insertAdjacentHTML('afterend',brief.html);
+  // Keep profile matches, eligibility and the original posting intact.
+  for(const key of brief.keys)target.querySelector('[data-original-field="'+key+'"]')?.remove();
+}
+
 export function jobDetail(data,profileSkills=[]) {
   const {description,analysis}=data;
   const reviewed=Array.isArray(data.review_fields);
@@ -77,7 +104,7 @@ export function jobDetail(data,profileSkills=[]) {
     const quotes = [...new Set([...array(analysis?.[key]),...array(source)].map(s=>s.trim()))];
     if (pending.has(key)) empty='Under review. Check the full job description below.';
     if (!quotes.length && !empty) return '';
-    return '<section><h4>'+title+'</h4>'+(quotes.length ?
+    return '<section'+(releaseReader()?' data-original-field="'+key+'"':'')+'><h4>'+title+'</h4>'+(quotes.length ?
       quotes.map(q=>'<p>'+esc(q)+'</p>').join('')+(pending.has(key)?'<p>Additional details are under review.</p>':'') : '<p>'+empty+'</p>')+'</section>';
   };
   return `<div class="job-insight">
@@ -122,6 +149,8 @@ export function installDetails(root,read,prepareJob) {
         target.querySelector('.job-insight').prepend(button);
       }
       panel.dataset.loaded='true';
+      const reader=releaseReader();
+      if(reader)void appendBrief(reader,id,data,target,lifetime.signal).catch(()=>{});
     } catch {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       cache.delete(id);
