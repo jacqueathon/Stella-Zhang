@@ -1,3 +1,4 @@
+import {renderBacktest} from './backtest.mjs';
 import {renderStudy} from './study.mjs';
 import {coverage} from './coverage.mjs';
 import {requestStatus,probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
@@ -87,6 +88,7 @@ function recovery(a){
  coverage(a.coverage,table)+
  '<section id="market-summary">Checking external indicators…</section>'+
  '<details><summary>Explore historical hiring signals</summary><section id="study-panel">Loading comparisons…</section></details>'+
+ '<details><summary>Compare hiring prediction models</summary><section id="backtest-panel">Loading backtest…</section></details>'+
  '<h3>Shared forecast files</h3>';
 }
 function render(d,curated){
@@ -144,8 +146,8 @@ function clear(message){
  for(const id of [...criteria,'controls','archive','log','summary','schedule','total','companies','result','access'])$(id).replaceChildren();
  $('stamp').textContent=message;
 }
-function attachStudy(ticket){
- const panel=$('study-panel');
+function attachStudy(ticket,id,rpc,draw){
+ const panel=$(id);
  if(!panel)return;
  const parent=panel.parentElement;
  let loaded=false;
@@ -153,10 +155,10 @@ function attachStudy(ticket){
   if(!parent.open||loaded||!panel.isConnected||ticket!==version)return;
   loaded=true;
   try{
-   const {data,error}=await client.rpc('hs_indicator_study_v1').abortSignal(AbortSignal.timeout(12000));
+   const {data,error}=await client.rpc(rpc).abortSignal(AbortSignal.timeout(12000));
    if(ticket!==version||!panel.isConnected)return;
    if(error||!data)throw Error();
-   panel.innerHTML=renderStudy(data,table);
+   panel.innerHTML=draw(data,table);
   }catch{
    loaded=false;
    if(panel.isConnected)panel.textContent='Comparison unavailable. Close and reopen to retry.';
@@ -197,7 +199,8 @@ async function refresh(){
   }
   render(data,curated);
   void marketSummary(ticket);
-  attachStudy(ticket);
+  attachStudy(ticket,'study-panel','hs_indicator_study_v1',renderStudy);
+  attachStudy(ticket,'backtest-panel','hs_backtest_inputs_v1',renderBacktest);
   $('stamp').textContent=time(data.checked)+' · Every 5 min';
  }catch{if(ticket===version)clear('Unable to read pipeline. Refresh to retry.')}
  finally{if(ticket===version)reading=false;}
