@@ -97,3 +97,11 @@ nightly.generate sends Ollama a JSON schema, so every field is present and evide
 - In nightly lab results, four true marks now mean accepted by the rules and checker.
 
 These rules were built from 11 scored drafts and have not had their own unseen exam.
+
+## Fourth practice run | 26 December 2026 | 10 of 16 accepted, 3 of 8 personal
+
+Asking the model not to repeat itself did not work: 8 of 21 failed tries were repetition. Two accepted personal drafts also implied unlisted marketing content ("the panel address marketing strategies", "during the marketing sessions").
+
+# Jordan Version 13 | Planned topics
+
+nightly.plan gives the question and note one programme topic, preparation another and the follow-up a third where the programme has one. Later attempts move to other topics with slightly more variety. The coverage rule now catches both phrasings above. No other rule changed.

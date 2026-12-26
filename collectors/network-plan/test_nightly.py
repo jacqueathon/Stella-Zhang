@@ -39,6 +39,19 @@ class Tests(unittest.TestCase):
         send.return_value=dict(response=json.dumps(dict(note='This event is useful.',question='How can retention research guide interviews?',evidence='Retention research')))
         self.assertRaises(ValueError,n.draft,n.SAMPLE,None)
 
+    def test_plan_gives_each_field_its_own_topic(self):
+        event=dict(title='City Forum 2027',description='Talks on rent levels, planning permits and community land trusts. A virtual ticket is offered.',
+                   sessions=['Talk: rent levels in growing cities','Discussion: community land trusts'],speakers=[dict(name='Ana Li',session='Rent levels in growing cities')])
+        for attempt in range(3):
+            main,prepare,follow=n.plan(event,dict(speaker=-1),attempt)
+            self.assertFalse(n.stems(main)&n.stems(prepare))
+            self.assertFalse(n.stems(prepare)&n.stems(follow))
+            self.assertNotIn('ticket',main+prepare+follow)
+            main,prepare,follow=n.plan(event,dict(speaker=0),attempt)
+            self.assertTrue(n.stems(main)&{'rent','level'})
+            self.assertEqual(follow,main)
+        self.assertEqual(n.plan(dict(title='Tiny event',description='',sessions=[],speakers=[]),None,2),('Tiny event','','Tiny event'))
+
     def test_evidence_uses_programme_wording(self):
         event=dict(title='Fair',description='Visitors’ guide: Zero Trust, data protection.',sessions=['Lunch','Talk: Fixing Big Systems'])
         self.assertEqual(n.exact(event,'"zero trust."'),'Zero Trust')
@@ -55,8 +68,7 @@ class Tests(unittest.TestCase):
             self.assertRaises(TimeoutError,n.generate,n.SAMPLE,ctx,0,'')
             schema=send.call_args.args[1]['format']
             self.assertEqual((len(schema['required']),set(schema['required'])),(count,set(schema['properties'])))
-            about=n.SAMPLE['speakers'][0]['session'] if ctx else ''
-            self.assertEqual(schema['properties']['evidence']['enum'],n.phrases(n.SAMPLE,about=about))
+            self.assertEqual(schema['properties']['evidence']['enum'],[n.plan(n.SAMPLE,ctx,0)[0]])
         self.assertNotIn('Product discovery seminar',n.phrases(n.SAMPLE,about='Retention research'))
         ticketed=dict(n.SAMPLE,sessions=['Strategy workshops (All-Access tickets)','Creator tracks and AI tools'])
         self.assertFalse([p for p in n.phrases(ticketed) if 'workshop' in p.lower()])

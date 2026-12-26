@@ -51,6 +51,8 @@ class Tests(TestCase):
     def test_claimed_coverage(self):
         event,ctx=dict(title='Business model exercises',sessions=[]),dict(skill='marketing')
         self.assertTrue(r.claims_cover(event,ctx,dict(follow='Ask the organiser for examples of marketing strategies discussed in the workshop.')))
+        self.assertTrue(r.claims_cover(event,ctx,dict(follow='Ask the organiser how to stand out during the marketing sessions.')))
+        self.assertTrue(r.claims_cover(event,ctx,dict(question='How does the panel address marketing strategies during a crisis?')))
         self.assertFalse(r.claims_cover(event,ctx,dict(question='How can marketing shape the business model exercises?')))
         self.assertFalse(r.claims_cover(dict(event,title='Marketing day'),ctx,dict(follow='Ask about marketing ideas discussed.')))
         self.assertFalse(r.claims_cover(event,dict(skill='general'),dict(follow='Ask what general advice was shared.')))

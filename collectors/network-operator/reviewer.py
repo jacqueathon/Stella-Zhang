@@ -130,8 +130,12 @@ def claims_cover(event,ctx,draft):
     skill=ctx['skill'].lower()
     if skill=='general' or skill in json.dumps(event,ensure_ascii=False).lower():
         return False
-    pattern=r'\b'+re.escape(skill)+r'\b[\w\s-]{0,30}\b(?:discussed|covered|presented|shared|included|taught)\b'
-    return any(re.search(pattern,v,re.I) for k,v in draft.items() if k!='evidence')
+    word=r'\b'+re.escape(skill)+r'\b'
+    part=r'(?:sessions?|talks?|panels?|workshops?|tracks?|keynote)'
+    patterns=(word+r'[\w\s-]{0,30}\b(?:discussed|covered|presented|shared|included|taught|learned|featured)\b',
+              word+r'\s+'+part+r'\b',
+              r'\b(?:'+part+r'|conference|event|speakers?)\s+(?:will\s+)?(?:address|cover|discuss|present|include|feature|explore)\w*\b[\w\s-]{0,25}'+word)
+    return any(re.search(p,v,re.I) for p in patterns for k,v in draft.items() if k!='evidence')
 
 
 def check(event,ctx,draft):
