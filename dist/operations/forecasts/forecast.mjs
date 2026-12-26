@@ -1,4 +1,4 @@
-import {probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
+import {requestStatus,probabilityText,build,steps,levels,labels,period,matches,failure} from './model.mjs';
 import {projectUrl,publicKey} from '../../account/config.mjs';
 import {publicSettings} from '../../account/settings.mjs';
 const $=id=>document.getElementById(id);
@@ -65,6 +65,25 @@ function table(head,body){
  return '<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+
  body.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
+function recovery(a){
+ if(!a)return '<p>Archive status unavailable.</p>';
+ const providers={commit:'GitHub revisions',github:'GitHub listings',wayback:'Wayback Machine',commoncrawl:'Common Crawl'};
+ const warnings=[];
+ if(a.space>335000000)warnings.push('Archive requests paused for storage.');
+ if(a.space>340000000)warnings.push('Preservation stopped. Review capacity.');
+ if(a.recent_failures)warnings.push(a.recent_failures+' failed archive runs in 24 hours.');
+ return '<h2>Five-year recovery · 28 employers</h2>'+
+ '<p>Dated ads include all locations and role types. Counts are deduplicated by source identifier or URL and may still include reposts. References and captured pages are leads only. A zero means no evidence recovered yet.</p>'+
+ table(['Year','Dated ads','Employers','GitHub references','Web captures'],a.years.map(y=>[y.year,y.dated,y.employers,y.references,y.pages]))+
+ '<h3>Archive requests</h3>'+
+ table(['Source','Requests','Result'],a.tasks.map(t=>[providers[t.provider]||t.provider,t.n,requestStatus(t.status)]))+
+ '<h3>Collection-wide preservation</h3><p>'+a.saved.toLocaleString('en-GB')+' saved versions · Last snapshot '+time(a.last)+' · Every 30 minutes</p>'+
+ (warnings.length?'<p class="strip warn">'+esc(warnings.join(' '))+'</p>':'')+
+ '<p>Historical source records · '+counts(a.datasets||{})+'</p>'+
+ '<p>Separate signals · UCI fairs '+(a.signals?.uci_fair??0)+' · Merage '+(a.signals?.uci_merage??0)+' · Labour applications '+(a.signals?.dol_lca??0)+'</p>'+
+ '<p>Lightcast · '+(a.lightcast?a.lightcast+' licensed aggregate rows':'No licensed export imported')+'</p>'+
+ '<h3>Shared forecast files</h3>';
+}
 function render(d,curated){
  const {companies,year,fresh}=build(d,curated);
  rows=companies;
@@ -100,7 +119,7 @@ function render(d,curated){
  options('level','All levels',levels);
  options('stage','All stages',{enough:'Sufficient history',changed:'Changed inputs',...labels});
  list();
- $('archive').innerHTML='<p>Files are shared across employers. A processed file may contain no qualifying jobs. One file can be requested per scheduled fetch. Failed downloads wait 24 hours between attempts, up to three attempts. '+esc(guards.join(' '))+'</p>'+
+ $('archive').innerHTML=recovery(d.archive_recovery)+'<p>Files are shared across employers. A processed file may contain no qualifying jobs. One file can be requested per scheduled fetch. Failed downloads wait 24 hours between attempts, up to three attempts. '+esc(guards.join(' '))+'</p>'+
  (files?table(['Source','State','Files','Eligible to retry or fetch','Last request','Details'],d.files.map(f=>[
  f.provider,f.state,f.n,f.eligible,time(f.requested),({pending:'Queued for download',done:'Processed',waiting:'Waiting for response or parsing'})[f.state]||
  failure(f.state)+(f.exhausted?' · '+f.exhausted+' reached retry limit':'')])):'No files indexed yet.');
