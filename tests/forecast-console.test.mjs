@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {probabilityText,build,matches,failure} from '../dist/operations/forecasts/model.mjs';
+import {timeline,probabilityText,build,matches,failure} from '../dist/operations/forecasts/model.mjs';
 
 const checked='2026-12-25T12:00:00Z';
 const periods=['2025-10','2026-01','2026-04','2026-07'].map(s=>({q:s+'-01',ads:1,changed:false}));
@@ -54,4 +54,14 @@ test('source issues have actionable explanations',()=>{
 test('display two decimal places without changing ties or treating gaps as zero',()=>{
  assert.deepEqual([0.46749,0.7479,0.46749,0,1,null,undefined,NaN].map(probabilityText),
   ['46.75%','74.79%','46.75%','0.00%','100.00%','—','—','—']);
+});
+test('three calendar years preserve unknown, ongoing and future quarters',()=>{
+ const years=timeline('2026-04-01',[{q:'2024-07-01',ads:12},{q:'2026-04-01',ads:2}]);
+ assert.deepEqual(years.map(y=>y.year),[2024,2025,2026]);
+ assert.equal(years[0].quarters[2].ads,12);
+ assert.deepEqual(years[2].quarters.map(q=>q.ads),[0,2,null,null]);
+ assert.equal(years[2].quarters[1].current,true);
+ assert.equal(timeline('2026-10-01',null)[0].quarters[0].ads,0);
+ assert.deepEqual(timeline('2026-10-01',undefined),[]);
+ assert.match(failure('parse-23514'),/constraint/);
 });
