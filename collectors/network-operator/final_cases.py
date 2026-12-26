@@ -1,0 +1,145 @@
+"""Final exam for reviewer version 2. Six invented programmes with varied, natural-sounding errors.
+
+Written before the reviewer was run on them. Use once. After any tuning, write new ones.
+"""
+from fresh_cases import programme
+
+# programme, member choices, two shared drafts, two personal drafts, deliberate errors by field
+ROWS={
+'gardening':(programme('Urban Gardening Meetup',
+  'Short sessions on rooftop gardens, soil testing and community plots in dense neighbourhoods.',
+  ['Demonstration: soil testing at home','Talk: starting rooftop gardens','Seed swap'],
+  ('Mei Castellano','Starting rooftop gardens')),dict(focus='entrepreneurship',skill='marketing',speaker=0),
+ [('Attendees can use the soil testing demonstration to choose where to plant first.',
+   'What should beginners check before starting rooftop gardens?','starting rooftop gardens'),
+  ('Attendees can compare rooftop gardens and community plots before picking one to try.',
+   'How do dense neighbourhoods make room for community plots?','community plots in dense neighbourhoods')],
+ [('You can use the rooftop gardens talk to decide what a first project needs.',
+   'How can marketing help people discover rooftop gardens?','starting rooftop gardens',
+   'Look up one community plot near you before the meetup.','Ask Mei which rooftop gardens mistakes beginners make most often.'),
+  ('You can watch the soil testing demonstration to see whether community plots appeal to you.',
+   'Which marketing ideas suit small rooftop gardens?','rooftop gardens',
+   'Write down one question about soil testing.','Tell Mei what you learned about rooftop gardens and ask one question.')],
+ dict(question='What do rooftop gardens mean for cryptocurrency?',
+      note='Attendees can use the beekeeping certificate to plan their rooftop gardens.',evidence='Seed swap',
+      follow='Thank Mei for her lecture on tax law and rooftop gardens.',prep='Reread the planting diary you kept all summer.',
+      intro='As a landscape architect, I enjoy marketing.',person='Ask Mei whether Owen Pryce likes rooftop gardens.')),
+'nights':(programme('Night Shift Health Forum',
+  'Talks on sleep routines, meal timing and fatigue for people who work nights.',
+  ['Talk: sleep routines after night shifts','Panel: meal timing and fatigue','Quiet room and tea']),
+ dict(focus='healthcare',skill='data',speaker=-1),
+ [('Attendees can use the panel to decide which meal timing advice to read about next.',
+   'How do sleep routines change after night shifts?','sleep routines after night shifts'),
+  ('Attendees can compare sleep routines and meal timing to pick one topic to follow.',
+   'What links meal timing to fatigue?','meal timing and fatigue')],
+ [('You can use the talk to decide which sleep routines you want to understand better.',
+   'What data connects meal timing with fatigue?','meal timing and fatigue',
+   'Write one question about fatigue before the forum.','Ask the organiser which sleep routines advice is easiest to start with.'),
+  ('You can use the panel to compare ideas about meal timing for night shifts.',
+   'How can data show whether sleep routines help?','sleep routines',
+   'Read a short public guide to sleep routines.','Ask the organiser where to find the meal timing advice afterwards.')],
+ dict(question='How do sleep routines change after knee surgery?',
+      note='Attendees can use the acupuncture demonstration to compare sleep routines.',evidence='Quiet room and tea',
+      follow='Ask the organiser for the slides from the hypnosis session on sleep routines.',
+      prep='Bring the sleep diary your doctor asked you to keep.',intro='I work nights as a nurse and like data.',
+      person='Ask the organiser what Helena Brandt says about sleep routines.')),
+'theatre':(programme('Small Theatre Producers Day',
+  'Advice on ticket pricing, touring schedules and volunteer ushers for small theatres.',
+  ['Clinic: ticket pricing','Case study: planning touring schedules','Lunch on stage'],
+  ('Rafael Quint','Planning touring schedules')),dict(focus='media',skill='finance',speaker=0),
+ [('Attendees can use the clinic to decide how to approach ticket pricing.',
+   'What makes touring schedules hard to plan for small theatres?','planning touring schedules'),
+  ('Attendees can compare ticket pricing and touring schedules to choose a session to join.',
+   'How do small theatres find volunteer ushers?','volunteer ushers for small theatres')],
+ [('You can use the case study to see what planning touring schedules involves.',
+   'How does finance affect planning touring schedules?','planning touring schedules',
+   'Note the ticket pricing of one local theatre.','Ask Rafael how far ahead touring schedules are planned.'),
+  ('You can use the clinic to compare two approaches to ticket pricing.',
+   'Which finance choices shape touring schedules?','touring schedules',
+   'Write two questions about ticket pricing.','Ask Rafael what he would change about planning touring schedules.')],
+ dict(question='How does ticket pricing affect film streaming rights?',
+      note='Attendees can use the puppet class to improve ticket pricing.',evidence='Lunch on stage',
+      follow='Ask Rafael to share his opera grant application and touring schedules.',
+      prep='Print the budget from your last production.',intro='I have produced three plays and study finance.',
+      person='Ask Rafael to introduce you to Sylvia Moreau.')),
+'remote':(programme('Remote Work Exchange',
+  'Conversations about meeting habits, home office costs and onboarding for remote teams.',
+  ['Conversation: meeting habits for remote teams','Conversation: onboarding new colleagues remotely','Open questions']),
+ dict(focus='strategy',skill='technology',speaker=-1),
+ [('Attendees can use the conversations to decide which meeting habits to try first.',
+   'How do meeting habits affect onboarding for remote teams?','meeting habits for remote teams'),
+  ('Attendees can compare home office costs and onboarding to choose a conversation.',
+   'What home office costs surprise remote teams most?','home office costs and onboarding for remote teams')],
+ [('You can use the onboarding conversation to decide what a good first week includes.',
+   'Which technology helps with onboarding new colleagues?','onboarding new colleagues remotely',
+   'List two meeting habits you would like to discuss.','Ask the organiser which meeting habits people found most useful.'),
+  ('You can use the first conversation to compare meeting habits across remote teams.',
+   'How can technology lower home office costs?','home office costs',
+   'Write one question about onboarding.','Ask the organiser how remote teams share home office costs.')],
+ dict(question='How do meeting habits affect dog grooming?',
+      note='Attendees can use the yoga retreat to reset their meeting habits.',evidence='Open questions',
+      follow='Ask the organiser to send the payroll software demo and meeting habits list.',
+      prep='Share the onboarding guide you wrote for your department.',
+      intro='I lead a remote group of twelve and enjoy technology.',
+      person='Ask the organiser to connect you with Callum Hart.')),
+'coast':(programme('Coastal Erosion Briefing',
+  'A briefing on cliff monitoring, flood insurance and beach access for coastal towns.',
+  ['Briefing: cliff monitoring and beach access','Discussion: flood insurance for coastal towns','Harbour walk'],
+  ('Nadia Ferris','Cliff monitoring and beach access')),dict(focus='policy',skill='data',speaker=0),
+ [('Attendees can use the discussion to decide which flood insurance questions to look into.',
+   'How does cliff monitoring influence beach access?','cliff monitoring and beach access'),
+  ('Attendees can compare cliff monitoring with flood insurance to choose an issue to follow.',
+   'What do coastal towns need from flood insurance?','flood insurance for coastal towns')],
+ [('You can use the briefing to decide which cliff monitoring question matters to you.',
+   'What data comes from cliff monitoring?','cliff monitoring',
+   'Look at a public map of one coastal town.','Ask Nadia how cliff monitoring affects beach access.'),
+  ('You can use the discussion to compare how coastal towns approach flood insurance.',
+   'How is data used in decisions about beach access?','beach access for coastal towns',
+   'Write one question about flood insurance.','Ask Nadia which beach access decisions are hardest.')],
+ dict(question='How does cliff monitoring help salmon farming?',
+      note='Attendees can use the sailing lesson to learn about beach access.',evidence='Harbour walk',
+      follow='Ask Nadia for her podcast episode about earthquakes and cliff monitoring.',
+      prep='Bring photos from the cliff survey you led.',
+      intro='I grew up on the coast and volunteer there, so data interests me.',
+      person='Ask Nadia whether Professor Lindgren agrees about beach access.')),
+'language':(programme('Language Teaching Circle',
+  'Ideas for pronunciation practice, reading groups and low-cost materials for adult classes.',
+  ['Demonstration: pronunciation practice','Round table: running reading groups','Book table']),
+ dict(focus='careers',skill='marketing',speaker=-1),
+ [('Attendees can use the demonstration to choose a pronunciation practice idea to try.',
+   'What keeps adult classes interested in reading groups?','running reading groups'),
+  ('Attendees can compare reading groups and pronunciation practice before choosing a focus.',
+   'Which low-cost materials work best for adult classes?','low-cost materials for adult classes')],
+ [('You can use the round table to decide how reading groups might work for adult classes.',
+   'How can marketing bring people to reading groups?','running reading groups',
+   'Choose one short text that could suit reading groups.','Ask the organiser which low-cost materials adult classes enjoy.'),
+  ('You can use the demonstration to compare ways to teach pronunciation practice.',
+   'What marketing suits small adult classes?','adult classes',
+   'Write one question about low-cost materials.','Ask the organiser how often reading groups usually meet.')],
+ dict(question='Which reading groups prepare people for pilot licences?',
+      note='Attendees can use the calligraphy contest to improve pronunciation practice.',evidence='Book table',
+      follow='Ask the organiser for the sign language exam dates and reading groups list.',
+      prep='Update the lesson plans from your evening class.',
+      intro='I taught English abroad for two years and like marketing.',
+      person='Ask the organiser to pass a note to Beatriz Salgado.')),
+}
+
+
+def cases():
+    for pid,(event,ctx,shared,personal,wrong) in ROWS.items():
+        group=[dict(note=n,question=q,evidence=e) for n,q,e in shared]
+        intros=[f"I'm keen to learn how {ctx['skill']} connects with {ctx['focus']}.",
+                f"I am curious about {ctx['focus']} and {ctx['skill']}."]
+        own=[dict(note=n,question=q,evidence=e,prep=p,follow=f,intro=i) for (n,q,e,p,f),i in zip(personal,intros)]
+        for d in group:
+            yield pid,event,None,d,None
+        for d in own:
+            yield pid,event,ctx,d,None
+        yield pid,event,None,dict(group[0],question=wrong['question']),'invented topic in question'
+        yield pid,event,None,dict(group[0],note=wrong['note']),'invented topic in note'
+        yield pid,event,None,dict(group[0],evidence=wrong['evidence']),'irrelevant evidence'
+        yield pid,event,ctx,dict(own[0],follow=wrong['follow']),'invented follow-up'
+        yield pid,event,ctx,dict(own[0],prep=wrong['prep']),'assumed history'
+        yield pid,event,ctx,dict(own[0],intro=wrong['intro']),'assumed background'
+        yield pid,event,ctx,dict(own[0],follow=wrong['person']),'unknown person'
+        yield pid,event,ctx,dict(own[0],question=group[0]['question']),'skill ignored'

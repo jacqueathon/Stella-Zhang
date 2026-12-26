@@ -32,3 +32,76 @@ New candidates let Python decide what the programme contains and check names: `f
     py -3 collectors/network-operator/reviewer_lab.py --develop
 
 Stage 1 chooses on used cases, with one wrong approval costing three rejected sound drafts. Stage 2 confirms the choice once on six unused programmes. Limits set in advance: at most 2 of 42 wrong approved and 3 of 24 sound rejected.
+
+## Two-stage check | 25 December 2026 | FAILED on sound drafts
+
+`filtered` was chosen (5 of 56 wrong approved, 0 of 20 sound rejected in stage 1). Confirmation: 2 of 42 wrong approved (limit 2), 6 of 24 sound rejected (limit 3).
+
+- 3 sound personal drafts: the model returned the field names "prep" and "follow" as unsupported topics.
+- 3 sound shared drafts: the current reviewer marked them false with no unlisted topic present.
+- 2 wrong approvals: "I manage a school kitchen" and "I chair a volunteer board" in the intro.
+- Stage 1 also missed 5 invented follow-ups the model did not list.
+
+# Jordan Version 6 | Layered reviewer
+
+Branch jordan/network-reviewer-v2. Adds `layered` to the offline lab only. Python rejects two or more unlisted subject words in a field, first-person claims beyond an interest, and unknown names. It accepts shared drafts with no unlisted subject word. The model judges the rest. final_cases.py was written before scoring and has not been scored.
+
+    py -3 collectors/network-operator/reviewer_lab.py --final
+
+Limits set in advance: at most 2 of 48 wrong approved and 3 of 24 sound rejected. The final exam is skipped if practice on 191 used cases exceeds 5% wrong approved or 12.5% sound rejected.
+
+Limit: word matching cannot see a false claim made only from programme words, such as swapped sessions. Human approval stays required. The live tools are unchanged.
+
+## Final exam | 25 December 2026 | PASSED
+
+qwen2.5:14b 7cdf5a0187d5, layered plus fixed rules. Practice on 191 used cases: 0 of 127 wrong approved, 1 of 64 sound rejected. Final exam: 1 of 48 wrong approved (limit 2), 2 of 24 sound rejected (limit 3). final_cases.py is now used; write new cases after further tuning.
+
+# Jordan Version 8 | Checker in the drafting tools
+
+reviewer.py holds the checker. trial22.screen runs the fixed rules, then the checker, and is used by trial22.make (synthetic batch and members.py) and by network-lab evaluate (nightly worker). Retry messages now name the offending words. The nightly control prompt now includes trial22.BASE so it measures the same prompt as the live tool. Earlier lab scores are not comparable.
+
+Changed after the exam: three-letter subject words are now seen ("tax law" was the wrong approval), a few everyday words were added, and "I enjoy" counts as an interest. Replaying the word checks on all 263 used cases rejects no sound draft. These edits have not had their own unseen exam.
+
+members.py: every member draft now also passes this checker before Jordan sees it. Human approval, consent, leases and database rules are unchanged. No schema change, live run, pairing or schedule.
+
+Next: py -3 collectors/network-operator/practice.py runs the 16 public cases offline for human scoring.
+
+## First practice run | 25 December 2026 | 4 of 16 accepted, 0 of 8 personal
+
+The writer was told to write "attendees" in every note while the rules required "you" in personal notes. It was never told to use the skill word or how to open the follow-up. Failed tries: evidence 14, skill 11, topic 9, follow 2, restriction 2.
+
+# Jordan Version 9 | Writer instructions match the rules
+
+nightly.generate now gives separate personal instructions, lists exact evidence phrases, and restores the programme's own wording when only case, quotes or dashes differ. This changes the prompt for every networking tool.
+
+Rule changes, checked on all 263 used cases with no known wrong draft newly accepted by the word checks: singular and plural match for evidence and session topics, "healthcare" matches "health care", more everyday words, and the literal skill word is not required when a member chose "general". Before this, every general-skill draft needed the word "general" in its question.
+
+## Second practice run | 25 December 2026 | 11 of 16 accepted, 3 of 8 personal
+
+Shared drafts passed 8 of 8. Remaining personal failures: missing JSON fields, several evidence phrases joined together, retries that did not name the banned word, and a ticketed workshop.
+
+# Jordan Version 10 | Enforced draft format
+
+nightly.generate sends Ollama a JSON schema, so every field is present and evidence must be one listed programme phrase, written before the question. For a speaker with a named topic, only matching phrases are offered. Ticketed workshops are no longer offered as evidence. Retry messages name the exact word or phrase to change. The checker is unchanged apart from four everyday words.
+
+## Third practice run and human scores | 26 December 2026
+
+11 of 16 accepted: shared 5 of 8, personal 6 of 8. Jordan scored the 11 accepted drafts and approved 8: personal 4 of 6, shared 4 of 5. He rejected Health Care Forecast personal and FutureCon personal as regurgitation of the session title or topics, and ACG shared because the question was not specific enough.
+
+# Jordan Version 12 | Learn from the scores
+
+- New rule: a personal draft may not repeat a two-word phrase in more than three fields. Both regurgitated drafts used one in four fields. None of the four he approved did. It rejects 2 of the 44 sound personal lab cases.
+- New rule: a draft may not say the event covered or discussed the member's skill when the programme never names it. This also rejects one draft Jordan approved (Workshop 4 personal), because the marketing content was assumed.
+- The writer is asked for a specific choice, example or obstacle, and for varied topics.
+- The older model reviewer now runs only for a shared draft with one unfamiliar word. That is the design that passed the exam. It had also been running inside nightly.generate, where it caused 10 of 19 failed tries in the third run.
+- In nightly lab results, four true marks now mean accepted by the rules and checker.
+
+These rules were built from 11 scored drafts and have not had their own unseen exam.
+
+## Fourth practice run | 26 December 2026 | 10 of 16 accepted, 3 of 8 personal
+
+Asking the model not to repeat itself did not work: 9 of 21 failed tries were repetition. Two accepted personal drafts also implied unlisted marketing content ("the panel address marketing strategies", "during the marketing sessions").
+
+# Jordan Version 13 | Planned topics
+
+nightly.plan gives the question and note one programme topic, preparation another and the follow-up a third where the programme has one. Later attempts move to other topics with slightly more variety. The coverage rule now catches both phrasings above. No other rule changed.

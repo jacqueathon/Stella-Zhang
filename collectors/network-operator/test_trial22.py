@@ -49,6 +49,18 @@ class Tests(TestCase):
         self.assertEqual(t.audit(health,None,dict(note='Compare patient care options.',
             question='How does medical debt affect patient care?',evidence='medical debt')),'topic')
 
+    def test_hints_name_the_problem(self):
+        e,c,d,_=list(examples())[1]
+        self.assertIn('"trends"',t.screen(e,c,dict(d,prep='Read about trends.'))[1])
+        self.assertIn('"data"',t.screen(e,c,dict(d,question='How can we use retention research?'))[1])
+
+    def test_plural_and_general_skill(self):
+        event=dict(title='Fair',description='',sessions=['Employers discuss internships'],speakers=[])
+        d=dict(note='You can use the fair to choose.',question='Which employer offers an internship?',
+               evidence='Employers discuss internships',follow='Ask the organiser.')
+        self.assertIsNone(t.audit(event,dict(skill='general',speaker=-1),d))
+        self.assertEqual(t.audit(event,dict(skill='data',speaker=-1),d),'skill')
+
     def test_actual_baseline_failures(self):
         e,c,d,_=list(examples())[1]
         self.assertEqual(t.audit(e,c,dict(d,follow='Share insights with the team.')),'assumption')
@@ -62,19 +74,22 @@ class Tests(TestCase):
             request.return_value=dict(response=raw)
             self.assertIs(t.independent('other',{},None,{}),expected)
 
+    @patch.object(t.quality,'review')
     @patch.object(t,'independent',return_value=False)
     @patch.object(t.nightly,'generate')
-    def test_reviewer_veto(self,gen,review):
+    def test_reviewer_veto(self,gen,review,older):
         e,c,d,_=next(examples())
         gen.return_value=d
         self.assertEqual(t.make(dict(event=e,context=c),'other'),(None,3,['review']*3))
 
+    @patch.object(t.quality,'review')
     @patch.object(t.nightly,'generate')
-    def test_retry(self,gen):
+    def test_retry(self,gen,older):
         e,c,d,_=next(examples())
         gen.side_effect=[dict(d,evidence='Keynote'),d]
         self.assertEqual(t.make(dict(event=e,context=c),None),(d,2,['evidence']))
         self.assertIn('Correct the previous error',gen.call_args.args[-1])
+        self.assertIs(gen.call_args.kwargs['review'],False)
 
     @patch.object(t,'make',return_value=({'note':'test'},2,['skill']))
     def test_16_cases(self,make):

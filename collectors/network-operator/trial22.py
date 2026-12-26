@@ -9,10 +9,11 @@ from pathlib import Path
 from urllib.request import build_opener, ProxyHandler
 
 HERE=Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE.parent/'network-plan'))
+sys.path[:0]=[str(HERE),str(HERE.parent/'network-plan')]
 import nightly
 import device
 from nightly import pilot, quality
+import reviewer as checker
 
 ASSIGNMENT='NET-20261224-02'
 RULES={
@@ -28,9 +29,16 @@ RULES={
 BASE=' '.join(RULES.values())+' '
 GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers'}
 
+BANNED=('market research','patient care','next five years','trends','satisfaction')
+
+
 def listed(phrase,source):
     # Allow up to two joining words, so "market and industry research" supports "market research".
     return re.search(r'\b'+r'\W+(?:\w+\W+){0,2}'.join(map(re.escape,phrase.split()))+r'\b',source) is not None
+
+
+def stems(text):
+    return {w.rstrip('s') for w in quality.terms(text)-GENERIC}
 
 
 def audit(event,ctx,d):
@@ -38,25 +46,25 @@ def audit(event,ctx,d):
     text=' '.join(d[k] for k in d if k!='evidence').lower()
     question=d['question'].lower()
     evidence=d['evidence'].lower()
-    if evidence not in source or not ((quality.terms(evidence)&quality.terms(question))-GENERIC):
+    if evidence not in source or not stems(evidence)&stems(question):
         return 'evidence'
     if re.search(r'\b(the team|your team|your (?:crisis communication |medical debt )?(?:findings|plan|research|results))\b',text):
         return 'assumption'
-    for phrase in ('market research','patient care','next five years','trends','satisfaction'):
+    for phrase in BANNED:
         if phrase in text and not listed(phrase,source):
             return 'topic'
     if 'all-access' in source and 'workshop' in text and 'all-access' not in text:
         return 'restriction'
     if ctx:
-        if not re.search(r'\byou\b',d['note'],re.I) or not re.search(r'\b'+re.escape(ctx['skill'])+r'\b',question,re.I):
+        if not re.search(r'\byou\b',d['note'],re.I) or (ctx['skill']!='general' and not re.search(r'\b'+re.escape(ctx['skill'])+r'\b',question,re.I)):
             return 'skill'
         target=event['speakers'][ctx['speaker']] if ctx['speaker']>=0 else None
         name=target['name'].split()[0] if target else 'organiser'
         if not re.search(r'\b'+re.escape(name)+r'\b',d['follow'],re.I):
             return 'follow'
         if target:
-            terms=quality.terms(target['session'])-GENERIC
-            if terms and not terms & quality.terms(question):
+            terms=stems(target['session'])
+            if terms and not terms & stems(question):
                 return 'skill'
             if not terms and re.search(r'\b(keynote (covers|will|discusses|on)|in your keynote)\b',text):
                 return 'topic'
@@ -74,6 +82,28 @@ def independent(model,event,ctx,d):
     return isinstance(verdict,dict) and set(verdict)=={'accept'} and verdict['accept'] is True
 
 
+def hint(reason,event,ctx,draft):
+    """Tell the writer exactly what to change. Fixed rules otherwise return only a category."""
+    if reason=='topic':
+        source=' '.join(filter(None,[event['title'],event.get('description'),*event['sessions']])).lower()
+        text=' '.join(v for k,v in draft.items() if k!='evidence').lower()
+        banned=[p for p in BANNED if p in text and not listed(p,source)]
+        return 'Do not write '+', '.join(f'"{p}"' for p in banned)+'.' if banned else ''
+    if reason=='evidence':
+        return 'Ask about this phrase and reuse its words: "'+draft['evidence']+'".'
+    if reason=='restriction':
+        return 'Do not mention workshops.'
+    if reason=='skill' and ctx:
+        return f'Address the reader as you in note. Put the word "{ctx["skill"]}" in question.'
+    return ''
+
+
+def screen(event,ctx,draft):
+    """Fixed rules, then the checker. None when sound, otherwise (reason, hint). Shared by every networking tool."""
+    reason=audit(event,ctx,draft)
+    return (reason,hint(reason,event,ctx,draft)) if reason else checker.check(event,ctx,draft)
+
+
 def make(job,reviewer,clock=time.monotonic):
     start=clock()
     errors=[]
@@ -83,13 +113,13 @@ def make(job,reviewer,clock=time.monotonic):
         if i and clock()-start>335:
             break
         try:
-            draft=nightly.generate(event,ctx,i,BASE+feedback)
-            reason=audit(event,ctx,draft)
+            draft=nightly.generate(event,ctx,i,BASE+feedback,review=False)
+            reason,note=screen(event,ctx,draft) or (None,'')
             if not reason and reviewer and not independent(reviewer,event,ctx,draft):
                 reason='review'
             if not reason:
                 return draft,i+1,errors
-            feedback='Correct the previous error. '+RULES[reason]+' '
+            feedback='Correct the previous error. '+RULES[reason]+' '+note+' '
         except (ValueError,KeyError,TypeError,IndexError) as exc:
             reason='generator'
             feedback=(str(exc) if type(exc) is ValueError else RULES[reason])+' '
@@ -142,7 +172,7 @@ def run(call,digest,reviewer):
         start=time.monotonic()
         result,tries,reasons=make(job,reviewer)
         metrics=dict(assignment=ASSIGNMENT,model_digest=digest,tries=tries,reasons=reasons,
-                     reviewer='rules_plus_model' if reviewer else 'rules',
+                     reviewer='rules_plus_model',
                      elapsed_ms=int(1000*(time.monotonic()-start)))
         action='submit' if result else 'fail'
         reply=call(action,ticket=job['ticket'],metrics=metrics,**({'result':result} if result else {}))
