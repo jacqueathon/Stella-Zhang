@@ -1,3 +1,4 @@
+import {renderRecovery} from './recovery.mjs';
 import {renderBacktest} from './backtest.mjs';
 import {renderStudy} from './study.mjs';
 import {coverage} from './coverage.mjs';
@@ -90,6 +91,7 @@ function recovery(a){
  '<section id="market-summary">Checking external indicators…</section>'+
  '<details><summary>Explore historical hiring signals</summary><section id="study-panel">Loading comparisons…</section></details>'+
  '<details><summary>Compare hiring prediction models</summary><section id="backtest-panel">Loading backtest…</section></details>'+
+ '<details><summary>Targeted recovery and hiring waves</summary><section id="recovery-panel">Loading research…</section></details>'+
  '<h3>Shared forecast files</h3>';
 }
 function render(d,curated){
@@ -213,6 +215,7 @@ async function refresh(){
   render(data,curated);
   void refreshLedger(ticket);
   void marketSummary(ticket);
+  attachStudy(ticket,'recovery-panel','hs_recovery_status_v1',renderRecovery);
   attachStudy(ticket,'study-panel','hs_indicator_study_v1',renderStudy);
   attachStudy(ticket,'backtest-panel','hs_backtest_inputs_v1',renderBacktest);
   $('stamp').textContent=time(data.checked)+' · Every 5 min';
