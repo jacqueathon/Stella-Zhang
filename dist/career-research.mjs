@@ -1,6 +1,6 @@
-import {dossier,dossierLabel} from './dossier.mjs';
+import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
-import {networkButton} from './job-network.mjs';
+
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
 const words = value => String(value || '').toLowerCase().match(/[a-z][a-z0-9]+/g) || [];
 const filler = new Set('and the with for job jobs role work career looking want become seeking find entry level new graduate position internship interested explore using into near california remote'.split(' '));
@@ -216,16 +216,16 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
     : index.unconfirmed && !index.jobs.length ? 'Could not verify any shortlisted postings. Please try again.'
     : 'No relevant openings found. Try a more specific goal or add skills.';
   const cards=results.map(({job,reasons,cautions})=>`<article class="panel research-card">
-    <p class="eyebrow">${e(job.company)}</p><h3>${e(job.title)}</h3><p>${e(job.location)}</p>
+    <p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>
+    <details class="z-match"><summary>${e(job.title)} <span>Job brief</span></summary>
+    ${firstStep}
     ${historyBadge(job.company)}
     <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
-    <details><summary>${dossierLabel(job.company)}</summary>
-    ${dossier(job.company)}
-    <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small></details>
-    <a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View job ↗</a>
-    ${networkButton(job)}
-    ${bookmark?.(job)||''}
-    ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}</article>`).join('');
+    <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small>
+    ${jobPath(job,`<a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
+    ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}`)}
+    </details>
+    ${bookmark?.(job)||''}</article>`).join('');
   return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
   <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
   ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}

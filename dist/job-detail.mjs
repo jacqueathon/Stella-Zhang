@@ -1,3 +1,4 @@
+import {reason} from './job-path.mjs';
 import {releaseReader} from './atlas-release.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
@@ -151,13 +152,19 @@ export function installDetails(root,read,prepareJob) {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
+      panel.querySelector('[data-role-reason]').innerHTML=reason(data.description);
+      const tip=target.querySelector('.z-fit span');
+      if(tip){
+        panel.querySelector('[data-next-step]').textContent=tip.textContent;
+        tip.remove();
+      }
       if (prepareJob) {
         const button=document.createElement('button');
         button.type='button';
         button.className='btn outline';
         button.textContent='Prepare for this role';
         button.addEventListener('click',()=>prepareJob(id,data.description),{signal:lifetime.signal});
-        target.querySelector('.z-fit').append(button);
+        panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
       const reader=releaseReader();

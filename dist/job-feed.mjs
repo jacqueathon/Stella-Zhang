@@ -1,6 +1,6 @@
-import {dossier} from './dossier.mjs';
+import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
-import {networkButton} from './job-network.mjs';
+
 import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
@@ -34,12 +34,17 @@ export function listing(job, bookmark) {
       <small>Last seen ${when(job.observed)}</small>
     </div>
     <div class="feed-actions">
-      <a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-      aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>
-      ${networkButton(job)}
       ${typeof bookmark==='function'?bookmark(job):''}
     </div>
-    ${job.id ? `<details data-job="${esc(job.id)}"><summary>Job brief</summary><section class="atlas-job-pair"><div></div><aside class="hiring-sidebar"><details class="z-company"><summary>Company hiring outlook</summary>${dossier(job.employer)}</details></aside></section></details>` : `<details class="feed-no-id"><summary>Job brief</summary><section class="atlas-job-pair"><div>${job.remoteText?'<h4>Employer description</h4>'+esc(job.remoteText).replaceAll('\n','<br>'):esc(job.title)+' · '+esc(job.location||'Location not listed')}</div><aside class="hiring-sidebar"><details class="z-company"><summary>Company hiring outlook</summary>${dossier(job.employer)}</details></aside></section></details>`}
+    <details ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
+      <summary>Job brief</summary>
+      <section class="atlas-job-pair">
+        ${firstStep}
+        <div>${job.id?'':job.remoteText?'<details><summary>Employer description</summary>'+esc(job.remoteText).replaceAll('\n','<br>')+'</details>':esc(job.title)+' · '+esc(job.location||'Location not listed')}</div>
+        ${jobPath(job,`<a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
+          aria-label="View ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Employer site ↗</a>`)}
+      </section>
+    </details>
   </li>`;
 }
 
