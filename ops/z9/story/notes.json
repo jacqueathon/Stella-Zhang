@@ -1,0 +1,42 @@
+{
+  "SpaceX": {
+    "date": "2026-12-15",
+    "source": "TIKR",
+    "url": "https://www.tikr.com/blog/starlinks-net-adds-slowed-to-about-280000-in-november-from-over-420000-thats-a-problem-for-spacex",
+    "fact": "According to estimates reported by TIKR, Starlink added 280,000 consumer subscribers in November, down from over 420,000 in October.",
+    "outlook": "Starlink was still growing, but the pace slowed. One month doesn’t establish a trend.",
+    "scope": "starlink"
+  },
+  "Anduril Industries": {
+    "date": "2026-10-05",
+    "source": "Anduril",
+    "url": "https://www.anduril.com/news/anduril-continues-to-scale-next-generation-command-and-control-across-the-army",
+    "fact": "Anduril announced a five-year Army contract worth up to $1.8 billion to take its software into wider use.",
+    "outlook": "That gives the team delivery work to plan for. The contract ceiling doesn’t tell us its hiring budget.",
+    "scope": ""
+  },
+  "The Trade Desk": {
+    "date": "2026-11-09",
+    "source": "Investor results",
+    "url": "https://investors.thetradedesk.com/news-and-events/news/news-details/2026/The-Trade-Desk-Reports-Third-Quarter-2026-Financial-Results/default.aspx",
+    "fact": "The Trade Desk reported Q3 revenue down 0.5% year on year, while revenue for the first nine months rose 4%.",
+    "outlook": "Growth looks uneven. I’d ask how the team plans to keep customers and win more of their ad spend.",
+    "scope": ""
+  },
+  "Mach Industries": {
+    "date": "2026-09-10",
+    "source": "Mach Industries",
+    "url": "https://machindustries.com/articles/mach-industries-raises-additional-600-million-to-scale-defense-manufacturing",
+    "fact": "Mach raised another $600 million to expand production.",
+    "outlook": "The funding gives it room to scale. I’d ask which production bottleneck is most urgent.",
+    "scope": ""
+  },
+  "Rocket Lab": {
+    "date": "2026-12-18",
+    "source": "Rocket Lab",
+    "url": "https://rocketlabcorp.com/updates/rocket-lab-launches-first-mission-under-record-266m-contract-with-u-s-space-force/",
+    "fact": "Rocket Lab reported its first flight under a Space Force contract for 12 launches.",
+    "outlook": "The programme has moved into delivery. I’d watch whether the team can sustain the launch schedule.",
+    "scope": ""
+  }
+}
