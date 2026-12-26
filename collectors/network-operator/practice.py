@@ -31,12 +31,12 @@ def main(path=Path('practice-report.txt')):
         raw.append(reply.get('response'))
         return reply
 
-    def record(event,ctx,attempt,feedback):
+    def record(event,ctx,attempt,feedback,**options):
         row=dict(draft=None,why=None)
         seen.append(row)
         raw.clear()
         try:
-            row['draft']=original(event,ctx,attempt,feedback)
+            row['draft']=original(event,ctx,attempt,feedback,**options)
         except Exception as exc:
             row['why']=str(exc) if type(exc) is ValueError else type(exc).__name__
             row['draft']=raw[0] if raw else None

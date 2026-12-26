@@ -3,6 +3,7 @@
 Passed its one-time exam on 25 December 2026: 1 of 48 wrong drafts approved, 2 of 24 sound drafts rejected.
 Word matching cannot see a false claim made only from programme words. Human approval stays required.
 """
+from collections import Counter
 import json
 import re
 import sys
@@ -94,7 +95,8 @@ then there these thing things think those through time times tips together tried
 used useful uses using usually very visit want wants watch week well were whether while within without wording work working
 works would year years advice afterwards conduct inform informs adapt adapted address addressed addressing applied applying
 challenge challenges collaborators concrete connections criteria daily goal goals integrate life network networking practice
-practices real select strategic strategically ensure ensures pursue roles upcoming success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
+practices real select strategic strategically ensure ensures pursue roles upcoming
+analysis improving prioritise reducing success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
 meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
 skill skills summary validate validating visited""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}
@@ -113,17 +115,48 @@ def background(text):
     return any(not re.match(OPENERS,text[m.end():]) for m in re.finditer(r'\bI\b',text)) or not re.search(r'\bI\b',text)
 
 
-def check(event,ctx,draft):
-    """Return None when sound, otherwise (reason, hint). Expects a draft that passed nightly.generate and audit.
+def echoes(draft):
+    """Two-word phrases used in more than three fields. Jordan marked both such drafts as regurgitation."""
+    count=Counter()
+    for key,value in draft.items():
+        if key!='evidence':
+            words=re.findall(r'\w+',value.lower())
+            count.update({f'{a} {b}' for a,b in zip(words,words[1:]) if len(a)>3 and len(b)>3})
+    return sorted(p for p,n in count.items() if n>3)
 
-    nightly.generate already ran the shared reviewer, so a shared draft needs only the word check here.
+
+def claims_cover(event,ctx,draft):
+    """True when a draft says the event covers the member's skill although the programme does not list it."""
+    skill=ctx['skill'].lower()
+    if skill=='general' or skill in json.dumps(event,ensure_ascii=False).lower():
+        return False
+    pattern=r'\b'+re.escape(skill)+r'\b[\w\s-]{0,30}\b(?:discussed|covered|presented|shared|included|taught)\b'
+    return any(re.search(pattern,v,re.I) for k,v in draft.items() if k!='evidence')
+
+
+def check(event,ctx,draft):
+    """Return None when sound, otherwise (reason, hint). Expects a draft that passed the fixed rules.
+
+    The older model reviewer runs only for a shared draft with one unfamiliar word, as in the exam.
     """
+    grey=False
     for key in (('note','question','follow') if ctx else ('note','question')):
         found=subjects(event,ctx,draft[key])
         if len(found)>=2:
             return 'topic',f"In {key}, remove subjects the programme does not list: {', '.join(found)}."
+        grey=grey or bool(found)
     if not ctx:
+        if grey:
+            try:
+                quality.review(pilot.request,pilot.LOCAL+'/api/generate',MODEL,dict(event=event),draft)
+            except ValueError:
+                return 'review','Keep to topics the programme names.'
         return None
+    repeated=echoes(draft)
+    if repeated:
+        return 'review',f"Too repetitive. Use \"{repeated[0]}\" in at most two fields and add a different listed topic."
+    if claims_cover(event,ctx,draft):
+        return 'assumption',f"The programme does not mention {ctx['skill']}. Do not say it is covered or discussed."
     if background(draft['intro']):
         return 'assumption','In intro, state only an interest, starting "I\'m interested in".'
     names=strangers(event,ctx,draft)

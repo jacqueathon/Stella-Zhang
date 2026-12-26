@@ -83,3 +83,17 @@ Shared drafts passed 8 of 8. Remaining personal failures: missing JSON fields, s
 # Jordan Version 10 | Enforced draft format
 
 nightly.generate sends Ollama a JSON schema, so every field is present and evidence must be one listed programme phrase, written before the question. For a speaker with a named topic, only matching phrases are offered. Ticketed workshops are no longer offered as evidence. Retry messages name the exact word or phrase to change. The checker is unchanged apart from four everyday words.
+
+## Third practice run and human scores | 26 December 2026
+
+11 of 16 accepted: shared 5 of 8, personal 6 of 8. Jordan scored the 11 accepted drafts and approved 8: personal 4 of 6, shared 4 of 5. He rejected Health Care Forecast personal and FutureCon personal as regurgitation of the session title or topics, and ACG shared because the question was not specific enough.
+
+# Jordan Version 12 | Learn from the scores
+
+- New rule: a personal draft may not repeat a two-word phrase in more than three fields. Both regurgitated drafts used one in four fields. None of the four he approved did. It rejects 2 of the 44 sound personal lab cases.
+- New rule: a draft may not say the event covered or discussed the member's skill when the programme never names it. This also rejects one draft Jordan approved (Workshop 4 personal), because the marketing content was assumed.
+- The writer is asked for a specific choice, example or obstacle, and for varied topics.
+- The older model reviewer now runs only for a shared draft with one unfamiliar word. That is the design that passed the exam. It had also been running inside nightly.generate, where it caused 10 of 19 failed tries in the third run.
+- In nightly lab results, four true marks now mean accepted by the rules and checker.
+
+These rules were built from 11 scored drafts and have not had their own unseen exam.

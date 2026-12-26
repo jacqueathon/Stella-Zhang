@@ -68,12 +68,12 @@ def evaluate(task,variant):
         data=dict(case=task['case_id'],attempts=attempt+1)
         try:
             pilot.request=capture
-            draft=nightly.generate(task['event'],task['context'],attempt,trial22.BASE+PROMPTS[variant]+feedback)
-            marks=replies[1]
+            draft=nightly.generate(task['event'],task['context'],attempt,trial22.BASE+PROMPTS[variant]+feedback,review=False)
             # The same rules and checker that guard the live tools.
             problem=trial22.screen(task['event'],task['context'],draft)
             if not problem:
-                data.update(outcome='passed',draft=draft,marks=marks)
+                # The database needs four marks. Here they mean: accepted by the rules and checker.
+                data.update(outcome='passed',draft=draft,marks=dict.fromkeys(MARKS,True))
                 break
             data.update(outcome='withheld',draft=draft,reason=f'Checker {problem[0]}. {problem[1]}'.strip()[:240])
             feedback='Rewrite. '+trial22.RULES[problem[0]]+' '+problem[1]+' '

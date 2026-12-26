@@ -113,7 +113,7 @@ def make(job,reviewer,clock=time.monotonic):
         if i and clock()-start>335:
             break
         try:
-            draft=nightly.generate(event,ctx,i,BASE+feedback)
+            draft=nightly.generate(event,ctx,i,BASE+feedback,review=False)
             reason,note=screen(event,ctx,draft) or (None,'')
             if not reason and reviewer and not independent(reviewer,event,ctx,draft):
                 reason='review'

@@ -22,7 +22,7 @@ class Tests(unittest.TestCase):
                                  question='How can data from retention research guide interviews?',intro='I enjoy marketing data.',
                                  prep='Prepare interview questions.',follow='Ask Alex about retention research.')
                 req.reset_mock()
-                req.side_effect=replies(dict(valid,note='Explain the fit'),dict(valid,note='Retention research'),valid,yes,
+                req.side_effect=replies(dict(valid,note='Explain the fit'),dict(valid,note='Retention research'),valid,
                                           dict(unsupported=[],assumes_history=False))
                 result=lab.evaluate(dict(task,context=ctx),variant)
                 self.assertEqual(result['outcome'],'passed')
@@ -32,21 +32,24 @@ class Tests(unittest.TestCase):
                 self.assertIn('satisfaction unless explicitly listed',prompts[0])
                 self.assertIn('topic words in note',prompts[1])
                 self.assertIn('four distinct meaningful words',prompts[2].split('Field instructions')[0])
-                self.assertIn('independent editor',prompts[3])
+                self.assertEqual(len(prompts),4 if ctx else 3)
 
 
     @patch.object(lab.pilot,'request')
     def test_rejection(self,req):
-        req.side_effect=replies(answer,dict(yes,grounded=False))*3
+        # One unfamiliar word in a shared draft is the only case that asks the older reviewer.
+        unsure=dict(answer,question='How can retention research guide pricing interviews?')
+        req.side_effect=replies(unsure,dict(yes,grounded=False))*3
         result=lab.evaluate(task,'control')
-        self.assertEqual(result['outcome'],'rejected')
-        self.assertFalse(result['marks']['grounded'])
+        self.assertEqual(result['outcome'],'withheld')
+        self.assertIn('Checker review',result['reason'])
+        self.assertNotIn('marks',result)
         self.assertEqual(result['attempts'],3)
         self.assertIs(lab.pilot.request,req)
 
     @patch.object(lab.pilot,'request')
     def test_retry(self,req):
-        req.side_effect=replies({},answer,yes)
+        req.side_effect=replies({},answer)
         result=lab.evaluate(task,'topic')
         self.assertEqual(result['outcome'],'passed')
         self.assertEqual(result['attempts'],2)
@@ -64,14 +67,14 @@ class Tests(unittest.TestCase):
     @patch.object(lab.pilot,'request')
     def test_checker_withholds_with_a_reason_the_database_accepts(self,req):
         wrong=dict(answer,question='How can retention research guide aircraft seating?')
-        req.side_effect=replies(wrong,yes)*3
+        req.side_effect=replies(wrong)*3
         result=lab.evaluate(task,'control')
         self.assertEqual((result['outcome'],result['attempts']),('withheld',3))
         self.assertIn('aircraft, seating',result['reason'])
         self.assertLessEqual(len(result['reason']),240)
         self.assertEqual(result['draft'],wrong)
         self.assertNotIn('marks',result)
-        self.assertIn('aircraft, seating',req.call_args_list[2].args[1]['prompt'])
+        self.assertIn('aircraft, seating',req.call_args_list[1].args[1]['prompt'])
 
     @patch.object(lab.pilot,'request',side_effect=TimeoutError)
     def test_error(self,req):

@@ -117,10 +117,8 @@ def shared_or(personal):
 
 
 def layered(event,ctx,draft):
-    """The shipped checker, plus the shared reviewer that nightly.generate runs, for grey-area shared drafts."""
-    if reviewer.check(event,ctx,draft):
-        return False
-    return bool(ctx) or not any(subjects(event,ctx,draft[k]) for k in ('note','question')) or current(event,ctx,draft)
+    """The shipped checker."""
+    return reviewer.check(event,ctx,draft) is None
 
 
 CANDIDATES=dict(filtered=filtered,suspects=suspects,double=double)
