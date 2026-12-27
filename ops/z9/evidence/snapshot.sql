@@ -85,7 +85,7 @@ with packet as (
  where v.metadata->>'form' in ('10-Q','10-K','8-K')
  and (v.metadata->>'filed')::date between today-120 and today group by r.id
 ), packs as materialized (
- select (p->>'as_of')::date roster_date,r.id,r.name,coalesce(p->'links'->r.name,'{}'),jsonb_build_object(
+ select (p->>'as_of')::date roster_date,r.id,r.name,'{}'::jsonb,jsonb_build_object(
  'roles',roles.items,'functions',functions.counts,'history',jsonb_build_object('observed_ads',history.days,'archive_samples',archive.samples),
  'peers',peers.comparisons,'results',nullif(coalesce(info->'results','{}') ||
  case when refs is null then '{}'::jsonb else jsonb_build_object('filing_links',refs) end,'{}'),'organisation',info->'organisation',
