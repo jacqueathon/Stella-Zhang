@@ -69,3 +69,40 @@ class Tests(TestCase):
         row=EVENTS['uci-health-care-forecast-2027']
         draft=dict(note='You can compare costs.',question='Which data matters most for costs in California?',evidence='Costs in California')
         self.assertIn('Medical Debt and Affordability',t.hint('skill',row['event'],row['ctx'],draft))
+
+    def test_questions_jordan_called_vague(self):
+        for q in ('What specific Zero Trust implementation example can attendees share?',
+                  'What data challenges did presenters face when implementing their innovations?'):
+            self.assertTrue(r.vague(q),q)
+        for q in ('What specific secondary method do you find most effective for validating startup ideas?',
+                  'What are the key policy changes expected in 2027 to address medical debt?',
+                  'What challenges do experts face when implementing AI in health care data analysis?',
+                  'What specific challenge do data enthusiasts face in social marketing?'):
+            self.assertFalse(r.vague(q),q)
+
+    def test_fair_advice_must_be_targeted(self):
+        row=EVENTS['uci-spring-career-fair-2027']
+        event,ctx=row['event'],row['ctx']
+        self.assertEqual(t.nightly.fair(event),'internships')
+        self.assertEqual([k for k,v in EVENTS.items() if t.nightly.fair(v['event'])],['uci-spring-career-fair-2027'])
+        rejected=dict(note='You can use this session to decide which non-profits align with your marketing career goals.',
+                      prep='Before the event, read about the types of employer tables that will be present.')
+        self.assertTrue(r.untargeted(event,rejected))
+        draft=dict(note='You can choose two or three employers in one target industry and research them before the fair.',
+                   question='Which marketing skills set strong applicants apart for your internships?',
+                   evidence='agencies and non-profits meet UCI students about jobs and internships',
+                   intro="I'm interested in careers and marketing.",prep='Read about three chosen employers and their open roles, then write one question for each.',
+                   follow='Ask the organiser which employers in one marketing industry will attend.')
+        sent=[]
+        def reply(url,payload,**_):
+            if 'format' in payload and isinstance(payload['format'],dict):
+                sent.append(payload)
+                return dict(response=json.dumps(draft))
+            return dict(response=json.dumps(dict(unsupported=['open roles'],assumes_history=False)))
+        with patch.object(t.pilot,'request',reply):
+            made=t.nightly.generate(event,ctx,0,'',review=False)
+            self.assertIsNone(t.screen(event,ctx,made))
+        self.assertIn(draft['evidence'],sent[0]['format']['properties']['evidence']['enum'])
+        self.assertIn('research them before the fair',sent[0]['prompt'])
+        # Recruiting words stay unlisted subjects everywhere else.
+        self.assertIn('recruiters',r.subjects(EVENTS['smmw-2027']['event'],None,'Which recruiters matter?'))

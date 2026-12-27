@@ -131,3 +131,15 @@ No draft failed the host or vague checks and none used "trends". 19 of 29 failed
 - When a question misses the speaker's session, the retry names that session.
 
 Python checks only, counting every borderline shared draft as rejected: labelled wrong drafts caught are unchanged (149 of 175) and sound drafts rejected fall from 10 to 9 of 88. In the replay, 11 of the 16 cases have at least one acceptable try, up from 7. This is not a new model run.
+
+## Sixth practice run and human scores | 26 December 2026
+
+12 of 16 accepted: shared 5 of 8, personal 7 of 8. Jordan scored the 12 accepted drafts and approved 8: shared 4 of 5, personal 4 of 7. He called FutureCon shared, Workshop 5 personal and CDI2 personal vague. He rejected the career fair personal draft: job fairs are competitive, so advice must target specific industries or companies and prior research.
+
+# Jordan Version 20 | Targeted advice for career fairs
+
+- At a careers, jobs, internship or recruiting fair, the writer advises choosing two or three employers in one industry, researching them first, and asking one employer about its internships or jobs. The checker rejects fair advice that does not.
+- Ordinary recruiting words are allowed at those fairs only.
+- Questions about what attendees can share, or what presenters did, are rejected as vague.
+
+Two older career fair drafts labelled sound (reviewer_cases) are now rejected on purpose. He approved one generic shared fair draft in this run, which the new rule would also reject. No rule covers the Workshop 5 question he called vague, because it reads much like ones he approved. The model has not been run with these changes yet.

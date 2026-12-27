@@ -91,6 +91,13 @@ def plan(event, context, attempt):
     return main, prepare, main if about or not follow else follow[attempt % len(follow)]
 
 
+def fair(event):
+    """The word to ask about at a recruiting fair, or ''. Readers stand out there by researching chosen employers first."""
+    if not re.search(r'\b(?:careers?|jobs?|internships?|recruit\w*)\b.*\bfair\b', event['title'], re.I):
+        return ''
+    return next((w for w in ('internships', 'jobs', 'employers') if any(w in p for p in phrases(event, limit=30))), '')
+
+
 def exact(event, text):
     """Return the programme's own wording when a phrase differs only in case, quotes, dashes or edge punctuation."""
     wanted = text.translate(SAME).lower().strip(' ."\'')
@@ -129,6 +136,21 @@ def generate(event, context, attempt, feedback, review=True):
                       prep=(f'One small action before the event about "{prepare}", such as reading a public article or writing a question. '
                             if prepare else 'One small action before the event. ')+'Never mention the reader\'s own work, ideas or documents',
                       follow=f'One sentence starting "Ask {name}" with a question about "{later}"')
+    hiring = fair(event)
+    if hiring:
+        options = [p for p in phrases(event, limit=30) if hiring in p]
+        fields['evidence'] = 'Copy one listed phrase exactly'
+        fields['note'] = (('Write one full sentence of 10 to 18 words starting "You can" telling the reader' if context else
+                           'Write one full sentence of 10 to 18 words starting "Attendees can" telling them')
+                          + ' to choose two or three employers in one target industry and research them before the fair')
+        fields['question'] = (f'Write the question a well-prepared visitor asks one employer about its {hiring}. Use the word "{hiring}". '
+                              'Ask what sets strong applicants apart, what interns do first, or which skills the role needs. '
+                              'Do not write "team" or ask about the fair or its tables. End in ?')
+        if context:
+            if context['skill'] != 'general':
+                fields['question'] += f'. It must contain the exact word "{context["skill"]}"'
+            fields['prep'] = 'One action before the fair: read about two or three chosen employers and their open roles, then write one question for each'
+            fields['follow'] = f'One sentence starting "Ask {name}" asking which employers in one industry linked to {context["focus"]} will attend'
     source = programme(event)
     replace = swaps(event)
     avoid = [f'"{old}" (write "{new}" instead)' for old, new in replace]

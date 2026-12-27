@@ -55,12 +55,27 @@ had has her him his how its key kit led let lot low may met mix new nor not now 
 run saw say see set she sit six sum ten the too top try two use via was way who why win yes yet you""".split())
 
 
+# Ordinary recruiting words, allowed only at a recruiting fair.
+FAIR_WORDS=set('''applicant applicants application applications apart candidate candidates career careers employer employers
+industry industries intern interns internship internships jobs open openings recruiter recruiters research researched
+researching role roles sets shortlist strong target targeted three'''.split())
+
+
+def untargeted(event,draft):
+    """Jordan's rule: job fairs are competitive, so advice must say to pick employers or an industry and research them first."""
+    advice=draft['note']+' '+draft.get('prep','')
+    return bool(nightly.fair(event)) and not (re.search(r'\b(?:employers?|compan(?:y|ies)|industr(?:y|ies))\b',draft['note'],re.I)
+                                              and re.search(r'\b(?:research\w*|read|look up|shortlist|compare)\b',advice,re.I))
+
+
 def unknown(event,ctx,text):
     """Meaningful words in the text that neither the programme nor the member choices contain."""
     source=json.dumps([event,ctx],ensure_ascii=False).lower()
     words=re.findall(r'\w+',source)
     # "health care" in the programme also covers "healthcare".
     allowed=quality.terms(source)|{a+b for a,b in zip(words,words[1:])}|ADVICE
+    if nightly.fair(event):
+        allowed|=FAIR_WORDS
     stems={w.rstrip('s') for w in allowed}
     found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems
            and not (w.endswith('es') and w[:-2] in allowed)}  # "businesses" when the programme says "business"
@@ -150,6 +165,9 @@ HOST_AIMS=re.compile(r'\battract (?:\w+ ){0,2}(?:students|attendees|candidates|v
 VAGUE=(re.compile(r'\bhow (?:can|could|do|should|to) (?:(?:i|we|you|attendees|participants|people) )?(?:effectively|best|successfully) '
                   r'(?:use|utilise|leverage|navigate|engage|apply)\b',re.I),
        re.compile(r'\bhow (?:can|could|do|should) (?:i|we|you|attendees|participants|people) (?:leverage|navigate|engage with|make the most of)\b',re.I),
+       # Asks what other people have to say, without naming a topic.
+       re.compile(r'\b(?:can|could|will) (?:attendees|participants|speakers|presenters) (?:share|offer)\b',re.I),
+       re.compile(r'\bdid (?:the )?(?:presenters|speakers|panellists|participants)\b',re.I),
        re.compile(r'^wh(?:at|ich)\b.*\bwill (?:be )?(?:shared|addressed|covered|discussed|presented)\b',re.I))
 
 
@@ -172,7 +190,9 @@ def check(event,ctx,draft):
     if field:
         return 'assumption',f'In {field}, the reader is a visitor. Say what they can ask or choose, not how to run or promote a table.'
     if vague(draft['question']):
-        return 'review','The question is too general. Ask which choice, example or obstacle matters, starting with Which or What makes.'
+        return 'review','The question is too general. Name one listed topic and ask which choice, example or obstacle in it matters.'
+    if untargeted(event,draft):
+        return 'review','In note, say to choose two or three employers in one industry and research them before the fair.'
     grey=False
     for key in (('note','question','follow') if ctx else ('note','question')):
         found=subjects(event,ctx,draft[key])
