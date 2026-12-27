@@ -1,0 +1,8 @@
+# Personal Z2 worker status
+
+Shaun Version 117 · xzacutionar/z2-worker-status from dc32472. See PR for checkpoint.
+The isolated schema and RPC in ops/z9/monitor/status.sql were installed separately. Do not replay. No app, release, worker, collector or cron changes. The SQL operator uses ops/z9/monitor/read.sql. No automatic user-facing notifications.
+
+Install the pinned monitor.py in %LOCALAPPDATA%\Z2-Status on the original local manager PC. Run py -3 -I monitor.py preview and py -3 -I monitor.py install as the signed-in user. The latter prepares a DPAPI-protected random credential, caches the public site key and creates only Z2-Pilot-Status. No task modification on collision. With owner verification, enrol the displayed SHA256 fingerprint once via a privileged insert into z2_monitor.device(fingerprint). Never enrol the token itself. A second device cannot replace the first. To suspend, set enabled=false for that fingerprint and disable only Z2-Pilot-Status. There is no automatic expiry. No tokens, logs, profiles or drafts in Git.
+
+The reporter runs every two minutes while signed in. Exit 2 means waiting for approval or rate-limited. A stale heartbeat after seven minutes means unknown. Last batch state can survive a crash. A model in memory need not be generating. VRAM is the sum for the three specified models, not GPU utilisation. Counts and failed checks describe the last saved report and may predate the active job. Missing evidence is null. No estimates of live throughput. The reporter reads only the local manager format and loopback Ollama. No inference or queue access. Run python3 -B -m unittest -b from ops/z9/monitor. Real Windows scheduling and a live heartbeat require the paired PC.
