@@ -43,9 +43,8 @@ class Intake(unittest.TestCase):
         with self.assertRaises(ValueError):
             render({'employers': [dict(name='Same', titles=['test'])]*95})
 
-    def test_links(self):
-        from render import validate
-        for url in ['https://www.reddit.com.evil.com/r/x/comments/y',
-                    'https://www.reddit.com/r/x/comments/y?token=bad']:
-            with self.assertRaises(ValueError):
-                validate({'Demo': {'reddit': [url]}}, {'Demo'})
+    def test_no_review_links(self):
+        data = dict(as_of='2026-12-26', employers=[dict(name=str(i), titles=['Test']) for i in range(95)])
+        with self.assertRaises(TypeError):
+            render(data, {'1': {'reddit': ['example']}})
+        self.assertNotIn("p->'links'", render(data))
