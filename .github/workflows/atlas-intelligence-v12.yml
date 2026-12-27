@@ -1,0 +1,42 @@
+name: Atlas Intelligence Engine V1.2
+on:
+  schedule:
+    - cron: '52 11 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        type: boolean
+        default: false
+        description: Append private review metadata
+permissions:
+  contents: read
+concurrency:
+  group: atlas-intelligence-v12
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' && vars.ATLAS12_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: ops/atlas12
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Offline validation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/a12"
+          "$RUNNER_TEMP/a12/bin/pip" install --only-binary=:all: requests==2.32.5 beautifulsoup4==4.14.3 defusedxml==0.7.1
+          "$RUNNER_TEMP/a12/bin/python" -B -m unittest -v
+      - name: Discover metadata without database credentials
+        run: '"$RUNNER_TEMP/a12/bin/python" -B discover.py'
+      - name: Append private review records
+        if: github.event_name == 'schedule' || inputs.save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 -I save.py
