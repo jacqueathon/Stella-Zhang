@@ -120,7 +120,7 @@ export function installDetails(root,read,prepareJob) {
     panel.dataset.loading='true';
     try {
       if (!cache.has(id)) cache.set(id,read({listing_id:id},AbortSignal.any([lifetime.signal,AbortSignal.timeout(20000)])));
-      const {data,error,profileSkills}=await cache.get(id);
+      const {data,error,profileSkills,readV11}=await cache.get(id);
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
@@ -138,6 +138,7 @@ export function installDetails(root,read,prepareJob) {
         panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
+      if (readV11) story?.watchReading?.(panel,readV11,lifetime.signal);
     } catch {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       cache.delete(id);

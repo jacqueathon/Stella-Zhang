@@ -1,3 +1,4 @@
+import {readingBrief} from './job-reading.mjs';
 import {workplace} from './job-workplace.mjs';
 import {strategy} from './job-strategy.mjs';
 import {escapeHtml as esc,safeUrl} from './core.mjs';
@@ -74,7 +75,8 @@ export function jobPath(job,actions='',back=''){
 
 let archive, session;
 export function configureJobContext(read){
-  session=typeof read==='function'?{read,cache:new Map()}:null;
+  session?.lifetime.abort();
+  session=typeof read==='function'?{read,cache:new Map(),lifetime:new AbortController()}:null;
 }
 async function observations(ctx,name){
   if(!ctx||!name)return null;
@@ -123,11 +125,41 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       this.skills=skills;
       this.draw();
     }
+    watchReading(panel,read,signal){
+      if(!this.ctx || this.ctx!==session || this.hasAttribute('archived'))return;
+      const lifetime=AbortSignal.any([signal,this.ctx.lifetime.signal]);
+      const id=panel.dataset.job;
+      const description=this.description;
+      let revision=0, timer;
+      const clear=()=>{
+        ++revision;
+        clearTimeout(timer);
+        if(this.reading){
+          this.reading=null;
+          this.draw();
+        }
+      };
+      const refresh=async()=>{
+        clear();
+        const current=revision;
+        if(!panel.open || lifetime.aborted)return;
+        const row=await read(id,description);
+        if(!row || !this.isConnected || !panel.open || lifetime.aborted || current!==revision ||
+           this.ctx!==session || panel.dataset.job!==id || this.description!==description ||
+           row.until<=Date.now())return;
+        this.reading=row;
+        this.draw();
+        timer=setTimeout(clear,row.until-Date.now());
+      };
+      lifetime.addEventListener('abort',clear,{once:true});
+      panel.addEventListener('toggle',refresh,{signal:lifetime});
+      refresh();
+    }
     draw(){
       if(!this.isConnected||!this.started||session!==this.ctx)return;
       const section=this.closest('.z-path');
       if(!section)return;
-      const {html,ask}=briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
+      const {html,ask}=this.reading ? readingBrief(this.reading) : briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
         this.description||'',this.skills||[],this.archive,Date.now(),this.other);
       const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;
