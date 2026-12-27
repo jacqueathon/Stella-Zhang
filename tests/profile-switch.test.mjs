@@ -16,6 +16,7 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const error = {textContent: ''};
   const decode = value => value.replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
   const main = {
+    classList: {toggle() {}},
     set innerHTML(html) {
       this.html = html;
       if(form)form.isConnected = false;

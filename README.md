@@ -42,7 +42,7 @@ A typical session:
 | **Jobs & companies** | Search roles, filter by location or saved status, inspect skill overlap and eligibility notes, and save leads. The company tab presents ATLAS.ai assessments with source evidence, counterevidence, forecasts and suggested research steps. |
 | **My network** | Explore priority contacts and LinkedIn links as cards or as an interactive **Mind map** (you at the centre, branches by industry): hover a person for their name, title, industry, company, location and LinkedIn URL; click to expand their lead card; drag nodes, which push each other aside, or drop an industry in the trash to hide it until **Replay / Reset**.  edit and copy connection/follow-up drafts, browse event snapshots, and use mentorship preparation guidance. **Social Capital** reads a LinkedIn Connections.csv (or the full export .zip) on-device, maps reach by industry, shows hiring-capable contacts and who you know at companies hiring for you. Data stays in memory only; a sample network is built in. Create or edit personal conversation plans. |
 | **To-do list** | Add, edit, complete, reopen or delete tasks. Set optional due dates and High/Medium/Low priorities; search titles; filter by Open, Today, All or Completed; and see overdue tasks and completion counts. |
-| **My progress** | Organize saved jobs, people, companies and events into Saved, In progress, Waiting and Completed stages. Record next-step notes, self-reported referral status and conversation plans. Export progress as JSON and restore a backup for the same profile. |
+| **My progress** | Organize saved jobs, people, companies and events into Saved, In progress, Waiting and Completed stages. Record next-step notes, self-reported referral status and conversation plans. Export a PDF report, Excel workbook or restorable JSON backup. |
 | **My profile** | Edit the demo student's background, goals, skills and availability. Paste résumé notes or import a plain-text résumé, and reset that profile when needed. |
 
 Outreach drafts are prepared for you to review and copy. The app does not send messages, submit applications, register for events or book meetings.
@@ -100,7 +100,10 @@ Workspace state contains the profile, saved leads, conversation plans, outreach 
 
 - Tasks are ordered with open items first, then by due date and priority. Undated tasks follow dated ones. Today and overdue labels use the device's local calendar.
 - Existing workspaces without tasks start with an empty task list while keeping their other progress.
-- **Export progress** downloads the active profile's state as JSON, including tasks. In **My progress**, choose **Restore backup**, select a JSON export for the active demo profile, then review and confirm the replacement. Export your current progress first if you want to keep a copy.
+- **Export progress** on My progress or To-do opens a format picker. Reports cover the active profile's saved items, tasks and conversation plans across all filters. All three formats are prepared in the browser.
+  - **Export as PDF** opens a printable report. Choose **Save as PDF** in the print dialog.
+  - **Export as Excel** downloads an `.xlsx` workbook with separate sheets for the summary, saved items, tasks and conversations.
+  - **Export as JSON file** downloads the workspace backup, including private profile details and drafts. Keep this file private. Only JSON works with **Restore backup**. To restore a demo profile, select its JSON file in My progress, review the preview and confirm the replacement.
 - **Reset this demo profile** clears that profile's edits and progress after confirmation; the other profiles remain unchanged.
 - If browser storage cannot be written, changes remain in memory for that session and the app displays a warning to export before closing.
 
