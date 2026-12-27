@@ -25,7 +25,8 @@ import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {dashboardHistory} from './dashboard-history.mjs';
-import {applicationStages,exportWorkspace,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
+import {applicationStages,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
+import {exportOptions,progressFile,progressReport,reportHtml} from './progress-export.mjs';
 import {filterContacts} from './contacts.mjs';
 import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
 import {contactForm,contactDetail} from './own-contacts-view.mjs';
@@ -665,7 +666,7 @@ const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents]
 function record(id){
  if(id.startsWith('posting:')&&state.leads[id]?.posting)return {...state.leads[id].posting,id,type:'job'};
  if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
-function tasksPage(){const storageFailed=workspace.isSessionOnly(current);return heading('One step at a time.','Plan your day, keep track of deadlines and make room for what matters.','MY TO-DO LIST',`<button class="btn outline" data-action="export">${icon('download')} Export progress</button>`)+`<div id="task-storage-status" role="status"${storageFailed?' class="notice amber"':' hidden'}>${storageFailed?sessionWarning:''}</div>`+(customer?'<div class="coach-actions">'+coachButton('plan')+'</div>':'')+taskPage(state.tasks,taskFilter,query,!storageFailed);}
+function tasksPage(){const storageFailed=workspace.isSessionOnly(current);return heading('One step at a time.','Plan your day, keep track of deadlines and make room for what matters.','MY TO-DO LIST',`<button class="btn outline" data-action="export" aria-haspopup="dialog">${icon('download')} Export progress</button>`)+`<div id="task-storage-status" role="status"${storageFailed?' class="notice amber"':' hidden'}>${storageFailed?sessionWarning:''}</div>`+(customer?'<div class="coach-actions">'+coachButton('plan')+'</div>':'')+taskPage(state.tasks,taskFilter,query,!storageFailed);}
 function progressCard({ id, item, lead }) {
   const title = item.name || item.title;
   const detailId = item.type === 'company' ? id.slice(8) : id;
@@ -699,7 +700,7 @@ function renderProgressBoard() {
     `${count} saved ${count === 1 ? 'item' : 'items'}${filtering ? ' found' : ''}.`;
   $('#clearProgress').disabled = !query;
 }
-function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>${customer?'Manage your progress across devices below.':'Progress stays in this browser.'} Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div>${customer?progressSummary():''}<div class="progress-search"><label for="progressSearch">Search saved items</label>
+function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export" aria-haspopup="dialog">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>${customer?'Manage your progress across devices below.':'Progress stays in this browser.'} Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div>${customer?progressSummary():''}<div class="progress-search"><label for="progressSearch">Search saved items</label>
 <div class="filter-bar"><div class="search-wrap">${icon('search')}<input id="progressSearch" type="search" value="${esc(query)}" placeholder="Title, name, company, type or next step" aria-controls="progressBoard"></div>
 <button id="clearProgress" class="btn outline" data-action="clear-progress">Clear search</button></div>
 <p class="facts" role="status" id="progressCount"></p></div><p class="board-hint">Swipe to explore the stages, or use Tab to reach each card.</p><div class="pipeline" id="progressBoard" role="region" aria-label="Saved progress stages" tabindex="0"></div>${meetingPlans()}`;}
@@ -799,6 +800,52 @@ modal.addEventListener('close',()=>{
 
 function profilePage(){const p=state.profile;return heading(state.onboarded?'Make this space yours.':`Let’s get to know you, ${esc(p.name.split(' ')[0])}.`,'Your experience, interests and goals shape what you see next.','YOUR CAREER PROFILE',`<button class="btn outline" data-action="switch">Switch profile</button>`)+`${!state.onboarded?'<div class="onboarding-steps"><span>1 · Select profile</span> → <b>2 · Review career profile</b> → <span>3 · Explore recommendations</span></div>':''}<div class="profile-layout"><aside class="panel profile-summary">${avatar(p,'big')}<h2>${esc(p.name)}</h2>${pill('FICTIONAL DEMO STUDENT','muted')}<p>${esc(p.degree)}<br>${esc(p.university)}</p><div class="profile-complete"><span style="width:${p.goal&&p.skills.length?100:60}%"></span></div><p>Ready to explore<br><small>Switch profiles to compare career paths</small></p><div class="tags" style="justify-content:center">${p.skills.map(s=>pill(s)).join('')}</div></aside><form class="panel" id="profileForm"><div class="form-heading"><h3>Your direction</h3><p>Edit the sample profile to see how recommendations change.</p></div><div class="form-grid"><label>Full name<input name="name" required maxlength="70" value="${esc(p.name)}"></label><label>University<input name="university" required maxlength="90" value="${esc(p.university)}"></label><label>Degree / programme<input name="degree" required maxlength="90" value="${esc(p.degree)}"></label><label>Graduation month<input name="graduation" type="month" required value="${esc(p.graduation)}"></label><label>Career focus<select name="focus">${['Marketing & growth','Data & analytics','Finance & business'].map(v=>`<option ${v===p.focus?'selected':''}>${esc(v)}</option>`).join('')}</select></label><label>Preferred location<select name="location">${['Orange County','Inland Empire','Los Angeles County'].map(v=>`<option ${v===p.location?'selected':''}>${v}</option>`).join('')}</select></label><label class="full">Skills, separated by commas<input name="skills" maxlength="400" value="${esc(p.skills.join(', '))}"></label><label class="full">Experience<textarea name="experience" maxlength="2000">${esc(p.experience)}</textarea></label><label class="full">What are you working towards?<textarea name="goal" maxlength="1000">${esc(p.goal)}</textarea></label><label class="full">Availability<input name="availability" maxlength="150" value="${esc(p.availability)}"></label><label class="full">Résumé notes<textarea id="resumeNotes" name="resume" maxlength="15000" placeholder="Paste relevant experience or import a plain-text résumé. Stored only in this browser.">${esc(p.resume)}</textarea></label></div><label class="import-file">${icon('download')} Import résumé text<input id="resumeFile" type="file" accept=".txt,text/plain"></label><p class="subtitle">Text import only in this demo. Update the skills and focus fields to change matching. No résumé is uploaded or analysed by an AI service.</p><div class="form-actions"><button type="button" class="btn quiet" data-action="reset">Reset this demo profile</button><button type="submit" class="btn">${state.onboarded?'Save profile':'Show my recommendations'} ${icon('arrow')}</button></div></form></div>`;}
 function openModal(title,body,eyebrow='HYDRA STACK',descriptionId){pendingProfileSwitch=null;pendingRestore=null;uiVersion++;if(descriptionId)modal.setAttribute('aria-describedby',descriptionId);else modal.removeAttribute('aria-describedby');modal.innerHTML=`<div class="modal-header"><div><p class="eyebrow">${esc(eyebrow)}</p><h2 id="modalTitle">${esc(title)}</h2></div><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
+async function exportProgress(button){
+  const picker=button.closest('.progress-export');
+  if(!picker || !modal.open || !modal.contains(picker) || picker.hasAttribute('aria-busy'))return;
+  const active=()=>modal.open && modal.contains(picker);
+  const format=button.dataset.format;
+  picker.setAttribute('aria-busy','true');
+  picker.querySelector('[role="alert"]').textContent='';
+  try {
+    // Read the latest workspace under the same lock as a save, without writing it.
+    const {ownsView}=await writeWorkspace(()=>false);
+    if(!ownsView || !active())return;
+    if(format==='pdf'){
+      const frame=document.createElement('iframe');
+      frame.title='Progress report';
+      frame.setAttribute('sandbox','allow-same-origin allow-modals');
+      frame.style.cssText='position:fixed;width:0;height:0;border:0';
+      frame.srcdoc=reportHtml(progressReport(state,record));
+      try {
+        await new Promise((resolve,reject)=>{
+          frame.onload=resolve;
+          frame.onerror=reject;
+          document.body.append(frame);
+        });
+        if(!active())return frame.remove();
+        frame.contentWindow.onafterprint=()=>frame.remove();
+        frame.contentWindow.print();
+      } catch(error){
+        frame.remove();
+        throw error;
+      }
+    } else {
+      const {name,blob}=progressFile(format,state,record);
+      const link=document.createElement('a');
+      const url=URL.createObjectURL(blob);
+      link.href=url;
+      link.download=name;
+      try {link.click();} finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      toast(format==='json'?'JSON backup exported':'Excel workbook exported');
+    }
+    if(active())modal.close();
+  } catch {
+    if(active())picker.querySelector('[role="alert"]').textContent='Could not export your progress. Please try again.';
+  } finally {
+    picker.removeAttribute('aria-busy');
+  }
+}
 function openBackupPicker(){
   const demoProfile=profileFor(current);
   openModal('Restore a progress backup',`
@@ -1294,7 +1341,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    }
  }
  if(a==='lead-notes'){const r=record(id);openModal('Your next step',`<form id="notesForm" data-id="${esc(id)}"><p>${esc(r.title||r.name)}</p><label class="facts" for="leadNotes">What will you do next?</label><textarea id="leadNotes" name="notes" class="draft-area" maxlength="2000">${esc(state.leads[id].notes||'')}</textarea><div class="form-actions"><button class="btn">Save next step</button></div></form>`,'MY PROGRESS');}
- if(a==='export'){const {ownsView}=await writeWorkspace(()=>false);if(!ownsView)return;const blob=new Blob([exportWorkspace(state)],{type:'application/json'});const u=URL.createObjectURL(blob),link=document.createElement('a');link.href=u;link.download=`hydra-stack-${current}-progress.json`;link.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Progress exported for this profile');}
+ if(a==='export')openModal('Export progress',exportOptions(),'MY PROGRESS');
+ if(a==='export-format')await exportProgress(b);
  if(a==='restore')openBackupPicker();
  if(a==='confirm-restore')confirmBackupRestore();
  if(a==='reset')openModal('Reset this demo profile?',`<p>This clears ${esc(state.profile.name)}’s local edits, saved leads, drafts, tasks and meeting plans. The other two profiles remain unchanged.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep my progress</button><button class="btn" data-action="confirm-reset">Reset this profile</button></div>`);

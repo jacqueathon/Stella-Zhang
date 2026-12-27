@@ -37,7 +37,7 @@ test('new mount never restores another session or unrecognised route',()=>{
 // not just the standalone history helper. No production account or data.
 test('signed-in mount restores sections and event dossier, while retaining both cloud-sync panels', async t=>{
   const eventsByTarget=new Map(), browserEvents=new Map(), stored=new Map();
-  const app={innerHTML:''}, main={innerHTML:''}, modal={open:false,addEventListener(){},querySelector(){return null},close(){this.open=false}};
+  const app={innerHTML:''}, main={innerHTML:'',classList:{toggle(){}}}, modal={open:false,addEventListener(){},querySelector(){return null},close(){this.open=false}};
   const document={
     querySelectorAll(){return []},removeEventListener(){},
     querySelector(selector){return ({'#app':app,'#main':main,'#modal':modal,'#account-panel':{}})[selector]??null},
@@ -72,6 +72,8 @@ test('signed-in mount restores sections and event dossier, while retaining both 
   assert.match(main.innerHTML,/data-career-vault-panel/);
   await click('nav',{view:'tasks'});
   assert.equal(history.state.route.view,'tasks');
+  assert.equal(main.innerHTML.match(/data-action="export"/g)?.length,1);
+  assert.doesNotMatch(main.innerHTML,/data-action="export-format"/);
   await click('nav',{view:'network'});
   await click('networktab',{tab:'events'});
   assert.equal(history.state.route.networkTab,'events');

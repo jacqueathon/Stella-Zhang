@@ -83,7 +83,7 @@ test('writes the replacement to the active storage key only and leaves other sav
 test('the My progress restore flow previews, cancels, rolls back on storage failure and retries', async t => {
   const handlers = new Map();
   const app = {};
-  const main = {};
+  const main = {classList: {toggle() {}}};
   const error = {textContent: ''};
   const focusTarget = {focus() {}};
   const dialog = {
@@ -96,7 +96,10 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
     addEventListener() {},
     setAttribute() {},
     removeAttribute() {},
-    querySelector(selector) { return selector === '#restoreError' ? error : focusTarget; },
+    querySelector(selector) {
+      if (selector === '#restoreError') return error;
+      return selector.includes('data-action="close"') ? focusTarget : null;
+    },
   };
   const toast = {classList: {add() {}, remove() {}}};
   // My progress renders its cards into #progressBoard (see the My Progress search).
@@ -195,6 +198,13 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   await click('choose', {id: alex.id});
   await click('nav', {view: 'progress'});
   assert.match(main.innerHTML, /Restore backup/);
+  assert.equal(main.innerHTML.match(/data-action="export"/g)?.length, 1);
+  assert.doesNotMatch(main.innerHTML, /data-action="export-format"/);
+  await click('export');
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.innerHTML.match(/data-action="export-format"/g)?.length, 3);
+  await click('close');
+  assert.equal(dialog.open, false);
   await click('restore');
   await select(initialState(maya));
   assert.match(error.textContent, /different demo profile/);

@@ -234,3 +234,52 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee .atlas-match-strong{color:#096044;background:#dcf5ea}
 .coffee .atlas-match-partial{color:#804905;background:#fff0ce}
 .coffee .atlas-match-unclear{color:#45556b;background:#eaf0f6}
+
+/* The export picker has three short choices, unlike the full-height detail panels. */
+#modal:has(.progress-export) {
+  inset: 0;
+  margin: auto;
+  width: min(520px, calc(100% - 28px));
+  height: fit-content;
+  max-height: 90dvh;
+  border-radius: 16px;
+  animation: none;
+}
+#modal:has(.progress-export) .modal-body { padding: 20px; }
+.progress-export { display: grid; gap: 10px; }
+.progress-export button {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.progress-export button:hover, .progress-export button:focus-visible {
+  background: #f1f8ff;
+  border-color: var(--primary);
+}
+.progress-export button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.progress-export strong { display: block; font-size: 1rem; margin-bottom: 3px; }
+.progress-export strong + span { display: block; line-height: 1.45; font-size: .875rem; color: var(--muted); }
+.progress-export .export-badge {
+  padding: 10px 0;
+  border-radius: 6px;
+  text-align: center;
+  font: 700 .78rem/1.4 Consolas, monospace;
+  color: #22557b;
+  background: #deefff;
+}
+.progress-export [data-format=pdf] .export-badge { color: #993a34; background: #fce9e6; }
+.progress-export [data-format=xlsx] .export-badge { color: #146045; background: #dcf4e9; }
+.progress-export [role=alert]:empty { display: none; }
+@media (max-width: 480px) {
+  #modal:has(.progress-export) .modal-body { padding: 12px; }
+  .progress-export button { gap: 10px; padding: 12px; grid-template-columns: 44px 1fr; }
+  .progress-export button > span:last-child { display: none; }
+}
