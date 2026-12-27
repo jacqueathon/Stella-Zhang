@@ -168,7 +168,7 @@ VAGUE=(re.compile(r'\bhow (?:can|could|do|should|to) (?:(?:i|we|you|attendees|pa
        # Asks what other people have to say, without naming a topic.
        re.compile(r'\b(?:can|could|will) (?:attendees|participants|speakers|presenters) (?:share|offer)\b',re.I),
        re.compile(r'\bdid (?:the )?(?:presenters|speakers|panellists|participants)\b',re.I),
-       re.compile(r'^wh(?:at|ich)\b.*\bwill (?:be )?(?:shared|addressed|covered|discussed|presented)\b',re.I))
+       re.compile(r'^wh(?:at|ich)\b.*\bwill (?:be )?(?:shared|addressed|covered|discussed|presented|showcased|featured|demonstrated|introduced)\b',re.I))
 
 
 def hosting(draft):

@@ -143,3 +143,11 @@ Python checks only, counting every borderline shared draft as rejected: labelled
 - Questions about what attendees can share, or what presenters did, are rejected as vague.
 
 Two older career fair drafts labelled sound (reviewer_cases) are now rejected on purpose. He approved one generic shared fair draft in this run, which the new rule would also reject. No rule covers the Workshop 5 question he called vague, because it reads much like ones he approved. The model has not been run with these changes yet.
+
+## Seventh practice run | 27 December 2026 | Version 20 | 12 of 16 accepted, shared 6 of 8, personal 6 of 8
+
+Both career fair drafts advise choosing two or three employers in one industry and researching them first. FutureCon shared recovered from the vague rule on its second try, and CDI2 personal is withheld. One vague question passed: "What specific AI tools will be showcased".
+
+# Jordan Version 21 | Close a gap in the vague rule
+
+"Showcased", "featured", "demonstrated" and "introduced" now count like "shared" and "covered". Known limit: both fair questions reuse the writer's first example almost word for word.

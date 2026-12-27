@@ -72,7 +72,8 @@ class Tests(TestCase):
 
     def test_questions_jordan_called_vague(self):
         for q in ('What specific Zero Trust implementation example can attendees share?',
-                  'What data challenges did presenters face when implementing their innovations?'):
+                  'What data challenges did presenters face when implementing their innovations?',
+                  'What specific AI tools will be showcased in the Creator and AI Business World sessions?'):
             self.assertTrue(r.vague(q),q)
         for q in ('What specific secondary method do you find most effective for validating startup ideas?',
                   'What are the key policy changes expected in 2027 to address medical debt?',
