@@ -1,3 +1,4 @@
+import {workplace} from './job-workplace.mjs';
 import {strategy} from './job-strategy.mjs';
 import {escapeHtml as esc,safeUrl} from './core.mjs';
 import {networkButton,teamFor} from './job-network.mjs';
@@ -58,6 +59,7 @@ export function jobPath(job,actions='',back=''){
     <h4 class="z-step"><span>4</span>What to do next</h4>
     <p data-next-step>${back?'Check that this archived vacancy is still open before preparing your application.':'Check eligibility and tailor one CV bullet to a requirement in the posting.'}</p>
     <p data-question hidden></p>
+    ${back?"":workplace(name,job.title)}
     <div class="z-actions">${actions}</div>
     <h4 class="z-step"><span>5</span>Who to contact</h4>
     <dl class="z-contacts">

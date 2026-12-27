@@ -185,3 +185,9 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 .z-path .z9-plan {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 .z-path .z9-plan p {margin:0}
 .z-path .z9-plan p strong {margin:0 0 4px}
+
+.z-path .z94-workplace {margin:12px 0 16px;padding:12px 15px;background:#f1f8f6;border-left:3px solid #187568;border-radius:8px;overflow-wrap:anywhere}
+.z-path .z94-workplace summary {cursor:pointer;font-weight:650;color:#11584e;line-height:1.5}
+.z-path .z94-workplace summary:focus-visible {outline:2px solid #11584e;outline-offset:3px}
+.z-path .z94-workplace p {margin:10px 0 6px;color:#173b47;font-weight:600;line-height:1.5}
+.z-path .z94-workplace small {display:block;max-width:76ch}
