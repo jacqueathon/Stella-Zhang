@@ -1,0 +1,266 @@
+{
+  "SpaceX": {
+    "date": "2026-12-15",
+    "source": "TIKR",
+    "url": "https://www.tikr.com/blog/starlinks-net-adds-slowed-to-about-280000-in-november-from-over-420000-thats-a-problem-for-spacex",
+    "fact": "According to estimates reported by TIKR, Starlink added 280,000 consumer subscribers in November, down from over 420,000 in October.",
+    "outlook": "Starlink was still growing, but the pace slowed. One month doesn’t establish a trend.",
+    "scope": "starlink"
+  },
+  "Anduril Industries": {
+    "date": "2026-10-05",
+    "source": "Anduril",
+    "url": "https://www.anduril.com/news/anduril-continues-to-scale-next-generation-command-and-control-across-the-army",
+    "fact": "Anduril announced a five-year Army contract worth up to $1.8 billion to take its software into wider use.",
+    "outlook": "That gives the team delivery work to plan for. The contract ceiling doesn’t tell us its hiring budget.",
+    "scope": ""
+  },
+  "The Trade Desk": {
+    "date": "2026-11-09",
+    "source": "Investor results",
+    "url": "https://investors.thetradedesk.com/news-and-events/news/news-details/2026/The-Trade-Desk-Reports-Third-Quarter-2026-Financial-Results/default.aspx",
+    "fact": "The Trade Desk reported Q3 revenue down 0.5% year on year, while revenue for the first nine months rose 4%.",
+    "outlook": "Growth looks uneven. I’d ask how the team plans to keep customers and win more of their ad spend.",
+    "scope": ""
+  },
+  "Mach Industries": {
+    "date": "2026-09-10",
+    "source": "Mach Industries",
+    "url": "https://machindustries.com/articles/mach-industries-raises-additional-600-million-to-scale-defense-manufacturing",
+    "fact": "Mach raised another $600 million to expand production.",
+    "outlook": "The funding gives it room to scale. I’d ask which production bottleneck is most urgent.",
+    "scope": ""
+  },
+  "Rocket Lab": {
+    "date": "2026-12-18",
+    "source": "Rocket Lab",
+    "url": "https://rocketlabcorp.com/updates/rocket-lab-launches-first-mission-under-record-266m-contract-with-u-s-space-force/",
+    "fact": "Rocket Lab reported its first flight under a Space Force contract for 12 launches.",
+    "outlook": "The programme has moved into delivery. I’d watch whether the team can sustain the launch schedule.",
+    "scope": ""
+  },
+  "DoorDash": {
+    "date": "2026-10-29",
+    "source": "DoorDash",
+    "url": "https://ir.doordash.com/news/news-details/2026/DoorDash-Releases-Third-Quarter-2026-Financial-Results/default.aspx",
+    "fact": "DoorDash reported 993 million orders for the third quarter, up 28% year on year.",
+    "outlook": "I’d ask which merchant problems become harder to solve as order volumes rise.",
+    "scope": ""
+  },
+  "Figma": {
+    "date": "2026-11-04",
+    "source": "Figma",
+    "url": "https://investor.figma.com/news-events/news/news-details/2026/Figma-Announces-Third-Quarter-2026-Financial-Results/default.aspx",
+    "fact": "By the end of September, Figma had 1,717 paying customers each generating more than $100,000 in annual recurring revenue, over 450 more than a year earlier.",
+    "outlook": "I’d ask how teams help larger customers introduce Figma across different departments.",
+    "scope": ""
+  },
+  "Reddit": {
+    "date": "2026-10-29",
+    "source": "Reddit",
+    "url": "https://investor.redditinc.com/news-events/news-releases/news-details/2026/Reddit-Reports-Third-Quarter-2026-Results/",
+    "fact": "Reddit reported 130.3 million daily active unique visitors for the third quarter, up 12% year on year.",
+    "outlook": "I’d ask how the team distinguishes repeat engagement from a short spike in traffic.",
+    "scope": ""
+  },
+  "Match Group": {
+    "date": "2026-11-02",
+    "source": "Match Group",
+    "url": "https://ir.mtch.com/investor-relations/news-events/news-events/news-details/2026/Match-Group-Announces-Third-Quarter-Results/default.aspx",
+    "fact": "Match Group said Tinder’s daily active user count grew year on year in September after more than three years without such growth.",
+    "outlook": "This is one month at one brand. I’d ask whether returning users continue to engage.",
+    "scope": ""
+  },
+  "ZipRecruiter": {
+    "date": "2026-11-09",
+    "source": "ZipRecruiter shareholder letter via SEC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1617553/000161755326000055/q32026shareholderletter-.htm",
+    "fact": "In the third quarter, ZipRecruiter reported 10% more paying employers year on year, while revenue per paying employer fell 2%.",
+    "outlook": "I’d ask whether helping existing employers get more value matters as much as attracting new ones.",
+    "scope": ""
+  },
+  "MediaAlpha": {
+    "date": "2026-10-28",
+    "source": "MediaAlpha",
+    "url": "https://investors.mediaalpha.com/news-releases/news-release-details/mediaalpha-announces-third-quarter-2026-financial-results",
+    "fact": "MediaAlpha reported third-quarter revenue of $375.9 million, up 23% from a year earlier.",
+    "outlook": "I’d ask which parts of acquiring insurance customers are hardest to scale while maintaining quality.",
+    "scope": ""
+  },
+  "Viant Technology": {
+    "date": "2026-11-09",
+    "source": "Viant Technology",
+    "url": "https://investors.viantinc.com/news-releases/news-release-details/viant-technology-announces-third-quarter-2026-financial-results",
+    "fact": "Viant reported a 29% increase in third-quarter revenue year on year and highlighted independent advertising measurement.",
+    "outlook": "I’d ask what evidence advertisers need before committing more budget.",
+    "scope": ""
+  },
+  "FIGS": {
+    "date": "2026-11-05",
+    "source": "FIGS earnings release via SEC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1846576/000162828026071035/figs-q32026xearningsreleas.htm",
+    "fact": "FIGS attributed a 25.7% year-on-year rise in quarterly net revenue mainly to more orders and higher average spending per order.",
+    "outlook": "I’d ask how the team separates changes in order size from repeat purchasing.",
+    "scope": ""
+  },
+  "Experian": {
+    "date": "2026-11-18",
+    "source": "Experian",
+    "url": "https://www.experianplc.com/newsroom/press-releases/2026/half-year-results-fy27",
+    "fact": "Experian reported 7% organic revenue growth in the six months to the end of September.",
+    "outlook": "This is a group result. I’d ask which products or markets matter most to this team.",
+    "scope": ""
+  },
+  "Rexford Industrial": {
+    "date": "2026-10-22",
+    "source": "Rexford Industrial quarterly filing",
+    "url": "https://www.sec.gov/Archives/edgar/data/1571283/000157128326000058/rexrex991q3-2026.htm",
+    "fact": "Rexford Industrial reported 3.7 million square feet of leasing activity in the third quarter.",
+    "outlook": "I’d ask how the team handles the handover from signing a lease to getting a space ready for a tenant.",
+    "scope": ""
+  },
+  "Zoox": {
+    "date": "2026-11-19",
+    "source": "Zoox",
+    "url": "https://zoox.com/journal/zoox-robotaxi-in-los-angeles",
+    "fact": "Zoox said it had widened its Los Angeles testing area and increased the size of its local fleet and team.",
+    "outlook": "That gives you a local angle. I’d ask what the team needs to learn as it tests in more neighbourhoods.",
+    "scope": ""
+  },
+  "Verkada": {
+    "date": "2026-11-03",
+    "source": "Verkada",
+    "url": "https://www.verkada.com/uk/updates/november-2026-product-updates/",
+    "fact": "Verkada introduced dashboard charts for vehicle activity, including daily occupancy and time spent in a monitored zone.",
+    "outlook": "I’d ask how customers use those measures to make day-to-day decisions.",
+    "scope": ""
+  },
+  "True Anomaly": {
+    "date": "2026-09-18",
+    "source": "True Anomaly",
+    "url": "https://www.trueanomaly.space/newsroom/true-anomaly-selected-for-ghost-r-geo-reconnaissance-mission",
+    "fact": "True Anomaly said its Jackal vehicle was selected for the GHOST-R orbital reconnaissance programme.",
+    "outlook": "Selection is an early step. I’d ask which technical milestones have to come next.",
+    "scope": ""
+  },
+  "Applied Intuition": {
+    "date": "2026-10-06",
+    "source": "Applied Intuition",
+    "url": "https://www.appliedintuition.com/press-releases/applied-intuition-honda-sdv-partnership",
+    "fact": "Applied Intuition announced that it would work with Honda on software for its next generation of vehicles.",
+    "outlook": "I’d ask how the partners divide responsibility for testing a software change before it reaches drivers.",
+    "scope": ""
+  },
+  "Discord": {
+    "date": "2026-11-19",
+    "source": "Discord",
+    "url": "https://discord.com/blog/discord-update-november-19-2026",
+    "fact": "Discord introduced new profile badges and gave Nitro subscribers control over the order in which their badges appear.",
+    "outlook": "This is a small product change. I’d ask how the team measures whether subscribers value personalisation.",
+    "scope": ""
+  },
+  "OpenX": {
+    "date": "2026-11-23",
+    "source": "OpenX",
+    "url": "https://www.openx.com/press-releases/marketers-gain-incremental-reach-beyond-linear-tv-with-samba-openx-partnership/",
+    "fact": "OpenX and Samba reported that targeting digital audiences helped advertisers reach people beyond their traditional TV campaigns.",
+    "outlook": "The partners ran the study themselves. I’d ask how they check that an audience is genuinely new.",
+    "scope": ""
+  },
+  "Veeva Systems": {
+    "date": "2026-12-03",
+    "source": "Veeva Systems",
+    "url": "https://ir.veeva.com/news/news-details/2026/Veeva-Announces-Fiscal-2027-Third-Quarter-Results/default.aspx",
+    "fact": "Veeva reported a 16% year-on-year rise in subscription revenue for the quarter ending in October.",
+    "outlook": "I’d ask how the team helps existing customers adopt more of the software.",
+    "scope": ""
+  },
+  "Twitch": {
+    "date": "2026-11-13",
+    "source": "Twitch",
+    "url": "https://pl.blog.twitch.tv/en/2026/11/13/twitchcon-san-diego-2026/",
+    "fact": "Twitch reported that 49 million viewers had earned Drops in 2026 by mid-November, a 31% rise in participation over the previous year.",
+    "outlook": "I’d ask how the team knows whether viewers return after an incentive ends.",
+    "scope": ""
+  },
+  "Vast": {
+    "date": "2026-12-15",
+    "source": "Vast",
+    "url": "https://www.vastspace.com/updates/vast-submits-proposal-to-nasas-commercial-leo-destinations-cld-program",
+    "fact": "Vast submitted a proposal to NASA for its commercial space station programme.",
+    "outlook": "A proposal is still awaiting a decision in this source. I’d ask what work can move forward independently.",
+    "scope": ""
+  },
+  "Relativity Space": {
+    "date": "2026-12-15",
+    "source": "Relativity Space",
+    "url": "https://www.relativityspace.com/press-release/2026/12/14/november-2026-company-update",
+    "fact": "Relativity Space said its Long Beach team had connected the interstage to the first stage of the Terran R rocket.",
+    "outlook": "I’d ask what the team has to verify as individual components come together.",
+    "scope": ""
+  },
+  "PlayStation Global": {
+    "date": "2026-10-28",
+    "source": "PlayStation Blog",
+    "url": "https://blog.playstation.com/?p=424961",
+    "fact": "PlayStation announced plans to start releasing its Prism controller and console cover collection in February 2027.",
+    "outlook": "Timing can vary by region. I’d ask how teams coordinate launches when availability differs across markets.",
+    "scope": ""
+  },
+  "Restaurant365": {
+    "source": "Restaurant365 release notes",
+    "date": "2026-12-22",
+    "fact": "Restaurant365 added an option that takes users straight to the next draft after they create a transaction.",
+    "outlook": "I’d ask whether users save time without making more corrections.",
+    "scope": "",
+    "url": "https://docs.restaurant365.com/docs/release-notes-new-releases"
+  },
+  "Saviynt": {
+    "source": "Saviynt",
+    "date": "2026-11-19",
+    "fact": "Saviynt introduced an identity security service on the French S3NS cloud for European customers with strict data controls.",
+    "outlook": "This is a European launch. I’d check which markets the role actually serves.",
+    "scope": "",
+    "url": "https://saviynt.com/press-release/eu-sovereign-identity-security-s3ns-cloud?hsLang=en"
+  },
+  "LA28": {
+    "source": "LA28",
+    "date": "2026-09-10",
+    "fact": "LA28 opened a 2026 application round for local food businesses to serve spectators at the 2028 Games.",
+    "outlook": "The application window has closed. I’d ask how organisers will help selected vendors handle peak crowds.",
+    "scope": "",
+    "url": "https://la28.org/en/newsroom/la28-opens-applications-for-the-la28-local-authentic-program-bringing-small-and-local-food-businesses-to-the-2028-olympic-and-paralympic-games.html"
+  },
+  "Hadrian": {
+    "source": "Hadrian via PR Newswire",
+    "date": "2026-11-16",
+    "fact": "Hadrian announced its purchase of a Pennsylvania foundry and plans to invest $300 million at the site.",
+    "outlook": "It’s a Pennsylvania project. I’d ask whether this team helps other sites adopt new manufacturing software.",
+    "scope": "",
+    "url": "https://www.prnewswire.com/news-releases/hadrian-acquires-kutztown-foundry--machine-plans-300-million-investment-to-expand-americas-submarine-production-capacity-302939809.html"
+  },
+  "Divergent Technologies": {
+    "source": "Critical Materials Group via PR Newswire",
+    "date": "2026-12-02",
+    "fact": "Critical Materials Group announced a manufacturing partnership with Divergent Technologies.",
+    "outlook": "I’d ask how the two companies will agree on quality checks when they bring their processes together.",
+    "scope": "",
+    "url": "https://www.prnewswire.com/news-releases/critical-materials-group-and-divergent-partner-to-strengthen-us-defense-industrial-base-302955716.html"
+  },
+  "CHAOS Industries": {
+    "source": "CHAOS Industries",
+    "date": "2026-11-17",
+    "fact": "CHAOS Industries appointed a new chief financial officer as it worked to increase production.",
+    "outlook": "I’d ask how production teams and finance decide which equipment or processes to prioritise.",
+    "scope": "",
+    "url": "https://www.chaosinc.com/news/chaos-industries-appoints-kingsley-afemikhe-as-chief-financial-officer"
+  },
+  "FieldAI": {
+    "source": "FieldAI",
+    "date": "2026-11-05",
+    "fact": "FieldAI highlighted Kajima’s deployment of autonomous robots on construction sites.",
+    "outlook": "I’d ask how the team collects feedback from workers once robots move into daily use.",
+    "scope": "",
+    "url": "https://www.fieldai.com/news/kajima-full-scale-deployment-of-robots-with-general-purpose-autonomy-software-on-construction-sites"
+  }
+}
