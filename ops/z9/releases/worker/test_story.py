@@ -5,15 +5,12 @@ from pathlib import Path
 from unittest.mock import patch
 import story as s
 
-CASE = dict(reasoning="A low average retention rate can hide differences between customer groups.",
-            alternative="The bigger opportunity might instead be improving the experience for all customers.",
-            watch="If retention falls equally across groups, I would investigate shared problems first.")
-PLAN = dict(**CASE,decision="which customer groups to prioritise for retention",project="analysed customer retention",
+PLAN = dict(decision="which customer groups to prioritise for retention",project="analysed customer retention",
             comparison="chart comparing retention rates across customer groups",subject="customer retention")
 TAGS = dict.fromkeys(s.MODELS, "demo")
 ROW = s.prepare(s.DEMO, {})[0]
 FOCUS = {"title_id": "T1", "topic": "customer retention"}
-DRAFT = {**CASE, "hypothesis": "One possibility is that the team needs to spot customers at risk of leaving.",
+DRAFT = {"hypothesis": "One possibility is that the team needs to spot customers at risk of leaving.",
          "proof": "If you have analysed repeat orders, show how the results changed a campaign.",
          "question": "How do you decide which customers to contact first?"}
 PASS = dict.fromkeys(s.CRITERIA, True) | {"reason": "Specific and conditional."}
@@ -193,7 +190,7 @@ class Story(unittest.TestCase):
 
 
     def revised(self):
-        return {**CASE, "hypothesis":"One possibility is that this role helps decide where to focus customer retention efforts.",
+        return {"hypothesis":"One possibility is that this role helps decide where to focus customer retention efforts.",
                 "proof":"If you analysed retention, bring a chart comparing customer groups and explain which group your findings helped prioritise.",
                 "question":"Which customer retention decisions would your team want this role to guide?"}
 
@@ -302,28 +299,6 @@ class Story(unittest.TestCase):
             answers=iter([FOCUS,DRAFT,PASS|{"specific":False},change,change])
             result=s.execute([ROW],TAGS,self.out/str(n),lambda *a:next(answers))[0]
             self.assertEqual(result["revision_issue"],"rewrite | "+["unchanged","wrong fields"][n])
-
-    def test_six_fields_reviewed_and_shown(self):
-        draft=s.compose(PLAN, "Customer Retention Analyst")
-        with patch.object(s,"local",return_value={"message":{"content":json.dumps(PASS)}}) as local:
-            s.infer(2,ROW,{"focus":FOCUS,"draft":draft},"")
-            self.assertEqual(json.loads(local.call_args.args[0]["messages"][1]["content"])["proposal"],draft)
-        result=s.execute([ROW],TAGS,self.out,good)[0]
-        report=next(self.out.glob("batch-*/review.html")).read_text(encoding="utf-8")
-        for line in CASE.values():
-            self.assertIn(line,report)
-            self.assertIn(line,s.smoke_text(result))
-
-    def test_rejects_missing_repeated_or_unsupported_analysis(self):
-        for key in CASE:
-            for value in (None, DRAFT["hypothesis"], "Revenue will definitely rise across every market."):
-                attempt=dict(DRAFT)
-                if value is None:
-                    del attempt[key]
-                else:
-                    attempt[key]=value
-                with self.assertRaises(ValueError):
-                    s.validate(1,ROW,attempt)
 
 if __name__ == "__main__":
     unittest.main()
