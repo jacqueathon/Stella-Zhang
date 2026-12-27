@@ -1,0 +1,97 @@
+{
+  "The Trade Desk": {
+    "scope": "full time",
+    "global": true,
+    "observations": [
+      {
+        "as_of": "2024-12-31",
+        "value": 3522,
+        "relation": "exact",
+        "url": "https://www.sec.gov/Archives/edgar/data/1671933/000167193325000029/ttd-20241231.htm"
+      },
+      {
+        "as_of": "2025-12-31",
+        "value": 3843,
+        "relation": "exact",
+        "url": "https://www.sec.gov/Archives/edgar/data/1671933/000167193326000014/ttd-20251231.htm"
+      }
+    ],
+    "delta": 321
+  },
+  "Reddit": {
+    "scope": "employees",
+    "global": true,
+    "observations": [
+      {
+        "as_of": "2024-12-31",
+        "value": 2233,
+        "relation": "exact",
+        "url": "https://www.sec.gov/Archives/edgar/data/1713445/000171344525000018/rddt-20241231.htm"
+      },
+      {
+        "as_of": "2025-12-31",
+        "value": 2555,
+        "relation": "exact",
+        "url": "https://www.sec.gov/Archives/edgar/data/1713445/000171344526000022/rddt-20251231.htm"
+      }
+    ],
+    "delta": 322
+  },
+  "Rocket Lab": {
+    "scope": "full time permanent",
+    "global": true,
+    "observations": [
+      {
+        "as_of": "2024-12-31",
+        "value": 2100,
+        "relation": "over",
+        "url": "https://www.sec.gov/Archives/edgar/data/1819994/000162828025008724/rklb-20241231.htm"
+      },
+      {
+        "as_of": "2025-12-31",
+        "value": 2600,
+        "relation": "over",
+        "url": "https://www.sec.gov/Archives/edgar/data/1819994/000181999426000013/rklb-20251231.htm"
+      }
+    ],
+    "delta": null
+  },
+  "DoorDash": {
+    "scope": "employees",
+    "global": true,
+    "observations": [
+      {
+        "as_of": "2024-12-31",
+        "value": 23700,
+        "relation": "over",
+        "url": "https://www.sec.gov/Archives/edgar/data/1792789/000162828025005715/dash-20241231.htm"
+      },
+      {
+        "as_of": "2025-12-31",
+        "value": 31400,
+        "relation": "over",
+        "url": "https://www.sec.gov/Archives/edgar/data/1792789/000179278926000013/dash-20251231.htm"
+      }
+    ],
+    "delta": null
+  },
+  "ZipRecruiter": {
+    "scope": "employees",
+    "global": true,
+    "observations": [
+      {
+        "as_of": "2024-12-31",
+        "value": 1000,
+        "relation": "exact",
+        "url": "https://www.sec.gov/Archives/edgar/data/1617553/000161755325000011/zip-20241231.htm"
+      },
+      {
+        "as_of": "2025-12-31",
+        "value": 800,
+        "relation": "over",
+        "url": "https://www.sec.gov/Archives/edgar/data/1617553/000161755326000016/zip-20251231.htm"
+      }
+    ],
+    "delta": null
+  }
+}
