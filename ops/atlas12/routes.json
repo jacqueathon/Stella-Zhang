@@ -1,0 +1,172 @@
+{
+  "TCL North America": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/tcl-north-america/"
+    ],
+    [
+      "partner",
+      "https://www.prnewswire.com/news-releases/tcl-announces-multi-year-partnership-with-minnesota-vikings-302888825.html"
+    ]
+  ],
+  "Divergent Technologies": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/divergent-technologies%2C-inc./"
+    ],
+    [
+      "partner",
+      "https://investors.l3harris.com/news/news-details/2026/L3Harris-and-Divergent-Sign-Teaming-Agreement-to-Increase-Production-of-Affordable-Mass-Munitions/default.aspx"
+    ]
+  ],
+  "Experian": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/experian/"
+    ]
+  ],
+  "Rocket Lab": [
+    [
+      "ir",
+      "https://investors.rocketlabcorp.com/news"
+    ]
+  ],
+  "ZipRecruiter": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/ziprecruiter/"
+    ]
+  ],
+  "AEG Worldwide": [
+    [
+      "partner",
+      "https://www.prnewswire.com/news-releases/jaanuu-and-the-los-angeles-kings-expand-partnership-for-second-season-302873045.html"
+    ],
+    [
+      "wire",
+      "https://www.prnewswire.com/news/aeg-global-partnerships/"
+    ]
+  ],
+  "GoodLeap": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/goodleap%2C-llc./"
+    ]
+  ],
+  "LA28": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/la28/"
+    ],
+    [
+      "partner",
+      "https://www.prnewswire.com/news-releases/dicks-sporting-goods-announces-partnership-with-team-usa-and-the-la28-olympic-and-paralympic-games-302204143.html"
+    ]
+  ],
+  "MediaAlpha": [
+    [
+      "ir",
+      "https://investors.mediaalpha.com/news-events/news-releases"
+    ]
+  ],
+  "MG Properties": [
+    [
+      "wire",
+      "https://www.prnewswire.com/news/mg-properties/"
+    ]
+  ],
+  "NC America": [
+    [
+      "partner",
+      "https://www.gamespress.com/es/AION-2-REACHES-1-ON-STEAM-TOP-SELLERS-CHART-AHEAD-OF-GLOBAL-LAUNCH"
+    ],
+    [
+      "partner",
+      "https://www.gamespress.com/zh-TW/NC-AMERICA-PARTNERS-WITH-INDEPENDENT-DEVELOPER-EMPTYVESSEL-TO-PUBLISH-"
+    ]
+  ],
+  "Service Champions": [
+    [
+      "parent",
+      "https://www.prnewswire.com/news/champions-group-holdings/"
+    ],
+    [
+      "event",
+      "https://business.breachamber.com/event-calendar/Details/good-morning-brea-1697087"
+    ]
+  ],
+  "SingerLewak": [
+    [
+      "press",
+      "https://insidepublicaccounting.com/2026/11/11/singerlewak-merges-with-egami-ichikawa-in-hawaii/"
+    ]
+  ],
+  "Twitch": [
+    [
+      "event",
+      "https://www.twitchcon.com/archive/san-diego-2026/"
+    ],
+    [
+      "wire",
+      "https://www.prnewswire.com/news/twitch/"
+    ]
+  ],
+  "Ware Malcomb": [
+    [
+      "press",
+      "https://www.connectcre.com/stories/ware-malcomb-completes-historic-residential-conversion-in-downtown-chicago/"
+    ],
+    [
+      "wire",
+      "https://www.prnewswire.com/news/ware-malcomb/"
+    ]
+  ],
+  "Compa": [
+    [
+      "partner",
+      "https://www.mercer.com/en-us/about/newsroom/mercer-and-compa-join-forces-to-bring-compensation-insights-into-everyday-workflows/"
+    ],
+    [
+      "wire",
+      "https://www.prnewswire.com/news/compa/"
+    ]
+  ],
+  "Match Group": [
+    [
+      "rss",
+      "https://ir.mtch.com/rss/pressrelease.aspx"
+    ]
+  ],
+  "Veeva Systems": [
+    [
+      "rss",
+      "https://ir.veeva.com/rss/pressrelease.aspx"
+    ]
+  ],
+  "*": [
+    [
+      "industry",
+      "https://www.prnewswire.com/rss/news-releases-list.rss"
+    ],
+    [
+      "industry",
+      "https://insidepublicaccounting.com/feed/"
+    ],
+    [
+      "industry",
+      "https://rebusinessonline.com/feed/"
+    ],
+    [
+      "industry",
+      "https://www.connectcre.com/feed/"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/01-Press%20Releases/feedTitle/GlobeNewswire%20-%20Press%20Releases"
+    ],
+    [
+      "industry",
+      "https://news.uci.edu/feed/"
+    ]
+  ]
+}
