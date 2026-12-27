@@ -26,3 +26,5 @@ Owner review in Supabase:
     group by reason order by count(*) desc;
 
 Count unique finished drafts in network_pilot.trials using result is not null. A failed claim can also have a finished timestamp. For blind review, have a second person read just the programme, synthetic context and draft before revealing scores. Maintain changes through reviewed GitHub assignments. Compare false approvals, missed cases and individual regressions before adopting changes. Only new authorised assignments can add work when the finite queue empties.
+
+compare.py compares local writing models offline on the 16 public cases: same instructions, seeds and tries, with the current checker and its model judging every draft. It also asks each model to judge 66 labelled drafts and answer four short questions. Run it from an empty folder; it saves compare.html for blind scoring and compare-report.txt. It never changes the daily model. The checker's exam covers qwen2.5:14b only, so a different checking model needs a new unseen exam.
