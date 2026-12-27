@@ -107,3 +107,17 @@ class Tests(TestCase):
         self.assertIn('research them before the fair',sent[0]['prompt'])
         # Recruiting words stay unlisted subjects everywhere else.
         self.assertIn('recruiters',r.subjects(EVENTS['smmw-2027']['event'],None,'Which recruiters matter?'))
+
+    def test_new_writer_never_checks(self):
+        event=EVENTS['smmw-2027']['event']
+        sent=[]
+        def reply(url,payload,timeout=0,**_):
+            sent.append((payload['model'],payload.get('think'),timeout,isinstance(payload['format'],dict)))
+            return dict(response=json.dumps(dict(evidence='social marketing',question='Which social marketing choice helps creators?',
+                                                 note='Attendees can compare social marketing choices for creators and AI for business.')))
+        with patch.object(t.pilot,'request',reply), patch.object(t.nightly,'MODEL',t.nightly.NEW_WRITER):
+            with self.assertRaises(ValueError):
+                t.nightly.generate(event,None,0,'')  # The stand-in reply is not a valid review.
+            self.assertEqual(r.MODEL,'qwen2.5:14b')
+        self.assertEqual(sent,[('qwen4:35b-a3b',False,300,True),('qwen2.5:14b',None,75,False)])
+        self.assertEqual(t.nightly.MODEL,'qwen2.5:14b')  # The live tools keep their approved writer.

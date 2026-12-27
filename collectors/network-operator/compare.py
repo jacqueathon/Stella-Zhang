@@ -20,7 +20,7 @@ import trial22 as t
 from urllib.error import HTTPError
 
 JUDGE=t.checker.MODEL
-OLLAMA=(JUDGE,)
+OLLAMA=(JUDGE,t.nightly.NEW_WRITER)
 STUDIO=('google/gemma-4-12b','qwen/qwen3.5-9b','openai/gpt-oss-20b')
 # Compared only when also downloaded: the current model in LM Studio shows whether changing program alone matters.
 OPTIONAL='qwen2.5-14b-instruct'

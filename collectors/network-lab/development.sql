@@ -74,7 +74,7 @@ begin
  if rid is null or rid !~ '^[a-z0-9_-]{1,64}$' or length(p::text)>6000 then raise exception 'Invalid run'; end if;
  select * into r from network_lab.runs where run_id=rid;
  if op='start' then
-   if coalesce(p->>'model','') !~ '^qwen2[.]5:14b@[a-f0-9]{12,64}$' or coalesce(p->>'version','') !~ '^[a-z0-9_-]{1,64}$' then raise exception 'Invalid model or version'; end if;
+   if coalesce(p->>'model','') !~ '^(qwen2[.]5:14b|qwen4:35b-a3b)@[a-f0-9]{12,64}$' or coalesce(p->>'version','') !~ '^[a-z0-9_-]{1,64}$' then raise exception 'Invalid model or version'; end if;
    if r.run_id is null then
      if (select count(*) from network_lab.runs where started>now()-interval '24 hours')>=6 then raise exception 'Daily run limit'; end if;
      select jsonb_agg(to_jsonb(i) order by case_id) into inputs from network_lab.inputs i;

@@ -17,6 +17,8 @@ import nightly
 import pilot
 import trial22
 
+nightly.MODEL=nightly.NEW_WRITER  # Development only. The checker stays on the model that passed its exam.
+
 URL='https://tntnzmocmlvrbyhvltiz.supabase.co/rest/v1/rpc/lab_eval'
 LOCAL='http://127.0.0.1:11434/api/generate'
 HOME=Path(os.environ.get('LOCALAPPDATA','.'))/'HydraStack'/'NetworkLab'
@@ -133,6 +135,7 @@ def main(action):
     if action=='fingerprint':
         print('Development fingerprint only:',hashlib.sha256(credential(True).encode()).hexdigest())
         return
+    pilot.installed(nightly.CHECKER)
     digest=pilot.installed(nightly.MODEL).removeprefix('sha256:')
     if not re.fullmatch('[0-9a-f]{12,64}',digest):
         raise ValueError('Missing model digest')

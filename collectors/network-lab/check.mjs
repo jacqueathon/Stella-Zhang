@@ -22,6 +22,8 @@ for(const [i,t] of tasks.entries()){
  if(i===9)assert.equal((await rpc('summary',p)).missing,6);
 }
 assert.equal((await rpc('start',p)).pending.length,0);
+assert.equal((await rpc('start',{run:'test4',model:'qwen4:35b-a3b@123456789012',version:'control'})).pending.length,16);
+for(const model of ['qwen4-abliterated:q4@123456789012','qwen4:35b-a3b','xqwen4:35b-a3b@123456789012'])await assert.rejects(rpc('start',{run:'bad',model,version:'control'}));
 await db.exec("reset role;insert into network_lab.human_reviews select run_id,case_id,'Test',false,'reject' from network_lab.results where outcome='passed' limit 1; set role supabase_read_only_user");
 await assert.rejects(db.query('delete from network_lab.results'));
 const s=(await db.query('select * from network_lab.history')).rows[0];

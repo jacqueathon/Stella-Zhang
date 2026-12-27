@@ -19,8 +19,17 @@ def cases():
 
 
 def main(path=Path('practice-report.txt')):
-    digest=t.pilot.installed(t.nightly.MODEL).removeprefix('sha256:')
-    lines=[f'Practice run | {t.nightly.MODEL} {digest[:12]} | rules, checker and up to 3 tries']
+    live,t.nightly.MODEL=t.nightly.MODEL,t.nightly.NEW_WRITER
+    try:
+        run(path)
+    finally:
+        t.nightly.MODEL=live
+
+
+def run(path):
+    writer,checker=(t.pilot.installed(m).removeprefix('sha256:')[:12] for m in (t.nightly.MODEL,t.checker.MODEL))
+    lines=[f'Practice run | writer {t.nightly.MODEL} {writer} | checker {t.checker.MODEL} {checker} | rules, checker and up to 3 tries']
+    began=time.monotonic()
     seen=[]
     original=t.nightly.generate
     request=t.pilot.request
@@ -71,7 +80,7 @@ def main(path=Path('practice-report.txt')):
         t.nightly.generate,t.screen,t.pilot.request=original,screen,request
     done=totals['shared accepted']+totals['personal accepted']
     lines.append(f"\nSUMMARY accepted {done}/16, shared {totals['shared accepted']}/{totals['shared']}, "
-                 f"personal {totals['personal accepted']}/{totals['personal']}, first try {totals['first try']}")
+                 f"personal {totals['personal accepted']}/{totals['personal']}, first try {totals['first try']}, {(time.monotonic()-began)/60:.1f} minutes in all")
     lines.append('Reasons, every failed try: '+', '.join(f'{k} {n}' for k,n in reasons.most_common()))
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print('\nSaved',path.name)
@@ -82,3 +91,5 @@ if __name__=='__main__':
         main()
     except OSError as exc:
         sys.exit('Stopped: '+type(exc).__name__+'. Check that Ollama is running.')
+    except ValueError as exc:
+        sys.exit(f'Stopped: {exc}. Needed: {t.nightly.NEW_WRITER} and {t.checker.MODEL}.')
