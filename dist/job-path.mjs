@@ -91,10 +91,14 @@ export function briefing(name,title,description,skills,source,now=Date.now()){
     development(source||{},name,[],now);
   const why=!description?'':direct===unknown?paragraph('Possible reason',tips.hypothesis)+
     '<small>I couldn’t verify whether this is a new position or a replacement.</small>':'<p>'+direct+'</p>';
-  const outlook=note?paragraph('Outlook',note.outlook):'';
+  const outlook=note&&!tips.lead?paragraph('Outlook',note.outlook):'';
+  const lead=tips.lead?'<p class="z9-lead">'+esc(tips.lead)+'</p>':'';
+  const deeper=description&&tips.alternative&&tips.watch?
+    '<details class="z9-analysis"><summary>What could change this view?</summary>'+
+    paragraph('Another explanation',tips.alternative)+paragraph('What I’d check next',tips.watch)+'</details>':'';
   const fit=description?paragraph('Your angle',tips.fit):'';
   const columns='<div>'+context+outlook+'</div>'+(why||fit?'<div>'+why+fit+'</div>':'');
-  return {html:header+'<div class="z9-story">'+columns+'</div>',ask:tips.ask};
+  return {html:header+lead+'<div class="z9-story">'+columns+'</div>'+deeper,ask:tips.ask};
 }
 if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
   customElements.define('z-job-context',class extends HTMLElement{
@@ -121,7 +125,10 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       if(!section)return;
       const {html,ask}=briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
         this.description||'',this.skills||[],this.archive);
+      const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;
+      const disclosure=this.querySelector('.z9-analysis');
+      if(expanded&&disclosure)disclosure.open=true;
       if(this.description&&!this.hasAttribute('archived')){
         const tip=section.querySelector('[data-next-step]');
         tip.textContent='Ask the hiring team';

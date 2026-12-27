@@ -46,3 +46,27 @@ test('suggests examples without assuming a candidate has professional experience
   assert.match(brief.html,/production scales/);
   assert.doesNotMatch(brief.html,/in your experience|You’ve listed/);
 });
+
+test('a counterargument and a measurable check follow the short read',()=>{
+  const {html}=story();
+  assert.match(html,/z9-lead.*advertising dollar.*<details class="z9-analysis">.*organic demand.*group that saw no ads/s);
+  assert.doesNotMatch(html,/<details[^>]* open/);
+  const {html:account,ask}=story('The Trade Desk','Senior Account Executive','Manage a portfolio of advertiser clients.',[]);
+  assert.match(account,/Q3 revenue.*advertisers.*between periods.*spend per customer/s);
+  assert.match(ask,/new advertisers versus growth/);
+});
+test('limits inferences to relevant work and unexpired evidence',()=>{
+  const other=story('The Trade Desk','Software Engineer','Deploy services.',[]);
+  assert.doesNotMatch(other.html,/z9-lead|move spending between periods/);
+  assert.match(other.html,/failed deployments/);
+  const stale=briefing('The Trade Desk','Account Manager','Manage client accounts.',[],{},now+130*86400000);
+  assert.doesNotMatch(stale.html,/Q3 revenue|z9-lead|advertisers/);
+  assert.match(stale.html,/renewals/);
+  assert.doesNotMatch(story('Unknown','Unknown','',[]).html,/z9-analysis|z9-lead/);
+  assert.doesNotMatch(story('Rocket Lab','Systems Engineer','Test design changes.',[]).html,/overlapping deadlines/i);
+});
+test('confirmed reasons stay visible and no inferred reason supersedes them',()=>{
+  const s=story('SpaceX','Paid Media (Starlink)','This role is a backfill. Measure campaign spend.',[]);
+  assert.match(s.html,/Replacement/);
+  assert.doesNotMatch(s.html,/Possible reason|team may want/);
+});

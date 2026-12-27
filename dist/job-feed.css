@@ -177,3 +177,6 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
  .z-path .z9-story:has(>div+div) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
  .z-path .z9-story>div+div {border-left:1px solid #c6deda;padding-left:28px}
 }
+.z-path .z9-lead {font-size:1.08rem;font-weight:650;color:#12334a;text-wrap:pretty}
+.z-path .z9-analysis {border-top:1px solid #c6deda;margin-top:16px;padding-top:12px}
+.z-path .z9-analysis summary {cursor:pointer;font-weight:650;color:#0c6159;padding:6px 0}
