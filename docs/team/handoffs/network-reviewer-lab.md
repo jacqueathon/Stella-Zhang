@@ -105,3 +105,49 @@ Asking the model not to repeat itself did not work: 9 of 21 failed tries were re
 # Jordan Version 13 | Planned topics
 
 nightly.plan gives the question and note one programme topic, preparation another and the follow-up a third where the programme has one. Later attempts move to other topics with slightly more variety. The coverage rule now catches both phrasings above. No other rule changed.
+
+# Jordan Version 18 | Weak drafts from the first two daily runs
+
+Source: the 64 development results from 25 and 26 December 2026.
+
+- Checker: a draft may not treat the reader as an employer, exhibitor or host ("your employer table", "attract more students", "promote employer tables").
+- Checker: a question may not be one that fits any event ("How can I effectively use, navigate or engage with") or only ask what will be shared, covered or addressed.
+- Writer: told the reader is a visitor, to prefer Which or What questions, and to ask what matters to people interested in an unlisted skill.
+- Writer: "trends" becomes "examples", and "patient care" becomes "health care" when the programme lists health care. Other unlisted phrases are named in the last line of the prompt. The fixed rule is unchanged and still rejects anything left.
+- "Obstacle" is now an everyday word. The writer was asked for one and the checker rejected it.
+
+Replayed on real drafts, the new checks reject 19 of the 45 that passed, and none of the 88 sound labelled examples. The labelled sets have all been used before, so this is not an unseen exam. The six drafts withheld for "trends" or "patient care" would still fail on other wording, so those cases need the writer to improve too.
+
+The effect on Qwen's writing has not been measured yet. Pass rates may fall at first and are not comparable with earlier runs.
+
+## Fifth practice run | 26 December 2026 | 9 of 16 accepted, 5 of 8 personal
+
+No draft failed the host or vague checks and none used "trends". 19 of 29 failed tries were for subjects the programme does not list, often ordinary words such as when, face and participants.
+
+# Jordan Version 19 | Stop rejecting ordinary words
+
+- More everyday words, chosen from this run. "job" now matches "jobs" and "businesses" matches "business".
+- "Time" no longer counts as shared evidence. "Social time" had matched "for the first time".
+- When a question misses the speaker's session, the retry names that session.
+
+Python checks only, counting every borderline shared draft as rejected: labelled wrong drafts caught are unchanged (149 of 175) and sound drafts rejected fall from 10 to 9 of 88. In the replay, 11 of the 16 cases have at least one acceptable try, up from 7. This is not a new model run.
+
+## Sixth practice run and human scores | 26 December 2026
+
+12 of 16 accepted: shared 5 of 8, personal 7 of 8. Jordan scored the 12 accepted drafts and approved 8: shared 4 of 5, personal 4 of 7. He called FutureCon shared, Workshop 5 personal and CDI2 personal vague. He rejected the career fair personal draft: job fairs are competitive, so advice must target specific industries or companies and prior research.
+
+# Jordan Version 20 | Targeted advice for career fairs
+
+- At a careers, jobs, internship or recruiting fair, the writer advises choosing two or three employers in one industry, researching them first, and asking one employer about its internships or jobs. The checker rejects fair advice that does not.
+- Ordinary recruiting words are allowed at those fairs only.
+- Questions about what attendees can share, or what presenters did, are rejected as vague.
+
+Two older career fair drafts labelled sound (reviewer_cases) are now rejected on purpose. He approved one generic shared fair draft in this run, which the new rule would also reject. No rule covers the Workshop 5 question he called vague, because it reads much like ones he approved. The model has not been run with these changes yet.
+
+## Seventh practice run | 27 December 2026 | Version 20 | 12 of 16 accepted, shared 6 of 8, personal 6 of 8
+
+Both career fair drafts advise choosing two or three employers in one industry and researching them first. FutureCon shared recovered from the vague rule on its second try, and CDI2 personal is withheld. One vague question passed: "What specific AI tools will be showcased".
+
+# Jordan Version 21 | Close a gap in the vague rule
+
+"Showcased", "featured", "demonstrated" and "introduced" now count like "shared" and "covered". Known limit: both fair questions reuse the writer's first example almost word for word.

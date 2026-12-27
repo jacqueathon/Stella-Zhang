@@ -55,16 +55,33 @@ had has her him his how its key kit led let lot low may met mix new nor not now 
 run saw say see set she sit six sum ten the too top try two use via was way who why win yes yet you""".split())
 
 
+# Ordinary recruiting words, allowed only at a recruiting fair.
+FAIR_WORDS=set('''applicant applicants application applications apart candidate candidates career careers employer employers
+industry industries intern interns internship internships jobs open openings recruiter recruiters research researched
+researching role roles sets shortlist strong target targeted three'''.split())
+
+
+def untargeted(event,draft):
+    """Jordan's rule: job fairs are competitive, so advice must say to pick employers or an industry and research them first."""
+    advice=draft['note']+' '+draft.get('prep','')
+    return bool(nightly.fair(event)) and not (re.search(r'\b(?:employers?|compan(?:y|ies)|industr(?:y|ies))\b',draft['note'],re.I)
+                                              and re.search(r'\b(?:research\w*|read|look up|shortlist|compare)\b',advice,re.I))
+
+
 def unknown(event,ctx,text):
     """Meaningful words in the text that neither the programme nor the member choices contain."""
     source=json.dumps([event,ctx],ensure_ascii=False).lower()
     words=re.findall(r'\w+',source)
     # "health care" in the programme also covers "healthcare".
     allowed=quality.terms(source)|{a+b for a,b in zip(words,words[1:])}|ADVICE
+    if nightly.fair(event):
+        allowed|=FAIR_WORDS
     stems={w.rstrip('s') for w in allowed}
-    found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems}
+    found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems
+           and not (w.endswith('es') and w[:-2] in allowed)}  # "businesses" when the programme says "business"
     # quality.terms skips three-letter words, which hid subjects such as "tax law".
     short=set(re.findall(r'\b[a-z]{3}\b',text.lower()))-set(words)-SHORT
+    short={w for w in short if w+'s' not in words}  # "job" when the programme says "jobs"
     return sorted(found|short)
 
 
@@ -97,8 +114,10 @@ works would year years advice afterwards conduct inform informs adapt adapted ad
 challenge challenges collaborators concrete connections criteria daily goal goals integrate life network networking practice
 practices real select strategic strategically ensure ensures pursue roles upcoming
 analysis improving prioritise reducing success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
-meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
-skill skills summary validate validating visited""".split())
+meeting obstacle obstacles opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
+skill skills summary validate validating visited
+when face faced faces facing participants presenter presenters prepare preparing prioritised conducting dealing crucial
+regarding integrate integrating implementing latest reliable highlight someone part driven impact impacts impactful tackle showcased""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}
 OPENERS=r"(?:'m|’m| am)(?: really| very| also)? (?:interested|keen|curious|excited|eager|hoping|looking|exploring|learning)\b|(?:'d|’d| would) (?:like|love)\b| (?:want|hope|wonder|enjoy|like|love)\b"
 
@@ -138,11 +157,42 @@ def claims_cover(event,ctx,draft):
     return any(re.search(p,v,re.I) for p in patterns for k,v in draft.items() if k!='evidence')
 
 
+# The reader visits an event. These phrases treat them as the employer, exhibitor or host.
+HOST_OWNS=re.compile(r'\byour (?:(?:employer|company|exhibitor|sponsor)(?:\'s)? )?(?:tables?|booths?|stands?|stalls?)\b',re.I)
+HOST_AIMS=re.compile(r'\battract (?:\w+ ){0,2}(?:students|attendees|candidates|visitors|applicants)\b'
+                     r'|\b(?:promot\w+|showcas\w+|advertis\w+|visibility)\b[\w\s]{0,20}\b(?:tables?|booths?|stands?|stalls?)\b',re.I)
+# Questions that fit any event, or that only ask what the programme will say.
+VAGUE=(re.compile(r'\bhow (?:can|could|do|should|to) (?:(?:i|we|you|attendees|participants|people) )?(?:effectively|best|successfully) '
+                  r'(?:use|utilise|leverage|navigate|engage|apply)\b',re.I),
+       re.compile(r'\bhow (?:can|could|do|should) (?:i|we|you|attendees|participants|people) (?:leverage|navigate|engage with|make the most of)\b',re.I),
+       # Asks what other people have to say, without naming a topic.
+       re.compile(r'\b(?:can|could|will) (?:attendees|participants|speakers|presenters) (?:share|offer)\b',re.I),
+       re.compile(r'\bdid (?:the )?(?:presenters|speakers|panellists|participants)\b',re.I),
+       re.compile(r'^wh(?:at|ich)\b.*\bwill (?:be )?(?:shared|addressed|covered|discussed|presented|showcased|featured|demonstrated|introduced)\b',re.I))
+
+
+def hosting(draft):
+    """The field that treats the reader as a host. In a question or follow-up, "your table" can mean the other person's."""
+    return next((k for k,v in draft.items() if k!='evidence' and
+                 (HOST_AIMS.search(v) or k in ('note','intro','prep') and HOST_OWNS.search(v))),None)
+
+
+def vague(question):
+    return any(p.search(question) for p in VAGUE)
+
+
 def check(event,ctx,draft):
     """Return None when sound, otherwise (reason, hint). Expects a draft that passed the fixed rules.
 
     The older model reviewer runs only for a shared draft with one unfamiliar word, as in the exam.
     """
+    field=hosting(draft)
+    if field:
+        return 'assumption',f'In {field}, the reader is a visitor. Say what they can ask or choose, not how to run or promote a table.'
+    if vague(draft['question']):
+        return 'review','The question is too general. Name one listed topic and ask which choice, example or obstacle in it matters.'
+    if untargeted(event,draft):
+        return 'review','In note, say to choose two or three employers in one industry and research them before the fair.'
     grey=False
     for key in (('note','question','follow') if ctx else ('note','question')):
         found=subjects(event,ctx,draft[key])
