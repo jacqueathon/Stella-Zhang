@@ -168,3 +168,16 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 .z-path .z94-workplace summary:focus-visible {outline:2px solid #11584e;outline-offset:3px}
 .z-path .z94-workplace p {margin:10px 0 6px;color:#173b47;font-weight:600;line-height:1.5}
 .z-path .z94-workplace small {display:block;max-width:76ch}
+
+#job-feed .z-beta {
+  margin: 0 0 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #b9d6da;
+  border-radius: 14px;
+  background: #f1faf9;
+  color: #183948;
+}
+#job-feed .z-beta p { margin: .45rem 0 .8rem; line-height: 1.55; }
+#job-feed .z-beta small { display: block; margin-top: .65rem; }
+#job-feed .z-beta label:not([hidden]) { display: block; margin-top: .8rem; }
+#job-feed .z-beta select { display: block; max-width: 100%; width: 100%; margin-top: .3rem; }

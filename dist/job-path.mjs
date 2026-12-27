@@ -152,6 +152,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
         timer=setTimeout(clear,row.until-Date.now());
       };
       lifetime.addEventListener('abort',clear,{once:true});
+      read.listen?.(refresh,lifetime);
       panel.addEventListener('toggle',refresh,{signal:lifetime});
       refresh();
     }
@@ -159,7 +160,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       if(!this.isConnected||!this.started||session!==this.ctx)return;
       const section=this.closest('.z-path');
       if(!section)return;
-      const {html,ask}=this.reading ? readingBrief(this.reading) : briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
+      const {html,ask}=this.reading ? readingBrief(this.reading,this.skills) : briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
         this.description||'',this.skills||[],this.archive,Date.now(),this.other);
       const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;
