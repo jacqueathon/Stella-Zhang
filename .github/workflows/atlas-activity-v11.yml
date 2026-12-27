@@ -1,0 +1,50 @@
+name: Atlas Intelligence Engine V1.1
+on:
+  schedule:
+    - cron: '17 2,14 * * *'
+    - cron: '17 8,20 * * *'
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Append metadata for private review
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['.github/workflows/atlas-activity-v11.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-activity-v11
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' && vars.ATLAS11_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    environment: hydrastack-collector
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ops/atlas11
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Offline checks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atlas11"
+          "$RUNNER_TEMP/atlas11/bin/pip" install --only-binary=:all: requests==2.32.5 beautifulsoup4==4.14.3 defusedxml==0.7.1
+          "$RUNNER_TEMP/atlas11/bin/python" -B -m unittest -v
+      - name: Read permitted public metadata
+        env:
+          WEEKLY: ${{ github.event.schedule == '17 2,14 * * *' && 'true' || 'false' }}
+          MODE: ${{ github.event.schedule == '17 8,20 * * *' && 'feeds' || 'full' }}
+        run: '"$RUNNER_TEMP/atlas11/bin/python" -B run.py'
+      - name: Store private candidates
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.save)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 -I save.py
+
