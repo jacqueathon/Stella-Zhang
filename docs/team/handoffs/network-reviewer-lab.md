@@ -119,3 +119,15 @@ Source: the 64 development results from 25 and 26 December 2026.
 Replayed on real drafts, the new checks reject 19 of the 45 that passed, and none of the 88 sound labelled examples. The labelled sets have all been used before, so this is not an unseen exam. The six drafts withheld for "trends" or "patient care" would still fail on other wording, so those cases need the writer to improve too.
 
 The effect on Qwen's writing has not been measured yet. Pass rates may fall at first and are not comparable with earlier runs.
+
+## Fifth practice run | 26 December 2026 | 9 of 16 accepted, 5 of 8 personal
+
+No draft failed the host or vague checks and none used "trends". 19 of 29 failed tries were for subjects the programme does not list, often ordinary words such as when, face and participants.
+
+# Jordan Version 19 | Stop rejecting ordinary words
+
+- More everyday words, chosen from this run. "job" now matches "jobs" and "businesses" matches "business".
+- "Time" no longer counts as shared evidence. "Social time" had matched "for the first time".
+- When a question misses the speaker's session, the retry names that session.
+
+Python checks only, counting every borderline shared draft as rejected: labelled wrong drafts caught are unchanged (149 of 175) and sound drafts rejected fall from 10 to 9 of 88. In the replay, 11 of the 16 cases have at least one acceptable try, up from 7. This is not a new model run.

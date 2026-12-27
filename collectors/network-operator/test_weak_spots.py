@@ -53,3 +53,19 @@ class Tests(TestCase):
         self.assertEqual(made['evidence'],draft['evidence'])
         self.assertIsNone(t.screen(event,None,made))
         self.assertIn('"patient care" (write "health care" instead)',sent[0].splitlines()[-1])
+
+    def test_ordinary_words_are_not_subjects(self):
+        fair,business=EVENTS['uci-spring-career-fair-2027']['event'],EVENTS['sznvc-workshop-4-2027']['event']
+        self.assertEqual(r.subjects(fair,None,'What challenge do participants face when choosing a job?'),[])
+        self.assertEqual(r.subjects(business,None,'Which exercises suit small businesses?'),[])
+        self.assertEqual(r.subjects(fair,None,'How does tax law affect aircraft seating?'),['aircraft','law','seating','tax'])
+
+    def test_shared_word_time_is_not_evidence(self):
+        event=dict(title='Volunteer evening',description='Advice on recruiting volunteers.',sessions=['Recruiting volunteers','Social time'],speakers=[])
+        draft=dict(note='Attendees can choose one recruiting idea to try.',question='What helps when recruiting volunteers for the first time?',evidence='Social time')
+        self.assertEqual(t.audit(event,None,draft),'evidence')
+
+    def test_skill_hint_names_the_missed_session(self):
+        row=EVENTS['uci-health-care-forecast-2027']
+        draft=dict(note='You can compare costs.',question='Which data matters most for costs in California?',evidence='Costs in California')
+        self.assertIn('Medical Debt and Affordability',t.hint('skill',row['event'],row['ctx'],draft))

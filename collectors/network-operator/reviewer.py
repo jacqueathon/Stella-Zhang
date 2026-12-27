@@ -62,9 +62,11 @@ def unknown(event,ctx,text):
     # "health care" in the programme also covers "healthcare".
     allowed=quality.terms(source)|{a+b for a,b in zip(words,words[1:])}|ADVICE
     stems={w.rstrip('s') for w in allowed}
-    found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems}
+    found={w for w in quality.terms(text) if w not in allowed and w.rstrip('s') not in stems
+           and not (w.endswith('es') and w[:-2] in allowed)}  # "businesses" when the programme says "business"
     # quality.terms skips three-letter words, which hid subjects such as "tax law".
     short=set(re.findall(r'\b[a-z]{3}\b',text.lower()))-set(words)-SHORT
+    short={w for w in short if w+'s' not in words}  # "job" when the programme says "jobs"
     return sorted(found|short)
 
 
@@ -98,7 +100,9 @@ challenge challenges collaborators concrete connections criteria daily goal goal
 practices real select strategic strategically ensure ensures pursue roles upcoming
 analysis improving prioritise reducing success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
 meeting obstacle obstacles opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
-skill skills summary validate validating visited""".split())
+skill skills summary validate validating visited
+when face faced faces facing participants presenter presenters prepare preparing prioritised conducting dealing crucial
+regarding integrate integrating implementing latest reliable highlight someone part driven impact impacts impactful tackle showcased""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}
 OPENERS=r"(?:'m|’m| am)(?: really| very| also)? (?:interested|keen|curious|excited|eager|hoping|looking|exploring|learning)\b|(?:'d|’d| would) (?:like|love)\b| (?:want|hope|wonder|enjoy|like|love)\b"
 

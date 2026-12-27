@@ -27,7 +27,7 @@ RULES={
  'generator':'Check exact evidence and use specific programme words in note and question.'
 }
 BASE=' '.join(RULES.values())+' '
-GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers'}
+GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers','time'}
 
 BANNED,listed=nightly.BANNED,nightly.listed
 
@@ -89,6 +89,8 @@ def hint(reason,event,ctx,draft):
     if reason=='restriction':
         return 'Do not mention workshops.'
     if reason=='skill' and ctx:
+        if ctx['speaker']>=0 and re.search(r'\b'+re.escape(ctx['skill'])+r'\b',draft['question'],re.I) and re.search(r'\byou\b',draft['note'],re.I):
+            return 'Ask about the session "'+event['speakers'][ctx['speaker']]['session']+'" and reuse its words in question.'
         return f'Address the reader as you in note. Put the word "{ctx["skill"]}" in question.'
     return ''
 
