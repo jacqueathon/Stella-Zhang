@@ -1,3 +1,4 @@
+import {strategy} from './job-strategy.mjs';
 import {escapeHtml as esc,safeUrl} from './core.mjs';
 import {networkButton,teamFor} from './job-network.mjs';
 import {dossier} from './dossier.mjs';
@@ -81,7 +82,7 @@ async function observations(ctx,name){
   ctx.cache.set(name,{promise,time:Date.now()});
   return promise;
 }
-export function briefing(name,title,description,skills,source,now=Date.now()){
+export function briefing(name,title,description,skills,source,now=Date.now(),other=[]){
   const note=companyNote(name,title,now);
   const direct=reason(description);
   const tips=advice(title,description,skills,note);
@@ -96,9 +97,9 @@ export function briefing(name,title,description,skills,source,now=Date.now()){
   const deeper=description&&tips.alternative&&tips.watch?
     '<details class="z9-analysis"><summary>What could change this view?</summary>'+
     paragraph('Another explanation',tips.alternative)+paragraph('What I’d check next',tips.watch)+'</details>':'';
-  const fit=description?paragraph('Your angle',tips.fit):'';
-  const columns='<div>'+context+outlook+'</div>'+(why||fit?'<div>'+why+fit+'</div>':'');
-  return {html:header+lead+'<div class="z9-story">'+columns+'</div>'+deeper,ask:tips.ask};
+  const fit=description?strategy(description,skills,other,tips.fit):'';
+  const columns='<div>'+context+outlook+'</div>'+(why?'<div>'+why+'</div>':'');
+  return {html:header+lead+'<div class="z9-story">'+columns+'</div>'+deeper+fit,ask:tips.ask};
 }
 if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
   customElements.define('z-job-context',class extends HTMLElement{
@@ -114,7 +115,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
         panel.addEventListener('toggle',open);
       }
     }
-    setRole(description,skills){
+    setRole(description,skills,other=[]){
+      this.other=other;
       this.description=description;
       this.skills=skills;
       this.draw();
@@ -124,7 +126,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       const section=this.closest('.z-path');
       if(!section)return;
       const {html,ask}=briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
-        this.description||'',this.skills||[],this.archive);
+        this.description||'',this.skills||[],this.archive,Date.now(),this.other);
       const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;
       const disclosure=this.querySelector('.z9-analysis');

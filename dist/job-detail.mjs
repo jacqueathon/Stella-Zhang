@@ -125,8 +125,10 @@ export function installDetails(root,read,prepareJob) {
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
       const story=panel.querySelector('z-job-context');
-      const fit=array(data.review_fields).includes('skills')?[]:matching(data,profileSkills).matched.map(label);
-      story?.setRole?.(data.description,fit);
+      const {matched,other,saved}=matching(data,profileSkills);
+      const held=array(data.review_fields).includes('skills');
+      story?.setRole?.(data.description,held?[]:matched.map(label),
+        held||!saved.size?[]:other.map(label));
       if (prepareJob) {
         const button=document.createElement('button');
         button.type='button';

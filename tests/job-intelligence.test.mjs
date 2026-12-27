@@ -6,7 +6,7 @@ const now=Date.parse('2026-12-26T10:00Z');
 const story=(name='SpaceX',title='Operations Engineer, Paid Media (Starlink)',desc='Automate paid media reporting and measure campaign spend.',skills=['SQL','Python'])=>briefing(name,title,desc,skills,{},now);
 test('connects dated news with the role, a hypothesis, a skill and a useful question',()=>{
   const {html,ask}=story();
-  for(const part of ['TIKR','2026-12-15','Possible reason','may want','automation','SQL and Python','Your angle','sign-ups','https://www.tikr.com/'])assert.ok(html.includes(part),part);
+  for(const part of ['TIKR','2026-12-15','Possible reason','may want','automation','SQL and Python','How you could strategize for this role','sign-ups','https://www.tikr.com/'])assert.ok(html.includes(part),part);
   assert.match(ask,/ad spend/);
   assert.doesNotMatch(html,/selected excerpts/i);
 });
