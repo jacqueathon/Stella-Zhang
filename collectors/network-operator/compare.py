@@ -60,25 +60,31 @@ def studio_models():
 
 class Writer:
     """Sends the project's own requests to one model and records its speed."""
+    # Some models think even when asked not to, or cannot stop. The extra room lets them finish.
+    SETTINGS=((False,0),('low',4000),(None,4000))
+
     def __init__(self,model):
         self.model,self.times,self.tokens,self.seconds=model,[],0,0
         self.label=model
-        self.think='thinking' in plain(LOCAL+'/api/show',dict(model=model)).get('capabilities',[])
-        self.room=0
+        if 'thinking' not in plain(LOCAL+'/api/show',dict(model=model)).get('capabilities',[]):
+            self.SETTINGS=((None,0),)
+        self.think,self.room=self.SETTINGS[0]
 
     def load(self):
         """Ollama loads a model on its first request."""
 
     def request(self,url,payload=None,headers=None,timeout=30):
         body=dict(payload,model=self.model)
-        if self.think:
-            body['think']=False
+        if self.think is not None:
+            body['think']=self.think
         if self.room:
             body['options']=dict(body['options'],num_predict=self.room)
         reply=plain(url,body,headers,timeout=600)
         self.times.append((reply.get('total_duration',0)-reply.get('load_duration',0))/1e9)
         self.tokens+=reply.get('eval_count',0)
         self.seconds+=reply.get('eval_duration',0)/1e9
+        if payload.get('format') and not reply['response'].strip():
+            reply['response']=reply.get('thinking') or ''  # Finished JSON sometimes arrives as thinking.
         return reply
 
     def ask(self,prompt,limit=500,**extra):
@@ -87,26 +93,39 @@ class Writer:
     def speed(self):
         return self.tokens/self.seconds if self.seconds else 0
 
-    def ready(self):
-        """Load the model, check it returns usable JSON, and see how much of it is on the graphics card."""
-        for room in (0,4000):  # The larger limit is for models that think even when asked not to.
-            self.room=room
+    def usable(self):
+        """Try each thinking setting and keep the first that gives usable JSON and a plain answer."""
+        for setting,self.room in self.SETTINGS:
+            self.choose(setting)
+            self.times,self.tokens,self.seconds=[],0,0
             try:
-                if json.loads(self.ask('Explain in about 60 words why a student should prepare one question before an event. Return JSON.',
-                                       format=SCHEMA)).get('answer'):
-                    break
-            except ValueError:
+                answer=json.loads(self.ask('Explain in about 60 words why a student should prepare one question before an event. Return JSON.',format=SCHEMA))
+                if answer.get('answer') and self.ask('Name one use of a notebook.'):
+                    return True
+            except (ValueError,AttributeError):
                 pass
-        else:
+            except HTTPError as exc:
+                if exc.code!=400:  # 400 means this model does not accept the setting.
+                    raise
+        return False
+
+    def slow(self):
+        return f'too slow ({self.speed():.1f} tokens a second)' if self.speed()<SLOWEST else ''
+
+    def choose(self,setting):
+        self.think=setting
+
+    def ready(self):
+        """Load the model, check its answers, and see how much of it is on the graphics card."""
+        if not self.usable():
             return 0,'did not return usable answers'
         row=next((m for m in plain(LOCAL+'/api/ps').get('models',[]) if m['name'].lower()==self.model.lower()),{})
         share=round(100*row.get('size_vram',0)/row['size']) if row.get('size') else 0
-        return share,f'too slow ({self.speed():.1f} tokens a second)' if self.speed()<SLOWEST else ''
+        return share,self.slow()
 
 
 class StudioWriter(Writer):
     """The same requests, translated for LM Studio."""
-    # Some models think even when asked not to, or cannot stop. Try each setting and keep the first that gives usable JSON.
     SETTINGS=(('none',0),('low',4000),(None,4000))
 
     def __init__(self,model):
@@ -142,20 +161,12 @@ class StudioWriter(Writer):
         self.seconds+=taken
         return dict(response=text)
 
+    def choose(self,setting):
+        self.effort=setting
+
     def ready(self):
         self.load()
-        for self.effort,self.room in self.SETTINGS:
-            self.times,self.tokens,self.seconds=[],0,0
-            try:
-                answer=json.loads(self.ask('Explain in about 60 words why a student should prepare one question before an event. Return JSON.',format=SCHEMA))
-                if answer.get('answer') and self.ask('Name one use of a notebook.'):
-                    return None,f'too slow ({self.speed():.1f} tokens a second)' if self.speed()<SLOWEST else ''
-            except (ValueError,AttributeError):
-                pass
-            except HTTPError as exc:
-                if exc.code!=400:  # 400 means this model does not accept the setting.
-                    raise
-        return None,'did not return usable answers'
+        return (None,self.slow()) if self.usable() else (None,'did not return usable answers')
 
 
 def write_all(writer):

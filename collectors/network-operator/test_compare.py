@@ -96,6 +96,18 @@ class Tests(TestCase):
                 c.main([])
 
 
+class Thinkers(Fake):
+    """New models in Ollama, each with a different thinking quirk."""
+    def __call__(self,url,payload=None,headers=None,timeout=30):
+        reply=super().__call__(url,payload,headers,timeout)
+        if url.endswith('/api/generate') and 'prompt' in payload:
+            if 'gpt-oss' in payload['model'] and payload.get('think') is False:
+                raise c.HTTPError(url,400,'unsupported',{},None)
+            if 'gemma4' in payload['model'] and payload.get('format'):
+                reply.update(thinking=reply['response'],response='')
+        return reply
+
+
 class Studio(Fake):
     """Ollama plus an LM Studio stand-in. Each new model has a different thinking quirk."""
     def __init__(self,keys):
@@ -168,3 +180,10 @@ class StudioTests(TestCase):
                 return super().__call__(url,*args,**kwargs)
         with self.assertRaisesRegex(SystemExit,'start its server'):
             self.run_main(Off([c.JUDGE]),'--ollama',c.JUDGE)
+
+    def test_ollama_models_that_think(self):
+        fake=Thinkers([c.JUDGE,'gemma4:12b','qwen3.5:9b','gpt-oss:20b'])
+        text,_=self.run_main(fake)
+        self.assertEqual(text.count('drafts passing the checks'),4)
+        used={m:{str(p.get('think')) for p in fake.log if p['model']==m and 'seed' in p.get('options',{})} for m in fake.names}
+        self.assertEqual(used,{c.JUDGE:{'None'},'gemma4:12b':{'False'},'qwen3.5:9b':{'False'},'gpt-oss:20b':{'low'}})
