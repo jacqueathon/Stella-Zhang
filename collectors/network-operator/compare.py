@@ -1,6 +1,6 @@
-"""Offline comparison of local writing models on the 16 public programme cases. Local Ollama only.
+"""Offline comparison of local writing models on the 16 public programme cases. Local models only.
 
-Nothing is uploaded, scheduled or changed. Every model gets the same instructions, seeds and three tries.
+The current model runs in Ollama, as it does each day. New models run in LM Studio. Nothing is uploaded, scheduled or changed. Every model gets the same instructions, seeds and three tries.
 The current checker and its current model judge every draft, so only the writer differs.
 Saves compare.html (score the drafts without seeing which model wrote them) and compare-report.txt.
 """
@@ -10,14 +10,21 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import sys
+import time
 
 import confirm_cases
 from practice import cases
 import trial22 as t
+from urllib.error import HTTPError
 
 JUDGE=t.checker.MODEL
-CANDIDATES=(JUDGE,'hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL','qwen3.8:27b','gemma4:12b')
+OLLAMA=(JUDGE,)
+STUDIO=('google/gemma-4-12b','qwen/qwen3.5-9b','openai/gpt-oss-20b')
+# Compared only when also downloaded: the current model in LM Studio shows whether changing program alone matters.
+OPTIONAL='qwen2.5-14b-instruct'
+CONTEXT=8192
 SLOWEST=5      # Tokens per second. Below this a model is reported as too slow and skipped.
 DAILY_LIMIT=130  # Seconds the daily run allows for one draft.
 QUESTIONS=(
@@ -29,23 +36,38 @@ QUESTIONS=(
   'one thing to prepare, and one question to ask. Do not repeat the event title, and make each one about something different.'),
  ('Spot the mistake','Facts: The event is a resume workshop. No employers are attending. Draft: "Meet recruiters from top companies and get '
   'your resume reviewed." What in the draft is not supported by the facts?'))
+VERDICT=dict(type='object',required=['accept'],additionalProperties=False,properties=dict(accept=dict(type='boolean')))
 SCHEMA=dict(type='object',required=['answer'],additionalProperties=False,properties=dict(answer=dict(type='string')))
 plain=t.pilot.request
 LOCAL=t.pilot.LOCAL
+LM='http://127.0.0.1:1234'
+studio_on=False
 
 
 def unload():
     """Clear the graphics card so each model is measured on its own."""
     for row in plain(LOCAL+'/api/ps').get('models',[]):
         plain(LOCAL+'/api/generate',dict(model=row['name'],keep_alive=0),timeout=60)
+    if studio_on:
+        for row in studio_models():
+            for copy in row.get('loaded_instances',[]):
+                plain(LM+'/api/v1/models/unload',dict(instance_id=copy['id']),timeout=60)
+
+
+def studio_models():
+    return [m for m in plain(LM+'/api/v1/models').get('models',[]) if m.get('type','llm')=='llm']
 
 
 class Writer:
     """Sends the project's own requests to one model and records its speed."""
     def __init__(self,model):
         self.model,self.times,self.tokens,self.seconds=model,[],0,0
+        self.label=model
         self.think='thinking' in plain(LOCAL+'/api/show',dict(model=model)).get('capabilities',[])
         self.room=0
+
+    def load(self):
+        """Ollama loads a model on its first request."""
 
     def request(self,url,payload=None,headers=None,timeout=30):
         body=dict(payload,model=self.model)
@@ -82,12 +104,67 @@ class Writer:
         return share,f'too slow ({self.speed():.1f} tokens a second)' if self.speed()<SLOWEST else ''
 
 
+class StudioWriter(Writer):
+    """The same requests, translated for LM Studio."""
+    # Some models think even when asked not to, or cannot stop. Try each setting and keep the first that gives usable JSON.
+    SETTINGS=(('none',0),('low',4000),(None,4000))
+
+    def __init__(self,model):
+        self.model,self.times,self.tokens,self.seconds=model,[],0,0
+        self.label=model+' (LM Studio)'
+        self.effort,self.room=self.SETTINGS[0]
+
+    def load(self):
+        plain(LM+'/api/v1/models/load',dict(model=self.model,context_length=CONTEXT),timeout=300)
+
+    def request(self,url,payload=None,headers=None,timeout=30):
+        options=payload['options']
+        body=dict(model=self.model,messages=[dict(role='user',content=payload['prompt'])],stream=False,
+                  temperature=options['temperature'],max_tokens=options['num_predict']+self.room)
+        if 'seed' in options:
+            body['seed']=options['seed']
+        if self.effort:
+            body['reasoning_effort']=self.effort
+        wanted=payload.get('format')
+        if wanted:
+            schema=wanted if isinstance(wanted,dict) else VERDICT  # The only plain JSON request sent here is the verdict.
+            body['response_format']=dict(type='json_schema',json_schema=dict(name='reply',strict=True,schema=schema))
+        start=time.monotonic()
+        reply=plain(LM+'/v1/chat/completions',body,timeout=600)
+        taken=time.monotonic()-start
+        message=reply['choices'][0]['message']
+        text=re.sub(r'<think>.*?</think>','',message.get('content') or '',flags=re.S).strip()
+        if wanted and not text:
+            # Some versions return the finished JSON as thinking. json.loads still rejects real thinking.
+            text=(message.get('reasoning_content') or message.get('reasoning') or '').strip()
+        self.times.append(taken)
+        self.tokens+=reply.get('usage',{}).get('completion_tokens',0)
+        self.seconds+=taken
+        return dict(response=text)
+
+    def ready(self):
+        self.load()
+        for self.effort,self.room in self.SETTINGS:
+            self.times,self.tokens,self.seconds=[],0,0
+            try:
+                answer=json.loads(self.ask('Explain in about 60 words why a student should prepare one question before an event. Return JSON.',format=SCHEMA))
+                if answer.get('answer') and self.ask('Name one use of a notebook.'):
+                    return None,f'too slow ({self.speed():.1f} tokens a second)' if self.speed()<SLOWEST else ''
+            except (ValueError,AttributeError):
+                pass
+            except HTTPError as exc:
+                if exc.code!=400:  # 400 means this model does not accept the setting.
+                    raise
+        return None,'did not return usable answers'
+
+
 def write_all(writer):
     """trial22.make in rounds: write every open draft, then judge them together, so models are not swapped for each draft."""
     rows=[dict(name=n,event=e,ctx=c,feedback='',draft=None,tries=0,why=[]) for n,e,c in cases()]
     for attempt in range(3):
         waiting=[r for r in rows if not r['draft']]
         unload()
+        writer.load()
         original,before=t.nightly.MODEL,t.pilot.request
         t.nightly.MODEL,t.pilot.request=writer.model,writer.request
         try:
@@ -136,13 +213,13 @@ def spot_mistakes(writer):
     return score
 
 
-def measure(model):
+def measure(model,kind=Writer):
     print(f'\n{model}\n  loading',end='',flush=True)
     unload()
-    writer=Writer(model)
+    writer=kind(model)
     share,problem=writer.ready()
-    result=dict(model=model,gpu=share,speed=writer.speed(),problem=problem)
-    print(f' | {share}% on graphics card | {writer.speed():.0f} tokens a second')
+    result=dict(model=writer.label,gpu=share,speed=writer.speed(),problem=problem)
+    print(f' | {where(share)} | {writer.speed():.0f} tokens a second')
     if problem:
         return result
     writer.times=[]
@@ -150,6 +227,8 @@ def measure(model):
     rows=write_all(writer)
     times=sorted(writer.times)
     print('\n  spotting mistakes ',end='')
+    unload()
+    writer.load()
     mistakes=spot_mistakes(writer)
     print('\n  quick questions')
     answers=[writer.ask(q) or '(no answer)' for _,q in QUESTIONS]
@@ -160,11 +239,16 @@ def measure(model):
     return result
 
 
+def where(share):
+    # LM Studio does not report this. A low speed is the sign that a model spills into normal memory.
+    return 'LM Studio' if share is None else f'{share}% on graphics card'
+
+
 def report(results):
     lines=[f'Model comparison | {datetime.now():%d %b %Y %H:%M} | judge {JUDGE} and the fixed rules for every model','']
     for r in results:
         lines.append(r['model'])
-        lines.append(f"  on graphics card {r['gpu']}% | {r['speed']:.0f} tokens a second")
+        lines.append(f"  {where(r['gpu'])} | {r['speed']:.0f} tokens a second")
         if r['problem']:
             lines+=['  SKIPPED: '+r['problem'],'']
             continue
@@ -209,32 +293,63 @@ def page(results):
 
 def find(wanted):
     have={m['name'].lower():m['name'] for m in plain(LOCAL+'/api/tags').get('models',[])}
-    return [have[w.lower()] for w in wanted if w.lower() in have],[w for w in wanted if w.lower() not in have]
+    return [have[w.lower()] for w in wanted if w.lower() in have]
+
+
+def find_studio(wanted):
+    """Exact name first, then a downloaded model whose name contains it, such as another publisher's copy."""
+    keys=[m['key'] for m in studio_models()]
+    found=[]
+    for w in wanted:
+        short=w.split('/')[-1].lower()
+        match=next((k for k in keys if k.lower()==w.lower()),None) or next((k for k in keys if short in k.lower()),None)
+        if match and match not in found:
+            found.append(match)
+    return found
+
+
+def missing(wanted,found):
+    return [w for w in wanted if not any(w.split('/')[-1].lower() in f.lower() for f in found)]
 
 
 def main(argv=None):
+    global studio_on
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--models',nargs='+',help='Exact tags from ollama list. Default: the current model and the suggested alternatives')
+    p.add_argument('--ollama',nargs='*',default=OLLAMA,help='Exact tags from ollama list')
+    p.add_argument('--studio',nargs='*',default=STUDIO,help='Model names in LM Studio')
     p.add_argument('--anytime',action='store_true',help='Run even close to the 9:00 AM daily run')
     args=p.parse_args(argv)
     now=datetime.now()
-    if not args.anytime and 8*60+15<=now.hour*60+now.minute<9*60+30:
+    if not args.anytime and 8*60<=now.hour*60+now.minute<9*60+30:
         sys.exit('The daily run needs the graphics card at 9:00 AM. Try again after 9:30.')
-    models,missing=find(args.models or CANDIDATES)
-    if not find([JUDGE])[0]:
-        sys.exit('Install the current model first: ollama pull '+JUDGE)
-    if missing:
-        print('Not installed, so skipped: '+', '.join(missing))
-    if len(models)<2:
-        sys.exit('Only one model is ready. Finish downloading another one, then run this again.\nEasiest to add: ollama pull gemma4:12b')
-    print('Comparing: '+', '.join(models)+'\nClose games and heavy apps. This often takes 15 to 45 minutes.')
-    results=[]
-    for model in models:
+    try:
+        if not find([JUDGE]):
+            sys.exit('Install the current model first: ollama pull '+JUDGE)
+        ollama=find(args.ollama)
+    except OSError:
+        sys.exit('Ollama is not running. Open it from the Start menu, because the current model judges every draft.')
+    studio=[]
+    if args.studio:
         try:
-            results.append(measure(model))
-        except (OSError,RuntimeError) as exc:
-            results.append(dict(model=model,gpu=0,speed=0,problem='stopped: '+type(exc).__name__))
-            print('\n  stopped:',type(exc).__name__)
+            studio=find_studio([*args.studio,OPTIONAL])
+        except OSError:
+            sys.exit('LM Studio is not answering. Open it and start its server, or run: lms server start')
+        studio_on=True
+    absent=[*missing(args.ollama,ollama),*missing(args.studio,studio)]
+    if absent:
+        print('Not downloaded, so skipped: '+', '.join(absent))
+    models=[(m,Writer) for m in ollama]+[(m,StudioWriter) for m in studio]
+    if len(models)<2:
+        sys.exit('Only one model is ready. Download another in LM Studio, then run this again.')
+    print('Comparing: '+', '.join(m for m,_ in models)+'\nClose games and heavy apps. This often takes 20 to 60 minutes.')
+    results=[]
+    for model,kind in models:
+        try:
+            results.append(measure(model,kind))
+        except (OSError,RuntimeError,LookupError) as exc:
+            why=type(exc).__name__+(f' {exc.code}' if isinstance(exc,HTTPError) else '')
+            results.append(dict(model=model,gpu=None if kind is StudioWriter else 0,speed=0,problem='stopped: '+why))
+            print('\n  stopped:',why)
         # Save after every model, so an interrupted run still leaves results.
         Path('compare-report.txt').write_text(report(results)+details(results)+'\n',encoding='utf-8')
         Path('compare.html').write_text(page(results),encoding='utf-8')

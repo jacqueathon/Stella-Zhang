@@ -46,12 +46,13 @@ class Fake:
 
 class Tests(TestCase):
     def run_main(self,fake,*args):
+        self.addCleanup(setattr,c,'studio_on',False)
         here=os.getcwd()
         request,model=c.t.pilot.request,c.t.nightly.MODEL
         with TemporaryDirectory() as folder, patch.object(c,'plain',fake), patch.object(os,'startfile',lambda _:None,create=True):
             os.chdir(folder)
             try:
-                c.main(['--anytime',*args])
+                c.main(['--anytime',*(args or ['--studio','--ollama',*fake.names])])
                 return Path('compare-report.txt').read_text(encoding='utf-8'),Path('compare.html').read_text(encoding='utf-8')
             finally:
                 os.chdir(here)
@@ -93,3 +94,77 @@ class Tests(TestCase):
             clock.now.return_value=datetime(2026,12,26,8,50)
             with self.assertRaisesRegex(SystemExit,'9:00 AM'):
                 c.main([])
+
+
+class Studio(Fake):
+    """Ollama plus an LM Studio stand-in. Each new model has a different thinking quirk."""
+    def __init__(self,keys):
+        super().__init__([c.JUDGE])
+        self.keys,self.held,self.sent=keys,None,[]
+
+    def __call__(self,url,payload=None,headers=None,timeout=30):
+        if not url.startswith('http://127.0.0.1:1234/'):
+            assert not (self.held and url.endswith('/api/generate') and payload.get('keep_alive')!=0),'two models loaded'
+            return super().__call__(url,payload,headers,timeout)
+        if url.endswith('/api/v1/models'):
+            return dict(models=[dict(type='llm',key=k,loaded_instances=[dict(id=k)] if k==self.held else []) for k in self.keys])
+        if url.endswith('/unload'):
+            assert payload['instance_id']==self.held
+            self.held=None
+            return {}
+        if url.endswith('/load'):
+            assert self.loaded is None and self.held is None and payload['context_length']==8192
+            self.held=payload['model']
+            return {}
+        assert url.endswith('/v1/chat/completions') and payload['model']==self.held
+        self.sent.append(payload)
+        model,effort=payload['model'],payload.get('reasoning_effort')
+        if 'gpt-oss' in model and effort=='none':
+            raise c.HTTPError(url,400,'unsupported',{},None)
+        schema=payload.get('response_format',{}).get('json_schema',{}).get('schema')
+        text='A short answer.'
+        if schema:
+            text=json.dumps({'answer':'Prepare one.'} if 'answer' in schema['required'] else {'accept':False} if 'accept' in schema['required'] else {})
+        message=dict(content=text)
+        if 'qwen3.5' in model and schema:
+            message=dict(content='',reasoning_content=text)
+        if 'broken' in model:
+            message=dict(content='',reasoning_content='Thinking about it...')
+        return dict(choices=[dict(message=message)],usage=dict(completion_tokens=10**6))
+
+
+class StudioTests(TestCase):
+    run_main=Tests.run_main
+
+    def test_studio_models_get_the_same_work(self):
+        fake=Studio(['google/gemma-4-12b','qwen/qwen3.5-9b','openai/gpt-oss-20b'])
+        text,html=self.run_main(fake,'--ollama',c.JUDGE)
+        self.assertEqual(text.count('drafts passing the checks 0/16'),4)
+        prompts=lambda m:[(p['messages'][0]['content'],p.get('seed'),p['temperature']) for p in fake.sent if p['model']==m and 'seed' in p]
+        ollama=[(p['prompt'],p['options']['seed'],p['options']['temperature']) for p in fake.log if 'seed' in p.get('options',{})]
+        for key in fake.keys:
+            self.assertEqual(prompts(key),ollama)
+        used={k:{p.get('reasoning_effort') for p in fake.sent if p['model']==k and 'seed' in p} for k in fake.keys}
+        self.assertEqual(used,{'google/gemma-4-12b':{'none'},'qwen/qwen3.5-9b':{'none'},'openai/gpt-oss-20b':{'low'}})
+        self.assertIn('google/gemma-4-12b (LM Studio)',html)
+        self.assertIsNone(fake.held)
+
+    def test_model_without_usable_answers_is_skipped(self):
+        text,_=self.run_main(Studio(['google/gemma-4-12b','lab/broken-gpt-9b']),'--ollama',c.JUDGE,'--studio','google/gemma-4-12b','broken-gpt-9b')
+        self.assertIn('SKIPPED: did not return usable answers',text)
+        self.assertEqual(text.count('drafts passing the checks'),2)
+
+    def test_another_publishers_copy_is_found(self):
+        with patch.object(c,'plain',Studio(['lmstudio-community/gemma-4-12b-it-GGUF','qwen2.5-14b-instruct'])):
+            found=c.find_studio([*c.STUDIO,c.OPTIONAL])
+        self.assertEqual(found,['lmstudio-community/gemma-4-12b-it-GGUF','qwen2.5-14b-instruct'])
+        self.assertEqual(c.missing(c.STUDIO,found),['qwen/qwen3.5-9b','openai/gpt-oss-20b'])
+
+    def test_studio_server_off_is_explained(self):
+        class Off(Fake):
+            def __call__(self,url,*args,**kwargs):
+                if ':1234/' in url:
+                    raise ConnectionRefusedError
+                return super().__call__(url,*args,**kwargs)
+        with self.assertRaisesRegex(SystemExit,'start its server'):
+            self.run_main(Off([c.JUDGE]),'--ollama',c.JUDGE)
