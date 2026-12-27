@@ -105,3 +105,17 @@ Asking the model not to repeat itself did not work: 9 of 21 failed tries were re
 # Jordan Version 13 | Planned topics
 
 nightly.plan gives the question and note one programme topic, preparation another and the follow-up a third where the programme has one. Later attempts move to other topics with slightly more variety. The coverage rule now catches both phrasings above. No other rule changed.
+
+# Jordan Version 18 | Weak drafts from the first two daily runs
+
+Source: the 64 development results from 25 and 26 December 2026.
+
+- Checker: a draft may not treat the reader as an employer, exhibitor or host ("your employer table", "attract more students", "promote employer tables").
+- Checker: a question may not be one that fits any event ("How can I effectively use, navigate or engage with") or only ask what will be shared, covered or addressed.
+- Writer: told the reader is a visitor, to prefer Which or What questions, and to ask what matters to people interested in an unlisted skill.
+- Writer: "trends" becomes "examples", and "patient care" becomes "health care" when the programme lists health care. Other unlisted phrases are named in the last line of the prompt. The fixed rule is unchanged and still rejects anything left.
+- "Obstacle" is now an everyday word. The writer was asked for one and the checker rejected it.
+
+Replayed on real drafts, the new checks reject 19 of the 45 that passed, and none of the 88 sound labelled examples. The labelled sets have all been used before, so this is not an unseen exam. The six drafts withheld for "trends" or "patient care" would still fail on other wording, so those cases need the writer to improve too.
+
+The effect on Qwen's writing has not been measured yet. Pass rates may fall at first and are not comparable with earlier runs.

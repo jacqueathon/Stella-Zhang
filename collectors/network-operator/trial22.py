@@ -29,12 +29,7 @@ RULES={
 BASE=' '.join(RULES.values())+' '
 GENERIC={'keynote','speaker','workshops','workshop','opening','general','session','sessions','panel','speakers'}
 
-BANNED=('market research','patient care','next five years','trends','satisfaction')
-
-
-def listed(phrase,source):
-    # Allow up to two joining words, so "market and industry research" supports "market research".
-    return re.search(r'\b'+r'\W+(?:\w+\W+){0,2}'.join(map(re.escape,phrase.split()))+r'\b',source) is not None
+BANNED,listed=nightly.BANNED,nightly.listed
 
 
 def stems(text):

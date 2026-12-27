@@ -97,7 +97,7 @@ works would year years advice afterwards conduct inform informs adapt adapted ad
 challenge challenges collaborators concrete connections criteria daily goal goals integrate life network networking practice
 practices real select strategic strategically ensure ensures pursue roles upcoming
 analysis improving prioritise reducing success successful taken tool tools collaboration collaborations companies company contact departments exchange future information
-meeting opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
+meeting obstacle obstacles opportunities opportunity organisation organisations peers potential principles reach scenarios schedule send
 skill skills summary validate validating visited""".split())
 FIELDS={'note','question','evidence','intro','prep','follow','draft'}
 OPENERS=r"(?:'m|’m| am)(?: really| very| also)? (?:interested|keen|curious|excited|eager|hoping|looking|exploring|learning)\b|(?:'d|’d| would) (?:like|love)\b| (?:want|hope|wonder|enjoy|like|love)\b"
@@ -138,11 +138,37 @@ def claims_cover(event,ctx,draft):
     return any(re.search(p,v,re.I) for p in patterns for k,v in draft.items() if k!='evidence')
 
 
+# The reader visits an event. These phrases treat them as the employer, exhibitor or host.
+HOST_OWNS=re.compile(r'\byour (?:(?:employer|company|exhibitor|sponsor)(?:\'s)? )?(?:tables?|booths?|stands?|stalls?)\b',re.I)
+HOST_AIMS=re.compile(r'\battract (?:\w+ ){0,2}(?:students|attendees|candidates|visitors|applicants)\b'
+                     r'|\b(?:promot\w+|showcas\w+|advertis\w+|visibility)\b[\w\s]{0,20}\b(?:tables?|booths?|stands?|stalls?)\b',re.I)
+# Questions that fit any event, or that only ask what the programme will say.
+VAGUE=(re.compile(r'\bhow (?:can|could|do|should|to) (?:(?:i|we|you|attendees|participants|people) )?(?:effectively|best|successfully) '
+                  r'(?:use|utilise|leverage|navigate|engage|apply)\b',re.I),
+       re.compile(r'\bhow (?:can|could|do|should) (?:i|we|you|attendees|participants|people) (?:leverage|navigate|engage with|make the most of)\b',re.I),
+       re.compile(r'^wh(?:at|ich)\b.*\bwill (?:be )?(?:shared|addressed|covered|discussed|presented)\b',re.I))
+
+
+def hosting(draft):
+    """The field that treats the reader as a host. In a question or follow-up, "your table" can mean the other person's."""
+    return next((k for k,v in draft.items() if k!='evidence' and
+                 (HOST_AIMS.search(v) or k in ('note','intro','prep') and HOST_OWNS.search(v))),None)
+
+
+def vague(question):
+    return any(p.search(question) for p in VAGUE)
+
+
 def check(event,ctx,draft):
     """Return None when sound, otherwise (reason, hint). Expects a draft that passed the fixed rules.
 
     The older model reviewer runs only for a shared draft with one unfamiliar word, as in the exam.
     """
+    field=hosting(draft)
+    if field:
+        return 'assumption',f'In {field}, the reader is a visitor. Say what they can ask or choose, not how to run or promote a table.'
+    if vague(draft['question']):
+        return 'review','The question is too general. Ask which choice, example or obstacle matters, starting with Which or What makes.'
     grey=False
     for key in (('note','question','follow') if ctx else ('note','question')):
         found=subjects(event,ctx,draft[key])
