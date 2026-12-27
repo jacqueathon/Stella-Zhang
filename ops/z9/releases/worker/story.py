@@ -40,6 +40,16 @@ The topic is a proposed angle, never a source. The title is evidence of the work
 If no job description is supplied, no specific duty is confirmed. Do not infer a business
 model, customer journey, dataset, internal problem, strategy or cause for hiring.
 An example the candidate could choose is distinct from a claim about this employer."""
+ANALYSIS = """
+Write a connected argument for an applicant in plain English. Include three additional
+fields of six to thirty-two words each, each a complete sentence without numbers.
+reasoning: explain why the decision matters and how it affects an outcome. Use dated news
+only when it bears directly on this work. With title-only evidence, explain the trade-off
+in the work, never an employer trend. Listing counts do not reveal hiring intent.
+alternative: give a genuinely different, conditional explanation or competing priority.
+watch: describe a specific observable comparison and which interpretation it would favour.
+No invented facts, timelines, forecasts or insider knowledge. Avoid jargon and filler."""
+FIELDS = ("hypothesis","reasoning","alternative","watch","proof","question")
 TASKS = (
     """Pick one example title with the clearest concrete interview angle. Prefer a title
 related to the supplied news if relevant. Return its exact ID and a short, specific work topic
@@ -55,7 +65,7 @@ Name a method, what to compare or measure, and what decision the results informe
 question is one open question the applicant can ask the HIRING MANAGER to test that
 same decision. Ask about this role's priorities or success measures. Say 'your team'
 or 'this role'. Never set a technical exercise for the applicant. Avoid vague advice,
-boilerplate, hype and jargon. One short sentence per field, at most 32 words each. Do not introduce incentives, discounts, deadlines or schemes without evidence.""",
+boilerplate, hype and jargon. One short sentence per field, at most 32 words each. Do not introduce incentives, discounts, deadlines or schemes without evidence.""" + ANALYSIS,
     """Independently check the proposed interpretation against the selected title and dated facts.
 grounded means no invented facts, causal certainty, extrapolation or misuse of news.
 Reject links to a project, business unit or market that the role does not support.
@@ -63,7 +73,11 @@ specific means the hypothesis identifies a plausible concrete work problem for t
 personal_safe means no assumptions about the applicant and no unsupported claims of fit.
 useful means a concrete work sample with a method and outcome to show, and a question
 the applicant can ask the hiring manager to test the hypothesis. Reject generic advice
-and technical questions aimed at the applicant. Check all three fields against the evidence.
+and technical questions aimed at the applicant. Check all six fields against the evidence.
+Reject as ungrounded any invented premise, even inside an alternative or proposed test.
+Mark specific false for a repeated thesis, an unrelated development, or a generic rival
+explanation. Mark useful false unless the observable check distinguishes the alternatives
+and explains which outcome would shift the assessment.
 Be strict. False for each unmet criterion. Return only the four required JSON booleans. Do not include commentary."""
 )
 CRITERIA = ("grounded", "specific", "personal_safe", "useful")
@@ -205,11 +219,11 @@ def properties(i, row):
     if i == 0:
         return {"title_id": {"type": "string", "enum": list(row["examples"])}, "topic": {"type": "string"}}
     if i == 1:
-        return {k: {"type": "string"} for k in ("hypothesis", "proof", "question")}
+        return {k: {"type": "string"} for k in FIELDS}
     return {k: {"type": "boolean"} for k in CRITERIA}
 
 
-PLAN = """Plan a career conversation using four SHORT fragments, no punctuation or numbers.
+PLAN = """Plan a career conversation using four short fragments without punctuation, followed by three analysis sentences.
 The title is the only evidence about the work. Never invent a programme, intervention,
 deadline, product, financial mechanism, cause or business model. Ignore rejected text
 as a source. Stay close to the title. Use plain language.
@@ -222,14 +236,15 @@ and a named measure, six to twelve words. This is the applicant's example only.
 subject: one to five words taken directly from the title naming the work, omit rank.
 Example for Inventory Analyst only: decision 'which inventory items to review first',
 project 'analysed stock levels', comparison 'chart comparing stockout rates across items',
-subject 'inventory'. Do not copy this example for unrelated roles."""
-PARTS = ("decision","project","comparison","subject")
+subject 'inventory'. Do not copy this example for unrelated roles.""" + ANALYSIS
+FRAGMENTS = ("decision","project","comparison","subject")
+PARTS = FRAGMENTS + FIELDS[1:4]
 
 
 def compose(plan, title):
     if not isinstance(plan, dict) or set(plan) != set(PARTS):
-        raise ValueError("expected four planning fields")
-    d, project, comparison, subject = (clean(plan[k], 125).rstrip(".?!") for k in PARTS)
+        raise ValueError("expected four fragments and three analysis sentences")
+    d, project, comparison, subject = (clean(plan[k], 125).rstrip(".?!") for k in FRAGMENTS)
     if any(re.search(r"[.?!]", v) for v in (d,project,comparison,subject)):
         raise ValueError("use phrases without sentence punctuation")
     if not subject or not project or not comparison:
@@ -243,7 +258,8 @@ def compose(plan, title):
     if re.match(r"^(if|you|have) ",project,re.I) or re.match(r"^(bring|a|an) ",comparison,re.I):
         raise ValueError("omit sentence openings from project and comparison")
     article = "an" if comparison[0].lower() in "aeiou" else "a"
-    return {"hypothesis": "One possibility is that this role could help the team decide " + d[0].lower()+d[1:]+".",
+    return {**{k: clean(plan[k],260) for k in FIELDS[1:4]},
+            "hypothesis": "One possibility is that this role could help the team decide " + d[0].lower()+d[1:]+".",
             "proof": f"If you have {project}, bring {article} {comparison} and explain what decision it informed.",
             "question": f"What decision about {subject} would your team want me to help make first, and how would you measure success?"}
 
@@ -263,7 +279,7 @@ def infer(i, row, history, retry):
         evidence["rejected_proposal"] = history["rejected"]
     if i == 2:
         evidence["proposal"] = history["draft"]
-    planning = i == 1 and ("note" not in row or "rejected" in history)
+    planning = i == 1 and "note" not in row
     task = TASKS[i]
     if planning:
         fields = {k: {"type":"string"} for k in PARTS}
@@ -279,7 +295,7 @@ def infer(i, row, history, retry):
                "format": {"type": "object", "additionalProperties": False,
                           "properties": fields, "required": list(fields)},
                "options": {"temperature": 0.2 if i == 1 else 0, "num_ctx": 8192,
-                           "num_predict": 1800 if i == 2 else 650},
+                           "num_predict": 2400 if i == 2 else 850},
                "messages": [{"role": "system", "content": RULES + "\n" + task + retry},
                             {"role": "user", "content": dump(evidence)}]}
     if i == 2:
@@ -333,6 +349,8 @@ def validate(i, row, value):
             raise ValueError("use both required openings exactly")
         if not value["question"].endswith("?") or value["question"].count("?") != 1:
             raise ValueError("ask one question")
+        if len({tuple(re.findall(r"\w+", text.casefold())) for text in value.values()}) < len(FIELDS):
+            raise ValueError("give a distinct explanation, alternative and test")
         if any(not 6 <= len(v.split()) <= 32 for v in value.values()):
             raise ValueError("use six to thirty-two words per field")
 
@@ -345,9 +363,9 @@ def review_summary(value):
 
 GUIDE = {
     "grounded": "Remove unsupported details. Propose a decision directly suggested by the title, without presuming a problem.",
-    "specific": "Name a concrete role-specific decision and what would inform it.",
+    "specific": "Explain a specific trade-off in this role and a different plausible reading.",
     "personal_safe": "Make the example conditional without assuming any experience.",
-    "useful": "Show a method, comparison and decision in a work sample. Ask the hiring team which decision this role would inform."
+    "useful": "Show a method, comparison and decision in a work sample. Explain which observable result would favour each reading and ask the team what matters."
 }
 
 
@@ -377,8 +395,8 @@ def revise(run, ask):
                     def words(v):
                         return re.findall(r"\w+", v.casefold())
                     changed = {k for k in revised if words(revised[k]) != words(state["draft"][k])}
-                    if (not changed or ("specific" in failed and "hypothesis" not in changed) or
-                            ("useful" in failed and not changed.intersection(("proof", "question")))):
+                    if (not changed or ("specific" in failed and not changed.intersection(("hypothesis", "reasoning", "alternative"))) or
+                            ("useful" in failed and not changed.intersection(("proof", "question", "watch")))):
                         raise ValueError("unchanged")
                     state["revision"] = revised
                     state["next_step"] = "recheck"
@@ -413,7 +431,7 @@ def smoke_text(trial):
     for record in (trial.get("original"), trial):
         if not record:
             continue
-        for k in ("hypothesis", "proof", "question"):
+        for k in FIELDS:
             if k in record.get("draft", {}):
                 lines.append(k + " | " + record["draft"][k])
         if "review" in record:
@@ -423,7 +441,7 @@ def smoke_text(trial):
 
 
 def cache_id(row, tags):
-    return key([TAG, MODELS, tags, RULES, TASKS, GUIDE, PLAN, "9.2.4", row])
+    return key([TAG, MODELS, tags, RULES, TASKS, GUIDE, PLAN, "9.3.0", row])
 
 
 def execute(rows, tags, folder, ask=infer, limit=None):
@@ -524,7 +542,7 @@ summary{cursor:pointer}blockquote{border-left:3px solid #199389;margin:1em 0;pad
         if "original" in state:
             original = state["original"]
             parts.append("<details><summary>First draft · " + e(original["review"]["reason"]) + "</summary>")
-            parts.extend("<p>" + e(original["draft"][k]) + "</p>" for k in ("hypothesis","proof","question"))
+            parts.extend("<p>" + e(original["draft"][k]) + "</p>" for k in FIELDS)
             parts.append("</details>")
         if state.get("revision_issue"):
             parts.append("<p>" + e(state["revision_issue"]) + "</p>")
@@ -532,8 +550,11 @@ summary{cursor:pointer}blockquote{border-left:3px solid #199389;margin:1em 0;pad
             parts.append("<p>Held for review · " + e(state["issue"]) + "</p>")
         if "draft" in state:
             parts.append("<blockquote>")
-            for k, title in (("hypothesis", "What I’d explore"), ("proof", "What to bring"), ("question", "What to ask")):
-                parts.append(f"<p><b>{title}</b><br>{e(state['draft'][k])}</p>")
+            draft = state["draft"]
+            parts.append("<p><b>My read</b><br>" + e(draft["hypothesis"]) + " " + e(draft["reasoning"]) + "</p>")
+            parts.append("<p><b>What could change that view</b><br>" + e(draft["alternative"]) + " " + e(draft["watch"]) + "</p>")
+            for k, title in (("proof", "What to bring"), ("question", "What to ask")):
+                parts.append(f"<p><b>{title}</b><br>{e(draft[k])}</p>")
             parts.append("</blockquote>")
         if "review" in state:
             parts.append("<p>Model review · " + e(state["review"]["reason"]) + "</p>")
