@@ -45,6 +45,7 @@ import {profiles,jobs,people,events} from './data.mjs';
 import {createCompanyPackages} from './company-app.mjs';
 import {customerProfile} from './account/profile.mjs';
 import {prioritise,savedRoles,directoryPeople} from './priority-directory.mjs';
+import {rankLeads,rankLine,industryPanel} from './lead-ranking.mjs';
 import {researchPanel,searchBoards,monthLabel,recommend} from './career-research.mjs';
 import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
@@ -447,7 +448,7 @@ function contactCard(person){
     <h3 class="contact-name">${esc(person.name)}</h3>
     <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
-    <div class="tags">${pill('Your contact')}${pill(person.met,'muted')}</div>
+    ${person.rank?rankLine(person,esc):''}<div class="tags">${pill('Your contact')}${pill(person.met,'muted')}</div>
     ${person.notes?`<p class="facts own-contact-notes">${esc(person.notes)}</p>`:''}
     <div class="contact-links">${linkedin}</div>
     <div class="card-footer"><small>Added by you · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Open contact ${icon('arrow')}</button></div>
@@ -457,15 +458,18 @@ function contactCard(person){
     <h3 class="contact-name">${esc(person.name)}</h3>
     <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
-    <div class="tags">${pill(person.focus,'muted')}</div>
+    ${person.rank?rankLine(person,esc):''}<div class="tags">${pill(person.focus,'muted')}</div>
     <div class="match-reason">${icon('people')}<span>${person.priority ? (person.priority.points?'<strong>Why this person</strong><br>'+person.priority.reasons.map(esc).join('<br>'):'Directory contact · No direct match yet') : esc(person.relationship)+' · Hiring link unconfirmed'}</span></div>
     <div class="contact-links">${person.directory?sourceLink(url,person.source):linkedin}${person.directory&&person.education?sourceLink(person.education.url,'Education source'):''}</div>
     <div class="card-footer"><small>${person.priority?.stale?'Recheck role':'Source checked'} · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
   </article>`;
 }
-// Contacts the student added come first, then the researched snapshot in its suggested order.
+// Every lead in one ranked list. Contacts the student added score extra because they already know them.
 function myContacts(){return normalizeContacts(state?.contacts);}
-function contactList(){return [...myContacts(),...suggestPeople()];}
+function contactList(){
+  return rankLeads(prioritise([...myContacts(),...(customer?directory:people)],customer||state.profile,savedRoles(state.leads,record),liveRoles()));
+}
+function leadIndustries(visible){return industryPanel(visible,esc,contactsSavedOnly||Boolean(query.trim()));}
 function findPerson(id){return directory.find(person=>person.id===id)||myContacts().find(person=>person.id===id);}
 // Saved leads look records up by id, so the student's contacts are kept in that index too.
 function syncOwnRecords(){
@@ -508,6 +512,7 @@ function priorityContacts(){
     <button type="button" class="btn" data-action="contact-add">${icon('plus')} Add a contact</button>
   </div>
   <div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>
+  ${leadIndustries(filterContacts(contactList(),state.leads,query,contactsSavedOnly).visible)}
   ${customer?networkEvidence():`<div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>`}
   <p id="contactResultStatus" class="visually-hidden" role="status"></p>
   ${contactView==='map'?networkMap():''}
@@ -565,6 +570,7 @@ function updatePriorityContacts(){
     card.hidden = !visibleIds.has(id);
     if (card.hidden && card.contains(focused)) toggle.focus();
   }
+  $('#leadIndustries').outerHTML = leadIndustries(visible);
   refreshNetworkMap();
   const empty = $('#contactEmpty');
   empty.hidden = visible.length > 0;

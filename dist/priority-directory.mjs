@@ -1,6 +1,7 @@
 import {leadershipSources} from './directory-source-policy.mjs';
 import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
+import {aiMatch,leadIndustry} from './lead-ranking.mjs';
 
 const norm=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const groupPatterns=[
@@ -40,7 +41,7 @@ export function directoryPeople(base,rows){
     const education=candidate?.name===row.name&&candidate.company===row.company?candidate:null;
     const speaker=row.kind==='speaker', source=speaker?'Event programme':'Organisation leadership';
     result.push({id:row.id,type:'person',name:row.name,title:row.title,company:row.company,
-      focus:row.topic,industry:groups(row.topic+' '+row.title)[0]||source,school:row.school,education,
+      focus:row.topic,industry:leadIndustry({title:row.title,company:row.company,directory:true}),school:row.school,education,
       url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,
       activity:source+' · '+row.topic,caution:'Check current role and affiliation at the source.',
       relationship:source,city:'',state:'',region:'',directory:true});
@@ -48,7 +49,7 @@ export function directoryPeople(base,rows){
   return result;
 }
 
-export function prioritise(people,profile,saved=[],live=[],today=Date.now()){
+export function prioritise(people,profile,saved=[],live=[],today=Date.now(),ratings=undefined){
   const target=[profile.roles,profile.focus,profile.goal,...(profile.skills||[])].join(' ');
   const directions=groups(target), terms=tokens(target), industries=groups(profile.industries);
   const employerMap=jobs=>new Map(jobs.filter(j=>j?.company).slice().reverse().map(j=>[normCompany(j.company),j]));
@@ -57,10 +58,12 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now()){
   const liveFields=groups(live.map(j=>j.title).join(' '));
   return people.map(person=>{
     const company=normCompany(person.company), job=company&&savedBy.get(company), match=company&&liveBy.get(company);
-    const evidence=[person.focus,person.title,person.industry].join(' ');
+    // A directory lead's industry describes the employer, so it only counts towards the student's chosen industries.
+    const evidence=[person.focus,person.title,person.directory?'':person.industry].join(' ');
     const fields=groups(evidence), reasons=[];
     let points=0;
     function add(value,why){points+=value;reasons.push(why);}
+    if(person.own)add(30,'You already know them');
     if(job)add(36,'Saved job · '+job.title);
     if(match)add(32,'Live match · '+match.title);
     const shared=fields.find(g=>directions.includes(g));
@@ -76,9 +79,11 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now()){
     }
     const school=[person.school,...(person.education?.schools||[])].find(s=>s&&mentionsSchool(s,profile.university||''));
     if(school)add(15,'Education · '+school);
-    const sector=fields.find(g=>industries.includes(g));
+    const sector=groups(evidence+' '+person.industry).find(g=>industries.includes(g));
     if(sector&&!shared)add(8,'Industry · '+sector);
     if([person.city,person.region].some(x=>norm(x)&&norm(x)===norm(profile.location)))add(4,'Location · '+profile.location);
+    const rated=aiMatch(person,directions,ratings);
+    if(rated)add(rated.points,`Networking AI · ${rated.label} role for ${rated.field}`);
     const stale=!(Date.parse(person.lastChecked)<=today && today-Date.parse(person.lastChecked)<120*86400000);
     return {...person,priority:{points:stale?Math.floor(points/2):points,reasons,stale}};
   }).sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));
