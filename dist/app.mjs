@@ -22,8 +22,9 @@ import {eventStatus,nextLocalMidnight} from './events.mjs';
 import {researchedEvents,eventSnapshotDate} from './event-data.mjs';
 import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './event-dossier.mjs';
 import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
-import {localDay,saveTask,setTaskCompleted,deleteTask,leadTaskTitle} from './tasks.mjs';
+import {localDay,saveTask,setTaskCompleted,deleteTask,followUpTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
+import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
@@ -680,7 +681,13 @@ const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents]
 function record(id){
  if(id.startsWith('posting:')&&state.leads[id]?.posting)return {...state.leads[id].posting,id,type:'job'};
  if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'ATLAS.ai company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
-function tasksPage(){const storageFailed=workspace.isSessionOnly(current);return heading('One step at a time.','Plan your day, keep track of deadlines and make room for what matters.','MY TO-DO LIST',`<button class="btn outline" data-action="export" aria-haspopup="dialog">${icon('download')} Export progress</button>`)+`<div id="task-storage-status" role="status"${storageFailed?' class="notice amber"':' hidden'}>${storageFailed?sessionWarning:''}</div>`+(customer?'<div class="coach-actions">'+coachButton('plan')+'</div>':'')+taskPage(state.tasks,taskFilter,query,!storageFailed);}
+function tasksPage(){
+  ensureTodoStyles();
+  return taskPage(state.tasks,taskFilter,query,!workspace.isSessionOnly(current),localDay(),{
+    customer:!!customer,sources:savedTaskSources(Object.keys(state.leads),record),
+    expanded:!!$('#taskForm .td-details[open]')
+  });
+}
 function progressCard({ id, item, lead }) {
   const title = item.name || item.title;
   const detailId = item.type === 'company' ? id.slice(8) : id;
@@ -1158,9 +1165,24 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='switch')requestProfileSwitch(b);
  if(a==='discard-profile-edits'&&modal.open&&pendingProfileSwitch?.profileId===current&&pendingProfileSwitch.form===$('#profileForm'))switchProfile();
+ // The original board has no saved-item route. Focus the exact card on that layout.
+ if(a==='open-saved' && view==='tasks' && id){
+   await navigate('progress');
+   if(view!=='progress')return;
+   const card=$('#progressBoard [data-action="lead-to-task"][data-id="'+CSS.escape(id)+'"]')?.closest('.lead-card');
+   if(!card)return toast('This item is no longer saved.');
+   const heading=card.querySelector('h3');
+   heading.tabIndex=-1;
+   heading.focus({preventScroll:true});
+   card.scrollIntoView({block:'nearest',inline:'nearest'});
+   return;
+ }
  if(a==='task-filter'){taskFilter=b.dataset.filter;renderPage();$('.task-filters .active')?.focus();}
- if(a==='edit-task'){const task=state.tasks.find(t=>t.id===id);if(task)openModal('Edit your task',taskEditForm(task),'MY TO-DO LIST');}
- if(a==='delete-task'){const task=state.tasks.find(t=>t.id===id);if(task)openModal('Delete this task?',`<p>${esc(task.title)}</p><p>This removes the task from this demo profile.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep task</button><button class="btn" data-action="confirm-delete-task" data-id="${esc(id)}">Delete task</button></div>`,'MY TO-DO LIST');}
+ if(a==='edit-task'){
+   const task=state.tasks.find(t=>t.id===id);
+   if(task)openModal('Edit task',taskEditForm(task,savedTaskSources(Object.keys(state.leads),record)),'TO-DO');
+ }
+ if(a==='delete-task'){const task=state.tasks.find(t=>t.id===id);if(task)openModal('Delete this task?',`<p>${esc(task.title)}</p><p>This removes the task. Any linked item stays in Progress.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep task</button><button class="btn" data-action="confirm-delete-task" data-id="${esc(id)}">Delete task</button></div>`,'MY TO-DO LIST');}
  if(a==='confirm-delete-task'){
    const {changed,ownsView}=await writeWorkspace(next=>{
      if(!next.tasks.some(task=>task.id===id))return false;
@@ -1389,7 +1411,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(item && lead){
      const identity=item.name||item.title;
      b.focus({preventScroll:true});
-     openModal('Add to To-do',leadTaskForm(identity,leadTaskTitle(identity,lead.notes)),'MY PROGRESS');
+     openModal('Add to To-do',leadTaskForm(identity,followUpTitle(item,lead.notes),id),'MY PROGRESS');
    }
  }
  if(a==='lead-notes'){const r=record(id);openModal('Your next step',`<form id="notesForm" data-id="${esc(id)}"><p>${esc(r.title||r.name)}</p><label class="facts" for="leadNotes">What will you do next?</label><textarea id="leadNotes" name="notes" class="draft-area" maxlength="2000">${esc(state.leads[id].notes||'')}</textarea><div class="form-actions"><button class="btn">Save next step</button></div></form>`,'MY PROGRESS');}
@@ -1568,6 +1590,11 @@ document.addEventListener('submit',async e=>{
  try{
    result=await writeWorkspace(next=>{
      if(editing&&!next.tasks.some(task=>task.id===id))return false;
+     const sourceId=fromLead ? form.dataset.sourceLeadId : values.sourceLeadId;
+     if(sourceId){
+       if(!Object.hasOwn(next.leads,sourceId))throw Error('This item is no longer saved. Choose another item or add a task without a link.');
+       values.sourceLeadId=sourceId;
+     }
      next.tasks=saveTask(next.tasks,values,id);
    });
  }catch(error){

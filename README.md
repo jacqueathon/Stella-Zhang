@@ -41,7 +41,7 @@ A typical session:
 | **For you** | See profile-based job suggestions, potential contacts, company insights, saved-opportunity and meeting counts, and the next three open tasks. |
 | **Jobs & companies** | Search roles, filter by location or saved status, inspect skill overlap and eligibility notes, and save leads. The company tab presents ATLAS.ai assessments with source evidence, counterevidence, forecasts and suggested research steps. |
 | **My network** | Explore priority contacts and LinkedIn links as cards or as an interactive **Mind map** (you at the centre, branches by industry): hover a person for their name, title, industry, company, location and LinkedIn URL; click to expand their lead card; drag nodes, which push each other aside, or drop an industry in the trash to hide it until **Replay / Reset**.  edit and copy connection/follow-up drafts, browse event snapshots, and use mentorship preparation guidance. **Social Capital** reads a LinkedIn Connections.csv (or the full export .zip) on-device, maps reach by industry, shows hiring-capable contacts and who you know at companies hiring for you. Data stays in memory only; a sample network is built in. Create or edit personal conversation plans. |
-| **To-do list** | Add, edit, complete, reopen or delete tasks. Set optional due dates and High/Medium/Low priorities; search titles; filter by Open, Today, All or Completed; and see overdue tasks and completion counts. |
+| **To-do list** | Review tasks by due date and search by task, saved item or employer. Use **Details** to set a deadline, priority or link. **Add to To-do** in Progress turns a next-step note into an editable task. Completing it leaves the saved item and its stage unchanged. |
 | **My progress** | Organize saved jobs, people, companies and events into Saved, In progress, Waiting and Completed stages. Record next-step notes, self-reported referral status and conversation plans. Export a PDF report, Excel workbook or restorable JSON backup. |
 | **My profile** | Edit the demo student's background, goals, skills and availability. Paste résumé notes or import a plain-text résumé, and reset that profile when needed. |
 
@@ -123,7 +123,8 @@ The app uses native browser APIs and ES modules, with no frontend framework. The
 | [`dist/core.mjs`](dist/core.mjs) | Matching, eligibility notes, draft templates, state helpers and text/URL safeguards. |
 | [`dist/workspace-backup.mjs`](dist/workspace-backup.mjs) | JSON export, backup validation and profile-specific storage writes. |
 | [`dist/tasks.mjs`](dist/tasks.mjs) | Task validation, normalization, updates, filtering, sorting and counts. |
-| [`dist/tasks-view.mjs`](dist/tasks-view.mjs) | To-do page, task rows, edit form and home dashboard preview. |
+| [`dist/todo-list.mjs`](dist/todo-list.mjs) and [styles](dist/todo-list.css) | To-do filters, date groups, quick entry and saved item links. |
+| [`dist/tasks-view.mjs`](dist/tasks-view.mjs) | Task forms, task rows and the home dashboard preview. |
 | [`dist/data.mjs`](dist/data.mjs) and [`dist/atlas-data.json`](dist/atlas-data.json) | Bundled demo data and attributed research snapshots. |
 | [`dist/style.css`](dist/style.css), [`dist/theme.css`](dist/theme.css), [`dist/cobalt-ice.css`](dist/cobalt-ice.css) | Base component styles, shared Cobalt & Ice color tokens, and the responsive presentation layer. Feature styles load before the theme overrides. |
 | [`dist/company-logos.mjs`](dist/company-logos.mjs) | Employer-domain logo mapping and initials fallback. |
@@ -157,6 +158,7 @@ node --check dist/app.mjs
 node --check dist/workspace-backup.mjs
 node --check dist/tasks.mjs
 node --check dist/tasks-view.mjs
+node --check dist/todo-list.mjs
 node --test tests/*.test.mjs
 ```
 

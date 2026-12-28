@@ -3,6 +3,11 @@ import {projectByRole} from './planner-projects.mjs';
 export const taskPriorities = ['High', 'Medium', 'Low'];
 export const taskTitleLimit = 160;
 
+// Saved postings can use a URL as part of their key. Only ever look the key
+// up in this profile's leads, never use it as a navigation URL.
+const validSource = key => typeof key === 'string' && key.trim() &&
+  !Object.hasOwn(Object.prototype,key) && key !== 'prototype';
+
 function shortenTitle(text, limit) {
   if (text.length <= limit) return text;
   return text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…';
@@ -16,6 +21,14 @@ export function leadTaskTitle(identity, note) {
   return shortenTitle(`${shortenTitle(lead, 72)} — ${nextStep}`, taskTitleLimit);
 }
 
+
+// A linked row already displays the full role and company below the action.
+export function followUpTitle(item,note) {
+  const action = typeof note === 'string' ? note.trim().replace(/\s+/g, ' ') : '';
+  if (action) return shortenTitle(action, taskTitleLimit);
+  const contact = item.type === 'job' ? item.company : item.type === 'person' ? item.name : '';
+  return contact ? shortenTitle(`Follow up with ${contact}`, taskTitleLimit) : leadTaskTitle(item.name || item.title);
+}
 
 // Calendar dates are local, so a task does not become overdue at UTC midnight.
 export function localDay(now = new Date()) {
@@ -43,6 +56,7 @@ export function normalizeTasks(value) {
     title: task.title.trim().slice(0, taskTitleLimit),
     due: typeof task.due === 'string' && validDueDate(task.due) ? task.due : '',
     priority: taskPriorities.includes(task.priority) ? task.priority : 'Medium',
+    ...(validSource(task.sourceLeadId) ? {sourceLeadId:task.sourceLeadId} : {}),
     completed: task.completed === true,
     createdAt: typeof task.createdAt === 'string' ? task.createdAt : '',
     ...(projectByRole.has(task.practiceRole) ? {practiceRole: task.practiceRole} : {}),
@@ -50,6 +64,14 @@ export function normalizeTasks(value) {
 }
 
 export function saveTask(tasks, values, id, now = new Date().toISOString()) {
+  const saved = saveTaskFields(tasks, values, id, now);
+  // An omitted field keeps the link. A deliberate "No link" submits an empty string.
+  const source = values.sourceLeadId ?? tasks.find(task => task.id === id)?.sourceLeadId;
+  if (validSource(source)) saved.find(task => task.id === id).sourceLeadId = source;
+  return saved;
+}
+
+function saveTaskFields(tasks, values, id, now) {
   const title = String(values.title ?? '').trim();
   const due = values.due || '';
   if (!title || title.length > taskTitleLimit) throw new Error('Enter a task between 1 and 160 characters.');
