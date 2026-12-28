@@ -24,11 +24,21 @@ function sample() {
   return state;
 }
 
-test('one chooser names all three formats and identifies the restorable file', () => {
+test('export buttons name the format and describe how to get or restore the file', () => {
   const html = exportOptions();
-  assert.equal(html.match(/data-format=/g).length, 3);
-  for (const label of ['Export as PDF', 'Export as Excel', 'Export as JSON file', 'Restore backup']) {
-    assert.ok(html.includes(label));
+  const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g);
+  assert.equal(buttons.length, 3);
+  for (const [format, label, detail] of [
+    ['pdf', 'PDF report', 'Save as PDF'],
+    ['xlsx', 'Excel workbook', 'Saved items'],
+    ['json', 'JSON backup', 'restore later']
+  ]) {
+    const button = buttons.find(b => b.includes(`data-format="${format}"`));
+    assert.ok(button?.includes('data-action="export-format"'));
+    assert.ok(button.includes(`aria-labelledby="export-${format}-label"`));
+    assert.ok(button.includes(`id="export-${format}-label">${label}</strong>`));
+    assert.ok(button.includes(`aria-describedby="export-${format}"`));
+    assert.ok(button.includes(`id="export-${format}"`) && button.includes(detail));
   }
 });
 
