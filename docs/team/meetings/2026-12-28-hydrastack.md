@@ -2,7 +2,7 @@
 
 **Discord · 11.00 am to 12.30 pm**
 
-**Present** · Jordan, Gary, Mike, Joe, Zal, Brian
+**Present** · Jordan, Garry, Mike, Joe, Zal, Brian
 
 ## MSBA pilot actions
 
@@ -16,7 +16,8 @@ The team discussed inviting the wider UCI MSBA cohort in **mid-January 2027**. T
 | Joe (proposed) | Prototype the LinkedIn mind map scores and agree whether to include them in the pilot. | Show why one contact ranks above another. If scoring is deferred, verify that the existing map still works. |
 | Jordan | Review Networking AI drafts for accuracy, relevance and consent. Keep Qwen4 testing separate. | Test a sample event plan. Verify that only the requesting student can see an approved draft and that cancellation stops delivery. |
 | Brian (proposed) | Test profile-based job matching and the transition from a vacancy to interview practice. | Change a career preference, check the matches and open interview practice for the selected job. |
-| Gary (proposed) | Check navigation, saved jobs and follow-ups using Hissy’s compact layout as a reference. | Save a role, add a follow-up, sign in again and reopen the correct role from My Progress. |
+| Garry | Locate the three-page concept paper submitted by last year’s Stella Zhang New Venture Competition winner. | Share the paper or a link with the team, or report how to request a copy. |
+| Garry (proposed) | Check navigation, saved jobs and follow-ups using Hissy’s compact layout as a reference. | Save a role, add a follow-up, sign in again and reopen the correct role from My Progress. |
 | All members (proposed) | Run a student walkthrough, resolve issues that block testing and agree on the pilot date, invitation list and feedback contact. | Before sending invitations, confirm a new student can sign up, complete a profile, explore jobs, try networking and submit feedback. |
 
 ## Meeting record
@@ -77,7 +78,7 @@ Brian expanded student profiles and added live job searches based on saved caree
 
 ### 11. Student dashboard and progress tracking
 
-Gary redesigned the For You, To-do and My Progress views. Students can compare skills across saved roles, link follow-ups to saved items and reopen the exact vacancy. They can also export and restore progress in PDF, Excel or JSON format.
+Garry redesigned the For You, To-do and My Progress views. Students can compare skills across saved roles, link follow-ups to saved items and reopen the exact vacancy. They can also export and restore progress in PDF, Excel or JSON format.
 
 ### 12. Career questionnaire and networking tools
 
@@ -112,3 +113,9 @@ Zal demonstrated the Hissy website. The team agreed that its compact layout was 
 The team discussed inviting the wider UCI MSBA cohort to test HydraStack in mid-January 2027. The date remains tentative. Proposed review items include testing the student journey, reviewing AI results and preparing the Stella Zhang competition demonstration.
 
 **Action by** · All to note
+
+### 19. Stella Zhang concept paper
+
+Garry will find out how to obtain the three-page concept paper submitted by last year’s Stella Zhang New Venture Competition winner for the team to review.
+
+**Action by** · Garry
