@@ -26,7 +26,9 @@ import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {dashboardHistory} from './dashboard-history.mjs';
-import {applicationStages,maxBackupBytes,readWorkspaceBackup} from './workspace-backup.mjs';
+import {applicationStages} from './workspace-backup.mjs';
+import {restoreOptions,chooseFile,readFile,restoreReview,restoreBack,selectedFields,updateReview} from './progress-restore.mjs';
+import {reportImport,applyImport} from './progress-import.mjs';
 import {exportOptions,progressFile,progressReport,reportHtml} from './progress-export.mjs';
 import {filterContacts} from './contacts.mjs';
 import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
@@ -711,7 +713,7 @@ function renderProgressBoard() {
     `${count} saved ${count === 1 ? 'item' : 'items'}${filtering ? ' found' : ''}.`;
   $('#clearProgress').disabled = !query;
 }
-function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export" aria-haspopup="dialog">${icon('download')} Export progress</button><button class="btn outline" data-action="restore">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>${customer?'Manage your progress across devices below.':'Progress stays in this browser.'} Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div>${customer?progressSummary():''}<div class="progress-search"><label for="progressSearch">Search saved items</label>
+function progressPage(){return heading('Small steps add up.','Your saved opportunities and relationship plans, in one place.','MY PROGRESS',`<div class="progress-actions">${customer?coachButton('plan'):''}<button class="btn outline" data-action="export" aria-haspopup="dialog">${icon('download')} Export progress</button><button class="btn outline" data-action="restore" aria-haspopup="dialog">Restore backup</button></div>`)+`<div class="notice">${icon('bookmark')}<span>${customer?'Manage your progress across devices below.':'Progress stays in this browser.'} Change stages yourself after taking action. Nothing here sends an application, request or message.</span></div>${customer?progressSummary():''}<div class="progress-search"><label for="progressSearch">Search saved items</label>
 <div class="filter-bar"><div class="search-wrap">${icon('search')}<input id="progressSearch" type="search" value="${esc(query)}" placeholder="Title, name, company, type or next step" aria-controls="progressBoard"></div>
 <button id="clearProgress" class="btn outline" data-action="clear-progress">Clear search</button></div>
 <p class="facts" role="status" id="progressCount"></p></div><p class="board-hint">Swipe to explore the stages, or use Tab to reach each card.</p><div class="pipeline" id="progressBoard" role="region" aria-label="Saved progress stages" tabindex="0"></div>${meetingPlans()}`;}
@@ -858,81 +860,72 @@ async function exportProgress(button){
   }
 }
 function openBackupPicker(){
-  const demoProfile=profileFor(current);
-  openModal('Restore a progress backup',`
-    <p>Choose a Hydra Stack JSON export for ${esc(demoProfile.name)}. You can review it before replacing this workspace.</p>
-    <label class="import-file">Progress backup (.json)<input id="backupFile" type="file" accept=".json,application/json" autofocus></label>
-    <p id="restoreError" class="warning-text" role="alert"></p>
-    <div class="modal-actions"><button class="btn outline" data-action="close">Cancel</button></div>`,'MY PROGRESS');
+  backupRead++;
+  const previous=pendingRestore?.format;
+  openModal('Restore backup',restoreOptions(),'MY PROGRESS');
+  modal.querySelector(previous?'[data-format="'+previous+'"]':'.restore-option')?.focus();
 }
 
 async function previewBackup(input){
-  const request=++backupRead;
-  const file=input.files[0], profileId=current;
-  const error=modal.querySelector('#restoreError');
+  const request=++backupRead, file=input.files[0], profileId=current;
+  const format=input.dataset.format;
+  const active=()=>request===backupRead && modal.open && input.isConnected && current===profileId;
+  const error=modal.querySelector('#restoreError'), status=modal.querySelector('#restoreStatus');
   error.textContent='';
   if(!file)return;
-  if(!file.name.toLowerCase().endsWith('.json') || file.size>maxBackupBytes){
-    error.textContent='Choose a JSON backup file up to 10 MB.';
-    input.value='';
-    return;
-  }
-  let json;
+  if(status)status.textContent='Reading file…';
   try{
-    json=await file.text();
-  }catch{
-    if(request===backupRead && modal.open && input.isConnected){
-      error.textContent='This file could not be read. Choose the backup again.';
-      input.value='';
+    const data=await readFile(file,format,profileFor(profileId));
+    if(!active())return;
+    const review={format,fileName:file.name,profileId};
+    if(format==='json')review.backup=data;
+    else {
+      // Refresh local identities and duplicate checks without writing progress.
+      const {ownsView}=await writeWorkspace(()=>false);
+      if(!ownsView || !active())return;
+      review.preview=reportImport(data,state,[...recordsById.values(),...myEvents()]);
     }
-    return;
-  }
-  if(request!==backupRead || !modal.open || !input.isConnected || current!==profileId)return;
-  const demoProfile=profileFor(profileId);
-  let backup;
-  try{
-    backup=readWorkspaceBackup(json,demoProfile);
-  }catch(error){
-    modal.querySelector('#restoreError').textContent=error.message;
+    openModal(review.backup?'Review backup':'Review import',restoreReview(review,customer),'MY PROGRESS');
+    pendingRestore=review;
+    modal.querySelector('.modal-header')?.insertAdjacentHTML('afterbegin',restoreBack);
+    modal.querySelector('[data-action="close"].btn')?.focus();
+  }catch(reason){
+    if(!active())return;
+    if(status)status.textContent='';
+    error.textContent=reason.message || 'This file could not be read. Choose the backup again.';
     input.value='';
-    return;
   }
-  const {leads,meetings,tasks,drafts}=backup.state;
-  openModal(customer?'Restore progress on this device?':'Replace this demo workspace?',`
-    <p>${customer?'This restores local progress and pauses sync. Resume cloud sync to merge with your account. Your career profile is unchanged.':('This will replace '+esc(demoProfile.name)+'’s current profile and progress.')} Backup from ${esc(new Date(backup.exportedAt).toLocaleString())}.</p>
-    <ul class="facts">
-      <li>Saved leads: ${Object.keys(leads).length}</li>
-      <li>Conversation plans: ${meetings.length}</li>
-      <li>Tasks: ${tasks.length}</li>
-      <li>Contacts with drafts: ${Object.keys(drafts).length}</li>
-    </ul>
-    <p id="restoreError" class="warning-text" role="alert"></p>
-    <div class="modal-actions"><button class="btn outline" data-action="close">Cancel</button><button class="btn" data-action="confirm-restore">Replace workspace</button></div>`,'MY PROGRESS');
-  pendingRestore=backup;
-  modal.querySelector('[data-action="close"].btn')?.focus();
 }
 
 async function confirmBackupRestore(){
-  if(!modal.open || !pendingRestore)return;
-  const backup=pendingRestore, id=current;
-  if(backup.state.profile.id!==id)return;
-  let result;
+  const review=pendingRestore;
+  if(!modal.open || !review || review.busy || review.profileId!==current)return;
+  const {backup,preview}=review, owner=customer;
+  const selected=preview?selectedFields(modal).map(box=>box.dataset.restoreField):[];
+  if(preview && !selected.length)return;
+  review.busy=true;
+  let result, added=0;
   try{
-    // A restore must be saved for real: if browser storage refuses it, nothing changes.
     result=await writeWorkspace(next=>{
+      if(pendingRestore!==review || !modal.open || current!==review.profileId || owner!==customer)return false;
+      if(preview){
+        added=applyImport(next,preview,selected);
+        return added>0;
+      }
+      if(backup.state.profile.id!==next.profile.id)return false;
       for(const key of Object.keys(next))delete next[key];
       Object.assign(next,structuredClone(backup.state));
-      if(customer)next.profile=customer;
-    },{durable:true,restore:!!customer});
+      if(owner)next.profile=owner;
+    },{durable:true,restore:!!owner});
   }catch{
-    if(modal.open&&pendingRestore===backup)modal.querySelector('#restoreError').textContent='The backup could not be saved to browser storage. Your current progress is still available.';
+    if(modal.open&&pendingRestore===review)modal.querySelector('#restoreError').textContent='The backup could not be saved to browser storage. Your current progress is still available.';
     return;
-  }
-  if(!result.ownsView)return;
+  }finally{review.busy=false;}
+  if(!result.ownsView || pendingRestore!==review || !modal.open)return;
   pendingRestore=null;
   await navigate('progress',state);
   $('[data-action="restore"]')?.focus();
-  toast('Workspace restored');
+  toast(preview?(added?added+(added===1?' item added':' items added'):'No new entries to add'):'Workspace restored');
 }
 function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs';const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
 function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,p.directory?p.source:'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
@@ -1397,7 +1390,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='export')openModal('Export progress',exportOptions(),'MY PROGRESS');
  if(a==='export-format')await exportProgress(b);
  if(a==='restore')openBackupPicker();
- if(a==='confirm-restore')confirmBackupRestore();
+ if(a==='restore-format'){
+   backupRead++;
+   const status=modal.querySelector('#restoreStatus');
+   if(status)status.textContent='';
+   chooseFile(modal,b.dataset.format);
+ }
+ if(a==='confirm-restore')await confirmBackupRestore();
  if(a==='reset')openModal('Reset this demo profile?',`<p>This clears ${esc(state.profile.name)}’s local edits, saved leads, drafts, tasks and meeting plans. The other two profiles remain unchanged.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep my progress</button><button class="btn" data-action="confirm-reset">Reset this profile</button></div>`);
  if(a==='confirm-reset'){
    const {ownsView}=await writeWorkspace(next=>Object.assign(next,initialState(profiles.find(p=>p.id===next.profile.id))));
@@ -1405,6 +1404,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
 });
 document.addEventListener('change',e=>{
+  if(e.target.dataset?.restoreField)return updateReview(modal);
   if(e.target.id==='backupFile')return previewBackup(e.target);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.user-small'))navigate('profile');});

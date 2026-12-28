@@ -1,3 +1,12 @@
+export function crc32(data) {
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return ~crc >>> 0;
+}
+
 // Static demo and account pages both run without a bundler. A workbook is a
 // ZIP of XML parts. Use the ZIP "store" method so no compression API is needed.
 function zip(parts) {
@@ -5,17 +14,12 @@ function zip(parts) {
   let offset = 0, directorySize = 0;
   for (const [path, xml] of Object.entries(parts)) {
     const name = encoder.encode(path), data = encoder.encode(xml);
-    let crc = 0xffffffff;
-    for (const byte of data) {
-      crc ^= byte;
-      for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-    }
     // The local header and central directory share the fields from version through name length.
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
     local.setUint16(12, 33, true); // DOS date, 1 Jan 1980
-    local.setUint32(14, ~crc, true);
+    local.setUint32(14, crc32(data), true);
     local.setUint32(18, data.length, true);
     local.setUint32(22, data.length, true);
     local.setUint16(26, name.length, true);

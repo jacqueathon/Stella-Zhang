@@ -62,7 +62,7 @@ export function zipEntries(b) {
   return out;
 }
 
-async function zipRead(b, en) {
+export async function zipRead(b, en) {
   const d = new DataView(b.buffer, b.byteOffset, b.byteLength), l = en.lho;
   if (l + 30 > b.length || u32(d, l) !== 0x04034b50) throw damaged();
   const start = l + 30 + u16(d, l + 26) + u16(d, l + 28), raw = b.subarray(start, start + en.cs);

@@ -1,5 +1,7 @@
 # Source acknowledgements
 
+PDF report import uses Mozilla [PDF.js](https://github.com/mozilla/pdf.js) under the Apache License 2.0. The build copies the reader, worker and license from the pinned pdfjs-dist package into `dist/pdfjs/`.
+
 On-demand job search uses the public [Greenhouse Job Board API](https://boards-api.greenhouse.io/) for the employers listed in `research/boards.py`. The bundled search model contains term weights learned from public postings. Results identify each employer and link to its original posting. Employers retain rights to their content.
 
 Zal Career Command / ATLAS.ai original source supplied by Shaun, revision 17bc653487399fba62bc2c40c06eee24d9af1e28. Private original source archives are excluded from this repository.
