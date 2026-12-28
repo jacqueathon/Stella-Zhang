@@ -6,7 +6,7 @@ Jordan Cheng (jccheng113) owns development and fine-tuning of HydraStack Network
 
 Jordan owns model selection and rollout, including Qwen4, with no renewal or Zal approval. Both paired devices have standing access until revoked. The synthetic lab and opt-in worker still use separate credentials. Existing per-request consent and expiry apply.
 
-In a fresh Windows PowerShell session, choose the exact installed local tag. Keep the default Qwen 2.5 baseline available for comparison. Do not guess a tag or use cloud inference.
+In a fresh Windows PowerShell session, choose the exact installed local tag. The default writer is `qwen4:35b-a3b`. `qwen2.5:14b` must stay installed because it checks every draft, whichever model writes. Set the variable to `qwen2.5:14b` to go back to the earlier writer. Do not guess a tag or use cloud inference.
 
     ollama list
     $env:HYDRA_NETWORK_MODEL = Read-Host 'Exact installed local model:tag'
@@ -16,7 +16,7 @@ In a fresh Windows PowerShell session, choose the exact installed local tag. Kee
 
 Check each command before proceeding. Review the synthetic results first. This selection lasts for this shell and its child processes. Remove the variable to restore the default. For a scheduled worker, set the same variable in the local launch environment and restart only that worker.
 
-To adopt a different model for opt-in requests, Jordan must separately verify the tested local model. In his private terminal, compare the digest with the lab run and pin it for the session before manual review.
+Opt-in requests refuse Qwen 4, or any writer other than the approved Qwen 2.5, until this step is done. To adopt a different model for them, Jordan must separately verify the tested local model. In his private terminal, compare the digest with the lab run and pin it for the session before manual review.
 
     $model = @((Invoke-RestMethod http://127.0.0.1:11434/api/tags).models | Where-Object name -eq $env:HYDRA_NETWORK_MODEL)
     if ($model.Count -ne 1) { throw 'Expected one installed model' }

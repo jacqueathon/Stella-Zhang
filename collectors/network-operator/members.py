@@ -45,7 +45,10 @@ def review(event,context,draft):
 def check_member_model():
     tag = t.nightly.MODEL
     digest = t.pilot.installed(tag).removeprefix('sha256:')
-    if tag == t.nightly.DEFAULT_MODEL and digest.startswith('7cdf5a0187d5'):
+    if not t.pilot.installed(t.nightly.CHECKER).removeprefix('sha256:').startswith('7cdf5a0187d5'):
+        raise ValueError('The approved checker is required for member review')
+    # The approved Qwen 2.5 writer needs no pin. Every other writer does.
+    if tag == t.nightly.CHECKER and digest.startswith('7cdf5a0187d5'):
         return
     # Switching a synthetic experiment must never silently switch member processing.
     pin = os.environ.get('HYDRA_NETWORK_MEMBER_DIGEST', '')

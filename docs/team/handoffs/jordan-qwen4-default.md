@@ -1,0 +1,23 @@
+# Qwen 4 as the default networking writer
+
+- Contributor: Jordan Cheng
+- Task branch: `jordan/qwen4-default`, based on `origin/main` at `ab09d99`
+- Checkpoint: Jordan Version 29 - Make Qwen 4 the default networking writer
+- Replaces the unmerged `jordan/qwen4-writer`, which conflicts with the model selection in #189
+
+## Changes
+
+- Networking drafts are written by `qwen4:35b-a3b` unless `HYDRA_NETWORK_MODEL` says otherwise, with thinking off.
+- `qwen2.5:14b` still checks every draft. It is the only model whose checking passed the exam. Before this change, choosing another writer also made that model check its own work.
+- Opt-in member requests refuse Qwen 4 until Jordan pins its digest. They also need the approved checker build.
+
+## Not changed
+
+- No database change. `networking-ai-dev` already accepts any local model tag, and past runs keep the model that wrote them.
+- Atlas and the job story pipeline stay on Qwen 2.5. Zal is testing Qwen 4 there after the current descriptions are processed.
+
+## Remaining
+
+- Not run with a real model. Do a practice run on the PC and score the drafts before updating the scheduled worker.
+- The two models may take turns on a 16 GB graphics card, so runs will be slower than before.
+- To go back, set `HYDRA_NETWORK_MODEL` to `qwen2.5:14b`.

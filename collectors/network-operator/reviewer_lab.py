@@ -14,7 +14,7 @@ import final_cases
 import fresh_cases
 from reviewer_cases import TUNING, cases
 
-MODEL=t.nightly.MODEL
+MODEL=t.nightly.CHECKER
 replies=[]
 
 
