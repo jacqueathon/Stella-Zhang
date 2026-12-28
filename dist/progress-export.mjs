@@ -4,19 +4,40 @@ import {exportWorkspace} from './workspace-backup.mjs';
 import {progressWorkbook} from './progress-workbook.mjs';
 
 const formats = [
-  ['pdf', 'Export as PDF', 'A readable progress report. Choose “Save as PDF” in the print dialog.'],
-  ['xlsx', 'Export as Excel', 'A workbook with saved items, tasks and conversation plans.'],
-  ['json', 'Export as JSON file', 'Save a private copy of this workspace for Restore backup.']
+  {
+    format: 'pdf', label: 'PDF report', detail: 'Choose “Save as PDF” when printing.',
+    glyph: 'M9 15h7M9 21h14M9 27h11'
+  },
+  {
+    format: 'xlsx', label: 'Excel workbook', detail: 'Saved items, tasks and conversations.',
+    glyph: 'M9 15h14v12H9zM9 19h14M9 23h14M14 15v12'
+  },
+  {
+    format: 'json', label: 'JSON backup', detail: 'A private copy you can restore later.',
+    glyph: 'M13 14c-4 0 0 7-5 7 5 0 1 7 5 7M19 14c4 0 0 7 5 7-5 0-1 7-5 7'
+  }
 ];
+
+const printIcon = 'M6 8V3h12v5M6 17H3v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7h-3M6 14h12v7H6zM17 11h.5';
+const downloadIcon = 'M12 3v12m-5-5 5 5 5-5M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3';
 
 export function exportOptions() {
   return `<div class="progress-export">
-    ${formats.map(([format, label, detail]) => `
+    ${formats.map(({format, label, detail, glyph}) => `
       <button type="button" data-action="export-format" data-format="${format}"
         aria-labelledby="export-${format}-label" aria-describedby="export-${format}">
-        <span class="export-badge" aria-hidden="true">${format.toUpperCase()}</span>
-        <span><strong id="export-${format}-label">${label}</strong><span id="export-${format}">${detail}</span></span>
-        <span aria-hidden="true">→</span>
+        <svg class="export-file" width="32" height="38" viewBox="0 0 32 38" aria-hidden="true">
+          <path d="M6 1.5h13.5l10 10V33a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 33V5A3.5 3.5 0 0 1 6 1.5Z" fill="currentColor" fill-opacity=".06"/>
+          <path d="M19.5 1.5V9A2.5 2.5 0 0 0 22 11.5H29.5" fill="currentColor" fill-opacity=".15"/>
+          <path d="${glyph}"/>
+        </svg>
+        <span>
+          <strong id="export-${format}-label">${label}</strong>
+          <span id="export-${format}">${detail}</span>
+        </span>
+        <svg class="export-action" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="${format === 'pdf' ? printIcon : downloadIcon}"/>
+        </svg>
       </button>`).join('')}
     <p role="alert" class="warning-text"></p>
   </div>`;

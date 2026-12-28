@@ -43,8 +43,10 @@ body,.topbar{background:var(--bg)}.atlas-entry{background:linear-gradient(118deg
 .map-key{border-color:#5a5d62}.map-key button{display:block;flex:1;min-width:0;background:transparent;color:#c5c8cd;border:0;border-bottom:2px solid transparent;border-radius:0;font:12px/1.35 Arial,sans-serif;min-height:42px;cursor:pointer;padding:3px;overflow-wrap:anywhere}.map-key button.ridge{color:#d8dbe0}.map-key button[aria-pressed=true]{color:#d5d8dd;border-color:var(--selection);background:#b7babf20}.map-key button:focus-visible{outline:2px solid #e2e5ea}.sample-caption,.atlas-feature .sample-caption{color:#d5d8dd;font:12px/1.5 Consolas,monospace;text-align:center;margin:9px auto 0;max-width:none}.terrain path.sample-cut{fill:none;stroke:#c4c7cc;stroke-width:2.4;stroke-linecap:round;opacity:0;transition:opacity .35s;animation:none}.terrain path.sample-cut.is-lit{opacity:1;stroke-dasharray:450;animation:section-trace .8s ease-out both}
 @keyframes section-trace{from{stroke-dashoffset:450}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:no-preference){.deck-stop[aria-current] .instrument g{transform-box:fill-box;transform-origin:50% 76%;animation:arrive 1.05s cubic-bezier(.18,.76,.25,1) both}@keyframes arrive{0%{transform:perspective(160px) rotateY(-32deg) rotateX(12deg) scale(.85)}62%{transform:perspective(160px) rotateY(6deg) scale(1.04)}100%{transform:none}}
-.atlas-feature .hero-copy{overflow:hidden}.atlas-feature .hero-copy h2{animation:headline-settle .75s cubic-bezier(.16,.76,.26,1) both}@keyframes headline-settle{from{clip-path:inset(0 0 84% 0);transform:translateY(8px)}to{clip-path:inset(0);transform:none}}
+.atlas-feature .hero-copy h2{animation:headline-settle .75s cubic-bezier(.16,.76,.26,1) both}@keyframes headline-settle{from{clip-path:inset(0 0 84% 0);transform:translateY(8px)}to{clip-path:inset(0);transform:none}}
 .terrain [data-band]{animation:tide-surface 3.3s cubic-bezier(.34,0,.25,1) both;animation-delay:calc(var(--band)*19ms)}@keyframes tide-surface{0%,100%{transform:translateY(0)}38%{transform:translateY(-6px)}70%{transform:translateY(1px)}}
+} /* Only the entrance animations depend on the motion preference. */
+.atlas-feature .hero-copy{overflow:hidden}
 @media(min-width:801px){.deck-stop{min-height:89px}.instrument{max-width:124px;height:55px}.feature-map .terrain,#routePlate .terrain,.feature-map .map-key,#routePlate .map-key{width:min(100%,470px);max-width:470px}}
 @media(prefers-reduced-motion:reduce){.terrain *,.deck-stop *{animation:none!important;transition:none!important}}
 
@@ -235,51 +237,86 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee .atlas-match-partial{color:#804905;background:#fff0ce}
 .coffee .atlas-match-unclear{color:#45556b;background:#eaf0f6}
 
-/* The export picker has three short choices, unlike the full-height detail panels. */
 #modal:has(.progress-export) {
+  --export-inset: 24px;
+  --export-rule: #e3e7ed;
   inset: 0;
   margin: auto;
-  width: min(520px, calc(100% - 28px));
+  width: min(504px, calc(100% - 28px));
   height: fit-content;
-  max-height: 90dvh;
-  border-radius: 16px;
+  max-height: calc(100dvh - 32px);
+  border: 0;
+  border-radius: 18px;
+  background: white;
+  color: #232b37;
+  box-shadow: 0 16px 64px #0e203733, 0 2px 8px #0e203710;
   animation: none;
 }
-#modal:has(.progress-export) .modal-body { padding: 20px; }
-.progress-export { display: grid; gap: 10px; }
-.progress-export button {
-  display: grid;
-  grid-template-columns: 48px 1fr auto;
-  gap: 14px;
+#modal:has(.progress-export) .modal-header {
   align-items: center;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  padding: 14px calc(var(--export-inset) - 12px) 14px var(--export-inset);
+  border-color: var(--export-rule);
+}
+#modal:has(.progress-export) .eyebrow { display: none; }
+#modal:has(.progress-export) h2 { font-size: 1.375rem; letter-spacing: -.03em; }
+#modal:has(.progress-export) .icon-button { border: 0; border-radius: 50%; color: #586577; }
+#modal:has(.progress-export) .icon-button:hover { background: #eff2f6; }
+#modal:has(.progress-export) .modal-body { padding: 0; }
+
+.progress-export button {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 21px var(--export-inset);
+  border: 0;
+  background: transparent;
+  color: inherit;
   text-align: left;
-  color: var(--ink);
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.progress-export button:hover, .progress-export button:focus-visible {
-  background: #f1f8ff;
-  border-color: var(--primary);
+.progress-export button + button::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--export-inset) auto;
+  border-top: 1px solid var(--export-rule);
 }
-.progress-export button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.progress-export strong { display: block; font-size: 1rem; margin-bottom: 3px; }
-.progress-export strong + span { display: block; line-height: 1.45; font-size: .875rem; color: var(--muted); }
-.progress-export .export-badge {
-  padding: 10px 0;
-  border-radius: 6px;
-  text-align: center;
-  font: 700 .78rem/1.4 Consolas, monospace;
-  color: #22557b;
-  background: #deefff;
+.progress-export strong { display: block; font-size: 1rem; font-weight: 650; line-height: 1.35; }
+.progress-export strong + span {
+  display: block;
+  margin-top: 4px;
+  color: #586577;
+  font-size: .875rem;
+  line-height: 1.45;
 }
-.progress-export [data-format=pdf] .export-badge { color: #993a34; background: #fce9e6; }
-.progress-export [data-format=xlsx] .export-badge { color: #146045; background: #dcf4e9; }
+.progress-export svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.progress-export [data-format=pdf] .export-file { color: #c64840; }
+.progress-export [data-format=xlsx] .export-file { color: #15805d; }
+.progress-export [data-format=json] .export-file { color: #3969b3; }
+.progress-export .export-action { color: #657388; }
+.progress-export button:is(:hover, :focus-visible) { background: #f2f7fc; }
+.progress-export button:is(:hover, :focus-visible) .export-action { color: #244e79; }
+.progress-export button:active { background: #e5eff9; }
+.progress-export button:focus-visible { outline: 2px solid #315b77; outline-offset: -3px; }
 .progress-export [role=alert]:empty { display: none; }
+.progress-export [role=alert]:not(:empty) { padding: 0 var(--export-inset) 16px; color: #a12723; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .progress-export button, #modal:has(.progress-export) .icon-button { transition: background-color .15s ease; }
+}
 @media (max-width: 480px) {
-  #modal:has(.progress-export) .modal-body { padding: 12px; }
-  .progress-export button { gap: 10px; padding: 12px; grid-template-columns: 44px 1fr; }
-  .progress-export button > span:last-child { display: none; }
+  #modal:has(.progress-export) { --export-inset: 18px; }
+  #modal:has(.progress-export) .modal-header { padding-block: 10px; }
+  #modal:has(.progress-export) h2 { font-size: 1.25rem; }
+  .progress-export button { gap: 12px; padding-block: 18px; }
+  .progress-export .export-file { width: 28px; height: auto; }
 }
