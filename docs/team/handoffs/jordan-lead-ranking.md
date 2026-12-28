@@ -19,5 +19,8 @@
 
 ## Remaining
 
-- `dist/lead-ratings.mjs` is empty until Jordan runs the rater and the results are reviewed.
-- No database change. Not tested with a real account or a real local model.
+- No database change. Not tested with a real account.
+
+## First ratings, 28 December 2026
+
+Jordan ran `qwen4-abliterated:q4` on his PC. It passed the seven checks and rated 80 roles. Review changed one score: marketing for Edwards' Talent Acquisition Professional, from 3 to 0. The model is cautious and rated some relevant roles low, such as Investment Analyst for finance and Chief Communications Officer for marketing. A low rating adds nothing and never lowers a lead.
