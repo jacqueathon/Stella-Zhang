@@ -41,6 +41,7 @@ import {prioritise,savedRoles,directoryPeople} from './priority-directory.mjs';
 import {researchPanel,searchBoards,monthLabel,recommend} from './career-research.mjs';
 import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
+import {openTaskPlanner} from './task-planner.mjs';
 import {styleQuestions,aboutFrom,normalizeStyle,scoreStyle,matchFamilies,jobFamilies} from './career-style.mjs';
 import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
 import {linkStyleToEvents,eventPicks,eventPicksSection} from './style-events.mjs';
@@ -1070,7 +1071,7 @@ modal.addEventListener('close',()=>{
     $('#eventFilters .active')?.focus();
   }
   eventDetailTrigger = null;
-  if (modal.querySelector('.coach, .coffee')) modal.replaceChildren();
+  if (modal.querySelector('.coach, .coffee, #task-planner')) modal.replaceChildren();
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
  if(customer && ['request-report','report-status','report-remove','report-confirm'].includes(a)){
@@ -1110,6 +1111,24 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='account-logout')document.getElementById('logout').click();
  if(a==='coach' && customer){
    const tool=b.dataset.tool;
+   if(tool==='plan'){
+     const owner=customer;
+     openTaskPlanner({
+       openModal,modal,profile:owner,record,writeWorkspace,
+       getState:()=>customer===owner&&current===owner.id?state:null,
+       sessionOnly:()=>workspace.isSessionOnly(current),
+       onChange(){
+         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks);
+         if(view==='tasks')renderPage();
+       }
+     });
+     // Rendering the To-do list after a write replaces the original opener.
+     modal.addEventListener('close',()=>{
+       if(!modal.open&&customer===owner&&view==='tasks'&&!b.isConnected)
+         $('[data-tool="plan"]')?.focus({preventScroll:true});
+     },{once:true});
+     return;
+   }
    const job=jobs.find(item=>item.id===id)||careerIndex?.jobs.find(item=>item.id===id);
    const person=directory.find(item=>item.id===id);
    if(tool==='contacts'){
@@ -1488,6 +1507,16 @@ document.addEventListener('change',async e=>{
  else toast(completed?'Task completed':'Task reopened');
 });
 modal.addEventListener('cancel',e=>{
+ const planner=modal.querySelector('#task-planner');
+ if(planner){
+   const back=planner.querySelector('[data-plan="cancel"]')||
+     (planner.querySelector('.hs-search')&&planner.querySelector('[data-plan="browse"]'));
+   if(planner.dataset.saving||back){
+     e.preventDefault();
+     if(!planner.dataset.saving)back.click();
+     return;
+   }
+ }
  if(modal.querySelector('#leadTaskForm[data-saving]')||leadRemoval?.committing)e.preventDefault();
  else uiVersion++;
 });
