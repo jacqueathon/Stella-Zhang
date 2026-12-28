@@ -1,5 +1,6 @@
 import {encode} from './career-research.mjs';
 import {paths} from './career-paths.mjs';
+import {projects,projectByRole} from './planner-projects.mjs';
 import {leadTaskTitle,localDay,taskPriorities,taskTitleLimit} from './tasks.mjs';
 
 let pending;
@@ -122,14 +123,14 @@ export function outreach(model,p,person) {
 export function nextSteps(model,p,state,resolve,today=localDay()) {
   const query=direction(p);
   const tasks=state.tasks.filter(t=>!t.completed);
-  const scoreTasks=rankText(model,query,tasks,t=>t.title);
+  const scoreTasks=model ? rankText(model,query,tasks,t=>t.title) : [];
   const ranked=new Map(scoreTasks.map(r=>[r.item.id,r]));
   const urgency=t=>!t.due?3:t.due<today?0:t.due===today?1:2;
   // Never let similarity hide a higher priority or earlier deadline.
   const ordered=tasks.sort((a,b)=>urgency(a)-urgency(b) || a.due.localeCompare(b.due) ||
     taskPriorities.indexOf(a.priority)-taskPriorities.indexOf(b.priority) ||
     (ranked.get(b.id)?.score||0)-(ranked.get(a.id)?.score||0));
-  const queue=ordered.slice(0,3).map(task=>({task,overlap:ranked.get(task.id)?.overlap||[],
+  const queue=ordered.map(task=>({task,
     timing:['Overdue','Due today','Due '+task.due,'No deadline'][urgency(task)]}));
   const leads=Object.entries(state.leads).flatMap(([id,lead])=>{
     const item=resolve(id);
@@ -141,8 +142,13 @@ export function nextSteps(model,p,state,resolve,today=localDay()) {
       : 'Verify the original source and write down one question');
     return [{item,lead,title:leadTaskTitle(label,action)}];
   });
-  const proposed=rankText(model,query,leads,({item,lead})=>[item.title,item.company,item.focus,...(item.tags||[]),lead.notes].join(' '));
+  const proposed=model ? rankText(model,query,leads,({item,lead})=>[item.title,item.company,item.focus,...(item.tags||[]),lead.notes].join(' '))
+    : leads.map(item=>({item}));
   const used=new Set(state.tasks.map(t=>key(t.title)));
+  // Earlier versions saved the full project prompt as the task title.
+  const savedRoles=new Set(state.tasks.map(t=>t.practiceRole));
+  for(const path of paths) if(used.has(key(path.project))) savedRoles.add(path.title);
+  const library=projects.filter(p=>!savedRoles.has(p.role)&&!used.has(key(p.title)));
   const ideas=[];
   const offer=(title,why)=>{
     if (!title || used.has(key(title))) return;
@@ -150,9 +156,12 @@ export function nextSteps(model,p,state,resolve,today=localDay()) {
     ideas.push({title,why});
   };
   if (p.nextStep?.trim()) offer(p.nextStep.trim().slice(0,taskTitleLimit),'Your profile reminder');
-  for (const {item,overlap} of proposed) {
-    offer(item.title,item.lead.stage+' lead'+(overlap.length?' · '+overlap.slice(0,3).join(', '):''));
+  for (const {item} of proposed) {
+    offer(item.title,item.lead.stage+' lead');
   }
-  for (const path of careerPaths(model,p)) offer(path.project,'Practice for '+path.title);
-  return {queue,ideas:ideas.slice(0,3)};
+  if(model) for (const path of careerPaths(model,p)) {
+    const project=projectByRole.get(path.title);
+    if(library.includes(project)&&!used.has(key(project.title))) ideas.push(project);
+  }
+  return {queue,ideas:ideas.slice(0,3),library};
 }

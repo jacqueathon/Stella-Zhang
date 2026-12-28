@@ -60,6 +60,7 @@ try {
     await a.route('**/__rpc/*',route=>{
       const req=route.request(),params=JSON.parse(req.postData());
       const name=req.url().split('/').pop();
+      if(name==='atlas_h1b_summary')return route.fulfill({json:{data:[]}});
       feedCalls.push({name,params});
       if(name==='explore_job_detail') return route.fulfill({json:{data:{
         description:'Create marketing campaigns using Tableau and Python.',
@@ -107,11 +108,33 @@ try {
     await first.locator('.home-jobs').getByText('Assistant Brand Manager', {exact:false}).waitFor();
     assert.ok(!JSON.stringify(rows.get('a')).includes('private-sample-821'));
     const dialog=first.locator('#modal');
+    await dialog.getByRole('button',{name:'Not now'}).click();
     const closeTool=async()=>{
       assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
       await dialog.getByRole('button',{name:'Close dialog'}).click();
       await dialog.waitFor({state:'hidden'});
     };
+    await first.getByRole('button',{name:'My progress'}).click();
+    await first.getByRole('button',{name:'Plan my next steps'}).click();
+    await dialog.getByRole('button',{name:'Find a role'}).click();
+    await dialog.getByRole('button',{name:'Marketing coordinator',exact:true}).click();
+    await dialog.getByRole('button',{name:'Review Compare two campaigns'}).click();
+    await dialog.getByLabel('Task title').fill('Review my marketing portfolio');
+    await dialog.getByRole('button',{name:'Save task'}).click();
+    await dialog.getByText('Review my marketing portfolio',{exact:true}).waitFor();
+    await closeTool();
+    await first.getByRole('button',{name:'Plan my next steps'}).click();
+    await dialog.getByText('Review my marketing portfolio',{exact:true}).waitFor();
+    await closeTool();
+    await first.getByRole('button',{name:'For you'}).click();
+    await first.locator('.task-widget').getByText('Review my marketing portfolio',{exact:true}).waitFor();
+    if(process.argv.includes('--planner-only')){
+      assert.deepEqual(errors,[]);
+      console.log('PASS',width+'x'+height,'account setup, planner save, reopen and home widget');
+      await a.close();
+      rows.clear();
+      continue;
+    }
     await first.getByRole('button',{name:'Explore career paths'}).click();
     await dialog.getByText('Marketing coordinator',{exact:true}).waitFor();
     await closeTool();
@@ -257,17 +280,6 @@ try {
     await first.getByRole('link',{name:'Edit search preferences'}).click();
     await first.getByLabel('Career focus',{exact:true}).selectOption('Marketing & growth');
     await first.getByRole('button',{name:'Save workspace'}).click();
-    await first.getByRole('button',{name:'For you'}).click();
-    await first.locator('.home-jobs').waitFor();
-    await first.getByRole('button',{name:'My progress'}).click();
-    await first.getByRole('button',{name:'Plan my next steps'}).click();
-    await dialog.getByRole('button',{name:'Review task'}).first().click();
-    await dialog.getByLabel('Task title').fill('Review my marketing portfolio');
-    await dialog.getByRole('button',{name:'Save task'}).click();
-    await first.getByText('Review my marketing portfolio',{exact:true}).waitFor();
-    await first.getByRole('button',{name:'Plan my next steps'}).click();
-    await dialog.getByText('Review my marketing portfolio',{exact:true}).waitFor();
-    await closeTool();
     await first.getByRole('button',{name:'For you'}).click();
     await first.locator('.home-jobs').waitFor();
     const second=await browser.newContext({viewport:{width,height}});

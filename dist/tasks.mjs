@@ -1,3 +1,5 @@
+import {projectByRole} from './planner-projects.mjs';
+
 export const taskPriorities = ['High', 'Medium', 'Low'];
 export const taskTitleLimit = 160;
 
@@ -43,6 +45,7 @@ export function normalizeTasks(value) {
     priority: taskPriorities.includes(task.priority) ? task.priority : 'Medium',
     completed: task.completed === true,
     createdAt: typeof task.createdAt === 'string' ? task.createdAt : '',
+    ...(projectByRole.has(task.practiceRole) ? {practiceRole: task.practiceRole} : {}),
   }));
 }
 
@@ -54,6 +57,8 @@ export function saveTask(tasks, values, id, now = new Date().toISOString()) {
   if (!taskPriorities.includes(values.priority)) throw new Error('Choose High, Medium or Low priority.');
   const old = tasks.find(task => task.id === id);
   const task = {id, title, due, priority: values.priority, completed: old?.completed ?? false, createdAt: old?.createdAt ?? now};
+  const role = old?.practiceRole ?? values.practiceRole;
+  if (projectByRole.has(role)) task.practiceRole = role;
   return old ? tasks.map(item => item.id === id ? task : item) : [...tasks, task];
 }
 

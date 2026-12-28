@@ -1,15 +1,16 @@
 import {escapeHtml as e,safeUrl} from './core.mjs';
-import {careerPaths,compareRole,direction,loadCareerModel,nextSteps,outreach,relevant,skillPatterns} from './career-coach.mjs';
+import {careerPaths,compareRole,direction,loadCareerModel,outreach,relevant,skillPatterns} from './career-coach.mjs';
 import {recommend} from './career-research.mjs';
 import {evidenceFor} from './intel.mjs';
 
 const labels = {
   paths:'Explore career paths', compare:'Compare a job description', role:'Prepare for this role',
   companies:'Search company evidence', contacts:'Find relevant contacts', conversation:'Prepare talking points',
-  plan:'Plan my next steps',patterns:'Compare skills across matches'
+  patterns:'Compare skills across matches'
 };
 
 export function coachButton(tool,id='') {
+  if(tool==='plan')return '<button type="button" class="btn outline coach-button" data-action="coach" data-tool="plan" aria-haspopup="dialog">Plan my next steps</button>';
   return `<button type="button" class="btn outline coach-button" data-action="coach" data-tool="${tool}" data-id="${e(id)}"><span aria-hidden="true">✧</span> ${labels[tool]}</button>`;
 }
 
@@ -29,17 +30,6 @@ function renderPaths(model,p) {
     (results.map(item=>card(`<h3>${e(item.title)}</h3>${reason(item.overlap)}
       ${item.topicsToExplore.length?'<strong>Topics to explore</strong>'+tags(item.topicsToExplore):''}
       <p>${e(item.project)}</p>${task(item.project)}`)).join('') || empty);
-}
-
-function renderPlan(model,{profile,state,record}) {
-  const {queue,ideas}=nextSteps(model,profile,state,record);
-  return '<h3>Open tasks</h3>'+note('Deadlines come first, then priority. The model uses your goals to break ties.')+
-    (queue.map(({task:t,timing,overlap})=>card(`<strong>${e(t.title)}</strong>
-      ${note(timing+' · '+t.priority+' priority')}${overlap.length?reason(overlap):''}
-      <button class="text-button" data-action="edit-task" data-id="${e(t.id)}">Edit task</button>`)).join('') || note('No open tasks.'))+
-    '<h3>Suggested next steps</h3>'+note('Review a suggestion to set its deadline and priority. Nothing is added automatically.')+
-    (ideas.map(({title,why})=>card(`${note(why)}<p>${e(title)}</p>${task(title)}`)).join('') ||
-      note('Save a lead or add a career goal for more suggestions.'));
 }
 
 function renderPatterns(model,{profile,careerIndex}) {
@@ -142,7 +132,6 @@ export async function openCoach(tool,context,openModal,modal) {
     switch(tool) {
       case 'paths': root.innerHTML=renderPaths(model,context.profile);break;
       case 'patterns': root.innerHTML=renderPatterns(model,context);break;
-      case 'plan': root.innerHTML=renderPlan(model,context);break;
       case 'contacts': root.innerHTML=renderContacts(model,context);break;
       case 'conversation': root.innerHTML=renderConversation(model,context);break;
       case 'companies': companySearch(root,model,context);break;
