@@ -23,7 +23,7 @@ function milestone(e,i){
   const drawing=extraDrawings[style.icon]||extraDrawings.document;
   return `<button class="intel-milestone intel-visual-milestone ${i%2?'below':'above'}" style="--milestone:${colours[i%colours.length]}" data-date="${esc(e.timelineDate)}" data-action="intel-evidence" data-id="${esc(e.id)}"><span class="intel-milestone-copy"><span class="intel-year">${e.timelineDate?e.timelineDate.slice(0,4):'Undated'}</span><span class="intel-date">${date(e.timelineDate)}</span><span class="intel-kicker">${e.timelineDate?e.dateKind:'Undated'} evidence · ${esc(e.count?"Job snapshot":e.live?"Job feed":e.id)}</span><strong>${esc(e.heading||style.title)}</strong><span class="intel-preview">${esc(e.fact)}</span><span class="intel-expand">Expand briefing ↗</span></span><span class="intel-vector"><svg viewBox="0 0 130 130" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg><span class="intel-node">${i+1}</span></span><span class="intel-connector"></span><span class="intel-track-dot"></span></button>`;
 }
-function timeline(evidence){
+export function timeline(evidence){
   // Preserve the first and last observations and changes in listing counts.
   const items=timelineFor(evidence).filter((e,i,all)=>!e.count||i===all.length-1||e.count!==all[i-1]?.count);
   return `<section class="intel-panel intel-story" aria-label="Company timeline"><div class="intel-section-head"><div><span class="intel-kicker">THE COMPANY STORY</span><h3>From signals to your next move</h3><p>Select a milestone to see the source.</p></div><div class="intel-scroll-controls"><button class="btn outline small" data-action="intel-latest" aria-label="Jump to latest milestones">Latest</button><button class="btn outline small" data-action="intel-scroll" data-direction="-1" aria-label="Earlier milestones">←</button><button class="btn outline small" data-action="intel-scroll" data-direction="1" aria-label="Later milestones">→</button></div></div><div class="intel-timeline intel-visual-timeline" tabindex="0" aria-label="Scrollable evidence timeline">${items.map(milestone).join('')||'<p>No dated evidence available.</p>'}</div><p class="intel-caption">Dates show publication or discovery. Spacing and colours are illustrative.</p></section>`;}
@@ -88,6 +88,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-company-story'))
         return;
       }
       const [entry]=timelineFor([brief]);
+      track.querySelector(':scope > p')?.remove();
       track.insertAdjacentHTML('beforeend',milestone(entry,track.children.length));
       track.lastElementChild.listingEvidence=brief;
     }
@@ -137,7 +138,7 @@ function fresh(feed,now){
   const age=now-Date.parse(feed?.as_of);
   return Array.isArray(feed?.rows)&&age>=-300000&&age<=72*3600000;
 }
-export function waveSummary(data,company,feed=null,status='',now=Date.now()) {
+export function waveSummary(data,company,feed=null,status='',now=Date.now(),compact=false) {
   const waveYear=displayYear(feed,now);
   const rows=data?.[company.trim().toLowerCase()];
   const estimates=fresh(feed,now)?feed.rows.filter(r=>r?.employer===company&&r.year===waveYear):[];
@@ -162,7 +163,7 @@ export function waveSummary(data,company,feed=null,status='',now=Date.now()) {
         experimental=true;
       }
     }
-    return `<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':Math.round(value*100)+'%'}</strong><span class="wave-${level}">${esc(label)}</span></div>`;
+    return `<div><b>Q${q}</b> <small>${period}</small><strong>${value===null?'<span aria-label="Unavailable">—</span>':Math.round(value*100)+'%'}</strong>${compact&&level==='experimental'?'':'<span class="wave-'+level+'">'+esc(label)+'</span>'}</div>`;
   });
   return `<section class="regional-waves" aria-label="Hiring wave probabilities">
     <h3>Probability of a hiring wave · ${waveYear}</h3>
@@ -193,7 +194,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hs-wave-summary')){
       if(token!==session||!this.isConnected)return;
       const failed=!data||!fresh(feed,Date.now());
       if(failed)expires=0;
-      this.innerHTML=waveSummary(data,this.getAttribute('employer')||'',feed,failed?'Temporarily unavailable':'');
+      this.innerHTML=waveSummary(data,this.getAttribute('employer')||'',feed,failed?'Temporarily unavailable':'',Date.now(),this.hasAttribute('compact'));
     }
   });
 }

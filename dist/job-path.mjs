@@ -3,9 +3,8 @@ import {workplace} from './job-workplace.mjs';
 import {strategy} from './job-strategy.mjs';
 import {escapeHtml as esc,safeUrl} from './core.mjs';
 import {networkButton,teamFor} from './job-network.mjs';
-import {dossier} from './dossier.mjs';
 import {regionalAtlas} from './regional-companies.mjs';
-import {evidenceFor} from './intel.mjs';
+import {evidenceFor,timeline,insertHeadlines} from './intel.mjs';
 import {activity,advice,companyNote,paragraph,recent as dated} from './job-intelligence.mjs';
 
 export const firstStep='<h4 class="z-step"><span>1</span>Role details</h4>';
@@ -47,6 +46,17 @@ export function development(source,name,headlines=[],now=Date.now(),newsOnly=fal
   return '<small>No recent company update I can verify. I’d start with the posting itself.</small>';
 }
 
+export function jobMilestones(source,name,title,now=Date.now()){
+  const regional=regionalAtlas(source);
+  const key=name==='Anduril Industries'?'Anduril':name;
+  const records=evidenceFor(Object.hasOwn(regional.companies,key)?regional:source,key)
+    .filter(e=>e.published||e.observed);
+  const note=companyNote(name,title,now);
+  if(note&&!records.some(e=>e.url===note.url))
+    records.push({...note,id:'Company update',heading:note.source});
+  return records;
+}
+
 export function jobPath(job,actions='',back='',onDemand=false){
   const name=job.employer||job.company||'';
   const copy=job.remoteText||job.excerpt||job.description;
@@ -60,7 +70,7 @@ export function jobPath(job,actions='',back='',onDemand=false){
     <p data-activity hidden></p>
     <div data-wave-slot></div>
     <small>These estimates cover local hiring across teams. Your odds of getting this job are unknown.</small>
-    <details class="z-company"><summary>Search planner and company research</summary>${dossier(name)}</details>
+    <div data-job-timeline></div>
     <h4 class="z-step"><span>4</span>What to do next</h4>
     <p data-next-step>${back?'Check that this archived vacancy is still open before preparing your application.':'Check eligibility and tailor one CV bullet to a requirement in the posting.'}</p>
     <p data-question hidden></p>
@@ -159,9 +169,10 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       this.ctx=session;
       const name=this.getAttribute('employer');
       const section=this.closest('.z-path');
-      section.querySelector('[data-wave-slot]').innerHTML='<hs-wave-summary employer="'+esc(name)+'">Checking forecast…</hs-wave-summary>';
+      section.querySelector('[data-wave-slot]').innerHTML='<hs-wave-summary compact employer="'+esc(name)+'">Checking forecast…</hs-wave-summary>';
       this.draw();
-      if(!this.hasAttribute('archived'))observations(this.ctx,name).then(data=>{
+      const history=this.hasAttribute('archived')?Promise.resolve(null):observations(this.ctx,name);
+      history.then(data=>{
         if(!this.isConnected||this.ctx!==session||name!==this.getAttribute('employer'))return;
         const summary=activity(data,name);
         if(!summary)return;
@@ -173,7 +184,23 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
         .then(r=>r.ok?r.json():null).catch(()=>null);
       this.archive=await archive;
       if(!this.archive)archive=null;
+      if(!this.isConnected||session!==this.ctx)return;
       this.draw();
+      const records=jobMilestones(this.archive||{},name,this.getAttribute('role-title'));
+      const slot=section.querySelector('[data-job-timeline]');
+      slot.innerHTML='<hs-company-story employer="'+esc(name)+'">'+timeline(records)+'</hs-company-story>';
+      const track=slot.querySelector('.intel-timeline');
+      const byId=new Map(records.map(e=>[e.id,e]));
+      for(const button of track.querySelectorAll('[data-id]'))button.listingEvidence=byId.get(button.dataset.id);
+      const data=await history;
+      if(!this.isConnected||session!==this.ctx||!activity(data,name))return;
+      const updates=data.days.filter(Array.isArray).filter(([day,n])=>dated(day,11,Date.now())&&Number.isSafeInteger(n)&&n>0&&
+        !records.some(e=>e.count&&e.observed===day)).map(([observed,n])=>({
+          id:'Active listings '+observed,observed,heading:'Active listings',count:n,
+          fact:name+' · '+n+' active '+(n===1?'listing':'listings')+' observed.',
+          limitation:'Listings may include reposts and do not measure hires.'
+        }));
+      if(updates.length)insertHeadlines(track,updates);
     }
   });
 }

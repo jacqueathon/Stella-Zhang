@@ -1228,7 +1228,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    const track=b.closest('.intel-story')?.querySelector('.intel-timeline');
    if(track)track.scrollTo({left:track.scrollWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  }
- if(a==='intel-scroll')document.querySelector('.intel-timeline')?.scrollBy({left:Number(b.dataset.direction)*320,behavior:'smooth'});
+ if(a==='intel-scroll')b.closest('.intel-story')?.querySelector('.intel-timeline')?.scrollBy({left:Number(b.dataset.direction)*320,behavior:'smooth'});
  if(a==='event-dossier'){openDossier(id);return;}
  if(a==='dossier-close'){const closed=dossierId;dossierId=null;renderPage();recordRoute(true);$(`#eventResults [data-action="event-dossier"][data-id="${CSS.escape(closed||'')}"]`)?.focus();return;}
  if(a==='dossier-print'){window.print();return;}
