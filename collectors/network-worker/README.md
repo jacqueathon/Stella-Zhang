@@ -1,6 +1,6 @@
 # Networking AI V2.0 Autonomous Worker
 
-This optional Windows worker evaluates synthetic networking cases in networking-ai-dev. It has no production task, matching changes, live publication, Git pull or remote command interpreter. It uses the generator from PR #107. Use an isolated checkout in a stable folder. Python 3.10+, Windows PowerShell, local Ollama and qwen2.5:14b are required.
+This optional Windows worker evaluates synthetic networking cases in networking-ai-dev. It has no production task, matching changes, live publication, Git pull or remote command interpreter. It uses the generator from PR #107. Use an isolated checkout in a stable folder. Python 3.10+, Windows PowerShell, local Ollama and an installed local model are required. The default is qwen2.5:14b. See [Jordan’s model selection instructions](JORDAN_INSTRUCTIONS.md#model-selection).
 
 ## While locked
 
@@ -31,7 +31,7 @@ The installer requires smoke and authorisation. It refuses a running or enabled 
     select * from network_lab.worker_events order by id desc limit 30;
     select * from network_lab.history where prompt_version like 'v2_%' order by started desc;
 
-No health row means no authorised check-in. A stale row means no contact for 35 minutes. A heartbeat indicates worker contact, not GPU readiness. Stage codes include model_error, smoke_failed, incomplete and rollback. At most 5,000 events are retained. A Windows popup and alert.txt flag local failures. No email or messaging integration. Inspect latest.log and daily summaries under %LOCALAPPDATA%\HydraStack\NetworkLab\WorkerV2. For network outages local logs may be the only evidence. If permission expires, renew only after review.
+No health row means no authorised check-in. A stale row means no contact for 35 minutes. A heartbeat indicates worker contact, not GPU readiness. Stage codes include model_error, smoke_failed, incomplete and rollback. At most 5,000 events are retained. A Windows popup and alert.txt flag local failures. No email or messaging integration. Inspect latest.log and daily summaries under %LOCALAPPDATA%\HydraStack\NetworkLab\WorkerV2. For network outages local logs may be the only evidence. Jordan’s paired lab uploader has no calendar expiry.
 
 ## Approved prompt releases
 

@@ -1,3 +1,7 @@
+# Current pairing
+
+Jordan’s lab access is enabled until revoked. See [model selection](../network-worker/JORDAN_INSTRUCTIONS.md#model-selection). The initial setup below is historical and must not be repeated on the paired device. The model tag update in model-tags.sql is already applied.
+
 # Networking AI evaluation lab
 
 Only for networking-ai-dev (tntnzmocmlvrbyhvltiz). The database has been upgraded. Do not run fixture.sql or development.sql on a shared project. This code has no release action. The lab uses the same local Qwen model for writing and model review. Treat that score as a filter. Human judgement is separate.
@@ -57,10 +61,10 @@ Use true for acceptance. One human verdict per case. The combined rate counts on
 
 ## Owner controls
 
-Keep the development device off pending both readiness checks and explicit approval. Pair only a confirmed lab fingerprint in the development project. Never reuse the pilot fingerprint. A separate, temporary credential is protected locally by Windows DPAPI. The public RPC allows at most six new runs per rolling day with immutable case submissions. The development key alone cannot access any cases.
+Keep the development device off pending both readiness checks and explicit approval. Pair only a confirmed lab fingerprint in the development project. Never reuse the pilot fingerprint. A separate credential is protected locally by Windows DPAPI. The public RPC allows at most six new runs per rolling day with immutable case submissions. The development key alone cannot access any cases.
 
     update network_lab.uploader set fingerprint='<verified development fingerprint>',
-      enabled=true,expires=now()+interval '7 days'
+      enabled=true,expires='infinity'::timestamptz
     where singleton and not enabled and fingerprint is null;
 
 Revoke with the following development-only statement.

@@ -1,5 +1,6 @@
 """Run manually. Default smoke uses a fictional event and loopback only."""
 import argparse
+import os
 import json
 from pathlib import Path
 import re
@@ -10,7 +11,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'distributed-ai'
 import pilot
 import quality
 
-MODEL = 'qwen2.5:14b'
+DEFAULT_MODEL = 'qwen2.5:14b'
+
+
+def selected_model():
+    tag = os.environ.get('HYDRA_NETWORK_MODEL', DEFAULT_MODEL).strip()
+    if (not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_./-]{0,95}:[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', tag)
+            or 'cloud' in tag.lower() or '..' in tag):
+        raise ValueError('Use the exact local model:tag from ollama list')
+    return tag
+
+
+MODEL = selected_model()
 SEED = 71  # The daily evaluation changes this so each day samples different drafts.
 SAMPLE = dict(title='Product discovery seminar', description='Customer interviews and retention',
               sessions=['Retention research'], speakers=[dict(name='Alex Example', session='Retention research')])
