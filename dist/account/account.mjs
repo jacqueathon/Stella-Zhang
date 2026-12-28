@@ -53,6 +53,12 @@ async function openDashboard(values, ticket) {
   mounted = true;
   await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs',
     async (filters, signal) => {
+      if (filters.z12) {
+        if(ticket!==generation || session?.user?.id!==dashboardOwner)throw Error('Session changed');
+        const {data,error}=await client.rpc('z12_job',filters.z12).abortSignal(signal);
+        if(error || ticket!==generation || session?.user?.id!==dashboardOwner)throw Error('Report unavailable');
+        return data;
+      }
       if (!filters.listing_id) {
         const {scope,h1b,...base} = filters;
         if(scope) return client.rpc('hs_remote_jobs',filters).abortSignal(signal);

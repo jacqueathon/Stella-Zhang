@@ -1,3 +1,4 @@
+import {requestReport,reportBody} from './job-demand.mjs';
 import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
 import {jobsNav} from './jobs-nav.mjs';
 import {newsroomEnabled} from './newsroom/feature.mjs';
@@ -86,6 +87,14 @@ const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel
 let customer = null;
 let cloud,resumeVault,accountHistory;
 const recordRoute=(replace=false)=>{if(customer)accountHistory?.write({view,jobTab,networkTab,dossierId},replace);};
+function savePosting(b){
+   const id=b.dataset.id;
+   const posting={url:id.slice(8),title:b.dataset.title,company:b.dataset.company};
+   return writeWorkspace(next=>{
+     if(next.leads[id])return false;
+     next.leads[id]={type:'job',savedAt:new Date().toISOString(),stage:'Saved',posting};
+   });
+}
 function postingButton(job){
   const url=safeUrl(job.url);
   if(!customer||!url.startsWith('https:'))return '';
@@ -674,6 +683,7 @@ function progressCard({ id, item, lead }) {
     <h3 style="margin-top:10px">${esc(title)}</h3>
     ${item.name && item.title ? `<p>${esc(item.title)}</p>` : ''}<p>${esc(item.company)}</p>
     ${lead.posting ? (safeUrl(item.url).startsWith('https:')?`<a class="text-button" href="${esc(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">Employer posting ↗</a>`:'') : `<button class="text-button" data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
+    ${customer&&lead.posting?`<button type="button" class="text-button" data-action="report-status" data-id="${esc(item.url)}">My intelligence report</button>`:''}
     ${customer&&item.type==='job'?`<label>Application status<select data-application="${esc(id)}">${applicationStages.map(x=>`<option ${lead.application===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
     <label><span class="visually-hidden">Stage for ${esc(title)}</span><select data-stage="${esc(id)}">${progressStages.map(stage=>`<option ${stage===lead.stage?'selected':''}>${stage}</option>`).join('')}</select></label>
     ${item.type==='person'?`<label><span class="visually-hidden">Referral status for ${esc(item.name)}</span><select data-referral="${esc(id)}">${['No referral discussed','Conversation planned','Advice received','Referral offered','Referral submitted'].map(v=>`<option ${lead.referral===v?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
@@ -1063,13 +1073,37 @@ modal.addEventListener('close',()=>{
   if (modal.querySelector('.coach, .coffee')) modal.replaceChildren();
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
+ if(customer && ['request-report','report-status','report-remove','report-confirm'].includes(a)){
+   const save=b.closest('li')?.querySelector('[data-action="save-posting"]');
+   const starting=a==='request-report';
+   if(starting && !save)return;
+   const link=starting?save.dataset.id.slice(8):id;
+   const owner=customer,read=readFeed;
+   const action=starting?'request':a==='report-confirm'?'cancel':'status';
+   if(a==='report-remove'){
+     openModal('Remove this report?', '<p>Your job will stay saved. This stops the request and removes the report.</p><button class="btn" data-action="report-confirm" data-id="'+esc(link)+'">Confirm removal</button>');
+     return;
+   }
+   b.disabled=true;
+   try{
+     const send=()=>read({z12:{p_url:link,p_action:action,p_listing_id:b.dataset.listing||null}},AbortSignal.timeout(7000));
+     const result=starting?await requestReport(async()=>{
+       const saved=await savePosting(save);
+       if(!saved.ownsView || owner!==customer || !state.leads[save.dataset.id])return false;
+       save.textContent='View saved job';
+       return true;
+     },send):await send();
+     if(result && owner===customer && b.isConnected)
+       openModal('My intelligence report',reportBody(result,link),'Z2.0ai');
+     else if(owner===customer && b.isConnected)toast('Unable to confirm the report. Check My progress.');
+   }catch{
+     if(owner===customer && b.isConnected)toast('Unable to confirm the report. Check My progress and try again.');
+   }finally{b.disabled=false}
+   return;
+ }
  if(a==='save-posting'&&customer&&id.startsWith('posting:')){
    if(state.leads[id])return navigate('progress');
-   const posting={url:id.slice(8),title:b.dataset.title,company:b.dataset.company};
-   const result=await writeWorkspace(next=>{
-     if(next.leads[id])return false;
-     next.leads[id]={type:'job',savedAt:new Date().toISOString(),stage:'Saved',posting};
-   });
+   const result=await savePosting(b);
    if(result.ownsView){b.textContent='View saved job';toast('Saved to My progress');}
    return;
  }
