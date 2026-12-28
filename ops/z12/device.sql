@@ -25,7 +25,7 @@ begin
    and d.expires_at>now() for update;
  if not found then raise insufficient_privilege using message='Device authentication required';end if;
  if operation='probe' then
-   update z12_private.device set last_seen=now();
+   update z12_private.device as d set last_seen=now() where d.fingerprint=device.fingerprint;
    return jsonb_build_object('paired',true,'enabled',device.enabled,
      'accepting',(select accepting from z12_private.control),'expires',device.expires_at);
  end if;
@@ -34,7 +34,7 @@ begin
    if exists(select from z12_private.requests where state='processing' and until_at>now())
      then return null; end if;
    work:=z12_private.claim();
-   if work is not null then update z12_private.device set last_seen=now(); end if;
+   if work is not null then update z12_private.device as d set last_seen=now() where d.fingerprint=device.fingerprint; end if;
    return work;
  elsif operation='submit' and candidate is not null and ticket is not null then
    return to_jsonb(z12_private.submit(candidate,ticket,draft));

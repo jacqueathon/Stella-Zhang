@@ -28,7 +28,8 @@ begin
    perform public.z12_test_device('claim');raise exception 'Paused worker could claim';
  exception when insufficient_privilege then null; end;
  reset role;
- update z12_test_private.device set enabled=true;
+ if not exists(select from z12_test_private.device where last_seen=now()) then raise exception 'Probe timestamp missing';end if;
+ update z12_test_private.device set enabled=true,last_seen=null where singleton;
  set local role anon;
  begin
    perform public.z12_test_device('review');raise exception 'Worker could review';
@@ -50,7 +51,8 @@ begin
  reset role;
  if not exists(select from z12_test_private.requests where state='review' and reviewed_at is null)
  then raise exception 'Approval boundary failed';end if;
- update z12_test_private.device set expires_at=now()-interval '1 second';
+ if not exists(select from z12_test_private.device where last_seen=now()) then raise exception 'Claim timestamp missing';end if;
+ update z12_test_private.device set expires_at=now()-interval '1 second' where singleton;
  set local role anon;
  begin
    perform public.z12_test_device('probe');raise exception 'Expired credential accepted';
