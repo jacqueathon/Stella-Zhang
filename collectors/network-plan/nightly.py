@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'distributed-ai'
 import pilot
 import quality
 
-DEFAULT_MODEL = 'qwen2.5:14b'
+DEFAULT_MODEL = 'qwen4:35b-a3b'  # Writes the drafts. HYDRA_NETWORK_MODEL overrides it.
+CHECKER = 'qwen2.5:14b'  # The only model whose checking passed the exam. Changing the writer never changes it.
 
 
 def selected_model():
@@ -34,6 +35,13 @@ LOGISTICS = set("""about across afterwards arrival attend before break breakfast
 follows forward general hors introductions keynote listed lunch mixer networking oeuvres open opening part paths people plaza poster reception registration
 sessions speaker speakers sponsor time tracks welcome""".split())
 SAME = str.maketrans('‘’“”–—', '\'\'""--')
+
+
+def send(url, payload, timeout=30, **kwargs):
+    """Local request. Newer writers think unless told not to, and large ones need longer to load."""
+    if payload['model'] != CHECKER:
+        payload, timeout = dict(payload, think=False), max(timeout, 300)
+    return pilot.request(url, payload, timeout=timeout, **kwargs)
 
 
 def phrases(event, limit=8, about=''):
@@ -186,7 +194,7 @@ def generate(event, context, attempt, feedback, review=True):
     order = ['evidence', 'question', 'note', *[k for k in fields if k not in ('evidence', 'question', 'note')]]
     schema = dict(type='object', required=order, additionalProperties=False,
                   properties={k: dict(type='string', **(dict(enum=options) if k == 'evidence' else {})) for k in order})
-    reply = pilot.request(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
+    reply = send(pilot.LOCAL+'/api/generate', dict(model=MODEL, prompt=prompt, stream=False,
                           format=schema, options=dict(temperature=0.15+0.2*attempt, seed=SEED+attempt, num_ctx=8192, num_predict=650)), timeout=130)
     result = json.loads(reply['response'])
     if not isinstance(result, dict) or result.keys() != fields.keys():
@@ -206,7 +214,7 @@ def generate(event, context, attempt, feedback, review=True):
         raise ValueError('evidence: copy an exact programme phrase')
     quality.check(event,context,result)
     if review:
-        quality.review(pilot.request,pilot.LOCAL+'/api/generate',MODEL,data,result)
+        quality.review(pilot.request,pilot.LOCAL+'/api/generate',CHECKER,data,result)
     return result
 
 
@@ -260,6 +268,7 @@ def main():
     actions.add_argument('--status', action='store_true')
     actions.add_argument('--smoke', action='store_true')
     args = parser.parse_args()
+    pilot.installed(CHECKER)
     pilot.installed(MODEL)
     if args.status:
         state=Trial().call('status')['state']

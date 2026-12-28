@@ -133,6 +133,7 @@ def main(action):
     if action=='fingerprint':
         print('Development fingerprint only:',hashlib.sha256(credential(True).encode()).hexdigest())
         return
+    pilot.installed(nightly.CHECKER)
     digest=pilot.installed(nightly.MODEL).removeprefix('sha256:')
     if not re.fullmatch('[0-9a-f]{12,64}',digest):
         raise ValueError('Missing model digest')

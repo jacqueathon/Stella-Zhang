@@ -13,7 +13,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'network-plan'))
 import nightly
 from nightly import pilot, quality
 
-MODEL=nightly.MODEL
+MODEL=nightly.CHECKER
 
 
 def ask(prompt,limit):

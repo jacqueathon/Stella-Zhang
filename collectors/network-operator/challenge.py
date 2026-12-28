@@ -20,7 +20,7 @@ def main():
             if ctx:
                 data.update(preferences=ctx,target=event['speakers'][ctx['speaker']])
             try:
-                t.quality.review(t.pilot.request,t.pilot.LOCAL+'/api/generate',t.nightly.MODEL,data,draft)
+                t.quality.review(t.pilot.request,t.pilot.LOCAL+'/api/generate',t.nightly.CHECKER,data,draft)
                 accepted=True
             except ValueError as exc:
                 if not str(exc).startswith('Review failed'):

@@ -1,6 +1,6 @@
 # Networking AI V2.0 Autonomous Worker
 
-This optional Windows worker evaluates synthetic networking cases in networking-ai-dev. It has no production task, matching changes, live publication, Git pull or remote command interpreter. It uses the generator from PR #107. Use an isolated checkout in a stable folder. Python 3.10+, Windows PowerShell, local Ollama and an installed local model are required. The default is qwen2.5:14b. See [Jordan’s model selection instructions](JORDAN_INSTRUCTIONS.md#model-selection).
+This optional Windows worker evaluates synthetic networking cases in networking-ai-dev. It has no production task, matching changes, live publication, Git pull or remote command interpreter. It uses the generator from PR #107. Use an isolated checkout in a stable folder. Python 3.10+, Windows PowerShell, local Ollama and an installed local model are required. The default writer is qwen4:35b-a3b and qwen2.5:14b checks its drafts, so install both. See [Jordan’s model selection instructions](JORDAN_INSTRUCTIONS.md#model-selection).
 
 ## While locked
 

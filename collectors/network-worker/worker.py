@@ -135,6 +135,7 @@ def tick(now):
     before = state['tries']
     stage = 'model_error'
     try:
+        lab.pilot.installed(lab.nightly.CHECKER)
         digest = lab.pilot.installed(lab.nightly.MODEL).removeprefix('sha256:')
         if not re.fullmatch('[a-f0-9]{12,64}',digest):
             raise ValueError('Invalid model digest')
@@ -219,6 +220,7 @@ def quiet(run=None, sleep=time.sleep, now=datetime.now):
 
 def main(action):
     if action in ('check','offline'):
+        lab.pilot.installed(lab.nightly.CHECKER)
         lab.pilot.installed(lab.nightly.MODEL)
         if action=='offline':
             return offline()

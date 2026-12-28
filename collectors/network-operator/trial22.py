@@ -187,6 +187,7 @@ def main():
     p.add_argument('action',choices=['status','smoke','run'])
     p.add_argument('--reviewer',help='Exact installed non-Qwen model tag')
     args=p.parse_args()
+    pilot.installed(nightly.CHECKER)
     digest=pilot.installed(nightly.MODEL).removeprefix('sha256:')
     if not re.fullmatch('[0-9a-f]{12,64}',digest):
         raise ValueError('Generator digest')
