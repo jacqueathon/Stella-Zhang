@@ -10,11 +10,11 @@ The distribution includes the project’s public publishable key in publishable.
 
 ## Owner only
 
-After confirming Jordan's fingerprint and the revised two-output smoke check, use the following once in the owner SQL console with the placeholder replaced. The example restricts access to seven days. No other queue needs activation.
+After confirming Jordan's fingerprint and the revised two-output smoke check, use the following once in the owner SQL console with the placeholder replaced. The existing pairing has no calendar expiry. This is for a new pairing only. No other queue needs activation.
 
 ```sql
 update network_pilot.device set fingerprint='<confirmed fingerprint>',
-  expires=now()+interval '7 days',enabled=true
+  expires='infinity'::timestamptz,enabled=true
 where name='jordan' and not enabled and fingerprint is null
 returning name,enabled,expires;
 ```

@@ -1,5 +1,7 @@
 """Interactive, local-only review. No file output, training, telemetry or cloud model."""
 import argparse
+import os
+import re
 import json
 import sys
 import trial22 as t
@@ -40,6 +42,20 @@ def review(event,context,draft):
     return input('Type APPROVE to return this draft to the requesting member: ').strip()=='APPROVE'
 
 
+def check_member_model():
+    tag = t.nightly.MODEL
+    digest = t.pilot.installed(tag).removeprefix('sha256:')
+    if tag == t.nightly.DEFAULT_MODEL and digest.startswith('7cdf5a0187d5'):
+        return
+    # Switching a synthetic experiment must never silently switch member processing.
+    pin = os.environ.get('HYDRA_NETWORK_MEMBER_DIGEST', '')
+    if not re.fullmatch('[0-9a-f]{64}', pin) or digest != pin:
+        raise ValueError('Pin the tested local model digest for member review')
+    info = t.pilot.request(t.pilot.LOCAL+'/api/show', {'model': tag})
+    if info.get('remote_host') or info.get('remote_model') or not info.get('model_info'):
+        raise ValueError('Local weights required for member review')
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('action',choices=['status','review'])
@@ -52,8 +68,7 @@ def main():
     if args.action=='status':
         print('Paired for opt-in requests')
         return 0
-    if not t.pilot.installed(t.nightly.MODEL).removeprefix('sha256:').startswith('7cdf5a0187d5'):
-        raise ValueError('Check local Qwen model')
+    check_member_model()
     for _ in range(16):
         state=process(call,review)
         print(state)

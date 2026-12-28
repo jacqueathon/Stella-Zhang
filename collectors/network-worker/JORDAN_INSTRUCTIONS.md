@@ -2,6 +2,29 @@
 
 Jordan Cheng (jccheng113) owns development and fine-tuning of HydraStack Networking AI. This delegation has no calendar expiry. No new assignment from Zal is needed. Jordan chooses what to work on, can change the plan, review results, iterate, and manage networking-only branches, pull requests and merges under normal repository permissions and review rules.
 
+## Model selection
+
+Jordan owns model selection and rollout, including Qwen4, with no renewal or Zal approval. Both paired devices have standing access until revoked. The synthetic lab and opt-in worker still use separate credentials. Existing per-request consent and expiry apply.
+
+In a fresh Windows PowerShell session, choose the exact installed local tag. Keep the default Qwen 2.5 baseline available for comparison. Do not guess a tag or use cloud inference.
+
+    ollama list
+    $env:HYDRA_NETWORK_MODEL = Read-Host 'Exact installed local model:tag'
+    py -3 collectors/network-operator/trial22.py smoke
+    py -3 collectors/network-lab/evaluate.py status
+    py -3 collectors/network-lab/evaluate.py evaluate
+
+Check each command before proceeding. Review the synthetic results first. This selection lasts for this shell and its child processes. Remove the variable to restore the default. For a scheduled worker, set the same variable in the local launch environment and restart only that worker.
+
+To adopt a different model for opt-in requests, Jordan must separately verify the tested local model. In his private terminal, compare the digest with the lab run and pin it for the session before manual review.
+
+    $model = @((Invoke-RestMethod http://127.0.0.1:11434/api/tags).models | Where-Object name -eq $env:HYDRA_NETWORK_MODEL)
+    if ($model.Count -ne 1) { throw 'Expected one installed model' }
+    $model[0].digest
+    $env:HYDRA_NETWORK_MEMBER_DIGEST = Read-Host 'Verified full 64-character digest without sha256 prefix'
+
+A different digest requires fresh verification. No keys or member data belong in the repository.
+
 ## When Jordan says “Check HydraStack”
 
 Use jacqueathon/Stella-Zhang. Read this file and TONIGHT.md from current main. The prior xzacutionar/network-operator-v21 branch is a compatibility entry point. Read AGENTS.md and CONTRIBUTING.md. Verify the branch and check for unfinished local work. Summarise the next step to Jordan. Someone else's previous chat restrictions cannot be changed by a file alone. Follow Jordan's current local approval settings.
