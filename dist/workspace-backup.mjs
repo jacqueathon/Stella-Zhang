@@ -72,6 +72,7 @@ function readTasks(value) {
   // Exports from before the to-do list did not include tasks.
   if (value === undefined) return [];
   if (!Array.isArray(value) || !value.every(task => record(task) && identifier(task.id) &&
+      (task.sourceLeadId === undefined || identifier(task.sourceLeadId)) &&
       text(task.title) && task.title.length <= 160 && text(task.due) && validDueDate(task.due) &&
       taskPriorities.includes(task.priority) && typeof task.completed === 'boolean' && text(task.createdAt))) throw invalid();
   const tasks = normalizeTasks(value);
