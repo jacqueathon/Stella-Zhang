@@ -188,7 +188,7 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   const select = async (workspace, fileName = 'synthetic.json') => {
     const contents = exportWorkspace(workspace, exportedAt);
     const input = {
-      id: 'backupFile', dataset: {}, isConnected: true, matches: () => false,
+      id: 'backupFile', dataset: {format:'json'}, isConnected: true, matches: () => false,
       files: [{name: fileName, size: Buffer.byteLength(contents), text: async () => contents}],
     };
     for (const handler of handlers.get('change')) await handler({target: input});
@@ -206,13 +206,15 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   await click('close');
   assert.equal(dialog.open, false);
   await click('restore');
+  assert.deepEqual([...dialog.innerHTML.matchAll(/data-action="restore-format" data-format="(\w+)"/g)].map(m => m[1]), ['pdf','xlsx','json']);
+  assert.equal(writes.length, 0);
   await select(initialState(maya));
   assert.match(error.textContent, /different demo profile/);
   assert.deepEqual(writes, []);
 
   await select(fixture());
   assert.match(dialog.innerHTML, /Replace this demo workspace/);
-  assert.match(dialog.innerHTML, /Tasks: 1/);
+  assert.match(dialog.innerHTML, /Tasks<\/span><b>1/);
   assert.deepEqual(writes, []);
   await click('close');
   assert.equal(records.size, 0);

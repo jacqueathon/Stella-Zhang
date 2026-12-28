@@ -1,3 +1,4 @@
+@import url("./progress-restore.css");
 :root{--ink:#16191e;--muted:#56595e;--primary:#4b4e53;--bg:#ebeef3;--soft:#e2e5ea;--line:#bec1c6;--hover:#e4e7ec;--accent:#d6d9de;--radius:2px}
 .atlas-entry{background:#111419;color:#eff2f7;min-height:100vh;padding:0 clamp(20px,5vw,88px);font-family:Arial,sans-serif}
 .atlas-entry nav,.atlas-entry footer,.index-cap,.plate-foot{display:flex;align-items:center;justify-content:space-between;gap:20px}

@@ -96,6 +96,8 @@ These datasets are bundled with the app, not refreshed from live job boards. Che
 
 ### Tasks and saved progress
 
+Open **Restore backup** on My progress to review a HydraStack file up to 10 MB. A text-based PDF report or an Excel workbook (`.xlsx`) can add saved items, tasks and conversation plans for the same profile name. Select the groups to import. The review shows duplicate and unmatched counts. Reports omit private drafts, record IDs and external job URLs, so some entries cannot be recovered. Keep the JSON backup for a full replacement. Signed-in restores pause sync on this device.
+
 Workspace state contains the profile, saved leads, conversation plans, outreach drafts, tasks and onboarding status. Changes are stored in IndexedDB under a separate key for each persona. The app reads an existing `localStorage` workspace, such as `hydra-stack-demo-v1:alex`, until that profile first saves to IndexedDB. Browser tabs running this version share the latest committed state.
 
 - Tasks are ordered with open items first, then by due date and priority. Undated tasks follow dated ones. Today and overdue labels use the device's local calendar.
@@ -141,6 +143,8 @@ python3 -m http.server 8000 --directory dist
 ```
 
 Open [http://localhost:8000](http://localhost:8000). On Windows, use `py -m http.server 8000 --directory dist` if `python3` is unavailable. Any equivalent static HTTP server can serve `dist/`.
+
+For PDF import in the standalone demo, run `npm ci --ignore-scripts` and `npm run build:pdf` before starting the server. The account build already includes this step. PDF.js loads from the same origin when you choose a PDF. Excel and JSON imports work directly from the checkout.
 
 Use an HTTP server rather than opening `index.html` as a file: the application loads JavaScript modules and fetches the company research JSON. No API keys or environment variables are needed.
 
