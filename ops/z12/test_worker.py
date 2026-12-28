@@ -21,11 +21,11 @@ class Tests(unittest.TestCase):
     def test_no_unsolicited_generation(self):
         from unittest.mock import MagicMock
         db=MagicMock()
-        db.execute.return_value.fetchone.return_value=(None,)
+        db.claim.return_value=None
         with patch('worker.generate') as generate:
             self.assertEqual(worker.step(db),'idle')
             generate.assert_not_called()
-        db.execute.assert_called_once_with('select z12_private.claim()')
+        db.claim.assert_called_once_with()
 
     def test_malformed(self):
         with self.assertRaises(ValueError):
