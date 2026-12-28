@@ -11,3 +11,17 @@ test('unsafe urls and edited text cannot become markup',()=>{assert.equal(safeUr
 test('Anduril checks both graduation bounds and inclusive dates',()=>{const job=jobs.find(j=>j.id==='anduril-finance-data-2027');for(const graduation of ['2027-11','2028-07','2029-06']){const p={...profiles[1],graduation};assert.match(eligibility(job,p),/mismatch/i);assert.ok(rankJobs([job],p)[0].score<0);}for(const graduation of ['2027-12','2028-06'])assert.doesNotMatch(eligibility(job,{...profiles[1],graduation}),/mismatch/i);});
 test('all cited evidence is visible with assessment references first',async()=>{const {selectEvidence}=await import('../dist/core.mjs');const all=[{id:'old'},{id:'new'}];assert.deepEqual(selectEvidence(all,['new','old']),[{id:'new'},{id:'old'}]);});
 test('success wording retains a session-only warning after persistence fails',async()=>{const {storageNotice}=await import('../dist/core.mjs');assert.match(storageNotice('Profile saved',false),/Session only/);assert.equal(storageNotice('Profile saved',true),'Profile saved');});
+test('operations focus raises operations roles and leaves other focuses alone',()=>{
+  const list=[{id:'ops',title:'Supply Chain Analyst',tags:['Excel']},{id:'tagged',title:'Coordinator',tags:['Logistics']},{id:'other',title:'Brand Manager',tags:['Marketing']}];
+  const scores=focus=>Object.fromEntries(rankJobs(list,{focus,skills:[],location:''}).map(j=>[j.id,j.score]));
+  assert.deepEqual(scores('Operations & supply chain'),{ops:5,tagged:5,other:0});
+  assert.deepEqual(scores('Finance & business'),{ops:0,tagged:0,other:0});
+});
+test('the demo profile offers the same operations focus as accounts',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {careerFocuses}=await import('../dist/account/profile.mjs');
+  const app=await readFile(new URL('../dist/app.mjs',import.meta.url),'utf8');
+  const demo=app.match(/<select name="focus">\$\{\[([^\]]+)\]/)[1].match(/'[^']+'/g).map(v=>v.slice(1,-1));
+  assert.ok(demo.includes('Operations & supply chain'));
+  assert.ok(demo.every(v=>careerFocuses.includes(v)));
+});
