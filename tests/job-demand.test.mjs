@@ -35,3 +35,35 @@ test('render only reviewed content, escape profile fields and expose cancellatio
   assert.match(reportBody({state:'ready',report},'x'),/&lt;script&gt;/);
   assert.match(reportBody({state:'stale'},'x'),/expired/);
 });
+
+test('feature launches are not recruiting because of an accommodation footer',()=>{
+  const description='Support go-to-market planning for new features. Assist with campaign briefs. For accommodations contact your Talent Acquisition Partner.';
+  const story=opportunity('Example','Product Marketing Intern',description,null,'');
+  assert.match(story.html,/feature/);
+  assert.match(story.ask,/launch|feature/);
+  assert.doesNotMatch(story.html,/applicant|recruit|interview|profile/i);
+});
+test('keep thin stories short and distinguish a stated reason from an interpretation',()=>{
+  const thin=opportunity('Example','Analyst','',null,'');
+  assert.doesNotMatch(thin.html,/scattered data|decision|expansion|profile/i);
+  const rich=opportunity('Example','Analyst','Build dashboards for monthly reporting.',null,'<strong>Replacement</strong>');
+  assert.match(rich.html,/dashboard/i);
+  assert.match(rich.html,/Replacement/);
+});
+test('live matches and remote listings can tell the same story without a profile',()=>{
+  for(const source of ['excerpt','remoteText']){
+    const html=jobPath({...row,[source]:'Support feature launches and go-to-market campaigns. <script>bad()</script>'});
+    assert.match(html,/feature launches/);
+    assert.doesNotMatch(html,/<script>/);
+  }
+});
+test('separate dated company context from the hiring cause and skip expired facts',()=>{
+  const read=date=>opportunity('Rocket Lab','Flight Engineer','Design and validation for a launch.',null,'',Date.parse(date)).html;
+  assert.match(read('2026-12-27'),/rocketlabcorp.com.*unconfirmed/s);
+  assert.doesNotMatch(read('2027-06-01'),/rocketlabcorp.com/);
+});
+test('do not mistake the company mission or benefits for job duties',()=>{
+  const story=opportunity('Example','Coordinator','We manage inventory and shipments. Key responsibilities: Coordinate timelines with stakeholders.\nBenefits\nTraining and procurement.',null,'');
+  assert.match(story.html,/schedule/);
+  assert.doesNotMatch(story.html,/inventory|procurement/);
+});

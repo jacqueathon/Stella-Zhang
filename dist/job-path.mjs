@@ -26,7 +26,7 @@ export function reason(text=''){
   return '<strong>'+kind+'</strong> · From the posting<br>“'+esc(quote)+'”';
 }
 
-export function development(source,name,headlines=[],now=Date.now()){
+export function development(source,name,headlines=[],now=Date.now(),newsOnly=false){
   const regional=regionalAtlas(source);
   const key=name==='Anduril Industries'?'Anduril':name;
   const records=evidenceFor(Object.hasOwn(regional.companies,key)?regional:source,key);
@@ -38,6 +38,7 @@ export function development(source,name,headlines=[],now=Date.now()){
   if(news)return `<small>Company news · ${esc(news.published)}</small><p>${esc(news.fact)}</p>
     <a href="${esc(safeUrl(news.url))}" target="_blank" rel="noopener noreferrer">Read source ↗</a>
     <small>A link to this vacancy is unconfirmed.</small>`;
+  if(newsOnly)return "";
   const scans=records.filter(e=>e.count>0&&recent(e.observed,30)).sort((a,b)=>a.observed.localeCompare(b.observed));
   if(scans.length>1){
     const a=scans[0],b=scans.at(-1);
@@ -48,10 +49,12 @@ export function development(source,name,headlines=[],now=Date.now()){
 
 export function jobPath(job,actions='',back='',onDemand=false){
   const name=job.employer||job.company||'';
+  const copy=job.remoteText||job.excerpt||job.description;
+  const initial=!back&&typeof copy==="string"?copy.slice(0,16000):"";
   const team=teamFor(job.title||'');
   return `<section class="z-path">
     <h4 class="z-step"><span>2</span>Why is this role open?</h4>
-    <z-job-context employer="${esc(name)}" role-title="${esc(job.title||'')}" ${back?'archived':''}><small>Checking company developments…</small></z-job-context>
+    <z-job-context employer="${esc(name)}" role-title="${esc(job.title||'')}" data-copy="${esc(initial)}" ${back?'archived':''}><small>Checking company developments…</small></z-job-context>
     ${onDemand?reportControl(job):''}
     <h4 class="z-step"><span>3</span>Company hiring outlook</h4>
     <p data-activity hidden></p>
@@ -130,16 +133,18 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       const section=this.closest('.z-path');
       if(!section)return;
       const direct=reason(this.description);
-      const {html,ask}=this.closest('details[data-job]') && this.description ?
-        opportunity(this.getAttribute('employer'),this.getAttribute('role-title'),this.description,
-          this.overview,direct===unknown?'':direct) :
-        briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
-        this.description||'',this.skills||[],this.archive,Date.now(),this.other);
+      const name=this.getAttribute('employer'),title=this.getAttribute('role-title');
+      const archived=this.hasAttribute('archived');
+      const story=archived ? briefing(name,title,this.description||'',this.skills||[],this.archive,Date.now(),this.other)
+        : opportunity(name,title,this.description,this.overview,direct===unknown?'':direct);
+      const news=!archived && this.archive && !companyNote(name,title)
+        ? development(this.archive,name,[],Date.now(),true) : '';
+      const html=story.html+news, ask=story.ask;
       const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;
       const disclosure=this.querySelector('.z9-analysis');
       if(expanded&&disclosure)disclosure.open=true;
-      if(this.description&&!this.hasAttribute('archived')){
+      if(!archived){
         const tip=section.querySelector('[data-next-step]');
         tip.textContent='Ask the hiring team';
         const question=section.querySelector('[data-question]');
@@ -150,6 +155,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
     async load(){
       if(!this.isConnected||this.started)return;
       this.started=true;
+      this.description??=this.getAttribute('data-copy')||'';
       this.ctx=session;
       const name=this.getAttribute('employer');
       const section=this.closest('.z-path');
