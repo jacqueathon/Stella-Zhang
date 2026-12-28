@@ -1,3 +1,4 @@
+import {interpretation} from './job-stories.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {advice,companyNote} from './job-intelligence.mjs';
 
@@ -10,8 +11,8 @@ export async function requestReport(save,send) {
 // Shared by every reader. Ignore hiring boilerplate when interpreting the work.
 function roleText(text){
   const raw=String(text||'');
-  const start=raw.search(/\b(?:what you[’']ll do|your responsibilities|key responsibilities|in this role,? you will|about the role)\b/i);
-  const work=raw.slice(Math.max(0,start)).split(/(?:^|[\n\r])\s*(?:benefits|equal opportunity|compensation and benefits|what we offer|applicant privacy)\b/i)[0];
+  const start=raw.search(/\b(?:what you[’']ll do|(?:your |key |primary |main |job )?responsibilities(?=\s*[:\r\n]| include)|your mission|in this role,? you will|about the role)\b/i);
+  const work=raw.slice(Math.max(0,start)).split(/(?:^|[\n\r])\s*(?:benefits|equal opportunity|compensation and benefits|what we offer|applicant privacy|about you|(?:basic |minimum |preferred |required |additional )?(?:qualifications|requirements)|what you bring|what we.re looking for)\b/i)[0];
   return work.split(/(?<=[.!?])\s+|[\r\n]+/)
     .filter(line=>!/(?:equal opportunity|accommodations?|talent acquisition partner|applicant privacy|recruitment process|hiring process|we do not discriminate|benefits package)/i.test(line))
     .join(' ');
@@ -68,6 +69,12 @@ export function opportunity(name,title,description,verified,reason,now=Date.now(
   if(verified?.context && verified.question)return render(verified.context,'',verified.question);
   const match=stories.find(([role,a,b])=>role.test(title)&&a.test(body)&&b.test(body));
   if(match)return render(...match.slice(3));
+
+  const duties=body.split(/(?<=[.!?])\s+/).filter(line=>
+    !/\b(?:not|no|never|without|unrelated|nice to have|preferred qualifications|years? of experience)\b/i.test(line)
+  ).join(' ');
+  const reading=interpretation(title,duties);
+  if(reading)return render(...reading);
 
   const tips=advice(title,body,[],note);
   if(tips.lead || tips.hypothesis.startsWith('My read is')){
