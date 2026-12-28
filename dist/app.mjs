@@ -1,6 +1,8 @@
 import {requestReport,reportBody} from './job-demand.mjs';
 import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
 import {jobsNav} from './jobs-nav.mjs';
+import {forYou} from './for-you.mjs';
+import {archivedSkills, mountSkillGraph} from './archived-skills.mjs';
 import {newsroomEnabled} from './newsroom/feature.mjs';
 import {configureOutlook} from './role-outlook.mjs';
 import {dossier,dossierLabel} from './dossier.mjs';
@@ -9,7 +11,7 @@ import {networkButton,showNetwork} from './job-network.mjs';
 import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
-import {groupProgress,progressStages} from './progress.mjs';
+import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,intelTabs} from './intel.mjs';
 import {mountFeed} from './job-feed.mjs';
@@ -105,9 +107,7 @@ function postingButton(job){
   return '<button type="button" class="btn outline" data-action="save-posting" data-id="'+esc(key)+'" data-title="'+esc(job.title)+'" data-company="'+esc(job.employer||job.company)+'">'+(state.leads[key]?'View saved job':'Save job')+'</button>';
 }
 function progressSummary(){
-  const jobs=Object.values(state.leads).filter(x=>x.type==='job');
-  const active=jobs.filter(x=>['Applied','Interviewing','Offer'].includes(x.application));
-  const interviews=active.filter(x=>x.application==='Interviewing').length;
+  const {jobs,active,interviews}=jobCounts(state.leads);
   const missing=active.filter(job=>!job.notes?.trim()).length;
   const savedThisWeek=jobs.filter(x=>Date.now()-Date.parse(x.savedAt)<7*86400000&&Date.parse(x.savedAt)<=Date.now()).length;
   const due=state.tasks.filter(x=>!x.completed&&x.due&&x.due<=localDay()).length;
@@ -267,12 +267,15 @@ function skillTerrain(job,p,showRole=true){
 function syncDeck(){
  syncOwnRecords();
  const deck=$('.motion-deck');if(!deck?.querySelectorAll)return;
- const groups=groupProgress(state.leads,record,''),data=stations(state,jobs,people,groups);
+ const groups=groupProgress(state.leads,record,''),data=stations(state,groups);
  deck.querySelectorAll('.deck-stop').forEach((button,i)=>{
  const {brief,detail,figure}=data[i],signature=brief+detail+figure;if(button._figure===signature)return;const changed=button._figure!==undefined;button._figure=signature;
  button.querySelector('.station-shape').innerHTML=figure;button.querySelector('.station-value').textContent=brief;if(changed)illuminate(button.querySelector('.station-shape'));button.title=detail;button.setAttribute('aria-description',detail);});
 }
-for(const ev of ['focusin','pointerover','click'])app?.addEventListener?.(ev,e=>{const tag=e.target?.closest?.('button[data-skill]');if(tag)sampleSkill(tag);});
+for(const root of [app,modal]){
+  root?.addEventListener?.('toggle',mountSkillGraph,true);
+  for(const ev of ['focusin','pointerover','click'])root?.addEventListener?.(ev,e=>{const tag=e.target?.closest?.('button[data-skill]');if(tag)sampleSkill(tag);});
+}
 function landing(){
   profileDraftBaseline=null;pendingProfileSwitch=null;clearTimeout(eventDayTimer);uiVersion++;current=null;state=null;
   const route=i=>{const p=profiles[i],j=rankJobs(jobs,p)[0];return `<div class="plate-id">FIG. 0${i+1} / ${esc(p.name)}</div>${skillTerrain(j,p)}`};
@@ -357,22 +360,21 @@ function renderPage(){const main=$('#main');if(!main)return;
     ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton) : undefined;
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
-  const p=state.profile,ranked=rankJobs(jobs,p),n=Object.keys(state.leads).length;
-  return heading(`${esc(p.name.split(' ')[0])}’s fieldnotes`,customer ? esc(customer.goal) : `Your ${esc(p.focus.toLowerCase())} research and follow-ups.`,'CAREER ATLAS / FIELDNOTES',customer ? (newsroomEnabled ? '<a class="btn" href="/account/?view=newsroom">Newsroom ↗</a>' : '') : `<span class="date-tag">${icon('calendar')} Research snapshot · Nov 2026</span>`)+`
-    ${customer?.nextStep ? `<p><strong>Your next step</strong> · ${esc(customer.nextStep)}</p>` : ''}${companies.card()}
-    ${customer?'<div class="coach-actions">'+coachButton('paths')+coachButton('plan')+'</div>':''}
-    ${customer ? '<div class="jobs-shortcut"><div><strong>Live job matches</strong><p>Search current openings with your saved profile.</p></div><button class="btn" data-action="nav" data-view="jobs">Explore live jobs '+icon('arrow')+'</button></div><p class="eyebrow">ARCHIVED RESEARCH · NOV 2026</p>' : ''}
-    ${styleCard(styleState(),p)}
-    <div class="overview-grid">
-      <section class="hero atlas-feature"><div class="hero-copy"><p class="eyebrow">${n?'YOUR RESEARCH':'FIRST ROLE TO RESEARCH'}</p><h2>${n?`${n} saved ${n===1?'lead':'leads'}`:esc(ranked[0]?.company||'Explore roles')}</h2><p>${n?'Review stages and next steps in your saved leads.':esc(ranked[0]?.title||'Browse the research snapshot.')}</p><button class="btn light" data-action="${n||!ranked.length?'nav':'job'}" data-view="${n?'progress':'jobs'}" data-id="${esc(ranked[0]?.id||'')}">${n?'Open my progress':ranked.length?'Read role brief':'Explore roles'} ↗</button></div><figure class="feature-map" aria-label="First suggested role: skill overlap">${skillTerrain(ranked[0],p,n>0)}</figure></section>
-      ${taskWidget(state.tasks)}
-    </div>
-    <div class="stats">${[[n,'Saved opportunities','bookmark'],[directory.length,'People to explore','people'],[atlas?Object.keys(atlas.companies).length:'—','Company insights','layers'],[state.meetings.length,'Meeting plans','calendar']].map(([n,label,i])=>`<div class="stat"><span class="stat-icon">${icon(i)}</span><div><strong>${n}</strong><small>${label}</small></div></div>`).join('')}</div>
-    ${eventTeaser(nextEventDossier())}
-    <section><div class="section-heading"><div><div class="section-title-line"><h2>Roles to research</h2>${pill('PROFILE MATCH')}</div><p class="subtitle">Based on your skills and goals. Check the source before applying.</p></div><button class="text-button" data-action="nav" data-view="jobs" data-tab="jobs">${customer?'Browse archive':'View all roles'}</button></div><div class="grid-3 home-jobs">${ranked.slice(0,3).map(jobCard).join('')}</div></section>
-    <div class="below"><section><div class="section-heading"><h2>People to meet</h2><button class="text-button" data-action="nav" data-view="network">Your network</button></div><div class="panel">${suggestPeople().slice(0,3).map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div><button class="circle-btn" data-action="person" data-id="${p.id}" aria-label="View ${esc(p.name)}">${icon('people')}</button></div>`).join('')}</div></section><section><div class="section-heading"><h2>See the bigger picture</h2><span class="pill muted">ATLAS.ai</span></div><div class="insight-preview"><div class="orbit"></div><p class="eyebrow">${icon('layers')} COMPANY INTELLIGENCE</p><h3>Look beyond the job description.</h3><p>Explore company signals, hiring context and questions worth asking. Evidence first. No crystal ball.</p><button class="text-button" data-action="atlas">Explore company insights</button></div></section></div>`;
+  const p=state.profile;
+  const ranked=rankJobs(jobs,p);
+  const recent=Object.entries(state.leads)
+    .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
+    .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
+    .map(([id])=>record(id)).find(Boolean);
+  return forYou({
+    profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
+    people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
+    style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
+    archive:ranked.slice(0,3),
+    icon, avatar
+  });
 }
-function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div><div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${view==='jobs'?'Job brief':dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
+function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div>${archivedSkills(j,state.profile)}<div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${view==='jobs'?'Job brief':dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
 // Company packages: network first, then research, resumes and interview prep for one employer.
 const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
   resumeVaultPanel:()=>resumeVault?.panel()||'',
@@ -927,7 +929,7 @@ async function confirmBackupRestore(){
   $('[data-action="restore"]')?.focus();
   toast(preview?(added?added+(added===1?' item added':' items added'):'No new entries to add'):'Workspace restored');
 }
-function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs';const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
+function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs';const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}${archivedSkills(j,state.profile)}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
 function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,p.directory?p.source:'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){if(!atlas)return;if(!regionalAtlas(atlas).companies[name]){
   if(atlas.companies[name])openModal(name,atlas.evidence.filter(e=>atlas.companies[name].evidence.includes(e.id)).map(renderEvidence).join(''),'Archived research');
@@ -1167,7 +1169,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(ownsView&&modal.open){modal.close();renderPage();$('#taskForm input[name="title"]')?.focus();toast(changed?'Task deleted':'This task is no longer available.');}
  }
  if(a==='nav'){
-   if(customer && b.dataset.view==='jobs') jobTab=b.dataset.tab==='jobs'?'jobs':'live';
+   if(b.dataset.view==='jobs'){
+     if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : 'live';
+     else if(b.dataset.tab==='jobs')jobTab='jobs';
+   }
+   if(b.dataset.view==='network' && b.dataset.tab==='people') networkTab='people';
    navigate(b.dataset.view);
  }
  if(a==='close'&&!modal.querySelector('#leadTaskForm[data-saving]')&&!leadRemoval?.committing){uiVersion++;modal.close();}
