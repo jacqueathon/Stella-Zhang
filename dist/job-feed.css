@@ -111,8 +111,8 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 #job-feed .job-insight {background:#fff;border:0;padding:0;margin-top:12px}
 #job-feed .job-insight>p {font-size:.82rem;color:var(--muted)}
 #job-feed .job-insight section {margin:12px 0 16px}
-#job-feed .z-more,#job-feed .z-company {border-top:1px solid var(--line);margin-top:10px}
-#job-feed :is(.z-more,.z-company)>summary {background:transparent;border:0;min-height:44px;padding:12px 0;color:#16496b}
+#job-feed .z-more {border-top:1px solid var(--line);margin-top:10px}
+#job-feed .z-more>summary {background:transparent;border:0;min-height:44px;padding:12px 0;color:#16496b}
 #job-feed .z-more>section>h4 {display:none}
 #job-feed .atlas-job-pair {display:block}
 #job-feed .atlas-job-pair>.hiring-sidebar {display:block}
@@ -181,3 +181,10 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 }
 #job-feed .z12-request small { line-height: 1.5; max-width: 72ch }
 #job-feed .z12-request button { max-width: 100%; white-space: normal; height: auto }
+
+.z-path hs-company-story {display:block;min-width:0;margin:16px 0}
+.z-path .intel-story {margin-inline:0;max-width:100%;box-sizing:border-box}
+#job-feed .z-path .intel-story p {color:#d2dfed;white-space:normal}
+.z-path .intel-story .intel-section-head {flex-wrap:wrap;gap:10px}
+.z-path .intel-story:not(:has(.intel-milestone)) :is(.intel-section-head,.intel-caption) {display:none}
+.z-path .intel-story .intel-timeline:not(:has(.intel-milestone)) {height:auto;min-height:0;background:none}
