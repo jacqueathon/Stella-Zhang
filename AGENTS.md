@@ -11,6 +11,10 @@ These are the team's collaboration defaults. Apply them within the user's author
 - GitHub files and Git history hold shared project context. Teammates do not automatically share chat histories, local files, environment settings, or credentials.
 - Follow this file, CONTRIBUTING.md, and applicable instructions in the directories you edit. Use the user's current request to define the task. If repository instructions conflict, explain the conflict instead of silently choosing destructive behavior.
 
+## MSBA pilot
+
+For MSBA pilot work, read the [28 December 2026 minutes and action table](docs/team/meetings/2026-12-28-hydrastack.md#msba-pilot-actions). Match the current task to its owner and proposed readiness check. Verify progress against current code and later handoffs. Proposed assignments and the tentative pilot date still need confirmation.
+
 ## Start every session
 1. Read this file and CONTRIBUTING.md. Inspect the README, relevant handoff, and code before editing.
 2. Verify the working directory, origin URL, current branch, Git identity, and access. Do not change global Git configuration. Never invent a contributor's name or email.
