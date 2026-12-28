@@ -1,0 +1,207 @@
+/* Keep the search actions and the three related progress measures together. */
+.fy {
+  --fy-ink: #192735;
+  --fy-muted: #536374;
+  --fy-line: #dce2ea;
+  --fy-blue: #1b5082;
+  --fy-gap: 16px;
+  width: min(1104px, 100%);
+  margin-inline: auto;
+  color: var(--fy-ink);
+  overflow-wrap: anywhere;
+}
+.fy :is(h1,h2,h3,p,dl,dd,figure) { margin: 0; }
+.fy :is(h1,h2,h3) { color: inherit; font-family: inherit; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; }
+.fy h1 { font-size: clamp(1.6rem,2.25vw,2rem); letter-spacing: -.04em; }
+.fy h2 { font-size: 1.125rem; }
+.fy .icon { flex: none; width: 18px; height: 18px; }
+.fy :is(.fy-heading,.fy-line,.fy-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fy-heading,.fy-line { justify-content: space-between; }
+.fy .fy-heading { margin-bottom: 24px; gap: 16px; }
+.fy :is(.fy-actions,.fy-line) button, .fy .fy-row, .fy .fy-button, .fy summary {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 0;
+  font-size: .9375rem;
+  font-weight: 550;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.fy .fy-heading button {
+  color: var(--fy-ink);
+  background: white;
+  border: 1px solid #c9d3df;
+  padding: 0 16px;
+  justify-content: center;
+  border-radius: 8px;
+}
+.fy .fy-heading button:hover { background: #edf1f6; border-color: #93a4b5; }
+.fy .fy-heading .fy-primary { background: #172d45; border-color: #172d45; color: white; }
+.fy .fy-heading .fy-primary:hover { background: #254b72; border-color: #254b72; }
+.fy-match { position: relative; }
+.fy-match span {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: #182634;
+  color: white;
+  border-radius: 6px;
+  width: max-content;
+  max-width: min(256px,60vw);
+  font-size: .8125rem;
+  font-weight: 400;
+}
+.fy-match:focus-visible span { display: block; }
+@media (hover:hover) { .fy-match:hover span { display: block; } }
+.fy-overview, .fy-panels { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+.fy-overview {
+  --fy-side: 24px;
+  --fy-bottom: 16px;
+  color: white;
+  background: #1d476f linear-gradient(112deg, #193955, #1c5083);
+  border-radius: 12px;
+  padding: 24px 0 var(--fy-bottom);
+  overflow: clip;
+}
+.fy-overview > section { display: flex; flex-direction: column; padding-inline: var(--fy-side); min-width: 0; }
+.fy-overview .fy-progress { padding-left: 32px; border-left: 1px solid #ffffff36; }
+.fy-feature > div:not([hidden]) { display: flex; flex-direction: column; flex: 1; margin: 0; }
+.fy-feature .task-widget:not([hidden]) + .fy-default { display: none; }
+.fy .fy-label { color: #c8e0f7; font-size: .9375rem; font-family: inherit; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
+.fy-feature h2 { margin-top: 12px; font-size: clamp(1.25rem,1.82vw,1.625rem); text-wrap: balance; }
+.fy .fy-description { color: #d8e7f6; margin-top: 8px; font-size: .9375rem; }
+.fy-overview .fy-actions { margin-top: auto; padding-top: 12px; }
+/* The mountain takes only the space left beside the progress link. */
+.fy-progress .fy-actions {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  margin-right: calc(-1 * var(--fy-side));
+  padding-top: 0;
+}
+.fy-progress .fy-actions button { flex: none; max-width: 100%; }
+.fy-ridge {
+  width: 260px;
+  min-width: 0;
+  height: auto;
+  margin-bottom: calc(-1 * var(--fy-bottom));
+}
+.fy .fy-overview button { color: white; font-size: .875rem; font-weight: 550; }
+.fy .fy-button { background: white; color: #163858; padding-inline: 12px; position: relative; font-size: .875rem; }
+.fy .fy-button:hover { background: #e3f1ff; }
+.fy-actions .fy-button input[type=checkbox] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fy .fy-button + button { margin-left: 8px; }
+.fy .fy-stats { display: flex; justify-content: space-between; margin: 8px 0; gap: 8px; }
+.fy-stats > div { display: flex; flex-direction: column-reverse; gap: 4px; }
+.fy-stats dd { font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; font-weight: 550; }
+.fy-stats dt { color: #e1edf9; font-size: .9375rem; }
+.fy-panels {
+  gap: var(--fy-gap);
+  margin-block: var(--fy-gap);
+  grid-template-columns: minmax(0,1fr) minmax(0,1.2fr);
+  align-items: start;
+}
+.fy-panels > section { background: white; border: 1px solid var(--fy-line); border-radius: 12px; padding: 24px; }
+@media (min-width: 741px) {
+  .fy-panels { grid-template-rows: auto 1fr; }
+  .fy-panels .home-jobs { grid-column: 2; grid-row: 1 / 3; }
+}
+.fy .home-jobs { display: block; }
+.fy .home-jobs .fy-line { margin-block: -10px 0; }
+.fy .fy-line button { color: var(--fy-blue); font-size: .875rem; }
+.fy .fy-caption, .fy-row small { display: block; color: var(--fy-muted); font-size: .875rem; font-weight: 400; line-height: 1.5; }
+.fy-row small { margin-top: 2px; }
+.fy .home-jobs > .card {
+  display: block;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 12px;
+  box-shadow: none;
+}
+.fy .home-jobs h3 { min-height: 0; }
+.fy .home-jobs .card + .card, .fy .fy-row + .fy-row, .fy-more > details + details { border-top: 1px solid #e8ecf1; }
+.fy .home-jobs .fy-row { padding-block: 12px; }
+.fy .home-jobs .company-logo { flex: none; width: 36px; height: 36px; border-radius: 8px; }
+.fy .home-jobs .fy-reason { margin: -8px 0 10px 48px; }
+.fy .home-jobs > .card:last-child { padding-bottom: 0; }
+.fy .fy-row, .fy summary { width: 100%; min-height: 56px; gap: 12px; border-radius: 0; font-weight: 500; }
+.fy .fy-row:hover, .fy summary:hover { color: var(--fy-blue); background: #f5f8fc; }
+.fy .fy-row > .icon:first-child, .fy summary .icon:first-child { color: #48647d; }
+.fy :is(.fy-row,summary) > .icon:last-child { margin-left: auto; color: #617286; transform: rotate(-90deg); width: 16px; }
+.fy details[open] > summary .icon:last-child { transform: none; }
+.fy summary::-webkit-details-marker { display: none; }
+.fy summary { list-style: none; }
+.fy-more details[open] { padding-bottom: 16px; }
+.fy-shortcuts h2, .fy-more h2 { margin-bottom: 8px; }
+.fy .fy-shortcuts { display: flex; flex-direction: column; padding-bottom: 12px; }
+.fy .fy-shortcuts button { min-height: 80px; max-height: max(112px,7rem); flex: 1 0 auto; padding-block: 12px; }
+.fy .fy-more { padding-bottom: 12px; }
+.fy :is(.fy-overview,.fy-line) button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fy :is(button,summary):focus-visible { outline: 3px solid #2f649b; outline-offset: 3px; }
+.fy .fy-overview button:focus-visible, .fy .fy-button:has(:focus-visible) { outline: 3px solid white; outline-offset: 3px; }
+@media (prefers-reduced-motion:no-preference) {
+  .fy :is(button,summary,.fy-button) { transition: background-color .15s, color .15s; }
+}
+@media (max-width: 980px) {
+  .fy-overview, .fy-panels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .fy-panels > section { padding: 16px; }
+  .fy-overview { --fy-side: 16px; }
+  .fy-overview .fy-progress { padding-left: 24px; }
+  .fy-stats dt { font-size: .8125rem; }
+}
+@media (max-width: 740px) {
+  .fy-panels, .fy-overview { grid-template-columns: minmax(0,1fr); }
+  .fy .fy-heading { margin-bottom: var(--fy-gap); }
+  .fy-overview { --fy-side: 20px; --fy-bottom: 8px; padding: 18px var(--fy-side) var(--fy-bottom); }
+  .fy-overview > section { padding: 0; }
+  .fy .fy-progress { border: 0; border-top: 1px solid #ffffff36; padding: 16px 0 0; margin-top: 12px; }
+  .fy-progress h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fy-progress .fy-actions { min-height: 44px; }
+  .fy-ridge { width: 172px; }
+  .fy .fy-stats { margin: 0 0 4px; }
+  .fy-stats dd { font-size: 1.65rem; }
+  .fy .fy-shortcuts { padding-bottom: 8px; }
+  .fy .fy-shortcuts button { min-height: 52px; max-height: none; padding-block: 8px; }
+  .fy-feature .fy-actions { padding-top: 8px; }
+  .fy-feature h2 { margin-top: 8px; }
+}
+@media (max-width: 520px) {
+  .fy-heading .fy-actions { width: 100%; }
+  .fy-match span { right: auto; left: 0; }
+  .fy-heading .fy-actions button { flex: 1 0 auto; padding-inline: 10px; font-size: .875rem; }
+  .fy .fy-line { gap: 2px 8px; }
+  .fy .fy-line button { font-size: .8125rem; }
+  .fy .home-jobs .fy-line .icon { display: none; }
+  .fy .home-jobs .fy-row { font-size: .875rem; }
+}
+@media (max-width: 365px) {
+  .fy .fy-stats dt { font-size: .75rem; }
+  .fy-overview { --fy-side: 14px; }
+  .fy .fy-button + button { margin-left: 0; }
+}
+@media (max-width: 520px) and (max-height: 600px) {
+  .fy .fy-heading { gap: 8px; margin-bottom: 8px; }
+  .fy .fy-progress { margin-top: 8px; padding-top: 8px; }
+}

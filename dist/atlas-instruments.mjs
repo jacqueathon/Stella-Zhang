@@ -1,4 +1,4 @@
-import {progressStages} from './progress.mjs';
+import {progressStages, jobCounts} from './progress.mjs';
 
 // Stable destination icons stay recognizable even when a workspace is empty.
 // Live workspace counts are presented separately from the icons.
@@ -11,17 +11,17 @@ const symbols = [
   '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
 ];
 
-export function stations(state, jobs, people, visibleStages) {
+export function stations(state, visibleStages) {
   const leads = state.leads, tasks = state.tasks || [];
   const done = tasks.filter(task => task.completed).length;
   const stages = progressStages.map(stage => visibleStages.get(stage)?.length || 0);
-  const savedPeople = people.filter(person => leads[person.id]).length;
-  const savedJobs = jobs.filter(job => leads[job.id]).length;
+  const savedPeople = Object.values(leads).filter(lead => lead.type === 'person').length;
+  const savedJobs = jobCounts(leads).jobs.length;
   const total = stages.reduce((sum, count) => sum + count, 0);
   const values = [
     ['Your overview', 'Suggested roles, people and your next steps'],
-    [savedJobs + ' saved', savedJobs + ' saved of ' + jobs.length + ' research roles'],
-    [savedPeople + ' saved', savedPeople + ' saved of ' + people.length + ' contacts to explore'],
+    [savedJobs + ' saved', savedJobs + (savedJobs === 1 ? ' saved job' : ' saved jobs')],
+    [savedPeople + ' saved', savedPeople + (savedPeople === 1 ? ' saved contact' : ' saved contacts')],
     [(tasks.length - done) + ' open', done + ' completed of ' + tasks.length + ' tasks'],
     [total + (total === 1 ? ' lead' : ' leads'), progressStages.map((stage, i) => stage + ': ' + stages[i]).join(', ')],
     [state.profile.skills.length + ' skills', 'Your background, skills and career goals']

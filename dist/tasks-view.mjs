@@ -17,8 +17,24 @@ export function taskRows(tasks, {compact = false, today = localDay()} = {}) {
 
 export function taskWidget(tasks) {
   const today = localDay();
-  const counts = taskCounts(tasks, today), next = selectTasks(tasks, 'open', '', today).slice(0, 3);
-  return `<section class="panel task-widget" aria-labelledby="taskWidgetHeading"><div class="section-heading"><div><p class="eyebrow">FOLLOW-UPS</p><h2 id="taskWidgetHeading">Next on your list</h2><p class="subtitle">${counts.open ? `${counts.open} open · ${counts.today} due today${counts.overdue ? ` · ${counts.overdue} overdue` : ''}` : 'No open tasks.'}</p></div><button class="text-button" data-action="nav" data-view="tasks">Open to-do list →</button></div>${next.length ? taskRows(next, {compact:true, today}) : `<p class="subtitle">${tasks.length ? 'All caught up. Your completed tasks are saved in your list.' : 'Add a deadline or a reminder to follow up on a saved role.'}</p>`}</section>`;
+  const open = selectTasks(tasks, 'open', '', today);
+  const task = open[0];
+  if (!task) return `<div class="task-widget" hidden>${tasks.length ? 'All caught up.' : ''}</div>`;
+  const due = !task.due ? '' : task.due === today ? 'Due today'
+    : `${isOverdue(task, today) ? 'Overdue' : 'Due'} · ${formatDate(task.due)}`;
+  return `<div class="task-widget">
+    <p class="fy-label">Up next${due ? ' &nbsp; / &nbsp; '+esc(due) : ''}</p>
+    <h2>${esc(task.title)}</h2>
+    <p class="fy-description">${esc(task.priority)} priority · ${open.length} open task${open.length===1?'':'s'}</p>
+    <div class="fy-actions">
+      <label class="fy-button">
+        <input type="checkbox" data-task-toggle="${esc(task.id)}" aria-label="Mark complete — ${esc(task.title)}">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        Mark complete
+      </label>
+      <button type="button" data-action="nav" data-view="tasks">Open to-do list →</button>
+    </div>
+  </div>`;
 }
 
 export function taskStorageNote(persistent) {
