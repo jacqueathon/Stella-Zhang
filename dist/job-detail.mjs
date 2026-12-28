@@ -138,6 +138,17 @@ export function installDetails(root,read,prepareJob) {
         panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
+      const control=panel.querySelector('.z12-request');
+      if(control && story){
+        const args={p_action:'overview',p_url:panel.dataset.posting,p_listing_id:id};
+        Promise.resolve().then(()=>read({z12:args},AbortSignal.any([lifetime.signal,AbortSignal.timeout(3500)])))
+          .then(data=>{
+            if(!data || lifetime.signal.aborted || !root.contains(panel))return;
+            story.overview=data;
+            story.draw();
+            control.hidden=data.accepting!==true;
+          }).catch(()=>{});
+      }
     } catch {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       cache.delete(id);

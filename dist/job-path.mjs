@@ -1,3 +1,4 @@
+import {opportunity,reportControl} from './job-demand.mjs';
 import {workplace} from './job-workplace.mjs';
 import {strategy} from './job-strategy.mjs';
 import {escapeHtml as esc,safeUrl} from './core.mjs';
@@ -45,12 +46,13 @@ export function development(source,name,headlines=[],now=Date.now()){
   return '<small>No recent company update I can verify. I’d start with the posting itself.</small>';
 }
 
-export function jobPath(job,actions='',back=''){
+export function jobPath(job,actions='',back='',onDemand=false){
   const name=job.employer||job.company||'';
   const team=teamFor(job.title||'');
   return `<section class="z-path">
     <h4 class="z-step"><span>2</span>Why is this role open?</h4>
     <z-job-context employer="${esc(name)}" role-title="${esc(job.title||'')}" ${back?'archived':''}><small>Checking company developments…</small></z-job-context>
+    ${onDemand?reportControl(job):''}
     <h4 class="z-step"><span>3</span>Company hiring outlook</h4>
     <p data-activity hidden></p>
     <div data-wave-slot></div>
@@ -127,7 +129,11 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       if(!this.isConnected||!this.started||session!==this.ctx)return;
       const section=this.closest('.z-path');
       if(!section)return;
-      const {html,ask}=briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
+      const direct=reason(this.description);
+      const {html,ask}=this.closest('details[data-job]') && this.description ?
+        opportunity(this.getAttribute('employer'),this.getAttribute('role-title'),this.description,
+          this.overview,direct===unknown?'':direct) :
+        briefing(this.getAttribute('employer'),this.getAttribute('role-title'),
         this.description||'',this.skills||[],this.archive,Date.now(),this.other);
       const expanded=this.querySelector('.z9-analysis')?.open;
       this.innerHTML=html;

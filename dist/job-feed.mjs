@@ -36,13 +36,13 @@ export function listing(job, bookmark) {
     <div class="feed-actions">
       ${typeof bookmark==='function'?bookmark(job):''}
     </div>
-    <details ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
+    <details data-posting="${esc(job.url)}" ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
       <summary>Job brief</summary>
       <section class="atlas-job-pair">
         ${firstStep}
         <div>${job.id?'':job.remoteText?'<details><summary>Employer description</summary>'+esc(job.remoteText).replaceAll('\n','<br>')+'</details>':esc(job.title)+' · '+esc(job.location||'Location not listed')}</div>
         ${jobPath(job,`<a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-          aria-label="Apply now for ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Apply now ↗</a>`)}
+          aria-label="Apply now for ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Apply now ↗</a>`,'',job.id && typeof bookmark==='function')}
       </section>
     </details>
   </li>`;

@@ -168,3 +168,16 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 .z-path .z94-workplace summary:focus-visible {outline:2px solid #11584e;outline-offset:3px}
 .z-path .z94-workplace p {margin:10px 0 6px;color:#173b47;font-weight:600;line-height:1.5}
 .z-path .z94-workplace small {display:block;max-width:76ch}
+
+#job-feed .z12-request:not([hidden]) {
+  display: grid;
+  gap: .55rem;
+  justify-items: start;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: #eef8f6;
+  border-radius: 12px;
+  color: #143d3b;
+}
+#job-feed .z12-request small { line-height: 1.5; max-width: 72ch }
+#job-feed .z12-request button { max-width: 100%; white-space: normal; height: auto }
