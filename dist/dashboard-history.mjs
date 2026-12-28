@@ -10,18 +10,28 @@ export function routeForHistory(route) {
       ? route.dossierId.slice(0,200):null};
 }
 export function dashboardHistory(history, sessionKey) {
+  // Job URLs and searches belong to this mount only. History gets an opaque number.
+  const places=new Map();
+  let sequence=0;
   const read = entry => entry?.hydraDashboard===sessionKey ? routeForHistory(entry.route):null;
+  const remember = place => {
+    const entry=history?.state;
+    if(!read(entry))return;
+    places.set(entry.position,place);
+    if(places.size>40)places.delete(places.keys().next().value);
+  };
+  const recall = entry => read(entry) ? places.get(entry.position) : undefined;
   const write = (route, replace=false) => {
     const next=routeForHistory(route);
     if(!next||!history)return;
     const previous=read(history.state);
     if(!replace&&JSON.stringify(previous)===JSON.stringify(next))return;
-    const entry={hydraDashboard:sessionKey,route:next};
+    const entry={hydraDashboard:sessionKey,route:next,position:++sequence};
     // Leave the entry URL unchanged, including account query parameters.
     try {
       if(replace)history.replaceState(entry,'');
       else history.pushState(entry,'');
     } catch { /* A restricted browser can still use the dashboard's in-app navigation. */ }
   };
-  return {read,write};
+  return {read,write,remember,recall};
 }

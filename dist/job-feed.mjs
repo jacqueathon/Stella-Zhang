@@ -50,7 +50,7 @@ export function listing(job, bookmark) {
 
 // The account supplies a fresh in-memory search object on every sign-in.
 // Only submitted filters and pagination survive navigation between tabs.
-export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
+export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, onFirstResults) {
   root.innerHTML = `
     <form role="search" aria-label="Search collected jobs">
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
@@ -164,6 +164,8 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark) {
       pages.hidden = count === 1;
       pageCount = count;
       pages.querySelector('span').textContent = 'Page '+params.page_number+' of '+count;
+      onFirstResults?.();
+      onFirstResults=undefined;
     } catch {
       if (controller.signal.aborted) return;
       status.textContent = results.children.length ? 'Refresh failed. Showing previous results.' : 'Could not load jobs. Select Refresh to retry.';
