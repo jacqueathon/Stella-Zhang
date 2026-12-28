@@ -67,3 +67,40 @@ test('do not mistake the company mission or benefits for job duties',()=>{
   assert.match(story.html,/schedule/);
   assert.doesNotMatch(story.html,/inventory|procurement/);
 });
+
+test('a shared interpretation needs two duties, without inventing a hiring cause',()=>{
+  const read=description=>opportunity('Firm','Manufacturing Engineer',description,null,'');
+  const both=read('Responsibilities: Build tooling for assembly. Reduce cycle time on the production line.');
+  assert.match(both.html,/repeatable/);
+  assert.match(both.ask,/station/);
+  for(const text of ['Build tooling.','Build tooling.\nRequirements\nExperience reducing cycle time.',
+    'We cut cycle time.\nResponsibilities: Build tooling.','Build tooling. Do not manage cycle time.']){
+    assert.doesNotMatch(read(text).html,/repeatable/);
+  }
+});
+test('specific work takes priority over broad engineering and verified reports still win',()=>{
+  const input=['Firm','Embedded Software Engineer','Write firmware and debug hardware in the lab.'];
+  assert.match(opportunity(...input,null,'').html,/hardware and software/);
+  const reviewed=opportunity(...input,{context:'Reviewed story',question:'Reviewed?'},'');
+  assert.doesNotMatch(reviewed.html,/hardware and software/);
+  assert.equal(reviewed.ask,'Reviewed?');
+});
+test('recruiting and sourcing are interpreted in their own context',()=>{
+  const text='Source candidates and partner with hiring managers to plan interviews.';
+  assert.match(opportunity('Firm','Technical Recruiter',text,null,'').html,/shortlist/);
+  assert.doesNotMatch(opportunity('Firm','Buyer',text,null,'').html,/shortlist/);
+});
+test('a list of isolated keywords does not establish a business problem',()=>{
+  const story=opportunity('Firm','Thermal Engineer','Analysis. Test.',null,'');
+  assert.doesNotMatch(story.html,/thermal model/i);
+});
+test('the paired signals must include work in the posting, not the hiring footer',()=>{
+  const story=opportunity('Firm','Technical Recruiter','Source candidates for open positions. For accommodations contact hiring managers.',null,'');
+  assert.doesNotMatch(story.html,/shortlist/);
+});
+test('a technical recruiter hires for a discipline rather than performing it',()=>{
+  const story=opportunity('Firm','Technical Recruiter, Software/Hardware',
+    'Build the recruiting funnel for embedded hardware. Calibrate candidate profiles with hiring managers.',null,'');
+  assert.match(story.html,/shortlist/);
+  assert.doesNotMatch(story.html,/debugging/);
+});
