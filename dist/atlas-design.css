@@ -43,8 +43,10 @@ body,.topbar{background:var(--bg)}.atlas-entry{background:linear-gradient(118deg
 .map-key{border-color:#5a5d62}.map-key button{display:block;flex:1;min-width:0;background:transparent;color:#c5c8cd;border:0;border-bottom:2px solid transparent;border-radius:0;font:12px/1.35 Arial,sans-serif;min-height:42px;cursor:pointer;padding:3px;overflow-wrap:anywhere}.map-key button.ridge{color:#d8dbe0}.map-key button[aria-pressed=true]{color:#d5d8dd;border-color:var(--selection);background:#b7babf20}.map-key button:focus-visible{outline:2px solid #e2e5ea}.sample-caption,.atlas-feature .sample-caption{color:#d5d8dd;font:12px/1.5 Consolas,monospace;text-align:center;margin:9px auto 0;max-width:none}.terrain path.sample-cut{fill:none;stroke:#c4c7cc;stroke-width:2.4;stroke-linecap:round;opacity:0;transition:opacity .35s;animation:none}.terrain path.sample-cut.is-lit{opacity:1;stroke-dasharray:450;animation:section-trace .8s ease-out both}
 @keyframes section-trace{from{stroke-dashoffset:450}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:no-preference){.deck-stop[aria-current] .instrument g{transform-box:fill-box;transform-origin:50% 76%;animation:arrive 1.05s cubic-bezier(.18,.76,.25,1) both}@keyframes arrive{0%{transform:perspective(160px) rotateY(-32deg) rotateX(12deg) scale(.85)}62%{transform:perspective(160px) rotateY(6deg) scale(1.04)}100%{transform:none}}
-.atlas-feature .hero-copy{overflow:hidden}.atlas-feature .hero-copy h2{animation:headline-settle .75s cubic-bezier(.16,.76,.26,1) both}@keyframes headline-settle{from{clip-path:inset(0 0 84% 0);transform:translateY(8px)}to{clip-path:inset(0);transform:none}}
+.atlas-feature .hero-copy h2{animation:headline-settle .75s cubic-bezier(.16,.76,.26,1) both}@keyframes headline-settle{from{clip-path:inset(0 0 84% 0);transform:translateY(8px)}to{clip-path:inset(0);transform:none}}
 .terrain [data-band]{animation:tide-surface 3.3s cubic-bezier(.34,0,.25,1) both;animation-delay:calc(var(--band)*19ms)}@keyframes tide-surface{0%,100%{transform:translateY(0)}38%{transform:translateY(-6px)}70%{transform:translateY(1px)}}
+} /* Only the entrance animations depend on the motion preference. */
+.atlas-feature .hero-copy{overflow:hidden}
 @media(min-width:801px){.deck-stop{min-height:89px}.instrument{max-width:124px;height:55px}.feature-map .terrain,#routePlate .terrain,.feature-map .map-key,#routePlate .map-key{width:min(100%,470px);max-width:470px}}
 @media(prefers-reduced-motion:reduce){.terrain *,.deck-stop *{animation:none!important;transition:none!important}}
 
@@ -234,8 +236,6 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 .coffee .atlas-match-strong{color:#096044;background:#dcf5ea}
 .coffee .atlas-match-partial{color:#804905;background:#fff0ce}
 .coffee .atlas-match-unclear{color:#45556b;background:#eaf0f6}
-
-} /* End the existing no-preference block before the export dialog. */
 
 #modal:has(.progress-export) {
   --export-inset: 24px;
