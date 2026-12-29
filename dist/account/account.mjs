@@ -124,6 +124,16 @@ async function openDashboard(values, ticket) {
     }
     if(error||ticket!==generation)throw Error('Directory unavailable');
     return data;
+  }, async()=>{
+    // Called once, only when this customer visits Discover people.
+    const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
+    if(!current())throw Error('Session changed');
+    const {data,error}=await client.from('networking_discovery_events')
+      .select('name,title,company,topic,event_date,checked_on,source_url,linkedin_url')
+      .order('event_date',{ascending:false}).order('name').limit(400)
+      .abortSignal(AbortSignal.timeout(10000));
+    if(error||!current())throw Error('Past programmes unavailable');
+    return data;
   });
 }
 

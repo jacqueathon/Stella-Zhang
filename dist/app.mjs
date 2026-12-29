@@ -121,13 +121,36 @@ function progressSummary(){
 }
 let searchPeople, readFeed, stopFeed, feedSearch;
 let directory=people, directoryStatus='', directoryGeneration=0;
+let discovery, readPastProgrammes;
+async function openDiscovery(node){
+  const owner=customer, generation=directoryGeneration;
+  if(!owner || !node)return;
+  try{
+    const {createDiscovery}=await import('./network-discovery.mjs');
+    if(!node.isConnected || owner!==customer || generation!==directoryGeneration)return;
+    if(!document.getElementById('discovery-style')){
+      const link=document.createElement('link');
+      link.id='discovery-style';
+      link.rel='stylesheet';
+      link.href=new URL('./network-discovery.css',import.meta.url).href;
+      document.head.append(link);
+    }
+    discovery??=createDiscovery(()=>readPastProgrammes());
+    discovery.mount(node,directory);
+  }catch{
+    if(node.isConnected)node.textContent='Discovery is temporarily unavailable. Try Priority contacts.';
+  }
+}
 function resetDirectory(){
+  discovery?.dispose();
+  discovery=readPastProgrammes=undefined;
   directoryGeneration++;
   for(const person of directory)if(person.directory)recordsById.delete(person.id);
   directory=people;
   directoryStatus='';
 }
-export async function loadDirectory(read){
+export async function loadDirectory(read, readArchive){
+  readPastProgrammes=readArchive;
   const owner=customer, generation=++directoryGeneration;
   if(!owner)return;
   try{
@@ -140,6 +163,7 @@ export async function loadDirectory(read){
     if(customer!==owner||generation!==directoryGeneration)return;
     directoryStatus='Directory unavailable. Showing the recruiter snapshot only.';
   }
+  discovery?.update(directory);
   if(!modal.open && (view==='home'||(view==='network'&&networkTab==='people')||view==='progress')
       && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
 }
@@ -392,6 +416,7 @@ function renderPage(place){const main=$('#main');if(!main)return;
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
     ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined) : undefined;
@@ -459,7 +484,7 @@ function networkEvidence(){
     <p>Choose a role to find people at that company. Only submitting a search uses your search allowance.</p>
     ${targets.map(j=>`<div class="section-heading"><span><strong>${esc(j.company)}</strong> · ${esc(j.title)}</span>${networkButton(j)}</div>`).join('')}</details>`:''}`;
 }
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],...(customer?[['discover','Discover people']]:[]),['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='discover'&&customer?'<section class="nd" id="discoverPeople" aria-label="Discover people">Loading contacts…</section>':networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
 // The imported network with any company or job title the student added laid over it.
 function detailedNet(){
   const net=capital.net;
