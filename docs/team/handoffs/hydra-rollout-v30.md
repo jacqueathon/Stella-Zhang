@@ -4,7 +4,7 @@ Shaun (xzacutionar), Version 164. Branch `xzacutionar/hydra-intel-v30-rollout` s
 
 ## Where to find the briefs
 
-Sign in, open Jobs, then Explore Jobs. Expand **Hydra Intel V3.0 · Browse employers** below the search filters and choose a company. The directory also covers employers without a current advert. Expand **Hydra Intel** inside a live job in Explore Jobs or My Matches for the same brief when the employer name matches exactly. The existing match list, scores, filters and archives are unchanged.
+Sign in and open **Jobs → Company insights**. Expand **Hydra Intel V3.0 · Browse employers** just below the tabs and choose a company. The directory also covers employers without a current advert. Expand **Hydra Intel** inside a live job in Explore Jobs or My Matches for the same brief when the employer name matches exactly. The existing match list, scores, filters and archives are unchanged.
 
 Both themes use the same text and sources. The Hissy theme reuses local illustrations. The opening snapshot and the analysis each show their own date. Counts grouped by job title can change independently of the dated analysis and can differ from current filtered results.
 
