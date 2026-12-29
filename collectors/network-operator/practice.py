@@ -4,6 +4,7 @@ Saves practice-report.txt with every attempt. Score the drafts before reading th
 """
 from collections import Counter
 import json
+import re
 from pathlib import Path
 import sys
 import time
@@ -16,6 +17,17 @@ def cases():
     for row in json.loads(raw.split('$events$')[1]):
         for kind,ctx in (('shared',None),('personal',row['ctx'])):
             yield row['event']['id']+'_'+kind,row['event'],ctx
+
+
+def repeats(questions):
+    """How often the drafts share one question pattern. Lower is better. Programme wording also counts."""
+    count=Counter()
+    for question in questions:
+        words=re.findall(r"[a-z']+",question.lower())
+        count.update({' '.join(words[i:i+3]) for i in range(len(words)-2)})
+    phrase,n=min(count.items(),key=lambda x:(-x[1],x[0])) if count else ('none',0)
+    obstacles=sum('obstacle' in q.lower() for q in questions)
+    return f'VARIETY most repeated words "{phrase}" in {n}/{len(questions)} questions, "obstacle" in {obstacles}/{len(questions)}'
 
 
 def main(path=Path('practice-report.txt')):
@@ -51,7 +63,7 @@ def main(path=Path('practice-report.txt')):
             seen[-1]['why']=' '.join(problem).strip()
         return problem
     t.nightly.generate,t.screen,t.pilot.request=record,judged,keep
-    totals,reasons=Counter(),Counter()
+    totals,reasons,questions=Counter(),Counter(),[]
     try:
         for name,event,ctx in cases():
             seen.clear()
@@ -61,6 +73,8 @@ def main(path=Path('practice-report.txt')):
             totals[kind]+=1
             totals[kind+' accepted']+=bool(draft)
             totals['first try']+=bool(draft) and tries==1
+            if draft:
+                questions.append(draft['question'])
             lines.append(f"\n{name} | {'ACCEPTED' if draft else 'WITHHELD'} | tries {tries} | {time.monotonic()-start:.1f}s | {json.dumps(ctx)}")
             for i,row in enumerate(seen,1):
                 lines.append(f"  try {i}: {row['why'] or 'accepted'}")
@@ -73,6 +87,7 @@ def main(path=Path('practice-report.txt')):
     done=totals['shared accepted']+totals['personal accepted']
     lines.append(f"\nSUMMARY accepted {done}/16, shared {totals['shared accepted']}/{totals['shared']}, "
                  f"personal {totals['personal accepted']}/{totals['personal']}, first try {totals['first try']}, {(time.monotonic()-began)/60:.1f} minutes in all")
+    lines.append(repeats(questions))
     lines.append('Reasons, every failed try: '+', '.join(f'{k} {n}' for k,n in reasons.most_common()))
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print('\nSaved',path.name)
