@@ -27,7 +27,7 @@ const bars=['Q2 25','Q3 25','Q4 25','Q1 26','Q2 26','Q3 26'].map((quarter,i)=>({
 const chart={unit:'US$ millions',yoy:'+80%',bars,extra:null};
 const renderChart=patch=>renderEdition({chart:{...chart,...patch}});
 
-test('shared live detail paths include the same collapsed pilot host, excluding the archive',()=>{
+test('shared live detail paths include the same collapsed brief host, excluding the archive',()=>{
   const job={company:employer,title:'Marketing Analyst',id:'rocketlab:123',location:'Long Beach',
     url:'https://boards.greenhouse.io/rocketlab/jobs/123',skills:['sql'],checked:new Date(now).toISOString(),v:[]};
   const live=researchPanel({sources:[],jobs:[job],terms:{}},{roles:'Marketing Analyst',skills:['SQL']},now,true);
@@ -38,13 +38,15 @@ test('shared live detail paths include the same collapsed pilot host, excluding 
   assert.doesNotMatch(jobPath(job,'','Archive'),/hydra-intel/);
 });
 
-test('only the ten exact identities qualify and the returned employer must match',()=>{
+test('the server controls eligibility and both returned names must match exactly',()=>{
   for(const name of ['Action Property Management','Anduril Industries','DoorDash','Figma',
-    'Hadrian','Reddit','Rocket Lab','Scale AI','SpaceX','True Anomaly'])assert.ok(hydraIntel(name));
-  for(const name of ['Anduril','Rocket Lab USA','REDDIT','Unknown',null,'<img>'])assert.equal(hydraIntel(name),'');
+    'Hadrian','Reddit','Rocket Lab','Scale AI','SpaceX','True Anomaly','Roku','[solidcore]'])assert.ok(hydraIntel(name));
+  for(const name of ['',' Rocket Lab','Roku ','A\nB',123,null,'<img>','x'.repeat(161)])assert.equal(hydraIntel(name),'');
   assert.equal(render({employer:'Figma'}),'');
   assert.equal(renderEdition({employer:'Figma'}),'');
-  assert.equal(briefMarkup({...sample,employer:'Other',edition:{...edition,employer:'Other'}},'Other',now),'');
+  const roku={...sample,employer:'Roku',edition:{...edition,employer:'Roku'}};
+  assert.ok(briefMarkup(roku,'Roku',now));
+  for(const name of ['ROKU','Roku Inc','Rocket Lab'])assert.equal(briefMarkup(roku,name,now),'');
 });
 
 test('the Intel disclosure carries the action hints in the existing summary',()=>{
@@ -115,9 +117,22 @@ test('missing, future, stale or incomplete editions suppress the whole card',()=
     [{...first,title:''},second],[first,{...second,body:' '}]])assert.equal(renderEdition({hypotheses}),'');
 });
 
-test('editions need two or three distinct, dated facts',()=>{
+test('a single fact can stand alone when hiring explanations are withheld',()=>{
+  const html=renderEdition({facts:[fact],hypotheses:[]});
+  assert.ok(html.includes(fact.fact));
+  assert.match(html,/What remains unknown/);
+  assert.doesNotMatch(html,/Two possible explanations|Hiring hypotheses/);
+});
+
+test('year-on-year labels use the reported period ends',()=>{
+  const periods=['Jul 25','Oct 25','Jan 26','Apr 26','Jul 26','Oct 26'];
+  const html=renderChart({bars:bars.map((b,i)=>({...b,quarter:periods[i]}))});
+  assert.match(html,/Oct 2026 vs Oct 2025/);
+});
+
+test('editions need one to three distinct, dated facts',()=>{
   const more=[1,2].map(i=>({...fact,title:'Project '+i,fact:'Notice '+i}));
-  for(const invalid of [[],null,[fact],[null,fact],[fact,fact],[...facts,...more]]){
+  for(const invalid of [[],null,[null,fact],[fact,fact],[...facts,...more]]){
     assert.equal(renderEdition({facts:invalid}),'');
   }
   for(const patch of [{date:'2026-02-30'},{date:'2027-01-01'},{title:'  '},{fact:null}]){

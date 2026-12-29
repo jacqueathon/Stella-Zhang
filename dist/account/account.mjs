@@ -102,10 +102,10 @@ async function openDashboard(values, ticket) {
       if(!current())return null;
       const {data,error}=await client.rpc('z9_company_activity',params).abortSignal(signal);
       return !error&&current()?data:null;
-    },async signal=>{
+    },async (signal,employer)=>{
       const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
       if(!current())return null;
-      const {data,error}=await client.rpc('hydra_pilot_briefs_v30').abortSignal(signal);
+      const {data,error}=await client.rpc('hydra_intel_brief_v30',{p_employer:employer}).abortSignal(signal);
       return !error&&current()?data:null;
     });
   if (ticket !== generation) return;

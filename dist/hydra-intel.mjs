@@ -1,11 +1,11 @@
 import {artwork} from './hydra-intel-art.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
-// Limit requests to live pilot jobs. The database independently gates each release.
-const pilot=new Set(['Action Property Management','Anduril Industries','DoorDash','Figma',
-  'Hadrian','Reddit','Rocket Lab','Scale AI','SpaceX','True Anomaly']);
+// The server checks membership in the released directory. Never fuzzy-match identities.
+const validName=name=>typeof name==='string'&&name.length>0&&name.length<=160&&
+  name===name.trim()&&!/[<>\x00-\x1f\x7f-\x9f]/.test(name);
 export function hydraIntel(employer){
-  return pilot.has(employer)?`<hydra-intel hidden employer="${esc(employer)}"></hydra-intel>`:'';
+  return validName(employer)?`<hydra-intel hidden employer="${esc(employer)}"></hydra-intel>`:'';
 }
 
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -16,7 +16,19 @@ const maxAge=36*3600000;
 
 const external='target="_blank" rel="noopener noreferrer"';
 const safe=url=>text(url)&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'\\]+$/i.test(url);
-const icon=(company,kind)=>`<span class="art ${kind}" aria-hidden="true">${artwork(company,kind)}</span>`;
+// Pose keys identify static illustrations only. Other companies share the building
+// and checklist icons, with a stable pair of characters derived from their name.
+const poses=['Rocket Lab','Figma','SpaceX','Reddit','DoorDash','True Anomaly',
+  'Anduril Industries','Action Property Management','Scale AI','Hadrian'];
+function icon(company,kind){
+  let svg=artwork(company,kind);
+  if(!svg){
+    const index=Array.from(company).reduce((n,c)=>(n*31+c.codePointAt(0))%poses.length,0);
+    const key=kind==='industry'?'Action Property Management':kind==='work'?'Rocket Lab':poses[index];
+    svg=artwork(key,kind);
+  }
+  return `<span class="art ${kind}" aria-hidden="true">${svg}</span>`;
+}
 
 const disclosureHint=`<span class="disclosure-hint" aria-hidden="true">
   <span class="expand">Expand for more</span><span class="collapse">Show less</span>
@@ -36,9 +48,10 @@ function revenue(chart,employer){
      bars.some(b=>!text(b?.quarter)||!text(b.label)||!Number.isFinite(b.value)||b.value<=0||!safe(b.url))||
      new Set(bars.map(b=>b.quarter)).size!==6||(extra!=null&&!safe(extra)))return '';
   const peak=Math.max(...bars.map(b=>b.value));
+  const period=i=>esc(bars[i].quarter.replace(/ (\d{2})$/,' 20$1'));
   return `<figure>
     <figcaption>${icon(employer,'revenue')}<strong>Quarterly revenue · ${esc(unit)}</strong>
-      <span><b>${esc(yoy)}</b> Q3 2026 vs Q3 2025</span></figcaption>
+      <span><b>${esc(yoy)}</b> ${period(5)} vs ${period(1)}</span></figcaption>
     <div class="bars">${bars.map(b=>`<a href="${esc(b.url)}" ${external}>
       <strong>${esc(b.label)}</strong><i style="height:${(b.value/peak*72).toFixed(2)}px"></i>
       <span>${esc(b.quarter)}</span></a>`).join('')}</div>
@@ -48,7 +61,7 @@ function revenue(chart,employer){
 }
 
 export function briefMarkup(row,employer,now=Date.now()){
-  if(!pilot.has(employer)||row?.employer!==employer||!text(row.hiring_at))return '';
+  if(!validName(employer)||row?.employer!==employer||!text(row.hiring_at))return '';
   const at=Date.parse(row.hiring_at);
   if(!Number.isFinite(at)||at>now||now-at>=maxAge)return '';
   const {openings,departments,edition:e}=row;
@@ -59,8 +72,8 @@ export function briefMarkup(row,employer,now=Date.now()){
   const asOf=Date.parse(e.as_of);
   if(!Number.isFinite(asOf)||asOf>now)return '';
   const {facts,hypotheses,chart}=e;
-  if(!Array.isArray(facts)||facts.length<2||facts.length>3||
-     !Array.isArray(hypotheses)||hypotheses.length!==2||
+  if(!Array.isArray(facts)||facts.length<1||facts.length>3||
+     !Array.isArray(hypotheses)||![0,2].includes(hypotheses.length)||
      hypotheses.some(h=>!text(h?.title)||!text(h.body)))return '';
   const items=facts.map(f=>citation(f,asOf));
   if(items.some(s=>!s)||new Set(facts.map(f=>f.fact)).size!==items.length)return '';
@@ -93,10 +106,11 @@ export function briefMarkup(row,employer,now=Date.now()){
     </section>
     <section class="hypotheses">
       <div class="banner"><div><span class="persona">Private Eye Hissy</span>
-        <h4><span class="standard">Two possible explanations</span><span class="themed">Hiring hypotheses</span></h4></div>
+        <h4>${hypotheses.length?'<span class="standard">Two possible explanations</span><span class="themed">Hiring hypotheses</span>':'What remains unknown'}</h4></div>
         ${icon(employer,'noir')}</div>
-      <p class="hint">These are hypotheses about the employer. The reason for a particular vacancy may differ.</p>
-      <ol>${hypotheses.map(h=>`<li><strong>${esc(h.title)}</strong><p>${esc(h.body)}</p></li>`).join('')}</ol>
+      ${hypotheses.length?`<p class="hint">These are hypotheses about the employer. The reason for a particular vacancy may differ.</p>
+        <ol>${hypotheses.map(h=>`<li><strong>${esc(h.title)}</strong><p>${esc(h.body)}</p></li>`).join('')}</ol>`
+        :'<p>The available evidence is too limited to explain why this employer is hiring. Ask the team what prompted the opening.</p>'}
     </section>
     <section><h4>${icon(employer,'work')}What the work could involve</h4><p>${esc(e.work)}</p></section>
     <section class="ask"><h4>${icon(employer,'ask')}A question for the team</h4><p>${esc(e.question)}</p></section>
@@ -126,14 +140,10 @@ const css=`<style>
     font-size:14px;font-weight:700;color:#234baf;white-space:nowrap}
   .disclosure-hint:after{content:'';border:solid currentColor;border-width:0 2px 2px 0;width:8px;height:8px;
     transform:rotate(45deg);margin:-4px 4px 0 0}
-  .collapse,[open] .expand{display:none}
-  [open] .collapse{display:inline}
-  [open] summary{border-radius:14px 14px 0 0}
-  [open] .disclosure-hint:after{transform:rotate(225deg);margin-top:4px}
-  @container (max-width:440px){
-    summary{flex-wrap:wrap;row-gap:5px}
-    summary>span:has(.hint){flex:1 0 calc(100% - 64px)}
-  }
+  .collapse,[open]>summary .expand{display:none}
+  [open]>summary .collapse{display:inline}
+  [open]>summary{border-radius:14px 14px 0 0}
+  [open]>summary .disclosure-hint:after{transform:rotate(225deg);margin-top:4px}
   .hint,time{display:block;font-size:13px;color:#465c79}
   summary .hint{text-wrap:balance}
   .body{padding:0 var(--pad) var(--pad)}
@@ -178,6 +188,24 @@ const css=`<style>
     margin-right:7px;text-align:center;color:#234baf}
   .ask{background:#edf8f3;color:#184f45;padding:15px;border:0;border-radius:14px}
   .ask h4{font-size:16px}
+  .directory>summary{padding-block:10px}
+  .directory>summary .art{width:29px}
+  .chooser{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px var(--pad);font-weight:700}
+  .chooser select,.chooser button{box-sizing:border-box;min-height:44px;max-width:100%;min-width:0;
+    font:inherit;font-size:16px;color:#2149a2;cursor:pointer;background:white;
+    padding:7px 12px;border:1px solid #9eb1d1;border-radius:10px}
+  .chooser select{width:min(100%,390px);text-overflow:ellipsis;color:#172744;font-weight:400}
+  .chooser :focus-visible{outline:3px solid #2457c6;outline-offset:2px}
+  .chooser select:disabled{cursor:wait}
+  .chooser [role=status]{font-weight:400;color:#465c79;font-size:14px}
+  .chooser [role=status]:empty{display:none}
+  .result:not(:empty){margin:0 auto;padding:0 var(--pad) var(--pad);max-width:860px}
+  @container (max-width:440px){
+    summary{flex-wrap:wrap;row-gap:5px}
+    summary>span:has(.hint),.chooser-title{flex:1 0 calc(100% - 64px)}
+    .result:not(:empty){padding-inline:0;padding-bottom:0}
+    .chooser select{width:100%}
+  }
   @container (min-width:540px){ol{grid-template-columns:1fr 1fr}}
   @container (max-width:320px){
     .bars{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 4px}
@@ -192,42 +220,65 @@ const css=`<style>
 let session;
 export function configureHydraIntel(read){
   session?.controller.abort();
-  session=typeof read==='function'?{read,controller:new AbortController()}:null;
-  for(const el of globalThis.document?.querySelectorAll?.('hydra-intel')||[])el.reset();
+  if(session)for(const entry of session.cache.values())entry.release();
+  session=typeof read==='function'?{read,controller:new AbortController(),cache:new Map()}:null;
+  for(const el of globalThis.document?.querySelectorAll?.('hydra-intel,hydra-intel-directory')||[])el.reset();
 }
 
-// Coalesce both themes and both job views. Never persist a brief or send job or profile data.
-async function lookup(ctx,employer){
+// Share only exact requests in the current session. The null key holds names only.
+// No prefetch, browser storage, background polling or profile data.
+function request(ctx,key){
+  const cached=ctx.cache.get(key);
   const now=Date.now();
-  if(!ctx.pending||now>=ctx.expires){
-    ctx.expires=now+120000;
-    const signal=AbortSignal.any([ctx.controller.signal,AbortSignal.timeout(8000)]);
-    ctx.pending=Promise.resolve().then(()=>ctx.read(signal)).then(rows=>{
-      if(signal.aborted||!Array.isArray(rows))throw Error('Intel unavailable');
-      return rows;
-    }).catch(()=>{ctx.expires=Date.now()+10000;return [];});
+  if(cached&&cached.expires>now)return cached;
+  const signal=AbortSignal.any([ctx.controller.signal,AbortSignal.timeout(8000)]);
+  const entry={expires:now+120000};
+  entry.release=()=>{
+    clearTimeout(entry.timer);
+    if(ctx.cache.get(key)===entry)ctx.cache.delete(key);
+  };
+  entry.pending=Promise.resolve().then(()=>signal.aborted?null:ctx.read(signal,key)).then(rows=>{
+    if(signal.aborted||!Array.isArray(rows)||!rows.length)throw Error('Intel unavailable');
+    return rows;
+  }).catch(()=>{if(key===null)entry.release();return [];});
+  ctx.cache.set(key,entry);
+  entry.timer=setTimeout(entry.release,120000);
+  return entry;
+}
+
+async function lookup(ctx,employer){
+  const entry=request(ctx,employer);
+  const rows=await entry.pending;
+  if(ctx!==session||Date.now()>=entry.expires)return null;
+  const html=rows.length===1&&briefMarkup(rows[0],employer);
+  // Both views can mount in successive tasks. Share a miss briefly so an
+  // immediate failure does not issue a second call for the same open job.
+  if(!html){
+    if(!entry.failed){
+      clearTimeout(entry.timer);
+      entry.failed=true;
+      entry.pending=Promise.resolve([]);
+      entry.expires=Date.now()+1000;
+      entry.timer=setTimeout(entry.release,1000);
+    }
+    return null;
   }
-  const matches=(await ctx.pending).filter(row=>row?.employer===employer);
-  return matches.length===1?matches[0]:null;
+  return {html,expires:entry.expires,cutoff:Date.parse(rows[0].hiring_at)+maxAge};
 }
 
 if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
-  customElements.define('hydra-intel',class extends HTMLElement{
+  class IntelView extends HTMLElement{
     constructor(){
       super();
       this.attachShadow({mode:'open'});
-      this.toggle=()=>this.reset();
       this.syncTheme=()=>this.toggleAttribute('illustrated',this.ownerDocument.documentElement.dataset.hsTheme==='hissy');
       this.theme=new MutationObserver(this.syncTheme);
     }
-    connectedCallback(){
-      this.panel=this.closest('details');
-      this.panel?.addEventListener('toggle',this.toggle);
-      this.reset();
-    }
-    disconnectedCallback(){
-      this.panel?.removeEventListener('toggle',this.toggle);
-      this.clear();
+    display(html){
+      this.shadowRoot.innerHTML=css+html;
+      this.syncTheme();
+      this.theme.observe(this.ownerDocument.documentElement,{attributes:true,attributeFilter:['data-hs-theme']});
+      this.hidden=false;
     }
     clear(){
       this.theme.disconnect();
@@ -236,34 +287,129 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       this.hidden=true;
       this.shadowRoot.replaceChildren();
     }
+    disconnectedCallback(){this.clear();}
+  }
+
+  customElements.define('hydra-intel',class extends IntelView{
+    connectedCallback(){
+      this.panel=this.closest('details');
+      this.toggle=()=>this.reset();
+      this.panel?.addEventListener('toggle',this.toggle);
+      this.reset();
+    }
+    disconnectedCallback(){
+      this.panel?.removeEventListener('toggle',this.toggle);
+      this.clear();
+    }
     async reset(expand=false){
       this.clear();
       const employer=this.getAttribute('employer');
-      if(!session||!this.isConnected||(this.panel&&!this.panel.open)||!pilot.has(employer))return;
+      if(!session||!this.isConnected||(this.panel&&!this.panel.open)||!validName(employer))return;
       const ticket=this.ticket={};
-      const ctx=session;
-      const row=await lookup(ctx,employer);
-      if(ticket!==this.ticket||!this.isConnected||this.getAttribute('employer')!==employer)return;
-      const html=briefMarkup(row,employer);
-      if(!html)return;
-      this.shadowRoot.innerHTML=css+html;
-      this.syncTheme();
-      this.theme.observe(this.ownerDocument.documentElement,{attributes:true,attributeFilter:['data-hs-theme']});
-      this.hidden=false;
+      const brief=await lookup(session,employer);
+      if(!brief||ticket!==this.ticket||!this.isConnected||this.getAttribute('employer')!==employer)return;
+      this.display(brief.html);
       if(expand){
         this.shadowRoot.querySelector('details').open=true;
         this.shadowRoot.querySelector('summary').focus({preventScroll:true});
       }
-      // Retire mounted data with the cache. A reader can request a fresh edition
-      // without re-opening the whole job. Never poll in the background.
-      const cutoff=Date.parse(row.hiring_at)+maxAge;
+      // Offer an on-demand refresh without reopening a job. Suppress stale data.
+      const {cutoff,expires}=brief;
       this.expiry=setTimeout(()=>{
-        if(cutoff<=ctx.expires||cutoff<=Date.now())return this.clear();
+        if(cutoff<=expires||cutoff<=Date.now())return this.clear();
         this.shadowRoot.innerHTML=css+`<details><summary>
           <span><strong>Hydra Intel</strong> · ${esc(employer)}<span class="hint">Check for an updated brief</span></span>
           ${disclosureHint}</summary></details>`;
         this.shadowRoot.querySelector('details').addEventListener('toggle',()=>this.reset(true),{once:true});
-      },Math.min(cutoff,ctx.expires)-Date.now()+1);
+      },Math.min(cutoff,expires)-Date.now()+1);
+    }
+  });
+
+  customElements.define('hydra-intel-directory',class extends IntelView{
+    connectedCallback(){this.reset();}
+    reset(){
+      this.clear();
+      const ctx=session;
+      if(!ctx||!this.isConnected)return;
+      this.display(`<details class="directory">
+        <summary>${icon('Rocket Lab','hiring')}
+          <span class="chooser-title"><strong>Hydra Intel V3.0</strong> · Browse employers</span>
+          ${disclosureHint}</summary>
+        <div class="chooser">
+          <label for="employer">Company brief</label>
+          <select id="employer" disabled><option value="">Choose an employer</option></select>
+          <span role="status"></span><button hidden type="button">Try again</button>
+        </div>
+        <div class="result"></div>
+      </details>`);
+      const find=s=>this.shadowRoot.querySelector(s);
+      const panel=find('details'),select=find('select'),result=find('.result');
+      const status=find('[role=status]'),retry=find('button');
+      let names=new Set();
+      const resetView=()=>{
+        clearTimeout(this.expiry);
+        this.ticket=null;
+        status.textContent='';
+        retry.hidden=true;
+        result.replaceChildren();
+      };
+      const mounted=()=>this.isConnected&&ctx===session&&this.shadowRoot.contains(panel);
+      const current=ticket=>this.ticket===ticket&&mounted()&&panel.open;
+      const notice=(message,label='Try again')=>{
+        status.textContent=message;
+        retry.textContent=label;
+        retry.hidden=false;
+      };
+      const readBrief=async()=>{
+        if(!mounted())return;
+        resetView();
+        const employer=select.value;
+        if(!names.has(employer)||!panel.open)return;
+        const ticket=this.ticket={};
+        status.textContent='Loading employer brief…';
+        const brief=await lookup(ctx,employer);
+        if(!current(ticket))return;
+        if(!brief)return notice('This employer’s brief is currently unavailable.');
+        result.innerHTML=brief.html;
+        result.querySelector('details').open=true;
+        status.textContent='Brief ready below.';
+        this.expiry=setTimeout(()=>{
+          if(!current(ticket))return;
+          result.replaceChildren();
+          notice('Check for the latest employer brief.','Refresh brief');
+        },Math.min(brief.cutoff,brief.expires)-Date.now()+1);
+      };
+      const loadNames=async()=>{
+        if(!mounted())return;
+        resetView();
+        names.clear();
+        select.disabled=true;
+        select.length=1;
+        select.value='';
+        if(!panel.open)return;
+        const ticket=this.ticket={};
+        status.textContent='Loading employers…';
+        const entry=request(ctx,null);
+        const rows=await entry.pending;
+        if(!current(ticket))return;
+        names=new Set(rows.map(row=>row?.employer));
+        if(!rows.length||names.size!==rows.length||rows.some(row=>!validName(row?.employer))){
+          entry.release();
+          names.clear();
+          return notice('No employer briefs are available right now.');
+        }
+        for(const name of names)select.add(new Option(name,name));
+        select.disabled=false;
+        status.textContent=count.format(names.size)+(names.size===1?' employer':' employers');
+      };
+      panel.addEventListener('toggle',loadNames);
+      select.addEventListener('change',readBrief);
+      retry.onclick=()=>{
+        if(select.disabled)return loadNames();
+        const entry=ctx.cache.get(select.value);
+        if(entry?.failed)entry.release();
+        readBrief();
+      };
     }
   });
 }
