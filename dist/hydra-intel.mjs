@@ -18,6 +18,10 @@ const external='target="_blank" rel="noopener noreferrer"';
 const safe=url=>text(url)&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'\\]+$/i.test(url);
 const icon=(company,kind)=>`<span class="art ${kind}" aria-hidden="true">${artwork(company,kind)}</span>`;
 
+const disclosureHint=`<span class="disclosure-hint" aria-hidden="true">
+  <span class="expand">Expand for more</span><span class="collapse">Show less</span>
+</span>`;
+
 function citation(f,asOf){
   if(!text(f?.fact)||!text(f.title)||!safe(f.url)||!text(f.date))return '';
   const time=Date.parse(f.date);
@@ -71,6 +75,7 @@ export function briefMarkup(row,employer,now=Date.now()){
   return `<details><summary>
     ${icon(employer,'industry')}<span><strong>Hydra Intel</strong> · ${esc(employer)}
       <span class="hint">${total} tracked · ${day.format(at)} UTC</span></span>
+    ${disclosureHint}
   </summary>
   <div class="body">
     <p class="lead">${esc(e.lead)}</p>
@@ -117,11 +122,20 @@ const css=`<style>
   summary:focus-visible{outline-offset:-3px}
   summary:hover{background:#e0edff}
   summary strong{font-weight:800;color:#234baf}
-  summary:after{content:'';flex:none;border:solid #234baf;border-width:0 2px 2px 0;width:8px;height:8px;
-    transform:rotate(45deg);margin:0 4px 0 auto}
+  .disclosure-hint{display:flex;align-items:center;gap:10px;flex:none;margin-left:auto;
+    font-size:14px;font-weight:700;color:#234baf;white-space:nowrap}
+  .disclosure-hint:after{content:'';border:solid currentColor;border-width:0 2px 2px 0;width:8px;height:8px;
+    transform:rotate(45deg);margin:-4px 4px 0 0}
+  .collapse,[open] .expand{display:none}
+  [open] .collapse{display:inline}
   [open] summary{border-radius:14px 14px 0 0}
-  [open] summary:after{transform:rotate(225deg)}
+  [open] .disclosure-hint:after{transform:rotate(225deg);margin-top:4px}
+  @container (max-width:440px){
+    summary{flex-wrap:wrap;row-gap:5px}
+    summary>span:has(.hint){flex:1 0 calc(100% - 64px)}
+  }
   .hint,time{display:block;font-size:13px;color:#465c79}
+  summary .hint{text-wrap:balance}
   .body{padding:0 var(--pad) var(--pad)}
   section{margin-top:20px}
   section+section{padding-top:18px;border-top:1px solid #e2e8f2}
@@ -246,7 +260,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       this.expiry=setTimeout(()=>{
         if(cutoff<=ctx.expires||cutoff<=Date.now())return this.clear();
         this.shadowRoot.innerHTML=css+`<details><summary>
-          <span><strong>Hydra Intel</strong> · ${esc(employer)}<span class="hint">Check for an updated brief</span></span></summary></details>`;
+          <span><strong>Hydra Intel</strong> · ${esc(employer)}<span class="hint">Check for an updated brief</span></span>
+          ${disclosureHint}</summary></details>`;
         this.shadowRoot.querySelector('details').addEventListener('toggle',()=>this.reset(true),{once:true});
       },Math.min(cutoff,ctx.expires)-Date.now()+1);
     }
