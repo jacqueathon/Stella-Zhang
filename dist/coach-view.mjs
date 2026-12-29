@@ -124,7 +124,7 @@ export async function openCoach(tool,context,openModal,modal) {
   if(!Object.hasOwn(labels,tool))return;
   openModal(labels[tool],'<div class="coach"><div class="coach-content">Loading the matching model…</div>'+
     note('Ranked locally with a model trained on job postings. Review suggestions against the original sources.')+'</div>',
-    'CAREER ATLAS / LOCAL AI');
+    'HYDRASTACK / LOCAL AI');
   const root=modal.querySelector('.coach-content');
   try {
     const model=await loadCareerModel();

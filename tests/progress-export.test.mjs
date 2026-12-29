@@ -4,6 +4,7 @@ import {initialState} from '../dist/core.mjs';
 import {profiles} from '../dist/data.mjs';
 import {readWorkspaceBackup} from '../dist/workspace-backup.mjs';
 import {zipEntries} from '../dist/zip.mjs';
+import {parsePdfReport} from '../dist/restore-pdf.mjs';
 import {exportOptions, progressReport, reportHtml, progressFile} from '../dist/progress-export.mjs';
 
 const day = '2026-11-15';
@@ -51,6 +52,18 @@ test('reports resolve saved items, preserve unavailable leads and leave private 
   }
   assert.doesNotMatch(html, /<script>|private resume|unsent draft/);
   assert.deepEqual(state, original);
+});
+
+test('PDF imports recognise current and previous progress reports and reject unrelated headings', () => {
+  const html = reportHtml(progressReport(sample(), resolve, day));
+  const masthead = html.match(/<header><small>([^<]+)<\/small>/)[1].replaceAll('&nbsp;', '\u00a0');
+  assert.equal(masthead.replace(/\s+/g, ' '), 'HYDRASTACK / CAREER WORKSPACE');
+  const blocks = ['Progress report', 'Mira · ' + day, 'Saved items 0', 'Tasks 1',
+    'Follow up', 'Open · High priority · Due ' + day, 'Conversation plans 0'];
+  const parsed = parsePdfReport([masthead, ...blocks]);
+  assert.deepEqual(parsed.tasks, [{title:'Follow up', status:'Open', priority:'High', due:day}]);
+  assert.deepEqual(parsePdfReport(['HYDRASTACK / CAREER ATLAS', ...blocks]), parsed);
+  assert.throws(() => parsePdfReport(['HYDRASTACK / CAREER', ...blocks]), /HydraStack progress report/);
 });
 
 test('a new profile can export an empty, dated report', () => {

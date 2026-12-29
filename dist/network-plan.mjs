@@ -46,7 +46,7 @@ export function sheet(d,p,shared=null,personal=null) {
   const goal=label(contextFor(d,p).focus);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Networking plan · ${text(e.title,90)}</title><link rel="stylesheet" href="/network-sheet.css"></head><body class="${tips?"compact":""}">
-  <header><b>HydraStack</b><span>CAREER ATLAS &nbsp; / &nbsp; NETWORKING PLAN</span></header>
+  <header><b>HydraStack</b><span>NETWORKING PLAN</span></header>
   <main><div class="kicker">${text(e.format||'Event',35)} · ${d.upcoming?'Preparation':'Past event'} · ${text(r.label,40)}</div>
   <h1>${text(e.title,115)}</h1><p class="meta">${text(when||'Confirm timing with the organiser',135)}</p>
   <section class="aim"><h2>Why this fits your goals</h2><p>${text(r.reasons[0]||r.gaps[0]||'Check the programme against your current goals.',175)}</p>

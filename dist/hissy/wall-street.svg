@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="512 -50 640 304">
+<title>Wall Street Hissy holding a financial report at his desk</title>
+<defs>
+  <linearGradient id="edge"><stop stop-color="#e4f3ff"/><stop offset="1" stop-color="#e4f3ff" stop-opacity="0"/></linearGradient>
+</defs>
+<g id="desk" stroke="#2c3042" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#ffe4c1" d="M442 195Q687 192 824 195T1167 192V270H441"/>
+<path fill="#ffd8a4" d="M434 227Q718 224 812 227T1163 226V265H433Z"/>
+<g transform="translate(1040 85)"><g fill="#a6d5a5"><path d="M22 71Q-15 12 2 15Q27 17 38 66Z"/><path d="M30 66C8 39 19 -3 26 -1C38 0 54 44 39 67Z"/><path d="M36 66Q36 13 70 8Q80 50 45 68Z"/><path d="M46 65Q63 31 88 39Q85 58 62 69Z"/><path d="M12 70Q-15 53 -14 39Q12 35 28 68Z"/><path d="M29 66Q22 41 34 30Q50 38 43 69Z"/></g>
+<path d="M36 69L35 46M48 57L61 31M12 60L-2 50M57 64L75 48" stroke-width="1.7" fill="none"/><path d="M3 68Q38 64 72 67Q81 82 67 108C62 122 16 120 10 110Q-4 91 3 68Z" fill="#f6a883"/><path d="M1 78Q31 74 74 77" fill="none"/></g>
+<g transform="translate(787 -31) scale(.86)" fill="none" stroke="#25293b" stroke-width="3.25">
+<path d="M157.6 148.1C137 184 68 257 139 277Q164 286 222 281C283 279 287 221 263 211Q262 236 243 235C218 219 195 223 165 229Q179 204 198 186L219.2 140.7L205.9 126.8L158.6 135.9Z" fill="#ccf3bf" stroke="#25293b" stroke-width="3.25"/>
+<path d="M166 227q-3 5 -2 11M242 234l5 5" fill="none" stroke="#25293b" stroke-width="3.25"/>
+<g transform="translate(71 10) rotate(0) scale(1)">
+<g transform="rotate(-5 110 130)">
+<path d="M55 54Q49 27 77 31C94 31 105 44 97 62L144 68C160 76 161 106 148 136L84 137C38 139 2 126 2 97Q1 72 27 52L55 54Z" fill="#ccf3bf" stroke="none" stroke-width="0"/>
+<path d="M144 68C160 76 161 106 148 136M97 135L84 137C38 139 2 126 2 97Q1 72 27 52" fill="none" stroke="#25293b" stroke-width="3.25"/>
+<circle cx="29" cy="91" r="3.65" fill="#25293b" stroke="none" stroke-width="3.25"/>
+<circle cx="109" cy="92" r="3.65" fill="#25293b" stroke="none" stroke-width="3.25"/>
+<path d="M56 104Q63 112 71 104" fill="none" stroke="#25293b" stroke-width="3.25"/>
+<g fill="#91acf3">
+<path d="M149 50Q198 50 199 67C199 81 166 78 148 75Z" />
+<path d="M24 53C28 18 60 0 92 3C130 7 154 24 149 74Q123 64 94 58C99 42 86 34 72 34Q56 33 52 53Z" />
+<path d="M80 11L76 26M79 18L89 19M91 12L87 27" fill="none" stroke="#fffdf2" stroke-width="3.4" />
+</g>
+<path d="M52 53Q73 53 94 58" fill="none"/>
+</g>
+</g>
+<g transform="translate(71 10) rotate(0) scale(1)">
+<g transform="rotate(-5 110 130)">
+<path d="M86 137Q121 146 146 138L126 173L102 155L78 165L70 149Z" fill="#fffefa" stroke="#25293b" stroke-width="3.25"/>
+<g transform="rotate(-16 95 160)">
+<path d="M99 161L85 201L68 215L63 198L91 158Z" fill="#ff8978" stroke="#25293b" stroke-width="3.25"/>
+</g>
+<path d="M87 152L101 149L108 157L99 166L90 164Z" fill="#ff8978" stroke="#25293b" stroke-width="3.25"/>
+</g>
+</g>
+<path d="M185 184Q193 222 113 231L115 211Q154 211 167 188" fill="#ccf3bf" stroke="#25293b" stroke-width="3.25"/>
+<g transform="translate(76 207) rotate(-11) scale(1)">
+<rect x="-45" y="-58" width="90" height="116" rx="5" fill="#fffefa" stroke="#25293b" stroke-width="3.25"/>
+<path d="M-30 -42H12M-30 -29H-6" fill="none" stroke="#25293b" stroke-width="3.25"/>
+<rect x="-29" y="10" width="13" height="27" rx="2" fill="#9ddac4" stroke="#25293b" stroke-width="2.7"/>
+<rect x="-7" y="-1" width="13" height="38" rx="2" fill="#91acf3" stroke="#25293b" stroke-width="2.7"/>
+<rect x="15" y="-15" width="13" height="52" rx="2" fill="#ff8978" stroke="#25293b" stroke-width="2.7"/>
+</g>
+<g transform="translate(32 208) rotate(-8) scale(1)">
+<ellipse cx="0" cy="0" rx="10" ry="12" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
+</g>
+<g transform="translate(122 218) rotate(15) scale(1)">
+<ellipse cx="0" cy="0" rx="10" ry="12" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
+</g>
+</g>
+<g transform="translate(-79 0)">
+<path fill="#aec3ea" d="M710 148Q708 141 716 141L805 142Q813 142 814 150L836 209L873 210Q879 217 868 218L743 217Q736 217 735 211Z"/>
+<path fill="#d9e8ff" d="M735 210L836 209L873 210Q879 217 868 218L743 217Q736 217 735 210Z"/>
+<path fill="#ffffec" d="M771 163L775 173L786 173L778 180L783 190L772 184L764 191L765 181L756 176L767 174Z" stroke-width="1.6"/>
+</g>
+<g transform="translate(566 169)"><path d="M9 9C-23 -4 -14 34 10 31Z" fill="#ffca66"/><path d="M5 15Q-10 9 7 25Z" fill="#ffe4c1"/><path fill="#ffd673" d="M2 4Q2 0 8 0L45 1Q47 38 39 42Q23 45 10 42Q3 42 2 4Z"/><path d="M16 -9Q18 -12 14 -18Q10 -23 16 -28M31 -11C36 -19 24 -22 31 -32" fill="none" stroke-width="1.7"/></g>
+</g>
+<g id="bubble" transform="translate(-4 -46)">
+<path fill="white" stroke="#2c3042" stroke-width="2.15" stroke-linejoin="round" d="M576 47Q576 32 592 32Q690 30 766 33Q781 33 781 46L782 83Q781 97 767 97L753 97L792 119L731 97Q664 99 591 98Q577 98 576 86Z"/>
+<text x="679" y="59" fill="#22283a" font-size="16.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" letter-spacing="1" transform="rotate(-.7 679 61)">I TYPED ALL THIS<tspan x="679" dy="23">WITH MY TAIL.</tspan></text>
+</g>
+<rect x="512" y="-50" width="35" height="304" fill="url(#edge)"/>
+</svg>

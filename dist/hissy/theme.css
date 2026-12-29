@@ -44,8 +44,8 @@ html[data-hs-theme=hissy] .nav-links .sign-in{color:#214dcc;border:0}
 html[data-hs-theme=hissy] .cover{display:contents}
 html[data-hs-theme=hissy] .cover :is(.standard-intro,.career-plate),
 html[data-hs-theme=hissy] main.wrap>.entry-note{display:none}
-html[data-hs-theme=hissy] .cover .hissy-slogan{display:block;text-wrap:balance}
-html[data-hs-theme=hissy] .cover .hissy-slogan strong{display:block;color:#2349c4}
+html[data-hs-theme=hissy] .cover .hissy-slogan{display:block;text-wrap:balance;font-size:clamp(27px,2.85vw,36px);line-height:1.15;letter-spacing:-.04em}
+html[data-hs-theme=hissy] .cover .hissy-slogan strong{display:block;color:#254fd6;font-weight:inherit}
 html[data-hs-theme=hissy] main.wrap{display:flex;flex-direction:column}
 html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header){
  background:#e4f3ff url(sky.svg) right bottom/55% auto no-repeat;
@@ -53,12 +53,19 @@ html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header){
  padding:clamp(24px,3vw,40px);margin:32px 0;position:static
 }
 html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header)>*{max-width:49%}
+html[data-hs-theme=hissy] .cover>div{background-image:url(wall-street.svg);min-height:min(28vw,338px)}
 html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1{font:800 clamp(42px,5vw,68px)/1.05 var(--hs-face);letter-spacing:-.06em;margin:0 0 14px;color:var(--ink)}
-html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 br{display:none}
-html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 i{font:inherit;letter-spacing:inherit;color:#345bea;margin-left:.18em}
+html:not([data-hs-theme=hissy]) .atlas-cover h1{font-size:clamp(36px,6.45vw,106px);line-height:1;letter-spacing:-.065em}
+html:not([data-hs-theme=hissy]) .atlas-cover h1 i{letter-spacing:-.055em;margin-left:.04em}
+.atlas-cover h1 i:before{content:none}
+html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 i{font:inherit;letter-spacing:inherit;color:#345bea}
 html[data-hs-theme=hissy] :is(.cover,.atlas-cover) .folio,html[data-hs-theme=hissy] .plate-id,html[data-hs-theme=hissy] .index-cap>span{display:none}
 html[data-hs-theme=hissy] .standfirst{font:700 clamp(17px,1.65vw,21px)/1.42 var(--hs-face);color:#253959;margin:0 0 12px}
-html[data-hs-theme=hissy] .cover-description{font-size:15px;color:#435775;margin:0 0 20px}
+html[data-hs-theme=hissy] .cover-description{font-size:15px;color:#435775;margin:0 0 20px;text-wrap:pretty}
+@media(min-width:681px) and (max-width:850px){
+ html[data-hs-theme=hissy] .cover #hero-title{max-width:100%;margin-bottom:18px}
+ html[data-hs-theme=hissy] .cover>div{background-size:52% auto}
+}
 html[data-hs-theme=hissy] .primary-link{border-radius:14px;color:white;background:#345bea;box-shadow:0 3px #2443aa;gap:12px;font:bold 15px var(--hs-face);text-decoration:none}
 html[data-hs-theme=hissy] .plain-link{font-weight:800;font-size:15px;color:#204dc9;text-decoration:none;gap:8px}
 html[data-hs-theme=hissy] .plain-link:hover{text-decoration:underline}
@@ -78,7 +85,15 @@ html[data-hs-theme=hissy] .skill-list button{color:var(--ink);border-radius:12px
 html[data-hs-theme=hissy] .skill-list button[aria-pressed=true]{background:#e2f9ed;color:#136249;border-color:#8cdbc0}
 html[data-hs-theme=hissy] .sample-caption{font:700 14px var(--hs-face);color:#294cc6}
 html[data-hs-theme=hissy] :is(.questions,.closing){order:3}
+html[data-hs-theme=hissy] .questions>div:first-child::after{
+ content:"";display:block;width:min(100%,300px);aspect-ratio:300/188;
+ background:url(faq.svg) left center/contain no-repeat
+}
 html[data-hs-theme=hissy] :is(.index-cap,.closing,.questions,.plate-heading) h2{font:800 clamp(22px,2vw,29px)/1.2 var(--hs-face);color:var(--ink)}
+@media(max-width:600px){
+ html[data-hs-theme=hissy] .questions>div:first-child::after{width:min(68%,205px);margin:0 auto 10px}
+ html:not([data-hs-theme=hissy]) .atlas-cover h1{font-size:clamp(40px,15vw,78px)}
+}
 html[data-hs-theme=hissy] .faq-list summary{color:#1a3052}
 html[data-hs-theme=hissy] :is(.questions,.closing,.site-footer,.faq-list details){border-color:var(--line)}
 html[data-hs-theme=hissy] .atlas-entry{background:var(--bg);color:var(--ink);max-width:100%}
@@ -181,6 +196,8 @@ html[data-hs-theme=hissy] #account-panel :is(input,select,textarea,.secondary){b
 @media(max-width:680px){
  html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header,.fy .fy-heading){padding:22px 19px 39vw;min-height:auto;background-size:100% auto;margin:18px 0}
  html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header)>*{max-width:100%}
+ html[data-hs-theme=hissy] .cover>div{padding-bottom:47vw}
+ html[data-hs-theme=hissy] .cover .hissy-slogan{font-size:clamp(24px,6.4vw,32px)}
  html[data-hs-theme=hissy] .cover-actions{gap:10px 14px}
  html[data-hs-theme=hissy] .cover-actions a{font-size:14px}
  html[data-hs-theme=hissy] .product-rows{grid-template-columns:1fr}

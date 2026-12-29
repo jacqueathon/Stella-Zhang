@@ -39,7 +39,7 @@ test('job networking branding stays local to Jobs',()=>{
     let html;
     showNetwork({querySelector:()=>panel},(_,body,title)=>{html=body+title},
       {employer:'Example',role:'Analyst'}, {},[],null,inJobs);
-    assert.match(html,inJobs?/Z2\.0ai/:/ATLAS.ai/);
-    assert.doesNotMatch(html,inJobs?/search Atlas/:/Z2\.0ai/);
+    assert.match(html,inJobs?/Z2\.0ai · Networking/:/HydraStack · Networking/);
+    assert.doesNotMatch(html,inJobs?/HydraStack/:/Z2\.0ai/);
   }
 });

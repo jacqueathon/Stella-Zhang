@@ -112,7 +112,7 @@ export function reportHtml({name, day, summary, saved, tasks, plans}) {
       article { border-top: .5pt solid #cbd3dc; padding: 7pt 0; break-inside: avoid }
       p { margin: 2pt 0; white-space: pre-wrap }
     </style></head><body>
-    <header><small>HYDRASTACK &nbsp; / &nbsp; CAREER ATLAS</small>
+    <header><small>HYDRASTACK &nbsp; / &nbsp; CAREER WORKSPACE</small>
       <h1>Progress report</h1>${esc(name)} · ${esc(day)}</header>
     <dl>${summary.map(([label,count])=>`<div><dt>${label}</dt><dd>${count}</dd></div>`).join('')}</dl>
     ${section('Saved items', saved.map(s=>entry(s.name,

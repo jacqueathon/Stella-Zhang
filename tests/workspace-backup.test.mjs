@@ -182,7 +182,9 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   // Navigation and saves are asynchronous, so let queued storage work finish after each action.
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
   const click = async (action, data = {}) => {
-    await handlers.get('click')[0]({target: {closest: () => ({dataset: {action, ...data}})}});
+    // The theme and workspace both listen for clicks. Exercise the full restore path.
+    const event = {target: {closest: () => ({dataset: {action, ...data}})}};
+    for (const handler of handlers.get('click')) await handler(event);
     await settle();
   };
   const select = async (workspace, fileName = 'synthetic.json') => {
