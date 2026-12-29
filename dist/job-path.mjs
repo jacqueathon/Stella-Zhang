@@ -68,6 +68,7 @@ export function jobPath(job,actions='',back='',onDemand=false){
     ${onDemand?reportControl(job):''}
     <h4 class="z-step"><span>3</span>Company hiring outlook</h4>
     <p data-activity hidden></p>
+    <hs-outlook></hs-outlook>
     <div data-wave-slot></div>
     <small>These estimates cover local hiring across teams. Your odds of getting this job are unknown.</small>
     <div data-job-timeline></div>
