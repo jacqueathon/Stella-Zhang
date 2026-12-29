@@ -42,6 +42,11 @@ const matchDomains=new Map([
   ['Figma','figma.com'],['Discord','discord.com'],['Robinhood','robinhood.com'],
   ['Airbnb','airbnb.com'],['The Trade Desk','thetradedesk.com'],['Rocket Lab','rocketlabusa.com']
 ]);
+export function listingLogoDomain(host,company){
+  // Keep the card's resolved domain, including employers outside the matching boards.
+  return host.querySelector('.company-mark')?.dataset.logoDomain || matchDomains.get(company);
+}
+
 export function matchHeader(job,bookmark,stamp){
   // Harbinger and any known archive employers already use companyLogo's directory.
   return listingHeader({...job,employer:job.company,domain:matchDomains.get(job.company)},bookmark,stamp);
@@ -296,7 +301,7 @@ export function workspace({icon,getState,openModal,task,search}){
     const location=text(host.querySelector('.feed-copy > p'));
     const date=text(host.querySelector('.feed-copy > small'));
     const url=panel.querySelector('.z-actions a')?.href;
-    present({company,domain:matchDomains.get(company),title,location,date,url,feed,back:feed?'All jobs':'My matches'},panel,host,host.querySelector('.atlas-title,summary')||save);
+    present({company,domain:listingLogoDomain(host,company),title,location,date,url,feed,back:feed?'All jobs':'My matches'},panel,host,host.querySelector('.atlas-title,summary')||save);
   }
   document.addEventListener('toggle',e=>{
     const panel=e.target;
