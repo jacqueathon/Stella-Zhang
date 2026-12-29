@@ -1,6 +1,7 @@
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
 import {escapeHtml as esc,safeUrl} from '../core.mjs';
+import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
 import {skillProfile} from '../atlas-plate.mjs';
 import {advice,companyNote} from '../job-intelligence.mjs';
@@ -35,7 +36,18 @@ export function welcome(profile,customer,taskCount){
     ].map(([key,label,attr])=>`<button type="button" ${attr}>${art(key)}${label}</button>`).join('')}</div>`;
 }
 
-export function jobHeading(){
+const matchDomains=new Map([
+  ['SoFi','sofi.com'],['DoorDash','doordash.com'],['Reddit','reddit.com'],
+  ['Figma','figma.com'],['Discord','discord.com'],['Robinhood','robinhood.com'],
+  ['Airbnb','airbnb.com'],['The Trade Desk','thetradedesk.com'],['Rocket Lab','rocketlabusa.com']
+]);
+export function matchHeader(job,bookmark,stamp){
+  // Harbinger and any known archive employers already use companyLogo's directory.
+  return listingHeader({...job,employer:job.company,domain:matchDomains.get(job.company)},bookmark,stamp);
+}
+
+export function jobHeading(tab){
+  if(tab==='live')return `<div class="h-job-heading"><div><h1>My matches</h1><p>Explore roles that match your goals, skills and preferences.</p></div>${art('target')}</div>`;
   return `<div class="h-job-heading"><div><h1>Explore jobs</h1><p>Browse openings by role, location and employer.</p></div>${art('research')}</div>`;
 }
 
@@ -280,10 +292,10 @@ export function workspace({icon,getState,openModal,task,search}){
     const save=host.querySelector('[data-action="save-posting"]');
     const company=story.getAttribute('employer');
     const title=story.getAttribute('role-title');
-    const location=text(host.querySelector(feed?'.feed-copy > p':':scope > p:nth-child(2)'));
-    const date=text(host.querySelector(feed?'.feed-copy > small':'details.z-match > small'));
+    const location=text(host.querySelector('.feed-copy > p'));
+    const date=text(host.querySelector('.feed-copy > small'));
     const url=panel.querySelector('.z-actions a')?.href;
-    present({company,title,location,date,url,feed,back:feed?'All jobs':'My matches'},panel,host,host.querySelector('.atlas-title,summary')||save);
+    present({company,domain:matchDomains.get(company),title,location,date,url,feed,back:feed?'All jobs':'My matches'},panel,host,host.querySelector('.atlas-title,summary')||save);
   }
   document.addEventListener('toggle',e=>{
     const panel=e.target;
@@ -307,8 +319,14 @@ export function workspace({icon,getState,openModal,task,search}){
     search(e.target.elements.keywords.value.trim());
   });
   document.addEventListener('click',e=>{
-    if(!enabled()||!e.target.closest||e.target.closest('button,a,details,summary,input,label,select,textarea,atlas-h1b'))return;
-    const row=e.target.closest('#main[data-section="jobs"] .card, #job-feed > ul > li:not(.h-selected)');
+    if(!enabled()||!e.target.closest)return;
+    const match=e.target.closest('#live-careers .research-card:not(.h-selected)');
+    if(match&&e.target.closest('.atlas-title')){
+      match.querySelector('details.z-match').open=true;
+      return;
+    }
+    if(e.target.closest('button,a,details,summary,input,label,select,textarea,atlas-h1b'))return;
+    const row=match||e.target.closest('#main[data-section="jobs"] .card, #job-feed > ul > li:not(.h-selected)');
     row?.querySelector('h3 button[data-action="job"],.atlas-title')?.click();
   });
   return {reset(){close?.(false);},archive(job,body,back){

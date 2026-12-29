@@ -290,17 +290,43 @@ html[data-hs-theme=hissy] #main .notice{border:1px solid #d2e4fd;background:#eaf
 html[data-hs-theme=hissy] #main .list-meta{font-weight:700;color:var(--muted);margin:20px 0 14px}
 html[data-hs-theme=hissy] #main[data-section=jobs] .grid-3:has([data-action="job"],.research-card),
 html[data-hs-theme=hissy] #job-feed>ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-html[data-hs-theme=hissy] #job-feed>ul>li{padding:21px;margin:0;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:start;min-width:0}
-html[data-hs-theme=hissy] #job-feed .feed-copy h3{font:800 21px/1.25 var(--hs-face);color:var(--ink);letter-spacing:-.45px}
-html[data-hs-theme=hissy] #job-feed .feed-copy :is(span,p,small){color:var(--muted);font-family:var(--hs-face)}
-html[data-hs-theme=hissy] #job-feed>ul>li>details{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 0 0}
-html[data-hs-theme=hissy] #job-feed>ul>li>details>summary{font:700 15px var(--hs-face);color:#2555cc}
+html[data-hs-theme=hissy] :is(#job-feed>ul>li,#live-careers .research-card){padding:21px;margin:0;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:start;min-width:0}
+html[data-hs-theme=hissy] :is(#job-feed,#live-careers) .feed-copy h3{font:800 21px/1.25 var(--hs-face);color:var(--ink);letter-spacing:-.45px}
+html[data-hs-theme=hissy] :is(#job-feed,#live-careers) .feed-copy :is(span,p,small){color:var(--muted);font-family:var(--hs-face)}
+html[data-hs-theme=hissy] :is(#job-feed>ul>li,#live-careers .research-card)>details{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 0 0}
+html[data-hs-theme=hissy] :is(#job-feed>ul>li,#live-careers .research-card)>details>summary{font:700 15px var(--hs-face);color:#2555cc}
+/* Match cards share the feed grid and keep their own search controls. */
+html[data-hs-theme=hissy] #live-careers .research-card:not(.h-selected){cursor:pointer}
+html[data-hs-theme=hissy] #live-careers .feed-copy{min-width:0;overflow-wrap:anywhere}
+html[data-hs-theme=hissy] #live-careers .feed-copy :is(span,p,small){margin:4px 0;font-size:.87rem;line-height:1.5}
+html[data-hs-theme=hissy] #live-careers .feed-copy h3{margin:4px 0}
+html[data-hs-theme=hissy] #live-careers .atlas-title{background:none;color:inherit;font:inherit;letter-spacing:inherit;line-height:inherit;text-align:left;cursor:pointer;min-height:0;overflow-wrap:anywhere;margin:0;padding:0;border:0}
+html[data-hs-theme=hissy] #live-careers .atlas-title:hover{text-decoration:underline}
+html[data-hs-theme=hissy] #live-careers .feed-actions{display:flex;flex-direction:column;min-width:0}
+html[data-hs-theme=hissy] #live-careers .z-match{min-width:0;margin:0}
+html[data-hs-theme=hissy] #live-careers .z-match>summary{background:#eaf3ff;border:1px solid var(--line);border-radius:10px;padding:12px;line-height:1.7}
+html[data-hs-theme=hissy] #live-careers .job-search-header{box-shadow:var(--hs-shadow);padding:16px 18px;gap:12px;border:1px solid var(--line);border-radius:19px}
+html[data-hs-theme=hissy] #live-careers .job-search-header>div:first-child{flex:1}
+html[data-hs-theme=hissy] #live-careers .job-search-header :is(h2,p){margin:0 0 4px}
+html[data-hs-theme=hissy] #live-careers .job-search-header .coach-actions{margin:0 0 0 12px}
+html[data-hs-theme=hissy] #live-careers :is(.job-search-header,.career-research)>.eyebrow,html[data-hs-theme=hissy] #live-careers .job-search-header .eyebrow{display:none}
+html[data-hs-theme=hissy] #live-careers .career-research{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;margin-top:24px}
+html[data-hs-theme=hissy] #live-careers .career-research>h2{font-size:17px;margin:0}
+html[data-hs-theme=hissy] #live-careers .career-research>.subtitle{font-size:14px;margin:4px 0 0;grid-column:1}
+html[data-hs-theme=hissy] #live-careers .career-research>.coach-button{grid-area:1/2/3/3;justify-self:start;margin:0}
+html[data-hs-theme=hissy] #live-careers .career-research>:is(.grid-3,details,p:not(.subtitle)){grid-column:1/-1}
+html[data-hs-theme=hissy] #main.h-source #live-careers .career-research{display:block}
+@media(max-width:740px){
+ html[data-hs-theme=hissy] #live-careers .career-research{display:block}
+ html[data-hs-theme=hissy] #live-careers .career-research>.coach-button{margin-top:10px}
+ html[data-hs-theme=hissy] #live-careers .job-search-header .coach-actions{display:flex;margin:6px 0 0}
+}
 html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]){
  display:grid;grid-template-columns:56px 1fr 38px;gap:7px 14px;align-content:start;align-items:start;
  margin:0;padding:21px;min-width:0;cursor:pointer;transition:border-color .16s;
 }
 html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]):hover,
-html[data-hs-theme=hissy] #job-feed>ul>li:hover{border-color:#abc8fa}
+html[data-hs-theme=hissy] :is(#job-feed>ul>li,#live-careers .research-card):hover{border-color:#abc8fa}
 html[data-hs-theme=hissy] .shell .company-mark{background:#fff;width:54px;height:54px;border:1px solid var(--line);box-shadow:0 2px #e8eef6;border-radius:16px;display:grid;place-items:center;position:relative;flex:none}
 html[data-hs-theme=hissy] .company-mark-image{border-radius:10px;object-fit:contain}
 html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .card-top{display:contents}
@@ -419,7 +445,7 @@ html[data-hs-theme=hissy] .shell :is(.h-source,.h-original) *{scroll-margin-top:
 #main.h-source #live-careers>:not(.career-research),#main.h-source .career-research>:not(.grid-3),
 #main.h-source .research-card:not(.h-selected){display:none}
 html[data-hs-theme=hissy] #main.h-source #job-feed>ul,html[data-hs-theme=hissy] #main.h-source .career-research .grid-3{display:block}
-html[data-hs-theme=hissy] #main.h-source #job-feed>ul>li.h-selected{display:block}
+html[data-hs-theme=hissy] #main.h-source :is(#job-feed>ul>li,#live-careers .research-card).h-selected{display:block}
 .h-source .h-selected>details>summary{display:none}
 html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
 
@@ -480,10 +506,10 @@ html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
  .h-reader .h-row{gap:9px}
  .h-reader .h-chips{gap:6px}
  .h-strip{grid-template-columns:1fr}
- html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]),html[data-hs-theme=hissy] #job-feed>ul>li{padding:15px;gap:8px;grid-template-columns:44px minmax(0,1fr) 34px}
+ html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]),html[data-hs-theme=hissy] :is(#job-feed>ul>li,#live-careers .research-card){padding:15px;gap:8px;grid-template-columns:44px minmax(0,1fr) 34px}
  html[data-hs-theme=hissy] .shell .company-mark{width:42px;height:42px}
- html[data-hs-theme=hissy] #job-feed .feed-copy{grid-column:2/-1}
- html[data-hs-theme=hissy] #job-feed .feed-actions{grid-column:2/-1;align-items:flex-start}
+ html[data-hs-theme=hissy] :is(#job-feed,#live-careers) .feed-copy{grid-column:2/-1}
+ html[data-hs-theme=hissy] :is(#job-feed,#live-careers) .feed-actions{grid-column:2/-1;align-items:flex-start}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) h3{font-size:18px}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card .company-line{font-size:13px;flex-wrap:wrap}
  html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button{font-size:14px;padding:8px}

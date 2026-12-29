@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigation, welcome, readFit, detailsDisclosure} from '../dist/hissy/workspace.mjs';
+import {navigation, welcome, readFit, detailsDisclosure, jobHeading, matchHeader} from '../dist/hissy/workspace.mjs';
+import {researchPanel} from "../dist/career-research.mjs";
+import {listing} from "../dist/job-feed.mjs";
 
 const job={title:'Marketing Data Analyst',company:'Example',tags:['SQL','Campaigns','SQL']};
 const profile={name:'<Alex>',skills:['sql']};
@@ -69,3 +71,33 @@ for(const id of ['main','h-archive-details']){
     check(false);
   });
 }
+
+test('Matches and Explore jobs share card markup with distinct source dates',()=>{
+  const role={id:'figma:123',company:'Figma',title:'Marketing Analyst',location:'Irvine',
+    checked:'2026-12-29T00:00:00Z',skills:['sql'],v:[],url:'https://boards.greenhouse.io/figma/jobs/123'};
+  const args=[{sources:[],jobs:[role],terms:{}},{roles:role.title,skills:['SQL']},Date.parse(role.checked),true,()=>'<button>Save job</button>'];
+  const standard=researchPanel(...args);
+  const matches=researchPanel(...args,matchHeader);
+  const explore=listing({...role,employer:role.company,domain:'figma.com',observed:role.checked},args[4]);
+  const card=html=>html.slice(html.indexOf('<span class="company-logo'),html.indexOf('<small>'));
+  assert.ok(card(matches).length>100);
+  assert.equal(card(matches),card(explore));
+  assert.match(matches,/Board checked/);
+  assert.match(explore,/Last seen/);
+  assert.match(matches,/<summary>Job brief<\/summary>/);
+  assert.match(matches,/Why it fits/);
+  assert.equal(matches.match(/Save job/g).length,1);
+  assert.match(standard,/<summary>Marketing Analyst <span>Job brief/);
+  assert.doesNotMatch(standard,/feed-copy/);
+  assert.match(jobHeading('live'),/<h1>My matches/);
+  assert.match(jobHeading('feed'),/<h1>Explore jobs/);
+});
+
+test('Match logos use the ten recognised boards and fall back safely to initials',()=>{
+  for(const company of ['SoFi','Figma','DoorDash','Reddit','Discord','Harbinger','Robinhood','The Trade Desk','Airbnb','Rocket Lab']){
+    assert.match(matchHeader({...job,company},null,'Board checked'),/company-mark-image/);
+  }
+  const html=matchHeader({company:'Example Company',title:'<script>',location:'<img>',domain:'example.com'},null,'Board checked');
+  assert.match(html,/company-initials">EC/);
+  assert.doesNotMatch(html,/<script>|<img|domain=/);
+});
