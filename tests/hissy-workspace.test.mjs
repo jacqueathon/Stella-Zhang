@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigation, welcome, readFit, detailsDisclosure, jobHeading, matchHeader} from '../dist/hissy/workspace.mjs';
+import {navigation, welcome, readFit, detailsDisclosure, jobHeading, matchHeader, listingLogoDomain} from '../dist/hissy/workspace.mjs';
+import {companyLogo} from "../dist/company-logos.mjs";
 import {researchPanel} from "../dist/career-research.mjs";
 import {listing} from "../dist/job-feed.mjs";
 
@@ -100,4 +101,29 @@ test('Match logos use the ten recognised boards and fall back safely to initials
   const html=matchHeader({company:'Example Company',title:'<script>',location:'<img>',domain:'example.com'},null,'Board checked');
   assert.match(html,/company-initials">EC/);
   assert.doesNotMatch(html,/<script>|<img|domain=/);
+});
+
+test('Explore details reuse the selected card’s logo domain for local and remote jobs',()=>{
+  const job={title:'Engineer',url:'https://jobs.lever.co/sample/123'};
+  for(const [employer,domain,id] of [
+    ['SpaceX','spacex.com','123'],['Vast','vastspace.com',null],
+    ['Rocket Lab','rocketlabcorp.com','456']
+  ]){
+    const html=listing({...job,employer,domain,id});
+    const logoDomain=html.match(/data-logo-domain="([^"]+)"/)?.[1];
+    assert.equal(logoDomain,domain);
+    const host={querySelector:selector=>selector==='.company-mark'?{dataset:{logoDomain}}:null};
+    const detail=companyLogo(employer,listingLogoDomain(host,employer));
+    assert.ok(html.includes(detail));
+    assert.ok(detail.includes('domain='+domain+'&amp;'));
+  }
+});
+
+test('invalid domains keep initials and a missing card can still use a known match',()=>{
+  const html=companyLogo('New Employer','test.com" onerror="alert(1)');
+  assert.doesNotMatch(html,/data-logo-domain|onerror|<img/);
+  assert.match(html,/company-initials">NE/);
+  const empty={querySelector:()=>null};
+  assert.equal(listingLogoDomain(empty,'New Employer'),undefined);
+  assert.equal(listingLogoDomain(empty,'Figma'),'figma.com');
 });

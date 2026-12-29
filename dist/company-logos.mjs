@@ -3,8 +3,9 @@ export const companyDomains=Object.freeze({'American Honda Motor Co.':'honda.com
 export function companyLogo(name, websiteDomain){
  const initials=String(name).split(/\s+/).filter(w=>w!=='/').map(w=>w[0]).slice(0,2).join('').toUpperCase();
  const domain=Object.hasOwn(companyDomains,name) ? companyDomains[name] :
-   (/^(?:[a-z0-9-]+[.])+[a-z]{2,}$/i.test(websiteDomain || '') ? websiteDomain : '');
- return `<span class="company-logo company-mark" aria-hidden="true"><span class="company-initials">${escapeHtml(initials)}</span>${domain?`<img class="company-mark-image" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&amp;sz=128" alt="" width="36" height="36" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>`;
+   (typeof websiteDomain==='string' && /^(?:[a-z0-9-]+[.])+[a-z]{2,}$/i.test(websiteDomain) ? websiteDomain : '');
+ const marker=domain?` data-logo-domain="${escapeHtml(domain)}"`:'';
+ return `<span class="company-logo company-mark" aria-hidden="true"${marker}><span class="company-initials">${escapeHtml(initials)}</span>${domain?`<img class="company-mark-image" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&amp;sz=128" alt="" width="36" height="36" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>`;
 }
 export function installLogoFallback(root){root.addEventListener('error',event=>{if(event.target?.classList?.contains('company-mark-image'))event.target.remove();},true);}
 
