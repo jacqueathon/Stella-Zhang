@@ -124,12 +124,17 @@ def fair(event):
 ANGLES = (
     'Ask which of two things the programme names about it they would choose first, and why',
     'Ask which mistakes beginners make with it',
-    'Ask what a good first step would be for someone new to it',
+    'Ask what someone new to it should explore first',
     'Ask for one real example where it made a decision easier or harder',
     'Ask how someone can tell whether it is working',
     'Ask when it is not enough and what people need then',
 )
+# Follow-up topics can be a list or a type of session, so these suit any of them.
+FOLLOW_ANGLES = ('Ask for one real example of it', 'Ask which part of it beginners find hardest', 'Ask which part of it to explore first')
 FAIR_ANGLES = ('Ask only what sets strong applicants apart', 'Ask only what people do first', 'Ask only which skills matter')
+# A question must not claim anything about the student, or guess the listener's job.
+PERSONAL = re.compile(r"\b(?:my|our|mine)\b|\bI(?:['’](?:m|ve|d)| am| have| work| run)\b|\byour (?:\w+ ){0,2}(?:work|job|team|company|business|career)\b", re.I)
+PLAIN = 'Never write "actually", "align", "applies", "gaps", "knowledge", "measures" or "priorities"'
 STOCK = re.compile(r'\bmatters? (?:the )?most (?:to|for)\b|\bpeople interested in\b|\bapply to your own work\b', re.I)
 
 
@@ -156,7 +161,7 @@ def generate(event, context, attempt, feedback, review=True):
     options = [main]
     fields = dict(note=f'Write one full sentence of 10 to 18 words about "{main}" saying what attendees can decide or do. Use at least four distinct meaningful words.',
                   question=f'Ask one concrete question about "{main}" using at least three distinct meaningful words and ending in ?. '
-                  +angle(event, context, attempt)+'. Word it as a visitor would say it aloud. '
+                  +angle(event, context, attempt)+'. Use everyday spoken words. Write only the question, with no "I", "my" or "your work". '
                   'Ask something a person must answer from experience, not which sessions cover it or what will be presented. '
                   'Never ask how to effectively use, leverage, navigate or engage with something',
                   evidence=f'Copy exactly: {main}')
@@ -173,12 +178,12 @@ def generate(event, context, attempt, feedback, review=True):
         if skill != 'general':
             fields['question'] += f'. It must contain the exact word "{skill}"'
             if skill not in json.dumps(event, ensure_ascii=False).lower():
-                fields['question'] += f'. The event does not cover {skill}, so use the word only to show the reader\'s own interest. Never say it is discussed there'
+                fields['question'] += f'. The event does not cover {skill}, so use the word to narrow the question, such as a {skill} decision or a {skill} example. Never say it is discussed there'
         fields.update(intro='One sentence starting "I\'m interested in" about '+context['focus']+('' if skill == 'general' else ' and '+skill)
                             +' only. Do not name any session or programme topic',
                       prep=(f'One small action before the event about "{prepare}", such as reading a public article or writing a question. '
                             if prepare else 'One small action before the event. ')+'Never mention the reader\'s own work, ideas or documents',
-                      follow=f'One sentence starting "Ask {name}" with a question about "{later}". '+angle(event, context, attempt, step=1))
+                      follow=f'One sentence starting "Ask {name}" with a question about "{later}". '+angle(event, context, attempt, FOLLOW_ANGLES))
     hiring = fair(event)
     if hiring:
         options = [p for p in phrases(event, limit=30) if hiring in p]
@@ -211,6 +216,7 @@ def generate(event, context, attempt, feedback, review=True):
               'such as satisfaction unless explicitly listed. '
               'For a group never say "in your role". '
               'Write original values. Never copy field instructions. '
+              +PLAIN+'. '
               + feedback + '\nField instructions:\n' + '\n'.join(f'{k}: {v}' for k,v in fields.items()) + '\nInput ' + json.dumps(data, ensure_ascii=False)
               # Last, so it is the freshest instruction when the model starts writing.
               + ('\nNever write these in any field: '+', '.join(avoid)+'.' if avoid else ''))
@@ -239,6 +245,8 @@ def generate(event, context, attempt, feedback, review=True):
         if STOCK.search(result.get(key, '')):
             raise ValueError(key+': do not ask what matters most to people, or to people interested in a subject. '
                              +angle(event, context, attempt+1))
+    if PERSONAL.search(result['question']):
+        raise ValueError('question: write only the question. Say nothing about the reader, and do not guess the job of the person answering')
     if not any(result['evidence'] in s for s in [event['title'],event['description'],*event['sessions']] if s):
         raise ValueError('evidence: copy an exact programme phrase')
     quality.check(event,context,result)

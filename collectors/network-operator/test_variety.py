@@ -46,7 +46,7 @@ class Variety(TestCase):
         event, _ = CASES['futurecon-la-2027_shared']
         for question in ('Which would you choose first, Zero Trust or data protection, and why?',
                          'Which mistakes do beginners make with Zero Trust security?',
-                         'What is a good first step for someone new to Zero Trust security?',
+                         'What should someone new to Zero Trust security explore first?',
                          'Can you share one real example where Zero Trust made a security decision easier?',
                          'How can you tell whether Zero Trust security is working?',
                          'When is Zero Trust security not enough, and what do people need then?'):
@@ -67,6 +67,25 @@ class Variety(TestCase):
             with patch.object(t.pilot, 'request', return_value=dict(response=json.dumps(dict(good, question=question)))):
                 with self.assertRaisesRegex(ValueError, '^question: do not ask'):
                     nightly.generate(event, None, 0, '', review=False)
+
+    def test_question_makes_no_claim_about_anyone(self):
+        event, ctx = CASES['sznvc-workshop-4-2027_personal']
+        draft = dict(evidence='competitor comparisons', note='You can use competitor comparisons to decide which business model exercises to explore first.',
+                     intro="I'm interested in entrepreneurship and marketing.", prep='Read a public article about competitor comparisons.',
+                     follow='Ask the organiser for one real example of business model exercises.')
+
+        def write(question):
+            with patch.object(t.pilot, 'request', return_value=dict(response=json.dumps(dict(draft, question=question)))):
+                return nightly.generate(event, ctx, 1, '', review=False)['question']
+        for question in ("I'm doing competitor comparisons for my own marketing — how can you tell whether it's working?",
+                         'In your marketing work, which competitor comparisons made a decision easier?',
+                         'I have a marketing plan, so which competitor comparisons come first?'):
+            with self.assertRaisesRegex(ValueError, '^question: write only'):
+                write(question)
+        fine = 'Which competitor comparisons made a marketing decision easier?'
+        self.assertEqual(write(fine), fine)
+        for text in ('What do people do first in your internships?', 'Which would you choose first in AI for business?'):
+            self.assertIsNone(nightly.PERSONAL.search(text))
 
     def test_repetition_measure(self):
         text = practice.repeats(['Which obstacle matters most to people?', 'What obstacle matters most to people?', 'How do you begin?'])
