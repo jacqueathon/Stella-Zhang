@@ -94,18 +94,16 @@
          d="M58 171L56 208L67 200L75 208L77 172Z"
          fill="#ffb288"
          id="path10" />
-      <ellipse
+      <circle
          cx="-68"
          cy="226"
-         rx="14"
-         ry="17"
+         r="13"
          fill="#ccf3bf"
          id="ellipse10" />
-      <ellipse
+      <circle
          cx="95"
          cy="226"
-         rx="15"
-         ry="17"
+         r="13"
          fill="#ccf3bf"
          id="ellipse11" />
     </g>
