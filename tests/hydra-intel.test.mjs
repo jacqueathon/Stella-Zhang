@@ -47,6 +47,14 @@ test('only the ten exact identities qualify and the returned employer must match
   assert.equal(briefMarkup({...sample,employer:'Other',edition:{...edition,employer:'Other'}},'Other',now),'');
 });
 
+test('the Intel disclosure carries the action hints in the existing summary',()=>{
+  const summary=render().split('</summary>')[0];
+  assert.match(summary,/<details><summary>/);
+  assert.match(summary,/<span class="expand">Expand for more<\/span>/);
+  assert.match(summary,/<span class="collapse">Show less<\/span>/);
+  assert.doesNotMatch(summary,/<button|<a /);
+});
+
 test('a collapsed brief shows distinct updates from one source and both hypotheses, without review data',()=>{
   const html=render({review:'PRIVATE_REVIEW',timeline:['PRIVATE_TIMELINE'],
     edition:{...edition,updates:['PRIVATE_LEAD']}});

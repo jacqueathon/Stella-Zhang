@@ -92,9 +92,9 @@ export function forYou({profile, customer, recent, leads, tasks, people, meeting
       ${research(archive, profile, customer, icon)}
       <section class="fy-more">
         <h2>Explore more</h2>
-        <details><summary>${icon('user')}Career Styles${icon('chevron')}</summary>${style}</details>
-        ${event ? `<details><summary>${icon('calendar')}Upcoming Events${icon('chevron')}</summary>${event}</details>` : ''}
-        <details><summary>${icon('people')}People to meet${icon('chevron')}</summary>
+        <details><summary class="fy-styles">${icon('user')}Career Styles${icon('chevron')}</summary>${style}</details>
+        ${event ? `<details><summary class="fy-events">${icon('calendar')}Upcoming Events${icon('chevron')}</summary>${event}</details>` : ''}
+        <details><summary class="fy-people">${icon('people')}People to meet${icon('chevron')}</summary>
           ${people.map(person=>`<button class="fy-row" type="button" data-action="person" data-id="${esc(person.id)}">
             ${avatar(person)}<span>${esc(person.name)}<small>${esc(person.company)} · ${esc(person.city)}</small></span>${icon('arrow')}
           </button>`).join('')}

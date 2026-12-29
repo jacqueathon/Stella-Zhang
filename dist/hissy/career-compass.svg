@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="480" height="360" role="img">
+  <title>Career compass</title>
+  <ellipse cx="120" cy="158" rx="78" ry="7" fill="#364c82" opacity=".12"/>
+  <g fill="none" stroke="#222d46" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+    <g transform="rotate(-14 120 93)">
+      <circle cx="120" cy="21" r="13" fill="#ffe090"/>
+      <circle cx="120" cy="21" r="5" fill="#fffefa" stroke-width="2.5"/>
+      <path d="M57 94A63 63 0 0 0 183 94V88H57Z" fill="#94a8f7"/>
+      <circle cx="120" cy="88" r="63" fill="#b6d7ff"/>
+      <circle cx="120" cy="88" r="49" fill="#fffaf0"/>
+      <path d="M120 40V49M120 127V136M72 88H81M159 88H168"/>
+      <path d="M90 58L95 63M145 113L150 118" stroke-width="2.5"/>
+      <path d="M86 121L108 76L155 55L132 100Z" fill="#97e3c5"/>
+      <path d="M108 76L155 55L132 100Z" fill="#ff9d84"/>
+      <circle cx="120" cy="88" r="7" fill="#fff"/>
+      <path d="M73 64Q80 50 94 42" stroke="white" stroke-width="5"/>
+    </g>
+    <path d="M191 13Q194 30 206 33Q194 36 191 52Q189 36 176 33Q189 29 191 13ZM39 90Q41 102 50 105Q41 107 39 121Q36 108 27 105Q37 102 39 90Z" fill="#ffdc78"/>
+    <path d="M37 48L46 55M52 33L57 44M197 110L208 106M192 123L203 126" stroke-width="3"/>
+  </g>
+</svg>

@@ -145,8 +145,8 @@ html[data-hs-theme=hissy] .fy-panels>section{padding:22px}
 html[data-hs-theme=hissy] .fy-panels>section h2{font-size:21px}
 html[data-hs-theme=hissy] .fy .fy-row{border-radius:12px;padding:10px;font-size:16px}
 html[data-hs-theme=hissy] .fy .fy-row:hover{background:var(--soft)}
-html[data-hs-theme=hissy] .fy-shortcuts .fy-row>.icon:first-child{display:none}
-html[data-hs-theme=hissy] .fy-shortcuts .fy-row:before{content:'';width:48px;height:40px;flex:none;background:center/contain no-repeat url(case.svg)}
+html[data-hs-theme=hissy] :is(.fy-shortcuts .fy-row,.fy-more>details>summary)>.icon:first-child{display:none}
+html[data-hs-theme=hissy] :is(.fy-shortcuts .fy-row,.fy-more>details>summary):before{content:'';width:48px;height:40px;flex:none;background:center/contain no-repeat url(case.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(coffee.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(map.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(4):before{background-image:url(write.svg)}
@@ -240,6 +240,10 @@ html[data-hs-theme=hissy] .main .lead-card+.lead-card{margin-top:12px}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:first-of-type:before{background-image:url(checklist.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(case.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(coffee.svg)}
+html[data-hs-theme=hissy] .fy-more>details>summary{border-radius:12px;padding:10px;font-size:16px}
+html[data-hs-theme=hissy] .fy-more .fy-styles:before{background-image:url(career-compass.svg)}
+html[data-hs-theme=hissy] .fy-more .fy-events:before{background-image:url(event-calendar.svg)}
+html[data-hs-theme=hissy] .fy-more .fy-people:before{background-image:url(introductions.svg)}
 html[data-hs-theme=hissy] .atlas-cover>header{min-height:clamp(220px,21vw,277px)}
 @media(max-width:540px){
  .atlas-entry nav:has(hs-theme){gap:8px;width:100%}

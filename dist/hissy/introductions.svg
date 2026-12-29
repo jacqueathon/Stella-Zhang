@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="480" height="360" role="img">
+  <title>Two people saying hello</title>
+  <ellipse cx="120" cy="153" rx="92" ry="7" fill="#364c82" opacity=".12"/>
+  <g stroke="#222d46" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M96 13Q88 13 88 22V40Q88 47 97 47H103L100 59L119 47H147Q156 47 156 38V22Q156 13 146 13Z" fill="#fff2c6"/>
+    <path d="M107 30H108M121 30H122M135 30H136" stroke-width="6"/>
+    <path d="M29 146Q32 101 74 100Q115 100 118 146Q78 150 29 146Z" fill="#9bb8ff"/>
+    <path d="M122 146Q125 105 166 104Q208 104 211 146Q171 150 122 146Z" fill="#98e2c3"/>
+    <path d="M44 74Q45 44 74 44Q102 44 103 77Q104 109 75 109Q43 108 44 74Z" fill="#ffcc99"/>
+    <path d="M44 88Q28 58 53 43Q70 31 88 42Q100 40 104 56Q105 68 93 66Q81 66 74 56Q69 72 53 73L51 87Z" fill="#5d567c"/>
+    <path d="M198 104L188 116H144Q128 95 138 66Q146 43 169 44Q206 42 202 87L207 104Z" fill="#694c48"/>
+    <path d="M138 73Q156 72 164 56Q170 70 190 76Q193 110 165 111Q136 110 138 73Z" fill="#f6ad8f"/>
+    <path d="M71 79V80M91 79V80M148 82V83M169 82V83" stroke-width="5"/>
+    <path d="M78 91Q83 96 88 91M151 94Q156 99 161 94M49 146V132M99 146V132M142 146V132M191 146V132" fill="none" stroke-width="3"/>
+    <path d="M22 80Q24 92 33 95Q24 97 22 109Q20 97 11 95Q20 92 22 80ZM208 14Q210 26 220 29Q210 32 208 44Q206 32 196 29Q206 26 208 14Z" fill="#ffe090" stroke-width="3"/>
+  </g>
+</svg>

@@ -97,7 +97,8 @@ test('navigation and progress include both live postings and research roles', ()
 
 test('Explore more gives the style and optional event their own collapsed sections', () => {
   const html = render({style:'<p>Style info</p>', event:'<p>Event info</p>'});
-  assert.ok(html.includes('<details><summary>Career Styles</summary><p>Style info</p></details>'));
-  assert.ok(html.includes('<details><summary>Upcoming Events</summary><p>Event info</p></details>'));
+  assert.ok(html.includes('<details><summary class="fy-styles">Career Styles</summary><p>Style info</p></details>'));
+  assert.ok(html.includes('<details><summary class="fy-events">Upcoming Events</summary><p>Event info</p></details>'));
+  assert.ok(render().includes('<summary class="fy-people">People to meet</summary>'));
   assert.doesNotMatch(render(), /Upcoming Events/);
 });
