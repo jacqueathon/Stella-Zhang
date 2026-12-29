@@ -1,0 +1,234 @@
+/* The chooser is available in both modes. All theme rules are opt-in. */
+@font-face{font-family:HSNunito;src:url(nunito-400.woff) format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:HSNunito;src:url(nunito-700.woff) format('woff');font-weight:600 900;font-display:swap}
+#account-panel>hs-theme{display:block;width:max-content;margin-left:auto;margin-bottom:12px}
+.atlas-entry nav .demo-home{margin-right:auto}
+.atlas-entry nav hs-theme{margin-left:15px}
+.atlas-mast:has(hs-theme){z-index:45}
+@media(max-width:760px){
+ .site-nav:has(hs-theme),.site-nav .nav-links:has(hs-theme){gap:12px}
+ .atlas-mast .top-actions:has(hs-theme){gap:6px}
+}
+@media(max-width:520px){
+ .site-nav:has(hs-theme) .wordmark{font-size:19px;gap:4px}
+ .atlas-mast:has(hs-theme){padding-inline:10px}
+ .atlas-mast:has(hs-theme) .mast-title{display:none}
+ .atlas-mast:has(hs-theme) .brand{font-size:18px;gap:5px}
+ .atlas-mast:has(hs-theme) .brand img{width:30px;height:30px}
+ .atlas-mast:has(hs-theme) .top-actions{min-width:0}
+}
+@media(max-width:385px){
+ .site-nav:has(hs-theme){gap:6px}.site-nav:has(hs-theme) .wordmark{font-size:17px}
+ .site-nav:has(hs-theme) .nav-links{gap:8px}
+ .site-nav:has(hs-theme) .sign-in span{display:none}
+}
+html[data-hs-theme=hissy]{
+ color-scheme:light;--ink:#182946;--muted:#506381;--primary:#345bea;--blue:#345bea;
+ --bg:#f6f9ff;--surface:#fff;--soft:#eaf3ff;--line:#d9e3f1;--ice:#3158d9;
+ --surface-raised:#ecf4ff;--navy:#2349c4;--teal:#2251c9;--ghost:#f6f9ff;
+ --hs-face:HSNunito,Arial,sans-serif;--hs-shadow:0 3px #e2eaf6;
+ font-family:var(--hs-face);color:var(--ink);background:var(--bg)
+}
+html[data-hs-theme=hissy] body{color:var(--ink);background:var(--bg);font-family:var(--hs-face)}
+html[data-hs-theme=hissy] :where(h1,h2,h3,h4,h5,button,a,input,select,textarea,label,summary,small,p,strong,dialog,.btn,.brand){font-family:var(--hs-face)}
+html[data-hs-theme=hissy] :is(h1,h2,h3){font-weight:800;letter-spacing:-.035em}
+html[data-hs-theme=hissy] :is(.wordmark,.brand){color:var(--ink);font-weight:800;letter-spacing:-.055em}
+html[data-hs-theme=hissy] :is(.wordmark,.brand) img{content:url(logo.svg);width:44px;height:33px;object-fit:contain}
+html[data-hs-theme=hissy] :is(.wordmark span,.brand div)::first-letter{text-transform:uppercase}
+html[data-hs-theme=hissy] .wrap{width:min(1152px,92%)}
+html[data-hs-theme=hissy] header.wrap{width:100%;border-bottom:1px solid var(--line);background:white}
+html[data-hs-theme=hissy] .site-nav{width:min(1152px,92%);margin:auto;border:0}
+html[data-hs-theme=hissy] .nav-links a{font-weight:700;font-size:15px}
+html[data-hs-theme=hissy] .nav-links .sign-in{color:#214dcc;border:0}
+html[data-hs-theme=hissy] .cover{display:contents}
+html[data-hs-theme=hissy] main.wrap{display:flex;flex-direction:column}
+html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header){
+ background:#e4f3ff url(sky.svg) right bottom/55% auto no-repeat;
+ border:1px solid #c5defa;box-shadow:0 4px #dcebfa;border-radius:26px;
+ padding:clamp(24px,3vw,40px);margin:32px 0;position:static
+}
+html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header)>*{max-width:49%}
+html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1{font:800 clamp(42px,5vw,68px)/1.05 var(--hs-face);letter-spacing:-.06em;margin:0 0 14px;color:var(--ink)}
+html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 br{display:none}
+html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 i{font:inherit;letter-spacing:inherit;color:#345bea;margin-left:.18em}
+html[data-hs-theme=hissy] :is(.cover,.atlas-cover) .folio,html[data-hs-theme=hissy] .plate-id,html[data-hs-theme=hissy] .index-cap>span{display:none}
+html[data-hs-theme=hissy] .standfirst{font:700 clamp(17px,1.65vw,21px)/1.42 var(--hs-face);color:#253959;margin:0 0 12px}
+html[data-hs-theme=hissy] .cover-description{font-size:15px;color:#435775;margin:0 0 20px}
+html[data-hs-theme=hissy] .primary-link{border-radius:14px;color:white;background:#345bea;box-shadow:0 3px #2443aa;gap:12px;font:bold 15px var(--hs-face);text-decoration:none}
+html[data-hs-theme=hissy] .plain-link{font-weight:800;font-size:15px;color:#204dc9;text-decoration:none;gap:8px}
+html[data-hs-theme=hissy] .plain-link:hover{text-decoration:underline}
+html[data-hs-theme=hissy] .product-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+html[data-hs-theme=hissy] .product-index{order:1;padding:4px 0 28px}
+html[data-hs-theme=hissy] .product-row{display:flex;flex-direction:column;background:#fff;padding:22px 24px;gap:10px;align-items:flex-start;border-radius:21px;box-shadow:var(--hs-shadow);border:1px solid var(--line)}
+html[data-hs-theme=hissy] .product-row .route-number{font-size:0;display:block;width:120px;height:89px;background:center/contain no-repeat url(case.svg);align-self:center}
+html[data-hs-theme=hissy] .product-row:nth-child(2) .route-number{background-image:url(coffee.svg)}
+html[data-hs-theme=hissy] .product-row:nth-child(3) .route-number{background-image:url(checklist.svg)}
+html[data-hs-theme=hissy] .product-row h3{font:800 22px/1.2 var(--hs-face);letter-spacing:-.04em}
+html[data-hs-theme=hissy] .product-row p{font-size:15px}
+html[data-hs-theme=hissy] .career-plate{order:2;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:34px;border:1px solid var(--line);border-radius:22px;background:white;padding:28px;box-shadow:var(--hs-shadow);margin:0 0 28px}
+html[data-hs-theme=hissy] #skill-terrain{grid-area:1/2/6/3}
+html[data-hs-theme=hissy] .career-plate .terrain{margin:0}
+html[data-hs-theme=hissy] .terrain [data-band]{fill:#dff4ff;stroke:#709bdf}
+html[data-hs-theme=hissy] .terrain [data-band]:nth-child(5n){stroke:#3060dc}
+html[data-hs-theme=hissy] .terrain .sample-cut{stroke:#2660bf}
+html[data-hs-theme=hissy] :is(.skill-list,.skill-list li,.plate-foot){border-color:var(--line)}
+html[data-hs-theme=hissy] .skill-list button{color:var(--ink);border-radius:12px}
+html[data-hs-theme=hissy] .skill-list button[aria-pressed=true]{background:#e2f9ed;color:#136249;border-color:#8cdbc0}
+html[data-hs-theme=hissy] .sample-caption{font:700 14px var(--hs-face);color:#294cc6}
+html[data-hs-theme=hissy] :is(.entry-note,.questions,.closing){order:3}
+html[data-hs-theme=hissy] :is(.index-cap,.closing,.questions,.plate-heading) h2{font:800 clamp(22px,2vw,29px)/1.2 var(--hs-face);color:var(--ink)}
+html[data-hs-theme=hissy] .faq-list summary{color:#1a3052}
+html[data-hs-theme=hissy] :is(.questions,.closing,.site-footer,.faq-list details){border-color:var(--line)}
+html[data-hs-theme=hissy] .atlas-entry{background:var(--bg);color:var(--ink);max-width:100%}
+html[data-hs-theme=hissy] .atlas-entry :is(nav,.atlas-cover,footer){width:min(1152px,94%);margin-inline:auto;border-color:var(--line)}
+html[data-hs-theme=hissy] .atlas-entry nav a{color:#234ec4;font-weight:700}
+html[data-hs-theme=hissy] .atlas-cover{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:0 0 30px;align-items:start}
+html[data-hs-theme=hissy] .atlas-cover>header{grid-column:1/-1;margin:24px 0 0;min-height:230px;display:flex;flex-direction:column;justify-content:center}
+html[data-hs-theme=hissy] #routePlate{grid-column:2;grid-row:2/4;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--hs-shadow);padding:22px;margin:0}
+html[data-hs-theme=hissy] .route-index{grid-area:2/1;margin:0}
+html[data-hs-theme=hissy] .route-row{color:var(--ink);background:white;border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:var(--hs-shadow);margin:12px 0;gap:10px;grid-template-columns:36px 1fr 1fr 24px}
+html[data-hs-theme=hissy] .route-row:hover{background:#e6f3ff}
+html[data-hs-theme=hissy] .route-row *{color:var(--ink);font-family:var(--hs-face)}
+html[data-hs-theme=hissy] .route-row small{font-size:0;height:32px;background:center/contain no-repeat url(target.svg)}
+html[data-hs-theme=hissy] .route-row:nth-of-type(2) small{background-image:url(rocket.svg)}
+html[data-hs-theme=hissy] .route-row:nth-of-type(3) small{background-image:url(plane.svg)}
+html[data-hs-theme=hissy] .atlas-cover .index-note{grid-area:3/1;margin:0}
+html[data-hs-theme=hissy] :is(.atlas-entry footer,.index-note,.index-note p,.index-note .folio){color:var(--muted)}
+
+/* Workspace, jobs, networking and account surfaces. */
+html[data-hs-theme=hissy] .shell .main{background:var(--bg);padding-top:25px}
+html[data-hs-theme=hissy] .atlas-mast{background:white;border-bottom:1px solid var(--line);min-height:66px}
+html[data-hs-theme=hissy] .atlas-mast :is(.brand,.brand span,.mast-title,.customer-menu summary,.profile-switch,.icon-button,.demo-badge){color:var(--ink);font-family:var(--hs-face);background:none;border-color:var(--line)}
+html[data-hs-theme=hissy] .atlas-mast .fruit-logos{display:none}
+html[data-hs-theme=hissy] .motion-deck{background:white;border-color:var(--line);padding-block:9px;box-shadow:0 2px #eaf1fb}
+html[data-hs-theme=hissy] .motion-deck .deck-stop{border-radius:15px;min-height:57px;padding:8px 12px;color:#506381}
+html[data-hs-theme=hissy] .motion-deck .station-label{color:inherit;font:700 16px/1.2 var(--hs-face)}
+html[data-hs-theme=hissy] .motion-deck .station-value{color:#506381;font:600 12px/1.3 var(--hs-face)}
+html[data-hs-theme=hissy] .motion-deck .deck-stop:is(:hover,[aria-current]){background:#e6f0ff;color:#204ccc;border-color:#cfe0fe}
+html[data-hs-theme=hissy] .motion-deck .station-shape{color:inherit}
+html[data-hs-theme=hissy] .motion-deck .instrument{color:inherit;stroke:currentColor}
+html[data-hs-theme=hissy] .fy{--fy-ink:var(--ink);--fy-muted:var(--muted);--fy-blue:#244bc1;--fy-line:var(--line);--fy-gap:20px}
+html[data-hs-theme=hissy] .fy .fy-heading{background:#e4f3ff url(sky.svg) no-repeat bottom right/49% auto;flex-direction:column;align-items:flex-start;justify-content:center;border:1px solid #c6e0fa;box-shadow:0 3px #d9ebfc;border-radius:24px;padding:28px 50% 28px 30px;min-height:210px}
+html[data-hs-theme=hissy] .fy .fy-heading h1{font:800 clamp(28px,3vw,39px)/1.16 var(--hs-face)}
+html[data-hs-theme=hissy] .fy .fy-heading button,html[data-hs-theme=hissy] :is(.btn,.btn.outline,.btn.quiet,.feed-view){border-radius:13px;font-weight:700;box-shadow:0 2px #d7e5f8}
+html[data-hs-theme=hissy] .fy .fy-heading .fy-primary,html[data-hs-theme=hissy] .btn:not(.outline,.quiet,.danger,.ghost),html[data-hs-theme=hissy] #account-panel button:not(.secondary){background:#345bea;color:white;border-color:#345bea;box-shadow:0 3px #2244b8;border-radius:13px}
+html[data-hs-theme=hissy] .fy .fy-heading .fy-primary:hover,html[data-hs-theme=hissy] .btn:not(.outline,.quiet,.danger,.ghost):hover{background:#234aca}
+html[data-hs-theme=hissy] :is(.btn.outline,.btn.quiet,.fy-heading .fy-match){border-color:#ccd9ef;color:#214ac2;background:white}
+html[data-hs-theme=hissy] :is(.main .card,.main .panel,.lead-card,.fy-panels>section,.fy-overview,#profileForm,#job-feed li,.progress-card,.task-card,.intel-panel,.job-detail){background:white;color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:var(--hs-shadow)}
+html[data-hs-theme=hissy] .fy-overview{background:#e9fbef;border-color:#c1ead2;box-shadow:0 3px #d4f0de}
+html[data-hs-theme=hissy] .fy-overview .fy-progress{background:#f0ecff;border-color:#d4dcf4;border-radius:16px;margin-right:18px;padding:16px 18px}
+html[data-hs-theme=hissy] .fy .fy-overview :is(p,h2,span,dt,dd,li,small,strong,label,summary,.task-widget,.fy-label){color:var(--ink)}
+html[data-hs-theme=hissy] .fy .fy-overview button{color:#204dc3}
+html[data-hs-theme=hissy] .fy .fy-button{border-radius:12px;box-shadow:var(--hs-shadow)}
+html[data-hs-theme=hissy] .fy-ridge{content:url(growth.svg);width:100px;height:70px;margin:0 24px 0 0}
+html[data-hs-theme=hissy] .fy-panels>section{padding:22px}
+html[data-hs-theme=hissy] .fy-panels>section h2{font-size:21px}
+html[data-hs-theme=hissy] .fy .fy-row{border-radius:12px;padding:10px;font-size:16px}
+html[data-hs-theme=hissy] .fy .fy-row:hover{background:var(--soft)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row>.icon:first-child{display:none}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:before{content:'';width:48px;height:40px;flex:none;background:center/contain no-repeat url(case.svg)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(coffee.svg)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(map.svg)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(4):before{background-image:url(write.svg)}
+html[data-hs-theme=hissy] .page-heading h1{font:800 clamp(28px,3vw,38px)/1.15 var(--hs-face)}
+html[data-hs-theme=hissy] .page-heading>div:first-child{position:relative;padding-right:94px}
+html[data-hs-theme=hissy] .page-heading>div:first-child:after{content:'';position:absolute;right:0;top:0;width:84px;height:70px;background:center/contain no-repeat var(--page-art,url(case.svg))}
+html[data-hs-theme=hissy] [data-section=network]{--page-art:url(coffee.svg)}
+html[data-hs-theme=hissy] [data-section=tasks]{--page-art:url(checklist.svg)}
+html[data-hs-theme=hissy] [data-section=progress]{--page-art:url(flag.svg)}
+html[data-hs-theme=hissy] [data-section=profile]{--page-art:url(credentials.svg)}
+html[data-hs-theme=hissy] .tabs button{border-radius:12px;font-weight:700}
+html[data-hs-theme=hissy] .tabs button:is(.active,[aria-selected=true],.on){background:#e2eeff;color:#234dc4;border-color:#c6dbff}
+html[data-hs-theme=hissy] :is(.tabs,.filter-bar,.search-wrap,input:not([type=checkbox],[type=radio]),select,textarea,.customer-menu>div){border-radius:13px}
+html[data-hs-theme=hissy] :is(.pill,.term,.tag){border-radius:10px}
+html[data-hs-theme=hissy] dialog{border-radius:23px;border:1px solid #d8e5f3;background:white;color:var(--ink)}
+html[data-hs-theme=hissy] dialog::backdrop{background:#162d525c}
+html[data-hs-theme=hissy] #job-feed li{margin-bottom:14px}
+html[data-hs-theme=hissy] .z-path h4.z-step>span{background:#e2eeff;color:#214cc3}
+html[data-hs-theme=hissy] .z-path h4.z-step{color:var(--ink);font-size:1.15rem}
+html[data-hs-theme=hissy] .z-path z-job-context{display:flow-root;border:1px solid #c7e1ff;background:#e5f3ff;border-radius:20px;box-shadow:0 3px #d6e6fa;padding:22px;color:var(--ink)}
+html[data-hs-theme=hissy] .z-path z-job-context:before{content:'';float:right;width:min(34%,172px);aspect-ratio:1/1.05;margin:0 0 14px 18px;background:center/contain no-repeat url(Hissy-Story.svg)}
+html[data-hs-theme=hissy] .z-path .z9-kicker{color:#244ec0;font:800 1rem/1.4 var(--hs-face)}
+html[data-hs-theme=hissy] .z-path .z9-strategy{clear:both;border-radius:16px;background:#fff5df;padding:16px;border:1px solid #f6dfaa;margin-top:18px}
+html[data-hs-theme=hissy] .job-insight .z-fit{background:#e3faee;border-color:#c8eada;border-radius:16px;padding:16px}
+html[data-hs-theme=hissy] .z-path .regional-waves{background:#f2eeff;padding:18px;border:1px solid #ded8f7;border-radius:17px}
+html[data-hs-theme=hissy] .intel-story{border-radius:18px;padding:18px}
+html[data-hs-theme=hissy] .z-path .z-contacts{background:#f5f9ff;padding:16px;border-radius:15px}
+html[data-hs-theme=hissy] #account-panel:not([hidden]){background:white;border:1px solid var(--line);border-radius:24px;box-shadow:var(--hs-shadow);margin:4vh auto;width:min(94%,580px);padding:26px}
+html[data-hs-theme=hissy] #account-panel .brand{display:flex;gap:9px;align-items:center;font-size:22px;color:var(--ink);margin-top:10px}
+html[data-hs-theme=hissy] #account-panel .brand:before{content:"";width:47px;height:36px;background:center/contain no-repeat url(logo.svg)}
+html[data-hs-theme=hissy] #account-panel :is(a,.secondary){color:#2651cc}
+html[data-hs-theme=hissy] #account-panel :is(input,select,textarea,.secondary){border:1px solid #c8d9ec;background:#f9fbff;border-radius:12px}
+@media(max-width:900px){
+ html[data-hs-theme=hissy] .career-plate{grid-template-columns:1fr}
+ html[data-hs-theme=hissy] #skill-terrain{grid-area:auto}
+ html[data-hs-theme=hissy] .atlas-cover{display:flex;flex-direction:column;gap:18px}
+ html[data-hs-theme=hissy] .atlas-cover>*{width:100%}
+ html[data-hs-theme=hissy] #routePlate{order:4}
+ html[data-hs-theme=hissy] .atlas-cover>header{min-height:190px}
+ html[data-hs-theme=hissy] .atlas-mast .demo-badge{display:none}
+ html[data-hs-theme=hissy] .product-rows{gap:12px}
+ html[data-hs-theme=hissy] .product-row{padding:16px}
+}
+@media(max-width:800px){
+ html[data-hs-theme=hissy] .motion-deck{padding-block:4px calc(6px + env(safe-area-inset-bottom));gap:0}
+ html[data-hs-theme=hissy] .motion-deck .deck-stop{padding:4px 1px;min-height:48px;border-radius:10px}
+ html[data-hs-theme=hissy] .motion-deck .station-label{font-size:11px}
+ html[data-hs-theme=hissy] .motion-deck .station-value{font-size:10px}
+ html[data-hs-theme=hissy] .fy-overview .fy-progress{margin:14px}
+ html[data-hs-theme=hissy] .fy .fy-heading{padding-left:18px}
+}
+@media(max-width:680px){
+ html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header,.fy .fy-heading){padding:22px 19px 39vw;min-height:auto;background-size:100% auto;margin:18px 0}
+ html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header)>*{max-width:100%}
+ html[data-hs-theme=hissy] .cover-actions{gap:10px 14px}
+ html[data-hs-theme=hissy] .cover-actions a{font-size:14px}
+ html[data-hs-theme=hissy] .product-rows{grid-template-columns:1fr}
+ html[data-hs-theme=hissy] .product-row{display:grid;grid-template-columns:1fr 80px;gap:6px}
+ html[data-hs-theme=hissy] .product-row .route-number{width:80px;grid-area:1/2/3;align-self:start}
+ html[data-hs-theme=hissy] .product-row p{grid-column:1}
+ html[data-hs-theme=hissy] .route-row{grid-template-columns:30px 1fr 22px;padding:13px}
+ html[data-hs-theme=hissy] .route-row>span{grid-column:2}
+ html[data-hs-theme=hissy] .route-row>b{grid-area:1/3}
+ html[data-hs-theme=hissy] .page-heading>div:first-child{padding-right:68px}
+ html[data-hs-theme=hissy] .page-heading>div:first-child:after{width:64px}
+ html[data-hs-theme=hissy] .fy-panels>section{padding:16px}
+ html[data-hs-theme=hissy] :is(.wordmark,.atlas-mast .brand) img{width:33px;height:27px}
+}
+
+
+hs-outlook{display:none}
+html[data-hs-theme=hissy] hs-outlook{display:block;float:right;width:clamp(152px,25%,210px);aspect-ratio:320/334;background:center/contain no-repeat;margin:0 0 10px 16px}
+html[data-hs-theme=hissy] .z-path [data-wave-slot]{display:flow-root}
+html[data-hs-theme=hissy] .z-path [data-job-timeline]{clear:both}
+@media(max-width:760px){
+ html[data-hs-theme=hissy] hs-outlook{float:none;margin:0 auto 12px;width:165px}
+}
+
+/* Recolour labels that were designed for the charcoal panels. */
+html[data-hs-theme=hissy] .atlas-entry nav .demo-home{border-bottom:0}
+html[data-hs-theme=hissy] .atlas-entry .brand span{color:inherit}
+html[data-hs-theme=hissy] .main .panel.profile-summary{--on-dark:var(--ink);--on-dark-muted:var(--muted);background:#ecf5ff}
+html[data-hs-theme=hissy] .main .profile-summary :is(h2,p,small){color:#263f62}
+html[data-hs-theme=hissy] .main .profile-summary .profile-complete{background:#c3dcf9}
+html[data-hs-theme=hissy] #routePlate :is(.map-title strong,.map-title span,.map-readout,.map-key button){color:var(--ink);font:700 14px/1.5 var(--hs-face)}
+html[data-hs-theme=hissy] #routePlate .map-title strong{font-size:19px}
+html[data-hs-theme=hissy] #routePlate .map-key{border-color:var(--line)}
+html[data-hs-theme=hissy] #routePlate .map-key button[aria-pressed=true]{background:#e5f1ff;color:#2147bc;border-radius:9px}
+html[data-hs-theme=hissy] .main .fy-overview{background:#e9fbef;border-color:#c1ead2;box-shadow:0 3px #d4f0de}
+html[data-hs-theme=hissy] .main .lead-card+.lead-card{margin-top:12px}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:first-of-type:before{background-image:url(checklist.svg)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(case.svg)}
+html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(coffee.svg)}
+html[data-hs-theme=hissy] .atlas-cover>header{min-height:clamp(220px,21vw,277px)}
+@media(max-width:540px){
+ .atlas-entry nav:has(hs-theme){gap:8px;width:100%}
+ .atlas-entry nav:has(hs-theme) hs-theme{margin-left:0}
+ .atlas-entry nav:has(hs-theme) .brand{font-size:17px;gap:5px}
+ .atlas-entry nav:has(hs-theme) .brand img{width:28px;height:25px}
+ .atlas-entry nav:has(hs-theme) a{white-space:nowrap}
+ html[data-hs-theme=hissy] .atlas-entry{padding-inline:10px}
+ html[data-hs-theme=hissy] .atlas-entry :is(.atlas-cover,nav){width:96%}
+ html[data-hs-theme=hissy] .atlas-cover>header{min-height:0}
+}
+html[data-hs-theme=hissy] #account-panel h1{font-family:var(--hs-face);font-weight:800}
