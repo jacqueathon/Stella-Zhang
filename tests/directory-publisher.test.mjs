@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {publishDirectory} from '../collectors/directory/publish.mjs';
 import assert from 'node:assert/strict';
 import {githubIdentity,AUDIENCE,validateRows,boundedJson} from '../supabase/functions/priority-directory-publish/guard.mjs';
 
@@ -58,4 +59,76 @@ test('expanded sources match server and frontend policies exactly and reject mis
    assert.throws(()=>validateRows([{...record,company:'Unverified'}],row.checked_on));
    assert.throws(()=>validateRows([{...record,source_url:source.url+'/unapproved'}],row.checked_on));
  }
+});
+
+const profile='https://www.linkedin.com/in/Test-Person_42';
+const linked={...row,linkedin_url:profile};
+const other={...row,name:'Second Person',id:'net-'+'b'.repeat(24)};
+test('profile upserts retain the original evidence and use uniform keys for mixed batches',()=>{
+ const missing={...other,linkedin_url:null};
+ assert.deepEqual(validateRows([linked,other],row.checked_on),[linked,missing]);
+ assert.deepEqual(validateRows([other,linked],row.checked_on),[missing,linked]);
+ assert.deepEqual(validateRows([missing],row.checked_on),[missing]);
+ assert.deepEqual(validateRows([other],row.checked_on),[other]);
+ assert.equal(Object.hasOwn(other,'linkedin_url'),false);
+});
+test('publisher rejects ambiguous identities, unrelated fields, and noncanonical LinkedIn URLs',()=>{
+ for(const url of ['',12,{},[profile],profile+'/',profile+'\n',profile+'?trk=test',profile+'#about',
+   'https://www.linkedin.com/in/','https://www.linkedin.com/in/'+'x'.repeat(101),
+   'https://www.linkedin.com.evil.example/in/person','https://www.linkedin.com@evil.example/in/person',
+   'https://www.linkedin.com/company/test','https://linkedin.com/in/person','http://www.linkedin.com/in/person',
+   profile+'%2fother',profile+'/detail']){
+   assert.throws(()=>validateRows([{...row,linkedin_url:url}],row.checked_on));
+ }
+ assert.throws(()=>validateRows([linked,{...other,linkedin_url:profile.toLowerCase()}],row.checked_on));
+ assert.throws(()=>validateRows([{...linked,published:true}],row.checked_on));
+ assert.throws(()=>validateRows([{...linked,source_url:profile}],row.checked_on));
+ assert.throws(()=>validateRows([{...linked,company:'Other Company'}],row.checked_on));
+});
+
+// Exercise the actual workflow client offline, including both required denials,
+// without sending credentials, fetching profiles or contacting a real service.
+async function publishFixture(rows,versions,denial=401){
+ const requests=[],logs=[];
+ const fetch=async(url,opts)=>{
+   requests.push([String(url),opts]);
+   if(requests.length<=2){
+     const headers=versions[requests.length-1]?{'X-Directory-LinkedIn':'1'}:{};
+     return new Response(null,{status:denial,headers});
+   }
+   if(requests.length===3)return Response.json({value:'synthetic-identity'});
+   if(requests.length===4)return Response.json({submitted:rows.length});
+   throw Error('Unexpected request');
+ };
+ const env={ACTIONS_ID_TOKEN_REQUEST_URL:'https://identity.test/',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic'};
+ const log={log:(...args)=>logs.push(args.join(' ')),warn:(...args)=>logs.push(args.join(' '))};
+ await publishDirectory(rows,{fetch,env,log});
+ assert.equal(requests.length,4);
+ assert.deepEqual(requests.map(([url])=>url),[AUDIENCE,AUDIENCE,'https://identity.test/?audience='+encodeURIComponent(AUDIENCE),AUDIENCE]);
+ assert.equal(requests[0][1].body,'[]');
+ assert.equal(requests[1][1].headers.Authorization,'Bearer invalid');
+ assert.equal(requests[3][1].headers.Authorization,'Bearer synthetic-identity');
+ assert.ok(requests.every(([,opts])=>opts.redirect==='error'));
+ assert.ok(!logs.join('\n').includes('Test-Person'));
+ return JSON.parse(requests[3][1].body);
+}
+test('workflow client preserves old publishers and handles a staged rollout without extra requests',async()=>{
+ for(const capabilities of [[false,false],[true,false],[false,true]]){
+   assert.deepEqual(await publishFixture([linked,other],capabilities),[row,other]);
+ }
+ const batch=await publishFixture([linked,other],[true,true]);
+ assert.deepEqual(batch,[linked,{...other,linkedin_url:null}]);
+ assert.deepEqual(validateRows(batch,row.checked_on),batch);
+ assert.deepEqual(await publishFixture([row],[true,true]),[{...row,linkedin_url:null}]);
+ await assert.rejects(()=>publishFixture([linked],[true,true],200),/negative check failed/);
+});
+
+test('profile overhead cannot push a previously valid batch past the publisher byte limit',async()=>{
+ const facts=Array.from({length:400},(_,i)=>({...row,id:'net-'+i.toString(16).padStart(24,'0'),
+   name:'Synthetic Person '+i,topic:'é'.repeat(150)}));
+ const rows=facts.map((r,i)=>({...r,linkedin_url:'https://www.linkedin.com/in/'+'x'.repeat(95)+i}));
+ assert.ok(Buffer.byteLength(JSON.stringify(facts))<=262144);
+ assert.ok(Buffer.byteLength(JSON.stringify(rows))>262144);
+ assert.deepEqual(await publishFixture(rows,[true,true]),facts);
+ await assert.rejects(()=>publishFixture(rows.map(r=>({...r,topic:'界'.repeat(180)})),[true,true]),/exceeds size/);
 });
