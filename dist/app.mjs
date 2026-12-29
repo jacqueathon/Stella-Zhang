@@ -194,7 +194,7 @@ function careerContent() {
       <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
       <small>${checked?'Last checked '+esc(checked):'10 employer boards'}</small>
     </div></div>
-    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton)}`;
+    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.enabled()?hissy.matchHeader:undefined)}`;
 }
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
@@ -291,6 +291,16 @@ function landing(){
   const preview=e=>{const row=e.target.closest('[data-route]');if(!row)return;const fig=$('#routePlate');if(fig.dataset.route!==row.dataset.route){fig.dataset.route=row.dataset.route;const prev=fig.querySelector(".terrain");const next=document.createElement("template");next.innerHTML=route(Number(row.dataset.route));const nextSvg=next.content.querySelector(".terrain");const shape=prev ? [...prev.querySelectorAll("[data-band]")].map(el=>getComputedStyle(el).d) : [];fig.replaceChildren(next.content);reshape(shape,nextSvg);}};
   $('.route-index')?.addEventListener('pointerover',preview);$('.route-index')?.addEventListener('focusin',preview);
 }
+// Switch match presentation using the current results, without refreshing boards.
+document.addEventListener('hs-appearance',()=>{
+  const panel=document.getElementById('live-careers');
+  if(!panel||!customer||!careerIndex)return;
+  const opened=new Set([...panel.querySelectorAll('.research-card:has(.z-match[open])')].map(card=>card.dataset.matchId));
+  panel.innerHTML=careerContent();
+  for(const card of panel.querySelectorAll('.research-card')){
+    if(opened.has(card.dataset.matchId))card.querySelector('.z-match').open=true;
+  }
+});
 const hissyPages=hissy.workspace({
   icon,openModal,getState:()=>state,
   task(title,company){
@@ -408,7 +418,7 @@ const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,o
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
-  const title=(jobTab==='feed'||jobTab==='jobs'?hissy.jobHeading():'')+(customer ? jobsNav(jobTab)
+  const title=(['feed','jobs','live'].includes(jobTab)?hissy.jobHeading(jobTab):'')+(customer ? jobsNav(jobTab)
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS'));
   const tabs=
     [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>'],['package','Target a company']];

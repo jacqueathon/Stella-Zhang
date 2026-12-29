@@ -22,20 +22,25 @@ function listingUrl(job) {
   return url.href;
 }
 
-export function listing(job, bookmark) {
-  const url=listingUrl(job);
-  if (!url) return '';
-  return `<li>${companyLogo(job.employer, job.domain)}
+// Both job sources share the same card, but keep their own dates and brief controls.
+export function listingHeader(job,bookmark,stamp='Last seen '+when(job.observed)){
+  return `${companyLogo(job.employer, job.domain)}
     <div class="feed-copy">
       <span>${esc(job.employer)}</span>
       <h3><button type="button" class="atlas-title">${esc(job.title)}</button></h3>
       <p>${esc(job.location || 'Location not listed')}</p>
       ${historyBadge(job.employer)}
-      <small>Last seen ${when(job.observed)}</small>
+      <small>${esc(stamp)}</small>
     </div>
     <div class="feed-actions">
       ${typeof bookmark==='function'?bookmark(job):''}
-    </div>
+    </div>`;
+}
+
+export function listing(job, bookmark) {
+  const url=listingUrl(job);
+  if (!url) return '';
+  return `<li>${listingHeader(job,bookmark)}
     <details data-posting="${esc(job.url)}" ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
       <summary>Job brief</summary>
       <section class="atlas-job-pair">

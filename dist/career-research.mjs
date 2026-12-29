@@ -206,7 +206,7 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
   return selected;
 }
 
-export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark) {
+export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader) {
   const e=escapeText;
   if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
   const results=recommend(index,profile,now);
@@ -215,17 +215,21 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
   const empty = !fresh.length ? 'The last check has expired. Search again for current openings.'
     : index.unconfirmed && !index.jobs.length ? 'Could not verify any shortlisted postings. Please try again.'
     : 'No relevant openings found. Try a more specific goal or add skills.';
-  const cards=results.map(({job,reasons,cautions})=>`<article class="panel research-card">
-    <p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>
-    <details class="z-match"><summary>${e(job.title)} <span>Job brief</span></summary>
+  const cards=results.map(({job,reasons,cautions})=>{
+    const stamp=(job.published?'Published '+job.published+' · ':'')+(job.cached?'Cached · ':'')+'Board checked '+date(job.checked);
+    const header=matchHeader?.(job,bookmark,stamp);
+    return `<article class="panel research-card" data-match-id="${e(job.id)}">
+    ${header||`<p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>`}
+    <details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
     ${firstStep}
-    ${historyBadge(job.company)}
+    ${header?'':historyBadge(job.company)}
     <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
-    <small>${job.published?'Published '+e(job.published)+' · ':''}${job.cached?'Cached · ':''}Board checked ${e(date(job.checked))}</small>
+    ${header?'':'<small>'+e(stamp)+'</small>'}
     ${jobPath(job,`<a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}`)}
     </details>
-    ${bookmark?.(job)||''}</article>`).join('');
+    ${header?'':bookmark?.(job)||''}</article>`;
+  }).join('');
   return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
   <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
   ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
