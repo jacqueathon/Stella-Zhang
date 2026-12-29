@@ -62,6 +62,9 @@ html[data-hs-theme=hissy] :is(.cover,.atlas-cover) h1 i{font:inherit;letter-spac
 html[data-hs-theme=hissy] :is(.cover,.atlas-cover) .folio,html[data-hs-theme=hissy] .plate-id,html[data-hs-theme=hissy] .index-cap>span{display:none}
 html[data-hs-theme=hissy] .standfirst{font:700 clamp(17px,1.65vw,21px)/1.42 var(--hs-face);color:#253959;margin:0 0 12px}
 html[data-hs-theme=hissy] .cover-description{font-size:15px;color:#435775;margin:0 0 20px;text-wrap:pretty}
+@media(min-width:1056px){
+ html[data-hs-theme=hissy] .cover-description{width:444px;font-size:16px;line-height:1.5}
+}
 @media(min-width:681px) and (max-width:850px){
  html[data-hs-theme=hissy] .cover #hero-title{max-width:100%;margin-bottom:18px}
  html[data-hs-theme=hissy] .cover>div{background-size:52% auto}
