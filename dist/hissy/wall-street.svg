@@ -35,7 +35,7 @@
 <path d="M87 152L101 149L108 157L99 166L90 164Z" fill="#ff8978" stroke="#25293b" stroke-width="3.25"/>
 </g>
 </g>
-<path d="M185 184Q193 222 113 231L115 211Q154 211 167 188" fill="#ccf3bf" stroke="#25293b" stroke-width="3.25"/>
+
 <g transform="translate(76 207) rotate(-11) scale(1)">
 <rect x="-45" y="-58" width="90" height="116" rx="5" fill="#fffefa" stroke="#25293b" stroke-width="3.25"/>
 <path d="M-30 -42H12M-30 -29H-6" fill="none" stroke="#25293b" stroke-width="3.25"/>
@@ -44,10 +44,10 @@
 <rect x="15" y="-15" width="13" height="52" rx="2" fill="#ff8978" stroke="#25293b" stroke-width="2.7"/>
 </g>
 <g transform="translate(32 208) rotate(-8) scale(1)">
-<ellipse cx="0" cy="0" rx="10" ry="12" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
+<circle cx="0" cy="0" r="10" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
 </g>
 <g transform="translate(122 218) rotate(15) scale(1)">
-<ellipse cx="0" cy="0" rx="10" ry="12" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
+<circle cx="0" cy="0" r="10" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
 </g>
 </g>
 <g transform="translate(-79 0)">

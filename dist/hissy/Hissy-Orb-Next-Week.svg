@@ -192,10 +192,7 @@
            stroke="#de6353"
            id="ellipse19" />
       </g>
-      <path
-         d="M35 248C7 231 32 198 47 211Q56 220 46 233M156 226C153 208 121 193 116 215Q114 228 133 235"
-         fill="#ccf3bf"
-         id="path20" />
+      <circle cx="34" cy="221" r="13" fill="#ccf3bf" /><circle cx="135" cy="216" r="13" fill="#ccf3bf" />
     </g>
     <g
        transform="rotate(-.9 160 48)"

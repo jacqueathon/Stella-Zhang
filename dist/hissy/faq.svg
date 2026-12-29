@@ -31,7 +31,7 @@
 <path d="M110 152Q127 138 151 132" fill="none" stroke="#37404c" stroke-width="3"/>
 </g>
 </g>
-<path d="M192 168C163 217 91 199 64 158L45 170Q87 256 188 192Q194 188 195 179" fill="#515c60" stroke="#25293b" stroke-width="3.25"/>
+
 <g transform="translate(68 11) rotate(0) scale(1)">
 <g transform="rotate(-4 110 130)">
 <g transform="translate(21 96) rotate(-1) scale(0.92)">
@@ -44,7 +44,7 @@
 </g>
 </g>
 <g transform="translate(53 171) rotate(25) scale(1)">
-<ellipse cx="0" cy="0" rx="10" ry="12" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
+<circle cx="0" cy="0" r="10" stroke="#25293b" fill="#ccf3bf" stroke-width="3.25"/>
 </g>
 </g>
 </g>

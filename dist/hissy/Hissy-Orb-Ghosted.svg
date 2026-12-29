@@ -134,10 +134,7 @@
            fill="#f9f6ef"
            id="circle12" />
       </g>
-      <path
-         d="M35 219C33 192 92 184 95 202C101 218 71 223 59 230"
-         fill="#ccf3bf"
-         id="path12" />
+      <circle cx="90" cy="203" r="13" fill="#ccf3bf" />
     </g>
     <g
        transform="rotate(-.9 160 48)"

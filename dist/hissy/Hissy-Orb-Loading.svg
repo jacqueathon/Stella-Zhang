@@ -117,10 +117,7 @@
            r="5"
            id="circle11" />
       </g>
-      <path
-         d="M63 218Q85 229 118 193C130 178 152 198 134 214Q96 255 62 239"
-         fill="#ccf3bf"
-         id="path11" />
+      <circle cx="123" cy="201" r="13" fill="#ccf3bf" />
       <path
          d="M90 215L100 207L121 226L110 234Z"
          fill="#91acf3"
