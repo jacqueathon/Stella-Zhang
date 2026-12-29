@@ -15,6 +15,18 @@ test('all Jobs routes remain reachable with one selected destination',()=>{
     assert.match(html,/Z2\.0ai/);
   }
 });
+test('only Company insights hosts the standalone employer browser, outside the navigation',()=>{
+  const directory='<hydra-intel-directory hidden></hydra-intel-directory>';
+  const insights=jobsNav('companies');
+  assert.equal(insights.split(directory).length,2);
+  assert.ok(insights.indexOf(directory)>insights.indexOf('</header>'));
+  for(const tab of ['feed','live','jobs','package'])assert.doesNotMatch(jobsNav(tab),/hydra-intel-directory/);
+  const feed=readFileSync(new URL('../dist/job-feed.mjs',import.meta.url),'utf8');
+  assert.doesNotMatch(feed,/hydra-intel-directory/);
+  const job=listing({id:'1',title:'Engineer',employer:'Rocket Lab',url:'https://jobs.lever.co/rocketlab/1'});
+  assert.match(job,/<hydra-intel hidden employer="Rocket Lab"><\/hydra-intel>/);
+});
+
 test('skills are observations, not a score, and original wording remains available',()=>{
   const data={description:'Full text',facts:{skills:['SQL','sql','Excel'],pay:'$50 per hour',sponsorship:'Check eligibility'}};
   const html=jobDetail(data,['SQL']);

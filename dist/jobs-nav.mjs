@@ -8,5 +8,5 @@ export function jobsNav(active) {
       <div>${[['live','My matches'],['feed','Explore jobs'],['companies','Company insights']].map(tab).join('')}</div>
       <div>${[['package','Target a company'],['jobs','Archive']].map(tab).join('')}</div>
     </nav>
-  </header>`;
+  </header>${active==='companies'?'<hydra-intel-directory hidden></hydra-intel-directory>':''}`;
 }
