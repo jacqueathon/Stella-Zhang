@@ -79,6 +79,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
       <button type="reset" class="btn outline">Clear</button>
     </form>
 
+    <hydra-intel-directory hidden></hydra-intel-directory>
     <div class="feed-bar"><div><strong role="status" tabindex="-1"></strong><p></p></div>
       <button type="button" class="btn outline">Refresh</button></div>
     <ul></ul>
