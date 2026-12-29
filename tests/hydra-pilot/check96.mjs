@@ -1,11 +1,11 @@
 // Run against disposable PGlite 0.6.4. Only synthetic companies and accounts are used.
-// node check96.mjs v24.sql v25.sql v26.sql edition_v30.sql rollout_v30.sql
+// node check96.mjs v24.sql v25.sql v26.sql edition_v30.sql rollout_v30.sql [featured.sql]
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const files = process.argv.slice(2)
-assert.equal(files.length, 5, 'Supply V2.4, V2.5, V2.6, V3.0 edition and rollout migrations in order')
+assert.ok([5,6].includes(files.length), 'Supply V2.4, V2.5, V2.6, V3.0 edition and rollout migrations in order')
 const read = file => readFileSync(file, 'utf8')
 const db = new PGlite()
 const run = sql => db.exec(sql)
@@ -54,6 +54,7 @@ async function testChartBinding() {
   }
   series[2].method = 'estimated'
   assert.equal(await matches(chart,series),false)
+  return chart
 }
 
 // The fixture has two usable facts and one deliberately private unselected update.
@@ -98,7 +99,7 @@ try {
   for (const file of files.slice(0,2)) await run(read(file))
   await run(read(new URL('reviews.sql', import.meta.url)))
   for (const file of files.slice(2)) await run(read(file))
-  await testChartBinding()
+  const chart = await testChartBinding()
   const table = 'hydra_intel.rollout_v30'
   assert.equal((await query(`select relrowsecurity from pg_class where oid='${table}'::regclass`))[0].relrowsecurity,true)
   assert.deepEqual(await query(`select proname,prosecdef from pg_proc where oid in
@@ -169,6 +170,31 @@ try {
     edit(copy)
     await scenario('select 1', () => assert.rejects(
       query('update hydra_intel.rollout_v30 set edition=$1::jsonb where '+one,[JSON.stringify(copy)]),{code:'23514'}))
+  }
+  if (files.length===6) {
+    const first = async () => (await lookup(null))[0].employer
+    await scenario('select 1', async () => {
+      await query("update hydra_intel.edition_v30 set edition=jsonb_set(edition,'{chart}',$1::jsonb) where employer=$2",
+        [JSON.stringify(chart),name(4)])
+      await asUser(async () => assert.equal(await first(),name(4)))
+    })
+    await scenario("update hydra_intel.pilot_review_v25 set question='Which department would I work in?' where employer='Test employer 1'",
+      () => asUser(async () => assert.equal(await first(),name(10))))
+    // The pilot has two facts per brief, the rollout one. Volume only breaks ties.
+    await scenario(`update hydra_intel.timelines_v23 set
+      draft=draft||'{"openings":50,"departments":{"engineering":50}}' where employer='${name(11)}'`,
+      () => asUser(async () => assert.equal(await first(),name(1))))
+    await scenario(`update hydra_intel.timelines_v23 set
+      draft=draft||'{"openings":25,"departments":{"engineering":25}}' where employer='${name(3)}'`,
+      () => asUser(async () => {
+        const names=(await lookup(null)).map(d=>d.employer)
+        assert.equal(names[0],name(3))
+        assert.deepEqual(names.slice(1),names.slice(1).sort())
+      }))
+    await scenario("update hydra_intel.timelines_v23 set built_at=now()-interval '37 hours' where employer='Test employer 1'",
+      () => asUser(async () => assert.equal(await first(),name(10))))
+    await scenario("update hydra_intel.timelines_v23 set built_at=now()-interval '37 hours'",
+      () => asUser(async () => assert.equal((await lookup(null)).length,96)))
   }
   for (const [label,sql] of Object.entries(hidden)) {
     await scenario(sql, () => asUser(async () => {

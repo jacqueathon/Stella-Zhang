@@ -4,7 +4,7 @@ Shaun (xzacutionar), Version 164. Branch `xzacutionar/hydra-intel-v30-rollout` s
 
 ## Where to find the briefs
 
-Sign in and open **Jobs → Company insights**. **Browse employers** opens with the first available company brief expanded. Choose another employer from the dropdown to switch briefs. Collapsing and reopening the directory keeps your selection if the employer is still listed. Leaving the tab and returning starts with the first employer again.
+Sign in and open **Jobs → Company insights**. **Browse employers** opens with the most complete available company brief expanded. The directory prioritises revenue quarters, then sourced updates, then hiring explanations. Tracked listings break ties, followed by company name. The remaining employers stay alphabetical. Choose another employer from the dropdown to switch briefs. Collapsing and reopening the directory keeps your selection if the employer is still listed. Leaving the tab and returning starts with the first employer again.
 
 The directory also covers employers without a current advert. Expand **Hydra Intel** inside a live job in Explore Jobs or My Matches for the same brief when the employer name matches exactly. The existing match list, scores, filters and archives are unchanged.
 
@@ -22,7 +22,7 @@ For a clean environment, load the reviewed pilot first. Supply the additional re
 
 The browser requests briefs only on demand. The in-memory cache lasts at most two minutes and sign-out clears it. No model, account profile, paid data service, background worker, new dependency or scheduled refresh is involved. The upstream freshness limit is 36 hours.
 
-Run `node --test tests/*.test.mjs` and the existing pilot tests. With PGlite 0.6.4 available in an isolated environment, run `node tests/hydra-pilot/check96.mjs` followed by the paths to the evidence V2.4, editorial V2.5, pilot V2.6, edition V3.0 and rollout V3.0 migrations in that order. The fixtures use only synthetic records.
+Run `node --test tests/*.test.mjs` and the existing pilot tests. With PGlite 0.6.4 available in an isolated environment, run `node tests/hydra-pilot/check96.mjs` followed by the paths to the evidence V2.4, editorial V2.5, pilot V2.6, edition V3.0 and rollout V3.0 migrations in that order, then the featured brief migration as the sixth path. The fixtures use only synthetic records.
 
 ## Withdrawal
 
