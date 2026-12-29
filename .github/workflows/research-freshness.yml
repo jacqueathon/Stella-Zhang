@@ -1,0 +1,22 @@
+name: HydraStack scheduled collector freshness
+on:
+  schedule:
+    - cron: '47 3,9,15,21 * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.ref == 'refs/heads/main' && vars.HS_FRESHNESS_PAUSED != 'true'
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          python3 ops/research/health.py | tee -a "$GITHUB_STEP_SUMMARY"
