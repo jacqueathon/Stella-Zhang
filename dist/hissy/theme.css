@@ -40,7 +40,12 @@ html[data-hs-theme=hissy] header.wrap{width:100%;border-bottom:1px solid var(--l
 html[data-hs-theme=hissy] .site-nav{width:min(1152px,92%);margin:auto;border:0}
 html[data-hs-theme=hissy] .nav-links a{font-weight:700;font-size:15px}
 html[data-hs-theme=hissy] .nav-links .sign-in{color:#214dcc;border:0}
+.cover .hissy-slogan{display:none}
 html[data-hs-theme=hissy] .cover{display:contents}
+html[data-hs-theme=hissy] .cover :is(.standard-intro,.career-plate),
+html[data-hs-theme=hissy] main.wrap>.entry-note{display:none}
+html[data-hs-theme=hissy] .cover .hissy-slogan{display:block;text-wrap:balance}
+html[data-hs-theme=hissy] .cover .hissy-slogan strong{display:block;color:#2349c4}
 html[data-hs-theme=hissy] main.wrap{display:flex;flex-direction:column}
 html[data-hs-theme=hissy] :is(.cover>div,.atlas-cover>header){
  background:#e4f3ff url(sky.svg) right bottom/55% auto no-repeat;
@@ -65,9 +70,6 @@ html[data-hs-theme=hissy] .product-row:nth-child(2) .route-number{background-ima
 html[data-hs-theme=hissy] .product-row:nth-child(3) .route-number{background-image:url(checklist.svg)}
 html[data-hs-theme=hissy] .product-row h3{font:800 22px/1.2 var(--hs-face);letter-spacing:-.04em}
 html[data-hs-theme=hissy] .product-row p{font-size:15px}
-html[data-hs-theme=hissy] .career-plate{order:2;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:34px;border:1px solid var(--line);border-radius:22px;background:white;padding:28px;box-shadow:var(--hs-shadow);margin:0 0 28px}
-html[data-hs-theme=hissy] #skill-terrain{grid-area:1/2/6/3}
-html[data-hs-theme=hissy] .career-plate .terrain{margin:0}
 html[data-hs-theme=hissy] .terrain [data-band]{fill:#dff4ff;stroke:#709bdf}
 html[data-hs-theme=hissy] .terrain [data-band]:nth-child(5n){stroke:#3060dc}
 html[data-hs-theme=hissy] .terrain .sample-cut{stroke:#2660bf}
@@ -75,7 +77,7 @@ html[data-hs-theme=hissy] :is(.skill-list,.skill-list li,.plate-foot){border-col
 html[data-hs-theme=hissy] .skill-list button{color:var(--ink);border-radius:12px}
 html[data-hs-theme=hissy] .skill-list button[aria-pressed=true]{background:#e2f9ed;color:#136249;border-color:#8cdbc0}
 html[data-hs-theme=hissy] .sample-caption{font:700 14px var(--hs-face);color:#294cc6}
-html[data-hs-theme=hissy] :is(.entry-note,.questions,.closing){order:3}
+html[data-hs-theme=hissy] :is(.questions,.closing){order:3}
 html[data-hs-theme=hissy] :is(.index-cap,.closing,.questions,.plate-heading) h2{font:800 clamp(22px,2vw,29px)/1.2 var(--hs-face);color:var(--ink)}
 html[data-hs-theme=hissy] .faq-list summary{color:#1a3052}
 html[data-hs-theme=hissy] :is(.questions,.closing,.site-footer,.faq-list details){border-color:var(--line)}
@@ -160,8 +162,6 @@ html[data-hs-theme=hissy] #account-panel .brand:before{content:"";width:47px;hei
 html[data-hs-theme=hissy] #account-panel :is(a,.secondary){color:#2651cc}
 html[data-hs-theme=hissy] #account-panel :is(input,select,textarea,.secondary){border:1px solid #c8d9ec;background:#f9fbff;border-radius:12px}
 @media(max-width:900px){
- html[data-hs-theme=hissy] .career-plate{grid-template-columns:1fr}
- html[data-hs-theme=hissy] #skill-terrain{grid-area:auto}
  html[data-hs-theme=hissy] .atlas-cover{display:flex;flex-direction:column;gap:18px}
  html[data-hs-theme=hissy] .atlas-cover>*{width:100%}
  html[data-hs-theme=hissy] #routePlate{order:4}
