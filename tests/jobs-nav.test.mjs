@@ -1,19 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {jobsNav} from '../dist/jobs-nav.mjs';
+import {routeForHistory} from '../dist/dashboard-history.mjs';
 import {jobDetail} from '../dist/job-detail.mjs';
 import {listing} from '../dist/job-feed.mjs';
 import {listingBrief,renderIntel} from '../dist/intel.mjs';
 import {readFileSync} from 'node:fs';
 
-test('all Jobs routes remain reachable with one selected destination',()=>{
-  for(const key of ['live','feed','companies','jobs','package']){
+test('Jobs shows the four visible destinations with one selected tab',()=>{
+  const tabs=['live','feed','companies','jobs'];
+  for(const key of tabs){
     const html=jobsNav(key);
     assert.equal(html.match(/aria-pressed="true"/g).length,1);
-    assert.equal(html.match(/data-tab=/g).length,5);
+    assert.deepEqual([...html.matchAll(/data-tab="([^"]+)"/g)].map(match=>match[1]),tabs);
     assert.ok(html.includes('data-tab="'+key+'"\n    class="active"'));
     assert.match(html,/Z2\.0ai/);
   }
+});
+test('history still recognises the company package without a Jobs button',()=>{
+  assert.equal(routeForHistory({view:'jobs',jobTab:'package'}).jobTab,'package');
+  const html=jobsNav('package');
+  assert.doesNotMatch(html,/data-tab="package"|Target a company|aria-pressed="true"/);
+  assert.match(html,/data-tab="jobs"[^>]*>Archive</);
+  const app=readFileSync(new URL('../dist/app.mjs',import.meta.url),'utf8');
+  assert.doesNotMatch(app,/Target a company/i);
 });
 test('only Company insights hosts the standalone employer browser, outside the navigation',()=>{
   const directory='<hydra-intel-directory hidden></hydra-intel-directory>';
