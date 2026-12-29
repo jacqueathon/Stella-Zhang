@@ -87,6 +87,32 @@ function layout(job,icon){
     <div class="h-footer">${button('details','Full job details &amp; sources','h-btn')}${button('back','Back to results')}</div>`;
 }
 
+// Keep the native job panel mounted so collapsing it preserves its data and
+// any open subsections without closing the job or requesting a new report.
+export function detailsDisclosure(scope,footer,shortcut){
+  function setExpanded(expanded){
+    scope.classList.toggle('h-visible',expanded);
+    for(const button of [footer,shortcut]){
+      button.setAttribute('aria-controls',scope.id);
+      button.setAttribute('aria-expanded',String(expanded));
+    }
+    footer.textContent=expanded?'Hide job details & sources':'Full job details & sources';
+    shortcut.textContent=expanded?'Hide full job details':'View full job details';
+  }
+  setExpanded(false);
+  return {
+    expand:()=>setExpanded(true),
+    toggle(){
+      const opening=!scope.classList.contains('h-visible');
+      setExpanded(opening);
+      if(opening){
+        footer.focus({preventScroll:true});
+        footer.scrollIntoView({block:'start'});
+      }
+    }
+  };
+}
+
 export function workspace({icon,getState,openModal,task,search}){
   let close,activePanel;
   function present(job,source,host,origin){
@@ -115,9 +141,11 @@ export function workspace({icon,getState,openModal,task,search}){
       main.classList.add('h-source');
     }else{
       main.hidden=true;
+      source.id='h-archive-details';
       source.className='h-original modal-body';
       page.append(source);
     }
+    const details=detailsDisclosure(scope,find('.h-footer [data-hs="details"]'),control('details'));
     let info,prompt=false;
     function fit(){
       slot('fit').textContent=prompt?info.tips.ask:info.tips.fit;
@@ -167,7 +195,7 @@ export function workspace({icon,getState,openModal,task,search}){
       slot('report').hidden=!native('.z12-request:not([hidden])');
     }
     function reveal(selector){
-      scope.classList.add('h-visible');
+      details.expand();
       const target=native(selector)||source;
       target.tabIndex=-1;
       target.focus({preventScroll:true});
@@ -213,7 +241,7 @@ export function workspace({icon,getState,openModal,task,search}){
       if(action==='profile'||action==='prompt'){prompt=action==='prompt';fit();return;}
       if(action==='fit'){find('.h-fit').scrollIntoView({block:'center'});control('profile').focus({preventScroll:true});return;}
       if(action==='save')return originalSave()?.click();
-      if(action==='details')return reveal(live?'.job-insight, .z-match > .z-step':'.detail-grid');
+      if(action==='details')return details.toggle();
       if(action==='timeline')return reveal('[data-job-timeline]');
       if(action==='forecast')return reveal('[data-wave-slot]');
       if(action==='evidence')return reveal('z-job-context');

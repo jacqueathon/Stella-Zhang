@@ -399,6 +399,10 @@ html[data-hs-theme=hissy] .shell .h-title .company-mark{height:76px;width:76px;b
 .h-comic img{width:39%;max-width:130px}
 .h-comic strong{display:block;font-size:18px;margin-bottom:6px}
 .h-reader .h-footer{margin-top:26px;justify-content:space-between}
+.h-reader .h-footer [data-hs="details"]{scroll-margin-top:85px;gap:12px}
+.h-reader .h-footer [data-hs="details"]::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.h-reader .h-footer [aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.h-reader:has(+ #main.h-source.h-visible){padding-bottom:0}
 .h-popup{font:16px/1.55 var(--hs-face);color:var(--ink);display:flow-root}
 .h-popup>img{float:right;width:32%;margin:0 0 12px 12px}
 .h-popup p{margin:8px 0 17px}
