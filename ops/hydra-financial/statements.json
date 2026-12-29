@@ -1,0 +1,490 @@
+[
+  {
+    "name": "DoorDash",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 2873000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1792789/000179278926000012/prodq4dashex991-pressrelea.htm",
+    "filed": "2026-02-18",
+    "tag": "Revenue"
+  },
+  {
+    "name": "DoorDash",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 3955000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1792789/000179278926000012/prodq4dashex991-pressrelea.htm",
+    "filed": "2026-02-18",
+    "tag": "Revenue"
+  },
+  {
+    "name": "FIGS",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 151832000,
+    "url": "https://ir.wearfigs.com/news/news-details/2026/FIGS-Releases-Fourth-Quarter-and-Full-Year-2025-Financial-Results/default.aspx",
+    "filed": "2026-02-26",
+    "tag": "Net revenues"
+  },
+  {
+    "name": "FIGS",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 201896000,
+    "url": "https://ir.wearfigs.com/news/news-details/2026/FIGS-Releases-Fourth-Quarter-and-Full-Year-2025-Financial-Results/default.aspx",
+    "filed": "2026-02-26",
+    "tag": "Net revenues"
+  },
+  {
+    "name": "Figma",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 216945000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1579878/000162828026009024/fy25pressrelease.htm",
+    "filed": "2026-02-18",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Figma",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 303776000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1579878/000162828026009024/fy25pressrelease.htm",
+    "filed": "2026-02-18",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Match Group",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 860176000,
+    "url": "https://www.sec.gov/Archives/edgar/data/891103/000089110326000020/mtch8-k20260203ex991.htm",
+    "filed": "2026-02-03",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Match Group",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 878006000,
+    "url": "https://www.sec.gov/Archives/edgar/data/891103/000089110326000020/mtch8-k20260203ex991.htm",
+    "filed": "2026-02-03",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 300648000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000047/maxq42025-earningsreleasee.htm",
+    "filed": "2026-02-23",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "revenue": 264309000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000117/maxq12026-earningsreleasex.htm",
+    "filed": "2026-04-29",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "revenue": 251622000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000198/maxq22026-earningsreleasex.htm",
+    "filed": "2026-07-29",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "revenue": 306514000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000263/maxq32026-earningsreleasex.htm",
+    "filed": "2026-10-28",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 291155000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000047/maxq42025-earningsreleasee.htm",
+    "filed": "2026-02-23",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2026-01-01",
+    "end": "2026-03-31",
+    "revenue": 310004000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000117/maxq12026-earningsreleasex.htm",
+    "filed": "2026-04-29",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2026-04-01",
+    "end": "2026-06-30",
+    "revenue": 316875000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000198/maxq22026-earningsreleasex.htm",
+    "filed": "2026-07-29",
+    "tag": "Revenue"
+  },
+  {
+    "name": "MediaAlpha",
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "revenue": 375946000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1818383/000181838326000263/maxq32026-earningsreleasex.htm",
+    "filed": "2026-10-28",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Reddit",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 427707000,
+    "url": "https://investor.redditinc.com/news-events/news-releases/news-details/2026/Reddit-Reports-Fourth-Quarter-and-Full-Year-2025-Results-Announces-1-Billion-Share-Repurchase-Program/default.aspx",
+    "filed": "2026-02-05",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Reddit",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 725607000,
+    "url": "https://investor.redditinc.com/news-events/news-releases/news-details/2026/Reddit-Reports-Fourth-Quarter-and-Full-Year-2025-Results-Announces-1-Billion-Share-Repurchase-Program/default.aspx",
+    "filed": "2026-02-05",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Reformation",
+    "start": "2024-09-29",
+    "end": "2024-12-28",
+    "revenue": 121241000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2024-12-29",
+    "end": "2025-03-29",
+    "revenue": 86091000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2025-03-30",
+    "end": "2025-06-28",
+    "revenue": 125073000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2025-06-29",
+    "end": "2025-09-27",
+    "revenue": 145715000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2025-09-28",
+    "end": "2025-12-27",
+    "revenue": 150225000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2025-12-28",
+    "end": "2026-03-28",
+    "revenue": 112300000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1787117/000110465926084856/tm2513004-10_s1.htm",
+    "filed": "2026-07-20",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2026-03-29",
+    "end": "2026-06-27",
+    "revenue": 155233000,
+    "url": "https://investors.thereformation.com/2026-09-10-Reformation-Announces-Second-Quarter-Fiscal-2026-Results",
+    "filed": "2026-09-10",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Reformation",
+    "start": "2026-06-28",
+    "end": "2026-09-26",
+    "revenue": 173565000,
+    "url": "https://investors.thereformation.com/2026-11-05-Reformation-Announces-Third-Quarter-Fiscal-2026-Results",
+    "filed": "2026-11-05",
+    "tag": "Net revenue, 13 weeks"
+  },
+  {
+    "name": "Rexford Industrial",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 242895000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1571283/000157128326000003/rexrex991q4-2025.htm",
+    "filed": "2026-02-04",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Rexford Industrial",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 248097000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1571283/000157128326000003/rexrex991q4-2025.htm",
+    "filed": "2026-02-04",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Rocket Lab",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 132388000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1819994/000181999426000012/rklb-02262026ex991.htm",
+    "filed": "2026-02-26",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Rocket Lab",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 179652000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1819994/000181999426000012/rklb-02262026ex991.htm",
+    "filed": "2026-02-26",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Roku",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 1201047000,
+    "url": "https://image.roku.com/bWFya2V0aW5n/4Q25-Shareholder-Letter.pdf",
+    "filed": "2026-02-12",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "revenue": 1020672000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026029310/roku-20260331.htm",
+    "filed": "2026-05-01",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "revenue": 1111038000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026054335/roku-20260630.htm",
+    "filed": "2026-08-06",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "revenue": 1210638000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026068887/roku-20260930.htm",
+    "filed": "2026-11-02",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 1394903000,
+    "url": "https://image.roku.com/bWFya2V0aW5n/4Q25-Shareholder-Letter.pdf",
+    "filed": "2026-02-12",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2026-01-01",
+    "end": "2026-03-31",
+    "revenue": 1248879000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026029310/roku-20260331.htm",
+    "filed": "2026-05-01",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2026-04-01",
+    "end": "2026-06-30",
+    "revenue": 1354690000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026054335/roku-20260630.htm",
+    "filed": "2026-08-06",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "Roku",
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "revenue": 1502022000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1428439/000162828026068887/roku-20260930.htm",
+    "filed": "2026-11-02",
+    "tag": "Total net revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "revenue": 4067000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026039276/spaceexplorationtechnologi.htm",
+    "filed": "2026-06-01",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "revenue": 4071000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052535/spcx-20260630.htm",
+    "filed": "2026-08-04",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "revenue": 5576000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066880/spcx-20260930.htm",
+    "filed": "2026-10-22",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "tag": "Consolidated revenue",
+    "annual": {
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "value": 18674000000,
+      "filed": "2026-06-01",
+      "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026039276/spaceexplorationtechnologi.htm"
+    },
+    "nine": {
+      "start": "2025-01-01",
+      "end": "2025-09-30",
+      "value": 13714000000,
+      "filed": "2026-10-22",
+      "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066880/spcx-20260930.htm"
+    }
+  },
+  {
+    "name": "SpaceX",
+    "start": "2026-01-01",
+    "end": "2026-03-31",
+    "revenue": 4694000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026039276/spaceexplorationtechnologi.htm",
+    "filed": "2026-06-01",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2026-04-01",
+    "end": "2026-06-30",
+    "revenue": 7814000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026052535/spcx-20260630.htm",
+    "filed": "2026-08-04",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "SpaceX",
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "revenue": 14575000000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026066880/spcx-20260930.htm",
+    "filed": "2026-10-22",
+    "tag": "Consolidated revenue"
+  },
+  {
+    "name": "The Trade Desk",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 741012000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1671933/000167193326000009/ttd-20260225x8kexx991.htm",
+    "filed": "2026-02-25",
+    "tag": "Revenue"
+  },
+  {
+    "name": "The Trade Desk",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 846791000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1671933/000167193326000009/ttd-20260225x8kexx991.htm",
+    "filed": "2026-02-25",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Veeva Systems",
+    "start": "2024-11-01",
+    "end": "2025-01-31",
+    "revenue": 720886000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1393052/000139305226000007/veev-20260131q426xex991.htm",
+    "filed": "2026-03-04",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Veeva Systems",
+    "start": "2025-11-01",
+    "end": "2026-01-31",
+    "revenue": 835951000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1393052/000139305226000007/veev-20260131q426xex991.htm",
+    "filed": "2026-03-04",
+    "tag": "Total revenues"
+  },
+  {
+    "name": "Viant Technology",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 90054000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1828791/000182879126000018/dsp-20260311xexx991.htm",
+    "filed": "2026-03-11",
+    "tag": "Revenue"
+  },
+  {
+    "name": "Viant Technology",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 110124000,
+    "url": "https://www.sec.gov/Archives/edgar/data/1828791/000182879126000018/dsp-20260311xexx991.htm",
+    "filed": "2026-03-11",
+    "tag": "Revenue"
+  },
+  {
+    "name": "ZipRecruiter",
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "revenue": 111020000,
+    "url": "https://s202.q4cdn.com/155816774/files/doc_financials/2025/q4/Q4-2025-Shareholder-Letter-FINAL.pdf",
+    "filed": "2026-02-25",
+    "tag": "Revenue"
+  },
+  {
+    "name": "ZipRecruiter",
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "revenue": 111673000,
+    "url": "https://s202.q4cdn.com/155816774/files/doc_financials/2025/q4/Q4-2025-Shareholder-Letter-FINAL.pdf",
+    "filed": "2026-02-25",
+    "tag": "Revenue"
+  }
+]
