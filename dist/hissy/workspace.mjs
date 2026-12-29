@@ -1,6 +1,7 @@
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
 import {escapeHtml as esc,safeUrl} from '../core.mjs';
+import {hydraIntel} from '../hydra-intel.mjs';
 import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
 import {skillProfile} from '../atlas-plate.mjs';
@@ -87,7 +88,7 @@ function layout(job,icon){
         <div data-h-report hidden>${button('report','Personalised report options')}</div>`)}
       ${section('h-plan',`<div class="h-split"><div><h2>How to approach this role</h2><p data-h-approach></p>
         <div class="h-row">${button('prepare','Tailor résumé','h-btn')}${button('practice','Practise an example')}</div></div>${art('map')}</div><div data-h-plan></div>`)}
-      ${section('h-forecast',`<h2>Company hiring outlook</h2><div class="h-split"><div><p>Explore company-wide hiring patterns and see what changed over time. These figures cover multiple teams.</p><div class="h-row">${button('forecast','Hiring forecast','h-btn')}${button('timeline','Company timeline')}</div></div><hs-outlook></hs-outlook></div>`)}
+      ${section('h-forecast',`${job.archive?'':hydraIntel(job.company)}<h2>Company hiring outlook</h2><div class="h-split"><div><p>Explore company-wide hiring patterns and see what changed over time. These figures cover multiple teams.</p><div class="h-row">${button('forecast','Hiring forecast','h-btn')}${button('timeline','Company timeline')}</div></div><hs-outlook></hs-outlook></div>`)}
     </div><aside>
       ${section('h-skills',`<h2>Skills to bring</h2><div data-h-skills></div>${button('details','View full job details')}${button('why','Compare my skills')}`)}
       ${section('h-next',`<h2>${art('checklist')} Your next steps</h2>

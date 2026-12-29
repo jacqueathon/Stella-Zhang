@@ -1,3 +1,4 @@
+import {configureHydraIntel} from './hydra-intel.mjs';
 import * as hissy from './hissy/workspace.mjs';
 import {requestReport,reportBody} from './job-demand.mjs';
 import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
@@ -152,6 +153,7 @@ export function clearResearch() {
   configureOutlook(null);
   configureWaves(null);
   configureJobContext(null);
+  configureHydraIntel(null);
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -1796,7 +1798,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -1808,6 +1810,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   configureOutlook(customer,readTitles);
   configureWaves(readWaves);
   configureJobContext(readActivity);
+  configureHydraIntel(readIntel);
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;

@@ -391,6 +391,8 @@ html[data-hs-theme=hissy] .shell .h-title .company-mark{height:76px;width:76px;b
 .h-grid .h-fit{--paper:#e7faed;--edge:#c3ecd3}
 .h-grid .h-plan{--paper:#fff5e0;--edge:#f6e5bf}
 .h-grid .h-comic{--paper:#ffebed;--edge:#fad9de;box-shadow:none;padding:14px 28px}
+/* The reader already carries the brief when full source details expand. */
+#main.h-source .z-path hydra-intel{display:none}
 .h-grid .h-forecast{--paper:#f0edff;--edge:#dbd4f9}
 .h-reader .h-split{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 32%;gap:10px}
 .h-reader .h-split>img,.h-reader .h-art img{width:100%;max-width:206px;justify-self:center}
