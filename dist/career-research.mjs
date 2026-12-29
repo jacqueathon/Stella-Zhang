@@ -1,5 +1,11 @@
+import {postingText} from './match-description.mjs';
+import {matchDetails} from './job-detail.mjs';
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
+
+// Display only. Keep the original document out of ranking, saved jobs and
+// downstream tools. The entry expires with its in-memory search result.
+const descriptions=new WeakMap();
 
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
 const words = value => String(value || '').toLowerCase().match(/[a-z][a-z0-9]+/g) || [];
@@ -89,6 +95,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
     detail.skills=model.skills.filter(s=>tokens.includes(' '+s+' '));
     detail.signals=postingSignals(detail,body);
     detail.excerpt=body;
+    descriptions.set(detail,row.content);
     detail.v=encode(model,(job.title+' ').repeat(8)+detail.skills.join(' ')+' '+body);
     return detail;
   });
@@ -218,6 +225,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
   const cards=results.map(({job,reasons,cautions})=>{
     const stamp=(job.published?'Published '+job.published+' · ':'')+(job.cached?'Cached · ':'')+'Board checked '+date(job.checked);
     const header=matchHeader?.(job,bookmark,stamp);
+    const source=descriptions.get(job);
     return `<article class="panel research-card" data-match-id="${e(job.id)}">
     ${header||`<p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>`}
     <details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
@@ -225,6 +233,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
     ${header?'':historyBadge(job.company)}
     <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     ${header?'':'<small>'+e(stamp)+'</small>'}
+    ${source?matchDetails(postingText(source)):''}
     ${jobPath(job,`<a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}`)}
     </details>
