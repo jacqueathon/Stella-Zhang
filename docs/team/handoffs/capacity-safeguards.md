@@ -4,9 +4,11 @@ Branch xzacutionar/capacity-safeguards. Base 35678c9f2f3d1df6620252f39cee48ad2b3
 
 ## Active monitoring
 
-The production migration hs_private_capacity_daily_v1 already installed ops/capacity/monitor.sql. Do not apply twice. Daily at 05:57 UTC it caches aggregate database sizes and reads a recent historical comparison from hs_guard.health. Read hs_capacity.daily and hs_capacity.alerts with an owner connection. The 320 million byte warning covers the application's 325 million byte guard. The 70%, 80% and 90% levels use the full cluster, measured against 500 MiB. Sampling is daily, so sudden growth can outrun warnings. No collector thresholds changed.
+The production migration `20261229214127_ingestion_warning_only_480mb.sql` supersedes the original thresholds. It has already run on HydraStack. Keep the scheduled daily snapshot at 05:57 UTC. The private monitor records one warning on crossing 480,000,000 bytes in the sum of database sizes. The level is 96 percent of 500 decimal MB. This live total is a planning estimate. Supabase evaluates billing separately. A rapid import can cross the threshold between checks.
 
-Discord delivery requires a new dedicated incoming webhook saved directly in Supabase Vault under hs_capacity_discord_v1. Never paste credentials in Git, logs or chat. Rotate any previously exposed webhook. Once configured, select hs_capacity.sample() can queue a pending alert less than two calendar days old. A request ID confirms queueing only. Check net._http_response status_code by ID promptly. No automatic retries or historical alert flood. To pause only the new job use select cron.unschedule('hs-capacity-daily-v1'). Preserve the samples.
+No database size threshold blocks ingestion. Source cooldowns, validation, rate limits, concurrency and manual pause controls remain in place. Prior migration files describe historical installations. Apply subsequent migrations in order. Use ops/capacity/monitor.sql only on a new installation.
+
+Read hs_capacity.daily and hs_capacity.alerts as an owner. The optional Discord route remains unconfigured unless the dedicated webhook is present in Vault. No credentials are needed for a SQL capacity check. An independent ChatGPT notification checks the live total every four hours.
 
 ## Staging
 

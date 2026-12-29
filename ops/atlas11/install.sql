@@ -35,8 +35,6 @@ begin
  select result into summary from atlas11.runs where run=id;
  if found then return summary; end if;
  if (select count(*) from atlas11.runs where checked_at>now()-interval '24 hours')>=8
- or pg_database_size(current_database())>=440000000 or
- pg_total_relation_size('atlas11.leads')+pg_total_relation_size('atlas11.runs')>=8388608
  then raise exception 'Activity budget reached, no deletion'; end if;
 
  select jsonb_object_agg(p.employer,x->>'state'),count(*) filter(where (x->>'pages')::int>0)
@@ -68,8 +66,6 @@ begin
  ) select count(*),count(*) filter(where channel='social') into n,social from written;
  summary:=jsonb_build_object('checked',95,'readable',readable,'shared',shared,'inserted',n,'social',social);
  insert into atlas11.runs(run,mode,states,sources,result) values(id,m,status_map,req->'sources',summary);
- if pg_total_relation_size('atlas11.leads')+pg_total_relation_size('atlas11.runs')>8388608 then
-  raise exception 'Storage cap, run rolled back'; end if;
  return summary;
 end $$;
 revoke all on function public.atlas11_activity(jsonb) from public,anon,authenticated;

@@ -44,9 +44,6 @@ declare
   inserted integer;
 begin
   perform set_config('lock_timeout','750ms',true);
-  if (select sum(pg_database_size(datname)) from pg_database) >= 380*1024*1024 then
-    raise exception 'Storage guard';
-  end if;
   insert into hydra_intel.evidence_v24
     (company_id, employer, website, published, kind, source_type, url, fact)
   select c.id,c.name,c.website,(j->>'date')::date,j->>'kind',j->>'source_type',j->>'url',j->>'fact'

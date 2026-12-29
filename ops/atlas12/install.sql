@@ -68,8 +68,7 @@ begin
  select from jsonb_array_elements(req->'checks') c where (c->>'employer',c->>'host',c->>'kind')=(r.employer,r.host,r.kind)
  and c->>'state' in ('paused','restricted','excluded','offsite','unavailable','robots','error','matched','no_match')))
  then raise exception 'Missing route'; end if;
- if pg_database_size(current_database())>=440000000
- or (select count(*) from atlas12.runs where recorded>now()-interval '24 hours')>=4 then raise exception 'Review budget reached'; end if;
+ if (select count(*) from atlas12.runs where recorded>now()-interval '24 hours')>=4 then raise exception 'Review budget reached'; end if;
  with valid as (
   select p.company_id,x.title,x.url,x.kind,x.day
   from jsonb_to_recordset(req->'rows') x(employer text,title text,url text,kind text,day date)
@@ -87,8 +86,6 @@ begin
  ) select count(*),count(distinct company_id) into n,co from written;
  outp:=jsonb_build_object('new_records',n,'employers_with_additions',co,'checked',95);
  insert into atlas12.runs(run,checks,result) values(rid,req->'checks',outp);
- if pg_total_relation_size('atlas12.evidence')+pg_total_relation_size('atlas12.runs')>4194304 then
-  raise exception 'Storage cap. Run rolled back'; end if;
  return outp;
 end $$;
 revoke all on function public.atlas12_review(jsonb) from public,anon,authenticated;

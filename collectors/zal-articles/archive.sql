@@ -18,7 +18,6 @@ begin
     raise exception 'invalid batch';
   end if;
   perform pg_advisory_xact_lock(hashtext('zal_newsroom_daily'));
-  if pg_database_size(current_database())>=400000000 then raise exception 'archive capacity guard';end if;
   select 96-count(*) into allowance from atlas_articles.sources
     where collected>=date_trunc('day',now(),'UTC');
   for item in select value from jsonb_array_elements(req->'items') loop

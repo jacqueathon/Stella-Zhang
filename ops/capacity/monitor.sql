@@ -1,4 +1,4 @@
--- Isolated capacity history. No changes to collectors or their thresholds.
+-- Initial installation only. Warning measured in decimal MB across databases.
 set local lock_timeout='300ms';
 create schema hs_capacity;
 revoke all on schema hs_capacity from public,anon,authenticated,service_role;
@@ -14,8 +14,7 @@ create table hs_capacity.alerts(
 revoke all on all tables in schema hs_capacity from public,anon,authenticated,service_role;
 create function hs_capacity.band(b bigint) returns integer language sql immutable strict
 set search_path='' as $$
- select case when b>=450*1048576 then 90 when b>=400*1048576 then 80
-             when b>=350*1048576 then 70 else 0 end
+ select case when b>=480000000 then 96 else 0 end
 $$;
 create function hs_capacity.sample() returns void language plpgsql security invoker
 set search_path='' as $$
@@ -34,20 +33,17 @@ begin
  if old.day is distinct from d then
    insert into hs_capacity.daily values(d,t,a,b,a-(select (summary->>'db_bytes')::bigint
     from hs_guard.health where checked<=t-interval '24 hours'
-    and checked>t-interval '26 hours' order by checked desc limit 1),l,a>=320000000);
-   if l>coalesce(old.level,0) then
-     insert into hs_capacity.alerts(day,alert) values(d,format('Cluster usage reached %s%% of 500 MiB',l));
-   end if;
-   if a>=320000000 and (not coalesce(old.guard_near,false) or
-     (a>=325000000 and old.app_bytes<325000000)) then
-     insert into hs_capacity.alerts(day,alert) values(d,format('Collector guard at 325 MB. Measured %s MB',round(a/1000000.0,2)));
+    and checked>t-interval '26 hours' order by checked desc limit 1),l,l=96);
+   if l=96 and coalesce(old.level,0)<>96 then
+     insert into hs_capacity.alerts(day,alert)
+     values(d,format('480 MB upgrade reminder. Database total %s MB. Check Supabase Pro.',round(b/1000000.0,2)));
    end if;
  end if;
  -- Delivery is opt-in. Never consult another application's credential.
- if exists(select from hs_capacity.alerts where request_id is null and day>=d-1) then
+ if exists(select from hs_capacity.alerts where request_id is null and day>=d-1 and alert like '480 MB upgrade reminder.%') then
   select decrypted_secret into hook from vault.decrypted_secrets where name='hs_capacity_discord_v1';
   if hook ~ '^https://discord[.]com/api/webhooks/[0-9]+/[a-zA-Z0-9_-]+$' then
-   for item in select * from hs_capacity.alerts where request_id is null and day>=d-1 order by day limit 3 loop
+   for item in select * from hs_capacity.alerts where request_id is null and day>=d-1 and alert like '480 MB upgrade reminder.%' order by day limit 3 loop
     update hs_capacity.alerts set request_id=net.http_post(url:=hook,
       body:=jsonb_build_object('content',format('HydraStack capacity (%s UTC) | %s',item.day,item.alert),
       'allowed_mentions',jsonb_build_object('parse','[]'::jsonb))),queued_at=clock_timestamp()

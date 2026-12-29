@@ -74,7 +74,7 @@ end $$;
 create function atlas_top.next_file() returns bigint language plpgsql set search_path=pg_catalog as $$
 declare f record; req bigint; u text;
 begin
- if not pg_try_advisory_xact_lock(hashtext('atlas-top-history')) or pg_database_size(current_database())>360000000
+ if not pg_try_advisory_xact_lock(hashtext('atlas-top-history'))
  or exists(select from atlas_top.files where state='waiting' or (state in ('http-403','http-429') and requested>now()-interval '24 hours')) then return null;end if;
  select * into f from atlas_top.files where attempts<3 and state<>'done' and (requested is null or requested<now()-interval '1 day')
  order by attempts,observed desc,provider limit 1 for update skip locked;

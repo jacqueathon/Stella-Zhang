@@ -106,8 +106,6 @@ def main(mode):
     output = Path('batch.json')
     if mode == 'plan':
         result = rpc('plan', {})
-        if not result['capacity']:
-            sys.exit('Storage guard reached. Review database capacity.')
         plan.write_text(json.dumps(result))
         print('Target', result['slot'] or 'No eligible snapshot. Check coverage and retry history.')
     elif mode == 'fetch':
