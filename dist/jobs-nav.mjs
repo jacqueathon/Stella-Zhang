@@ -17,7 +17,7 @@ export function jobsNav(active) {
     <span class="z-mobile">Z2.0ai</span><h1>Jobs &amp; companies</h1>
     <nav class="job-tabs" aria-label="Jobs and research">
       <div>${[['live','My matches'],['feed','Explore jobs'],['companies','Company insights']].map(tab).join('')}</div>
-      <div>${[['package','Target a company'],['jobs','Archive']].map(tab).join('')}</div>
+      <div>${tab(['jobs','Archive'])}</div>
     </nav>
   </header>${active==='companies'?insightsGuide()+'<hydra-intel-directory hidden></hydra-intel-directory>':''}`;
 }

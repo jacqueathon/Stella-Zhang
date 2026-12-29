@@ -424,7 +424,7 @@ function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`
   const title=(['feed','jobs','live'].includes(jobTab)?hissy.jobHeading(jobTab):'')+(customer ? jobsNav(jobTab)
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS'));
   const tabs=
-    [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>'],['package','Target a company']];
+    [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>']];
   const menu=customer?'':'<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
   if (jobTab==='package') return title+menu+companies.page();
