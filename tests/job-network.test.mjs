@@ -4,7 +4,7 @@ import {profileEvidence,contactsFor,message,networkButton,showNetwork} from '../
 import {listing} from '../dist/job-feed.mjs';
 import {buildNetwork} from '../dist/social-capital.mjs';
 
-test('Atlas offers three direct searches without external shortcuts',()=>{
+test('HydraStack offers three direct searches without external shortcuts',()=>{
   let html;
   const panel={querySelector:()=>({replaceChildren(){}}),querySelectorAll:()=>[]};
   const render=lookup=>showNetwork({querySelector:()=>panel},(_,body)=>{html=body},
@@ -12,9 +12,10 @@ test('Atlas offers three direct searches without external shortcuts',()=>{
   render(async()=>({status:'ready',remaining:5}));
   assert.deepEqual([...html.matchAll(/data-lookup="(.*?)"/g)].map(m=>m[1]),['manager','alumni','recruiter']);
   assert.match(html,/data-team.*value="Operations"/);
+  assert.match(html,/aria-label="Search HydraStack for Alumni"/);
   assert.doesNotMatch(html,/LinkedIn ↗|Web ↗|brave|linkedin.com\/search/);
   render();
-  assert.match(html,/Sign in to search Atlas/);
+  assert.match(html,/Sign in to search HydraStack/);
   assert.doesNotMatch(html,/data-lookup|data-team|LinkedIn ↗|Web ↗/);
 });
 test('company matches are exact after normalisation and role ownership is tentative',()=>{

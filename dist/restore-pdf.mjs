@@ -78,7 +78,9 @@ export function parsePdfReport(blocks){
   const title=lines.indexOf('Progress report');
   const header=lines.slice(title+1,title+4).join(' ');
   const name=header.match(/^(.+?)\s*·\s*\d{4}-\d\d-\d\d(?:\s|$)/)?.[1];
-  if(title<1 || lines[title-1].replace(/\s/g,'')!=='HYDRASTACK/CAREERATLAS' || !name)throw invalid();
+  // Accept the previous masthead so saved progress reports remain restorable.
+  const masthead=lines[title-1]?.replace(/\s/g,'');
+  if(title<1 || !['HYDRASTACK/CAREERWORKSPACE','HYDRASTACK/CAREERATLAS'].includes(masthead) || !name)throw invalid();
   const result={name,saved:[],tasks:[],plans:[],skipped:0};
   let start=title+2;
   const sections=[/^Saved items\s*(\d+)$/, /^Tasks\s*(\d+)$/, /^Conversation plans\s*(\d+)$/];

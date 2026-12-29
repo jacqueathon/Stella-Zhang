@@ -118,7 +118,7 @@ function lookupButton(kind,label,brand){
 }
 
 export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,inJobs=false){
-  const brand=inJobs?'Z2.0ai':'Atlas';
+  const brand=inJobs?'Z2.0ai':'HydraStack';
   const {employer:company,role,back}=job;
   const team=teamFor(role);
   const rows=contactsFor(company,team,contacts,text(profile.university));
@@ -158,7 +158,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
     <label>Editable message<textarea data-output rows="7" placeholder="Choose a draft above."></textarea></label>
     <div class="coffee-actions"><button class="btn outline" data-clipboard disabled>Copy message</button><span role="status"></span></div>
     <small>Drafts stay in this window. Generating again replaces your edits. Nothing is sent automatically.</small>
-  </section>`,inJobs?'Z2.0ai · Networking':'ATLAS.ai · NETWORKING');
+  </section>`,inJobs?'Z2.0ai · Networking':'HydraStack · Networking');
   const panel=modal.querySelector('.coffee');
   const at=selector=>panel.querySelector(selector);
   const name=at('[data-name]'),kind=at('[data-kind]'),out=at('[data-output]'),copy=at('[data-clipboard]'),status=at('[role=status]');
@@ -187,7 +187,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   };
 }
 
-export function budgetLabel(data,brand='Atlas'){
+export function budgetLabel(data,brand='HydraStack'){
   if(data.status==='disabled')return brand+' search is off.';
   if(data.poolEmpty || data.status==='pool')return 'The shared monthly limit has been reached. Try again next month.';
   if(data.remaining===0 || data.status==='personal')return 'You’ve used all five searches this week. Your allowance resets on '+data.reset+' UTC.';

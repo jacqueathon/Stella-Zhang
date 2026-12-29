@@ -1,4 +1,4 @@
-/* Public entry follows the Career Atlas cover in atlas-design.css. */
+/* Public homepage */
 :root { color-scheme: dark; --ghost: #f8f8ff; --ice: #a6dcff; --muted: #d1d6de; --line: #717986; --slate: #393f49; font-family: Arial, sans-serif; color: var(--ghost); background: var(--slate); font-synthesis: none; scroll-behavior: smooth; }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -22,8 +22,8 @@ h1, h2, h3, p { margin-top: 0; }
 .nav-links a:hover { text-decoration: underline; }
 .nav-links .sign-in { border-bottom: 1px solid #acb6c3; padding-block: 8px; }
 .cover { display: grid; grid-template-columns: minmax(0,4fr) minmax(0,6fr); gap: 4%; padding-block: clamp(36px,4vw,72px) 44px; align-items: center; }
-.cover h1 { font: 600 clamp(80px,8.2vw,144px)/.82 Arial,sans-serif; letter-spacing: -.09em; margin: 30px 0; }
-.cover h1 i { font: italic 1.05em/.85 Georgia,serif; letter-spacing: -.075em; color: #dce2eb; }
+.cover h1 { font: 600 clamp(44px,6.5vw,108px)/1 Arial,sans-serif; letter-spacing: -.065em; margin: 30px 0; }
+.cover h1 i { font: italic 1.05em/.85 Georgia,serif; letter-spacing: -.055em; margin-left: .04em; color: #dce2eb; }
 .standfirst { max-width: 31ch; font: 400 clamp(18px,1.5vw,23px)/1.45 Georgia,serif; color: #e1e5ec; margin-bottom: 18px; }
 .cover-description { max-width: 39ch; color: var(--muted); font-size: 14px; margin-bottom: 26px; }
 .cover-actions { display: flex; gap: 16px 24px; align-items: center; flex-wrap: wrap; }
@@ -81,7 +81,7 @@ h1, h2, h3, p { margin-top: 0; }
 @media (min-width: 1600px) { .career-plate { padding: 30px; } .terrain { max-width: 630px; } }
 @media (max-width: 800px) {
  .nav-links { gap: 20px; } .cover { grid-template-columns: 1fr 1fr; gap: 24px; }
- .cover h1 { font-size: clamp(64px,10vw,90px); } .career-plate { padding: 16px; }
+ .cover h1 { font-size: clamp(44px,7.5vw,66px); } .career-plate { padding: 16px; }
  .plate-heading { display: block; } .plate-heading > span { display: block; margin-bottom: 12px; }
  .product-row { grid-template-columns: 26px minmax(150px,1fr) minmax(0,1.3fr); gap: 18px; }
  .plate-id { font-size: 10px; } .skill-list button { font-size: 12px; }
@@ -89,7 +89,7 @@ h1, h2, h3, p { margin-top: 0; }
 @media (max-width: 600px) {
  .wrap { width: calc(100% - 40px); } .site-nav { min-height: 70px; } .wordmark { font-size: 22px; gap: 8px; }
  .wordmark img { width: 32px; height: 32px; } .nav-links > a:not(.sign-in) { display: none; }
- .cover { display: block; padding-block: 30px; } .cover h1 { font-size: clamp(74px,17vw,102px); margin: 24px 0; }
+ .cover { display: block; padding-block: 30px; } .cover h1 { font-size: clamp(42px,16vw,84px); margin: 24px 0; }
  .standfirst { font-size: 21px; max-width: 28ch; } .cover-description { max-width: 42ch; }
  .career-plate { margin-top: 32px; padding: 18px 14px; } .plate-heading { display: flex; gap: 12px; }
  .plate-heading h2 { font-size: 24px; } .plate-heading > span { font-size: 11px; } .terrain { margin-top: 20px; }
