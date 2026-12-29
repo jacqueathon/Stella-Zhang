@@ -1,6 +1,6 @@
 # Hydra Intel V2.4 private evidence
 
-Shaun (xzacutionar), Version 154, branch `xzacutionar/hydra-evidence-v24` based on `72399e530d9616cae583e6c9aa43b8dbedb6e791` after #198. The PR records the checkpoint and review status.
+Shaun (xzacutionar), Version 155, branch `xzacutionar/hydra-evidence-v24` based on `72399e530d9616cae583e6c9aa43b8dbedb6e791` after #198. Integrated c7266d285f6f96b55fb9b6c1843d54a26550c9d5 from #201 without changing its files. The initial checkpoint 0717fa6 shared a label with that concurrent update. Use Version 155 for this handoff. The PR records the checkpoint and review status.
 
 ## Operation and limits
 
@@ -22,4 +22,4 @@ Migration `20261229041258_hydra_intel_evidence_v24.sql` is already applied in th
 
 ## Verification
 
-Ran `python3 -m unittest discover -v` in ops/hydra-evidence (7 passed) and the existing ops/hydra-timelines suite (15 passed). Replayed the SQL against 96 private fixtures in PostgreSQL via PGlite. Exercised currency, period gap, broken reference, conflict, separate entity, timestamp mismatch, stale hypotheses, changed website and atomic rejection. Ran the SQL assertions against Supabase. Compared all 96 returned drafts with the local results after normalising timestamp notation. Tested the exported reader at 320, 390 and 1280 pixels, including all employers, filters, search, table expansion and horizontal overflow. No network requests on load.
+Ran `python3 -m unittest discover -v` in ops/hydra-evidence (10 passed) and the existing ops/hydra-timelines suite (15 passed). Replayed the SQL against 96 private fixtures in PostgreSQL via PGlite. Exercised currency, period gap, broken reference, conflict, separate entity, timestamp mismatch, stale hypotheses, changed website and atomic rejection. Ran the SQL assertions against Supabase. Compared all 96 returned drafts with the local results after normalising timestamp notation. Tested the exported reader at 320, 390 and 1280 pixels, including all employers, filters, search, table expansion and horizontal overflow. No network requests on load.

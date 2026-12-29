@@ -63,3 +63,29 @@ class Reader(TestCase):
         self.assertIn('Calculated from reported figures', page)
         row['revenue_series'].pop()
         self.assertNotIn('class="plot"', render([row]))
+
+    def test_context_only_employer(self):
+        r = example()
+        r['updates'][0].update(kind='context', source_type='Event organiser')
+        page = render([r])
+        self.assertIn('It does not establish changes in staffing.', page)
+        self.assertIn('Event organiser', page)
+        self.assertIn('New sources (1)', page)
+        self.assertNotIn('Possible explanation', page)
+
+    def test_separate_financial_context(self):
+        for kind in ('annual', 'interim', 'recurring'):
+            r = example()
+            r['updates'][0]['kind'] = kind
+            page = render([r])
+            self.assertIn('Financial context (1)', page)
+            self.assertIn('Six quarters (0)', page)
+            self.assertNotIn('Quarterly revenue', page)
+
+    def test_review_hold(self):
+        r = example()
+        r['updates'][0]['kind'] = 'legal'
+        page = render([r])
+        self.assertIn('needs review alongside the recruitment data', page)
+        self.assertIn('Hiring hypotheses (0)', page)
+        self.assertNotIn('Possible explanation', page)
