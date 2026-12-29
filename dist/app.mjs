@@ -52,8 +52,8 @@ import {researchPanel,searchBoards,monthLabel,recommend} from './career-research
 import {loadCareerModel} from './career-coach.mjs';
 import {coachButton,openCoach} from './coach-view.mjs';
 import {openTaskPlanner} from './task-planner.mjs';
-import {styleQuestions,aboutFrom,normalizeStyle,scoreStyle,matchFamilies,jobFamilies} from './career-style.mjs';
-import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
+import {styleQuestions,normalizeStyle,scoreStyle,matchFamilies,jobFamilies,personalityInsight,nudgeJobs,nudgePeople} from './career-style.mjs';
+import {styleIntro,questionStep,resultsView,styleCard,ensureStyleStyles} from './career-style-view.mjs';
 import {linkStyleToEvents,eventPicks,eventPicksSection} from './style-events.mjs';
 // Dossiers judge events with the profile plus what the career style questionnaire adds.
 linkStyleToEvents(()=>styleState());
@@ -331,11 +331,8 @@ function styleState(){return normalizeStyle(state?.style);}
 const firstUnanswered=answers=>styleQuestions.findIndex(question=>!answers[question.id]);
 function styleShow(){
   if(!quiz||!state)return;
-  if(quiz.step==='about'){
-    openModal('About you',aboutForm(quiz.about||{name:state.profile.name},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
-    $('#styleAboutForm input[name="name"]')?.focus();
-  }else if(quiz.step==='results'){
-    openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile),eventPicksSection(eventPicks(allEvents(),state.profile,styleState(),localDay()))),'CAREER STYLE');
+  if(quiz.step==='results'){
+    openModal('Your results',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile),eventPicksSection(eventPicks(allEvents(),state.profile,styleState(),localDay()))),'CAREER STYLE');
   }else{
     openModal('How do you like to work?',questionStep(quiz.step,quiz.answers),'CAREER STYLE');
     $('#styleQuestion')?.focus({preventScroll:true});
@@ -343,6 +340,7 @@ function styleShow(){
 }
 // Shown once to a new student. Choosing "Not now" records that so it is not shown again.
 function offerStyle(){
+  tagPersonality();
   if(!state||modal.open||state.style)return;
   openModal('One more thing before you explore',styleIntro(state.profile.name.split(' ')[0]),'WELCOME');
 }
@@ -354,7 +352,14 @@ function saveStyle(change){
   });
 }
 // A signed-in customer's answers are also kept with their account when the table is available.
+// The team's reference copy of the result. The answers themselves are saved separately, so a
+// missing table or a failed request changes nothing for the student.
+function tagPersonality(){
+  const row=customer&&styleRemote?.tag&&personalityInsight(styleState(),customer);
+  if(row)styleRemote.tag(row).catch(()=>{});
+}
 function pushStyle(){
+  tagPersonality();
   const style=styleState();
   if(resumeVault){resumeVault.schedule();return;}
   if(!customer||!styleRemote?.save||!style)return;
@@ -398,7 +403,7 @@ function renderPage(place){const main=$('#main');if(!main)return;
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile;
-  const ranked=rankJobs(jobs,p);
+  const ranked=nudgeJobs(rankJobs(jobs,p),p,styleState());
   const recent=Object.entries(state.leads)
     .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
@@ -420,7 +425,7 @@ const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,o
   open:()=>{jobTab='package';navigate('jobs');},
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
-function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
+function jobsPage(){const list=nudgeJobs(rankJobs(jobs,state.profile),state.profile,styleState()).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
   const title=(['feed','jobs','live'].includes(jobTab)?hissy.jobHeading(jobTab):'')+(customer ? jobsNav(jobTab)
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS'));
   const tabs=
@@ -445,7 +450,8 @@ function liveRoles(){
   return customer&&careerIndex?recommend(careerIndex,customer).map(result=>result.job):[];
 }
 function suggestPeople(){
-  if(customer)return prioritise(directory,customer,savedRoles(state.leads,record),liveRoles());
+  if(customer)return nudgePeople(prioritise(directory,customer,savedRoles(state.leads,record),liveRoles()),customer,styleState())
+    .sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));
   const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
 function networkEvidence(){
   const saved=savedRoles(state.leads,record), live=liveRoles();
@@ -504,7 +510,8 @@ function contactCard(person){
 // Every lead in one ranked list. Contacts the student added score extra because they already know them.
 function myContacts(){return normalizeContacts(state?.contacts);}
 function contactList(){
-  return rankLeads(prioritise([...myContacts(),...(customer?directory:people)],customer||state.profile,savedRoles(state.leads,record),liveRoles()));
+  const profile=customer||state.profile;
+  return rankLeads(nudgePeople(prioritise([...myContacts(),...(customer?directory:people)],profile,savedRoles(state.leads,record),liveRoles()),profile,styleState()));
 }
 function leadIndustries(visible){return industryPanel(visible,esc,contactsSavedOnly||Boolean(query.trim()));}
 function findPerson(id){return directory.find(person=>person.id===id)||myContacts().find(person=>person.id===id);}
@@ -1322,11 +1329,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(a==='style-open'){openModal('Career style',styleIntro(state.profile.name.split(' ')[0],{resume:Object.keys(saved.answers).length}),'CAREER STYLE');return;}
    if(a==='style-start'){
      quiz={about:saved.about,answers:{...saved.answers}};
-     quiz.step=!saved.about?'about':firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
+     quiz.step=firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
      styleShow();return;
    }
    if(a==='style-results'&&saved.completedAt){quiz={about:saved.about,answers:{...saved.answers},step:'results'};styleShow();return;}
-   if(a==='style-about'){quiz={about:saved.about,answers:{...saved.answers},step:'about'};styleShow();return;}
    if(a==='style-skip'){
      const {ownsView}=await saveStyle(style=>{style.skippedAt=new Date().toISOString();});
      if(ownsView){modal.close();toast('No problem. It is on your home page whenever you want it.');}
@@ -1351,7 +1357,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
      return;
    }
    if(a==='style-next'){quiz.step=index+1<total?index+1:firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);styleShow();return;}
-   if(a==='style-back'){quiz.step=index>0?index-1:'about';styleShow();return;}
+   if(a==='style-back'){quiz.step=Math.max(index-1,0);styleShow();return;}
    if(a==='style-retake'){
      const {ownsView}=await saveStyle(style=>{style.answers={};style.completedAt='';});
      if(ownsView){quiz={about:saved.about,answers:{},step:0};styleShow();if(view==='home')renderPage();}
@@ -1593,23 +1599,6 @@ document.addEventListener('change',e=>{
   if(e.target.id==='backupFile')return previewBackup(e.target);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.user-small'))navigate('profile');});
-// Career style questionnaire: save the About you step, then move to the questions.
-document.addEventListener('submit',async e=>{
- const form=e.target;
- if(form.id!=='styleAboutForm'||!state||!quiz||!modal.contains(form))return;
- e.preventDefault();
- const data=new FormData(form),note=$('#styleAboutError');
- let about;
- try{about=aboutFrom({...Object.fromEntries(data),industries:data.getAll('industries')});}
- catch(error){note.textContent=error.message;note.hidden=false;note.scrollIntoView({block:'nearest'});return;}
- const {ownsView}=await saveStyle(style=>{style.about=about;style.skippedAt='';});
- if(!ownsView||!quiz)return;
- quiz.about=about;
- quiz.step=firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
- styleShow();
- if(view==='home')renderPage();
- pushStyle();
-});
 document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e.target.value;renderProgressBoard();return;}
  if(e.target.dataset.search==='people'){
    query=e.target.value;

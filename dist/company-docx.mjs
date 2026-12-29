@@ -58,12 +58,26 @@ export async function readResumeFile(name, bytes) {
     if (!/\.(txt|md)$/i.test(name)) throw new Error('Add a Word (.docx) or text file, or paste the text.');
     return new TextDecoder('utf-8').decode(bytes);
   }
-  const entry = zipEntries(bytes).find(item => item.name === 'word/document.xml');
-  if (!entry || entry.us > 20e6) throw new Error('That file is not a Word document this page can read. Paste the text instead.');
+  return docxText(bytes);
+}
+
+// The words in a Word file, one paragraph per line. headers: also read page headers, where
+// many résumés keep the name and contact details.
+export async function docxText(bytes, {headers = false} = {}) {
+  const entries = zipEntries(bytes), main = entries.find(item => item.name === 'word/document.xml');
+  if (!main) throw new Error('That file is not a Word document this page can read. Paste the text instead.');
+  const parts = [...(headers ? entries.filter(item => /^word\/header\d*\.xml$/.test(item.name)).slice(0, 6) : []), main];
+  if (parts.some(entry => entry.us > 20e6)) throw new Error('That file is not a Word document this page can read. Paste the text instead.');
+  const texts = [];
+  for (const entry of parts) texts.push(await partText(bytes, entry));
+  return texts.filter(Boolean).join('\n');
+}
+
+async function partText(bytes, entry) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = entry.lho + 30 + view.getUint16(entry.lho + 26, true) + view.getUint16(entry.lho + 28, true), raw = bytes.subarray(start, start + entry.cs);
   const source = new TextDecoder('utf-8').decode(entry.method === 0 ? raw : await inflate(raw, 'deflate-raw', entry.us + 1024));
-  return [...source.matchAll(/<w:p[ >].*?<\/w:p>/gs)].map(([block]) => {
+  return [...source.replace(/<mc:Fallback>.*?<\/mc:Fallback>/gs, '').matchAll(/<w:p[ >].*?<\/w:p>/gs)].map(([block]) => {
     const words = [...block.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:(tab|br)\/>/g)].map(m => m[2] === 'tab' ? '\t' : m[2] ? '\n' : plain(m[1])).join('');
     return /<w:numPr>/.test(block) && words.trim() ? `• ${words}` : words;
   }).join('\n');

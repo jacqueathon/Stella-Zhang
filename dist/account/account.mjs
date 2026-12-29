@@ -1,6 +1,7 @@
 import {careerVaultEnabled} from '../career-vault.mjs';
 import {resumeVaultRequest} from './resume-vault-store.mjs';
 import {newsroomEnabled} from '../newsroom/feature.mjs';
+import {installResumeUpload} from './resume-upload.mjs';
 import {installSchoolPicker} from './schools.mjs';
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
@@ -13,6 +14,7 @@ const status = message => { byId('status').textContent = message; };
 const login = byId('login');
 const workspace = byId('workspace');
 const resetSchool = installSchoolPicker(workspace);
+const resume = installResumeUpload(byId);
 const sections = ['credentials', 'verify', 'recovery', 'account'];
 let matchingAvailable = true;
 let expanded = false;
@@ -143,6 +145,13 @@ function careerStyleStore(user, ticket) {
       const {error} = await client.from('career_style_responses').upsert(row, {onConflict: 'owner_id'})
         .abortSignal(AbortSignal.timeout(12000));
       if (error) throw error;
+    },
+    // The personality type and matching job types, kept beside the resume details.
+    async tag(row) {
+      current();
+      const {error} = await client.from('customer_insights').upsert(row, {onConflict: 'owner_id'})
+        .abortSignal(AbortSignal.timeout(12000));
+      if (error) throw error;
     }
   };
 }
@@ -220,6 +229,7 @@ function clearPrivate() {
   byId('matching-notice').hidden = true;
   workspace.reset();
   resetSchool();
+  resume.reset();
   byId('skill-results').textContent = '';
   byId('skill-tools').open = false;
   workspace.hidden = true;
@@ -327,6 +337,8 @@ async function loadWorkspace() {
     byId('skill-source').value = '';
     byId('skill-results').textContent = '';
     resetSchool();
+    // New accounts need a resume. Existing ones can add or replace it.
+    resume.reset(!data);
     for (const name of ['university', 'career_goal', 'next_step', 'graduation_month', 'skills'])
       workspace.elements[name].value = data?.[name] ?? '';
     workspace.elements.display_name.value = data?.display_name || (data ? displayName(user) : linkedinName(user));
@@ -348,7 +360,8 @@ async function loadWorkspace() {
     byId('account-title').textContent = data ? 'Your career profile' : 'Set up your workspace';
     workspace.hidden = false;
     status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (expanded ?
-      'Start with your name, goal, focus and skills. Everything else is optional.' :
+      (data ? 'Start with your name, goal, focus and skills. Everything else is optional.' :
+        'Start with your name, resume, goal, focus and skills. Everything else is optional.') :
       available ? 'Additional preferences will be available after the workspace update.' : 'Add your name and career goal.'));
   } catch {
     if (ticket !== generation) return;
@@ -418,11 +431,31 @@ workspace.onsubmit = async event => {
     byId('profile-error').hidden = false;
     return;
   }
+  const details = await resume.details(values);
+  if (ticket !== generation) return;
+  if (details === null) {
+    byId('profile-error').textContent = 'Upload your resume to create your account.';
+    byId('profile-error').hidden = false;
+    byId('resume-upload').focus();
+    return;
+  }
   workspaceBusy(true);
   byId('reload').hidden = true;
   status('Saving…');
   try {
     const records = table(token);
+    if (details) {
+      // Saved first, so a new account never exists without them. A retry overwrites the same row.
+      const {error: failed, status: answer} = await dataClient.from('customer_insights').upsert(details, {onConflict: 'owner_id'});
+      if (ticket !== generation) return;
+      if (answer === 401) {
+        if (token === session.access_token) return rejectSession();
+        status('Session refreshed. Your draft is here. Choose Save workspace to retry.');
+        return;
+      }
+      // Until the team applies the customer_insights migration, sign-up continues without the details.
+      if (failed && !['42P01', 'PGRST205'].includes(failed.code)) throw new Error('Unconfirmed write');
+    }
     const request = revision === null ? records.insert(values) :
       records.update(values).eq('owner_id', user.id).eq('revision', revision);
     const { data, error, status: code } = await request.select('revision').maybeSingle();

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 from fixture import Service
+from resume_fixture import resume_docx
 
 A, B = "a@example.test", "b@example.test"
 PASSWORD, NEW = "fixture-pass-123", "fixture-new-456"
@@ -29,6 +30,13 @@ def launch(driver, directory, width, height):
         executable_path=os.getenv("CHROMIUM_PATH", "/usr/bin/chromium"), headless=True,
         viewport={"width": width, "height": height},
         args=["--no-sandbox", "--disable-dev-shm-usage", "--no-zygote", "--disable-gpu"])
+
+
+def dismiss_invitation(page):
+    # New customers are offered the questionnaire once.
+    later = page.get_by_role("button", name="Not now", exact=True)
+    expect(later).to_be_visible(timeout=12000)
+    later.click()
 
 
 def edit_workspace(page):
@@ -90,7 +98,21 @@ def run():
             page.get_by_label("Preferred location").select_option(label="Orange County")
             page.get_by_label("Graduation month (optional)").fill("2027-08")
             page.get_by_label("Next step").fill("A next step")
+            assert page.get_by_label("Upload Resume").get_attribute("required") is not None
             page.get_by_role("button", name="Save workspace").click()
+            assert not service.rows and not service.insights
+            page.get_by_label("Upload Resume").set_input_files(
+                {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"plain text"})
+            expect(page.locator("#resume-note")).to_contain_text("PDF or Word")
+            page.get_by_label("Upload Resume").set_input_files(
+                {"name": "resume.docx", "mimeType": "application/octet-stream", "buffer": resume_docx()})
+            expect(page.locator("#resume-note")).to_contain_text("resume.docx is ready")
+            page.get_by_role("button", name="Save workspace").click()
+            dismiss_invitation(page)
+            insight = service.insights[service.users[A]["id"]]
+            assert insight["years_experience"] == 3 and insight["top_industry"] == "Consumer & retail", insight
+            assert insight["current_location"] == "Irvine, CA" and insight["industry_history"][0]["relevance"] == "transferable"
+            passed("a new account needs a resume; its details were saved with the account")
             expect(page.locator(".home-jobs")).to_contain_text("Assistant Brand Manager")
             edit_workspace(page)
             expect(page.locator("#back-home")).to_be_hidden()

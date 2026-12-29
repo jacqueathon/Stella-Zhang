@@ -142,12 +142,65 @@ export function matchFamilies(result, profile = {}, about = {}) {
   }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
+// ---- Personality type -----------------------------------------------------------
+// One of eight types: the strongest of the four strengths, and whether energy points
+// outward or inward. The names are this app's own.
+const types = {
+  doing: [['organizer', 'The Organizer', 'You get people and plans moving and see the work through to the end.'], ['builder', 'The Builder', 'You work steadily and finish what you start, usually without fuss.']],
+  influencing: [['persuader', 'The Persuader', 'You speak up, win people over and give ideas momentum.'], ['storyteller', 'The Storyteller', 'You shape a message with care and let it do the persuading.']],
+  relating: [['connector', 'The Connector', 'You bring people together and make groups work.'], ['supporter', 'The Supporter', 'You listen closely and people trust you with what matters.']],
+  thinking: [['explorer', 'The Explorer', 'You think out loud, ask questions and look for a better way.'], ['analyst', 'The Analyst', 'You dig into the detail and reason your way to an answer.']],
+};
+export function personalityType(result) {
+  const [id, name, text] = types[result.topDomains[0]][result.axes.energy >= 0 ? 0 : 1];
+  return {id, name, text};
+}
+const finished = style => Boolean(style) && styleQuestions.every(question => style.answers?.[question.id]);
+
+// What the account keeps about a finished questionnaire. Column names match customer_insights.
+export function personalityInsight(style, profile = {}) {
+  if (!finished(style)) return null;
+  const result = scoreStyle(style.answers), tidy = scores => Object.fromEntries(Object.entries(scores).map(([key, value]) => [key, Math.round(value * 100) / 100]));
+  return {
+    personality_type: personalityType(result).name, personality_scores: tidy({...result.axes, ...result.domains}),
+    job_types: matchFamilies(result, profile, style.about || {}).slice(0, 5).map(item => ({type: item.name, score: item.score})),
+    personality_at: style.completedAt || new Date().toISOString(),
+  };
+}
+
+// ---- A light nudge to rankings --------------------------------------------------
+// Style only separates choices that are otherwise close. It is worth less than any skill,
+// goal, school or location match, never lifts someone into a stronger match level, and
+// does nothing for a person with no other match.
+const closest = (style, profile) => finished(style) ? matchFamilies(scoreStyle(style.answers), profile, style.about || {}).slice(0, 3) : [];
+export function nudgeJobs(ranked, profile, style) {
+  const fits = closest(style, profile);
+  if (!fits.length) return ranked;
+  const suits = job => fits.some(item => item.words.test([job.title, job.path].join(' ')));
+  return ranked.map((job, index) => ({job, index, suits: suits(job)}))
+    .sort((a, b) => (b.job.score ?? 0) - (a.job.score ?? 0) || Number(b.suits) - Number(a.suits) || a.index - b.index).map(item => item.job);
+}
+export const styleNudge = 3;
+export function nudgePeople(people, profile, style) {
+  const fits = closest(style, profile);
+  if (!fits.length) return people;
+  return people.map(person => {
+    const points = person.priority?.points || 0;
+    const fit = points > 0 && !person.priority.stale && fits.find(item => item.words.test([person.title, person.focus].join(' ')));
+    if (!fit) return person;
+    const ceiling = points < 22 ? 21 : points < 45 ? 44 : Infinity;
+    return {...person, priority: {...person.priority, points: Math.min(points + styleNudge, Math.max(ceiling, points)), reasons: [...person.priority.reasons, `Suits your work style · ${fit.name}`]}};
+  });
+}
+
 // Jobs already in the app that belong to a family, best first.
 export function rolesFor(item, jobs = []) {
   return jobs.filter(job => item.words.test([job.title, job.path, ...(job.tags || [])].join(' '))).slice(0, 3);
 }
 
 // ---- About you ------------------------------------------------------------------
+// The questionnaire no longer asks for personal details; sign-up and the resume cover them.
+// These rules stay so answers saved before that change still load and count.
 export const targetIndustries = Object.freeze(['Technology', 'Finance & banking', 'Consulting', 'Healthcare & life sciences', 'Consumer & retail', 'Media & entertainment', 'Gaming', 'Automotive & manufacturing', 'Aerospace & defense', 'Energy & sustainability', 'Education', 'Government & non-profit', 'Real estate', 'Startups']);
 export const lookingFor = Object.freeze(['Internship', 'First full-time role', 'A change of field', 'Still exploring']);
 

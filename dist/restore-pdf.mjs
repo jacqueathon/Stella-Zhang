@@ -30,15 +30,17 @@ function pageLines(items,height){
   return blocks.map(line=>line.text);
 }
 
+// Load the same-origin reader only for a PDF. Never send a file to a service.
+export async function openPdf(data,unavailable='The PDF reader is unavailable. Reload the page or choose Excel or JSON.'){
+  const pdf=await import('./pdfjs/pdf.min.mjs').catch(()=>{throw Error(unavailable);});
+  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',import.meta.url).href;
+  return pdf.getDocument({data,isEvalSupported:false,useWorkerFetch:false,disableFontFace:true,
+    useSystemFonts:false,stopAtErrors:true});
+}
+
 export async function readPdf(bytes){
   if(new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-')throw invalid();
-  // Load the same-origin reader only for a PDF. Never send a file to a service.
-  const pdf=await import('./pdfjs/pdf.min.mjs').catch(()=>{
-    throw Error('The PDF reader is unavailable. Reload the page or choose Excel or JSON.');
-  });
-  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',import.meta.url).href;
-  const task=pdf.getDocument({data:bytes,isEvalSupported:false,useWorkerFetch:false,disableFontFace:true,
-    useSystemFonts:false,stopAtErrors:true});
+  const task=await openPdf(bytes);
   const lines=[];
   try {
     const doc=await task.promise;

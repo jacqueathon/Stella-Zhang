@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {styleQuestions, scoreStyle, matchFamilies, jobFamilies, rolesFor, aboutFrom, normalizePhone, normalizeStyle, describeStyle, axes, domains, targetIndustries} from '../dist/career-style.mjs';
-import {styleIntro, aboutForm, questionStep, resultsView, styleCard, displayOrder} from '../dist/career-style-view.mjs';
+import {styleQuestions, scoreStyle, matchFamilies, jobFamilies, rolesFor, aboutFrom, normalizePhone, normalizeStyle, describeStyle, axes, domains, targetIndustries, personalityType, personalityInsight, nudgeJobs, nudgePeople} from '../dist/career-style.mjs';
+import {styleIntro, questionStep, resultsView, styleCard, displayOrder} from '../dist/career-style-view.mjs';
 import {exportWorkspace, readWorkspaceBackup} from '../dist/workspace-backup.mjs';
 import {initialState} from '../dist/core.mjs';
 import {profiles, jobs} from '../dist/data.mjs';
@@ -107,7 +107,7 @@ test('each kind of work is described consistently and finds roles already in the
   assert.deepEqual(rolesFor(data, []), []);
 });
 
-test('About you accepts sensible details and explains what is wrong otherwise', () => {
+test('personal details saved by the earlier questionnaire still load, with the same checks', () => {
   const about = aboutFrom({name: ' Maya  Chen ', email: 'maya@example.test', phone: '(949) 555-0100', industries: ['Technology', 'Made up', 'Gaming'],
     otherIndustry: 'Sports', roles: 'Data analyst', seeking: 'Internship', linkedin: 'linkedin.com/in/maya-chen/'});
   assert.deepEqual(about, {name: 'Maya Chen', email: 'maya@example.test', phone: '9495550100', industries: ['Technology', 'Gaming'], otherIndustry: 'Sports',
@@ -136,10 +136,9 @@ test('stored questionnaire state is re-checked on read', () => {
 test('markup escapes what the student typed and offers the right next action', () => {
   const hostile = {about: {name: '<img src=x onerror=alert(1)>', roles: '"><script>alert(2)</script>'}, answers: analyst, completedAt: '2026-12-19T10:00:00.000Z'};
   const style = normalizeStyle(hostile);
-  const html = styleIntro('<b>Maya</b>') + aboutForm(style.about, {account: {email: '"><i>x</i>@example.test'}}) + resultsView(style, {...maya, skills: ['<u>SQL</u>']}, jobs) + styleCard(style, maya);
+  const html = styleIntro('<b>Maya</b>') + resultsView(style, {...maya, skills: ['<u>SQL</u>']}, jobs) + styleCard(style, maya);
   assert.doesNotMatch(html, /<script|<img|<b>Maya|<i>x|<u>SQL/);
-  assert.match(aboutForm({}, {account: {email: 'a@example.test'}}), /name="email" value="a@example.test"[^>]*readonly/);
-  assert.match(aboutForm({}, {demo: true}), /stays in this browser/);
+  assert.doesNotMatch(html + questionStep(0, {}), /<input|<form|style-about|About you/, 'no personal details are asked for');
   assert.match(styleCard(null, maya), /data-action="style-open"/);
   assert.match(styleCard({answers: {q1: 'a'}, about: {name: 'A'}}, maya), /1 of 16 questions answered[\s\S]*data-action="style-start"/);
   assert.match(styleCard(style, maya), /data-action="style-results"/);
@@ -157,4 +156,43 @@ test('a backup keeps questionnaire answers and older backups still restore', () 
   assert.deepEqual(restored.style.answers, persuader);
   assert.equal(restored.style.about.phone, '9495550100');
   assert.ok(!('style' in readWorkspaceBackup(exportWorkspace({...initialState(alex), onboarded: true}), alex).state));
+});
+
+test('every result has one of eight personality types, tied to its strongest strength', () => {
+  const names = new Set();
+  for (const lead of Object.keys(domains)) for (const energy of [0.6, -0.6]) {
+    const type = personalityType({topDomains: [lead], axes: {energy}});
+    assert.match(type.name, /^The [A-Z][a-z]+$/);
+    assert.ok(type.text.length > 20);
+    names.add(type.name);
+  }
+  assert.equal(names.size, 8);
+  const style = normalizeStyle({answers: analyst, completedAt: '2026-12-19T10:00:00.000Z'});
+  const html = resultsView(style, maya, jobs), type = personalityType(scoreStyle(analyst));
+  assert.ok(html.includes(type.name));
+  assert.match(html, /Types of jobs that fit/);
+  assert.ok(styleCard(style, maya).includes(type.name));
+});
+
+test('the reference copy is made only from a finished questionnaire and carries no answers', () => {
+  assert.equal(personalityInsight(null, maya), null);
+  assert.equal(personalityInsight({answers: {q1: 'a'}}, maya), null);
+  const row = personalityInsight({answers: analyst, completedAt: '2026-12-19T10:00:00.000Z'}, maya);
+  assert.deepEqual(Object.keys(row).sort(), ['job_types', 'personality_at', 'personality_scores', 'personality_type']);
+  assert.equal(row.job_types.length, 5);
+  assert.equal(Object.keys(row.personality_scores).length, 8);
+  assert.doesNotMatch(JSON.stringify(row), /q1|SQL/);
+});
+
+test('personality only nudges: it breaks ties for jobs and never lifts a match level for people', () => {
+  const style = {answers: analyst}, plain = [{id: 'a', title: 'Event host', score: 6}, {id: 'b', title: 'Data analyst', score: 6}, {id: 'c', title: 'Florist', score: 9}];
+  assert.deepEqual(nudgeJobs(plain, maya, style).map(job => job.id), ['c', 'b', 'a'], 'a higher skill score stays first');
+  assert.equal(nudgeJobs(plain, maya, null), plain);
+  const person = (title, points, stale = false) => ({name: title, title, focus: '', priority: {points, reasons: ['x'], stale}});
+  const people = [person('Data analyst', 10), person('Data analyst', 21), person('Data analyst', 44), person('Data analyst', 60), person('Data analyst', 0), person('Data analyst', 10, true), person('Florist', 13)];
+  const after = nudgePeople(people, maya, style).map(item => item.priority.points);
+  assert.deepEqual(after, [13, 21, 44, 63, 0, 10, 13]);
+  assert.equal(people[0].priority.points, 10, 'the original list is unchanged');
+  assert.match(nudgePeople(people, maya, style)[0].priority.reasons.at(-1), /^Suits your work style · /);
+  assert.equal(nudgePeople(people, maya, {answers: {q1: 'a'}}), people);
 });

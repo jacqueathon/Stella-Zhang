@@ -1,10 +1,10 @@
 # Hydra Stack customer accounts
 
-Choose **Start your workspace** on the homepage to create an account or **Sign in** to open a saved dashboard. The profile editor groups questions by career direction, experience and job preferences. It requires a name, career goal, focus and skills. Students can choose a focus or enter their own. Optional details include target titles, industries, degree, graduation month, projects and experience, opportunity type, work arrangement, locations, earliest start month and a personal next step. Profile fields sync to the account. Progress syncs automatically on each signed-in device by default. A recovery copy of existing local progress is saved before the first upload; download it from **My progress**. Wait for **Progress synced** to confirm the device has reconciled its progress. Choose **Review changes** if the same field differs. Cancel to postpone a decision.
+Choose **Start your workspace** on the homepage to create an account or **Sign in** to open a saved dashboard. The profile editor groups questions by career direction, experience and job preferences. It requires a name, career goal, focus and skills. New accounts must also upload a resume (see [resume details](resume-details.md)). Students can choose a focus or enter their own. Optional details include target titles, industries, degree, graduation month, projects and experience, opportunity type, work arrangement, locations, earliest start month and a personal next step. Profile fields sync to the account. Progress syncs automatically on each signed-in device by default. A recovery copy of existing local progress is saved before the first upload; download it from **My progress**. Wait for **Progress synced** to confirm the device has reconciled its progress. Choose **Review changes** if the same field differs. Cancel to postpone a decision.
 
 The browser saves an original copy in IndexedDB before the first merge. Download it from My progress to keep it outside the browser. Clearing site data can remove local backups and pending changes. Syncing requires IndexedDB and Web Locks. Pausing on one device leaves its local progress and the cloud copy intact. Restoring a backup pauses sync on that device. Choose **Resume cloud sync** to merge the restored items. The demo stays local. Private browsing and shared devices are poor choices for permanent storage.
 
-Progress includes stages and application status, saved jobs, companies, directory contacts, manually entered contacts and events, notes, conversation plans, outreach drafts and tasks. The application status is self-reported. Nothing is sent to employers. Résumé files, imported connections, connection-detail overrides and transient people-search results are excluded. The existing career coach can use the synced progress when requested. In-app counts and reminders run locally.
+Progress includes stages and application status, saved jobs, companies, directory contacts, manually entered contacts and events, notes, conversation plans, outreach drafts and tasks. The application status is self-reported. Nothing is sent to employers. Resume files, imported connections, connection-detail overrides and transient people-search results are excluded. The existing career coach can use the synced progress when requested. In-app counts and reminders run locally.
 
 **Jobs → Live matches** opens the on-demand search. **Edit search preferences** returns to Jobs after saving or choosing **Back to jobs**. The regular **My workspace** and **Account settings** pages offer **Back to dashboard**. Only the signed-out entry page links back to the public homepage during normal sign-in. The separate [demo](/demo/) remains available without an account.
 
@@ -53,6 +53,7 @@ psql "$DISPOSABLE_DB_URL" -X -v ON_ERROR_STOP=1 \
   -f supabase/migrations/202612010001_workspace_display_name.sql \
   -f supabase/migrations/202612020001_workspace_matching.sql \
   -f supabase/migrations/20261217031812_student_job_preferences.sql \
+  -f supabase/migrations/20261229230000_customer_insights.sql \
   -f tests/account/rls.sql
 ```
 

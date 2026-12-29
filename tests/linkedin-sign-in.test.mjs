@@ -52,6 +52,7 @@ async function openEntry({search = '', hash = '', enabled = true, exchangeError 
     document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
     readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns,
     installSchoolPicker: () => () => {}, newsroomEnabled: false,
+    installResumeUpload: () => ({reset() {}, details: async () => undefined}),
     linkedinSignInEnabled: enabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
     publicSettings() { return {url: 'http://localhost', key: 'sb_publishable_fixture'}; },

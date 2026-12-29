@@ -36,6 +36,7 @@ class Service(ThreadingHTTPServer):
         subprocess.run(["node", "scripts/build-account.mjs"], cwd=build, check=True,
                        env={**os.environ, "SUPABASE_URL": self.url, "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_fixture"})
         self.users, self.passwords, self.rows, self.tokens, self.links = {}, {}, {}, {}, {}
+        self.insights = {}
         self.confirmed = set()
         self.refresh_tokens = {}
         self.refreshes = 0
@@ -127,6 +128,13 @@ class Handler(SimpleHTTPRequestHandler):
             if method == "PUT":
                 service.passwords[who] = body["password"]
             return self.reply(200, service.users[who])
+        if path == "/rest/v1/customer_insights":
+            if not who or service.reject_session:
+                return self.reply(401, {"message": "Authentication required"})
+            if "owner_id" in body:
+                return self.reply(403, {"message": "Owner column is private"})
+            service.insights.setdefault(service.users[who]["id"], {}).update(body)
+            return self.reply(201, b"", "text/plain")
         if path == "/rest/v1/customer_workspaces":
             if not who or service.reject_session:
                 return self.reply(401, {"message": "Authentication required"})

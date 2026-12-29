@@ -63,3 +63,4 @@ button { background: var(--primary); border-color: var(--primary); border-radius
 .entry-divider::before, .entry-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 #linkedin-login { width: 100%; margin: .3rem 0; font-weight: 600; }
 #linkedin-entry .field-help { margin: .4rem 0 0; font-size: .88rem; color: var(--muted); }
+#workspace .resume-failed { color:#a1260d; font-weight:600; }

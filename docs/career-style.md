@@ -1,13 +1,12 @@
 # Career style questionnaire
 
-A three-minute questionnaire for new students: contact details and target industries, then sixteen multiple-choice questions about how they like to work, then the kinds of jobs that reward that style.
+A three-minute questionnaire for new students: sixteen multiple-choice questions about how they like to work, then a personality type and the types of jobs that fit it. It no longer asks for personal details. Sign-up and the uploaded resume cover those (see [resume details](resume-details.md)).
 
 ## What the student sees
 
 1. **Invitation.** Shown once: in the demo after a profile is first saved, and on a signed-in customer's first dashboard visit. **Not now** is remembered. A card on the home page offers it again at any time.
-2. **About you.** Name, email, phone (optional), what they are looking for, target industries, job titles in mind and a LinkedIn profile link (optional). A signed-in customer's email comes from their account and cannot be edited here.
-3. **Questions.** One per screen. Progress is saved after every answer, so closing the dialog or reloading resumes where they stopped.
-4. **Results.** Four working preferences, a four-way strengths mix, and the five closest of sixteen kinds of work with a score, the reasons, anything that leans the opposite way, job titles to search for, and matching roles already in the job list. They can add a next step to the To-do list, retake the questions or edit About you.
+2. **Questions.** One per screen. Progress is saved after every answer, so closing the dialog or reloading resumes where they stopped.
+3. **Results.** One of eight personality types and the types of jobs that fit, then four working preferences, a four-way strengths mix, and the five closest of sixteen kinds of work with a score, the reasons, anything that leans the opposite way, job titles to search for, and matching roles already in the job list. They can add a next step to the To-do list, retake the questions or edit About you.
 
 ## How matching works
 
@@ -19,12 +18,16 @@ All rules are in `dist/career-style.mjs`; there is no AI service.
 
 The questions are original. They borrow the idea of four either/or preferences from Myers-Briggs type and the idea of four families of strengths from CliftonStrengths. The feature is neither assessment and is not affiliated with their publishers; the results screen says so. The work profiles are a starting hypothesis written for this app, not research findings, and should be reviewed by the team. Results must not be used to screen or rank people.
 
+## Effect on rankings
+
+A finished questionnaire nudges the job archive and the people list. For jobs it only breaks ties between equal skill scores. For people it adds 3 points, less than any skill, goal, school or location match, and it never lifts someone into a stronger match level. The signed-in **Live matches** list is unchanged.
+
 ## Where answers are stored
 
 - **Demo profiles:** in the browser workspace (`state.style`), with tasks and leads. Included in **Export progress** and **Restore backup**.
 - **Signed-in customers:** in the browser workspace, and also in `public.career_style_responses` once the migration below is applied. On a new device the saved answers are restored and the invitation is not shown again.
 
-Phone numbers and email addresses are personal data. They are stored only in the customer's own row; row-level security limits every read and write to the owner, and the customer can delete their row.
+Details entered in the earlier version of the questionnaire are kept and still count towards event suggestions. They are stored only in the customer's own row; row-level security limits every read and write to the owner, and the customer can delete their row.
 
 ## Rollout for signed-in customers
 

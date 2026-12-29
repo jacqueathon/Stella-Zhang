@@ -12,7 +12,7 @@ const source = (await readFile(new URL('../dist/account/account.mjs', import.met
   .replace(/^import .*;\r?\n/gm, '')
   .replaceAll('import.meta.url', JSON.stringify('http://localhost/account/account.mjs'));
 
-async function openEntry(search = '', hash = '', configured = true, dataService) {
+async function openEntry(search = '', hash = '', configured = true, dataService, resume = {reset() {}, details: async () => undefined}) {
   const elements = new Map(), calls = [];
   const control = () => ({hidden: true, textContent: '', value: '', disabled: false, focus() {}, after() {}});
   const element = id => {
@@ -49,7 +49,7 @@ async function openEntry(search = '', hash = '', configured = true, dataService)
     document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
     readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns,
     // The school picker and newsroom flag are separate modules; entry tests only need inert stand-ins.
-    installSchoolPicker: () => () => {}, newsroomEnabled: false,
+    installSchoolPicker: () => () => {}, newsroomEnabled: false, installResumeUpload: () => resume,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
     // Sign in with LinkedIn ships switched off; these tests run the page as shipped.
     linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName,
@@ -96,6 +96,51 @@ test('legacy account controller loads and saves basic fields without submitting 
     });
     assert.equal(calls.at(-1).path, '/account/');
   }
+});
+
+test('a new account needs a resume, and its details are saved before the profile', async () => {
+  const run = async ({existing = false, details, insightError = null, insightStatus = 201}) => {
+    const writes = [], resets = [];
+    const saved = {display_name: 'Synthetic', career_goal: 'Research', next_step: '', revision: 'r1'};
+    const service = name => name === 'customer_insights' ? {
+      async upsert(values, options) { writes.push({table: name, values, options}); return {error: insightError, status: insightStatus}; }
+    } : {
+      // The stand-in page has no option lists, so this uses the basic profile fields.
+      select: fields => ({eq: () => ({maybeSingle: async () => fields.includes('skills')
+        ? {status: 400, error: {code: '42703', message: 'column customer_workspaces.skills does not exist'}}
+        : {status: 200, data: existing ? saved : null, error: null}})}),
+      insert(values) { writes.push({table: name, method: 'insert', values}); return this.write(); },
+      update(values) { writes.push({table: name, method: 'update', values}); return this.write(); },
+      write() { return {eq() {return this;}, select() {return this;}, maybeSingle: async () => ({status: 200, data: {revision: 'r2'}})}; }
+    };
+    const {element, calls} = await openEntry('?view=workspace', '', true, service, {reset(required) { resets.push(required); }, details: async () => details});
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const controls = element('workspace').elements;
+    Object.assign(controls.display_name, {value: 'Synthetic'}); Object.assign(controls.career_goal, {value: 'Goal'});
+    await element('workspace').onsubmit({preventDefault() {}});
+    return {writes, element, resets, redirected: calls.some(call => call.action === 'redirect')};
+  };
+  const missing = await run({details: null});
+  assert.equal(missing.resets.at(-1), true, 'required for a new account');
+  assert.equal(missing.writes.length, 0);
+  assert.equal(missing.redirected, false);
+  assert.match(missing.element('profile-error').textContent, /Upload your resume to create your account/);
+
+  const ready = await run({details: {years_experience: 5}});
+  assert.deepEqual(ready.writes.map(write => write.table), ['customer_insights', 'customer_workspaces']);
+  assert.equal(ready.writes[0].options.onConflict, 'owner_id');
+  assert.equal(ready.writes[0].values.owner_id, undefined, 'the database supplies the owner');
+  assert.equal(ready.redirected, true);
+
+  const failed = await run({details: {years_experience: 5}, insightError: {code: '23514'}, insightStatus: 400});
+  assert.deepEqual(failed.writes.map(write => write.table), ['customer_insights'], 'no account without its details');
+  assert.match(failed.element('status').textContent, /Save unconfirmed/);
+  const pending = await run({details: {years_experience: 5}, insightError: {code: 'PGRST205'}, insightStatus: 404});
+  assert.equal(pending.redirected, true, 'sign-up works until the table is created');
+
+  const returning = await run({existing: true, details: undefined});
+  assert.equal(returning.resets.at(-1), false, 'optional for an existing account');
+  assert.deepEqual(returning.writes.map(write => [write.table, write.method]), [['customer_workspaces', 'update']]);
 });
 
 test('homepage signup link opens signup mode and submits to signup, not sign-in', async () => {

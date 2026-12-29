@@ -68,3 +68,4 @@
 .style-event .facts{margin:2px 0 0}
 .style-event .btn{flex:none}
 @media (max-width:560px){.style-event{flex-direction:column;align-items:stretch}}
+.style-results .style-type{font-size:clamp(1.8rem,4vw,2.4rem);line-height:1.1;margin:4px 0 8px}
