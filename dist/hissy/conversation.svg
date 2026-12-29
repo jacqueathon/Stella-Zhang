@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="480" height="360" role="img">
+  <title>A friendly conversation taking off</title>
+  <ellipse cx="114" cy="158" rx="76" ry="6" fill="#364c82" opacity=".12"/>
+  <g stroke="#222d46" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M103 53C111 24 150 22 146 39C143 51 119 39 173 30" stroke-width="2.4" stroke-dasharray="4 6" fill="none"/>
+    <path d="M168 24L220 9L198 53L189 36L179 43L180 31Z" fill="#fff3c7"/>
+    <path d="M179 43L180 31L220 9L189 36Z" fill="#ffb69b" stroke-width="2.4"/>
+    <g transform="rotate(-6 83 90)">
+      <path d="M52 53Q86 51 117 53Q137 53 137 72L136 101Q135 121 117 121L66 121L43 136L47 120Q28 119 28 101L28 72Q29 53 52 53Z" fill="#9cbbff"/>
+      <path d="M38 73Q39 62 51 62L60 62" stroke="white" fill="none" stroke-width="4"/>
+      <g fill="#222d46" stroke="none">
+        <circle cx="56" cy="87" r="5"/><circle cx="77" cy="87" r="5"/><circle cx="98" cy="87" r="5"/>
+      </g>
+    </g>
+    <g transform="rotate(6 153 110)">
+      <path d="M122 78Q151 76 181 78Q199 79 199 96L198 117Q198 133 181 135L185 150L163 136L124 136Q106 135 106 119L106 95Q107 79 122 78Z" fill="#acf0d0"/>
+      <path d="M152 123C145 118 132 110 134 100Q138 89 152 99Q165 87 170 101C172 109 161 117 152 123Z" fill="#ffad95"/>
+    </g>
+    <path d="M31 20Q32 32 42 35Q33 37 31 49Q28 38 20 35Q29 32 31 20ZM215 103Q216 111 223 114Q216 116 215 125Q213 116 207 114Q214 111 215 103Z" fill="#ffda7e" stroke-width="2.5"/>
+    <path d="M57 41L50 32M67 37L65 24M77 36L81 28" fill="none" stroke-width="2.3"/>
+  </g>
+</svg>
