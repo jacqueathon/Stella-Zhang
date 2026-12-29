@@ -17,6 +17,13 @@ const regions = {
 };
 const senior = /\b(senior|sr|director|principal|staff|head of|vp|lead|manager|chief)\b/i;
 const starter = /\b(intern(ship)?|graduate|junior|entry.level|early career|associate)\b/i;
+// These words occur across disciplines. Keep them useful for an exact title,
+// but don't let "intern" plus a preferred city outweigh the student's field.
+const broad = new Set('analyst associate specialist coordinator intern junior senior assistant manager lead director'.split(' '));
+const titleForms = new Map(Object.entries({
+  financial:'finance', accountant:'accounting', auditor:'audit', designer:'design'
+}));
+const titleTerm = word=>titleForms.get(word) || word;
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g,c => '&#' + c.charCodeAt(0) + ';');
 const date = value => new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 export const monthLabel = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
@@ -186,10 +193,14 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
 function selectMatches(index,profile,now,limit,checkingDetails) {
   const goal = profile.goal || '', skills = (profile.skills || []).map(s=>s.toLowerCase().trim()).filter(Boolean);
   const focus = profile.focus==='Career exploration' ? '' : profile.focus;
+  const targetTitles = new Set(String(profile.roles||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean));
   const targets = [...new Set(words(profile.roles).filter(w=>!filler.has(w)))];
   const interests = [...new Set(words(goal).filter(w=>!filler.has(w) && !targets.includes(w)))];
   const industries = words(profile.industries).filter(w=>!filler.has(w));
   const focusWords = words(focus).filter(w=>!filler.has(w));
+  const wantsEarly = profile.opportunity!=='Experienced' &&
+    (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
+  const wantsSenior = profile.opportunity==='Experienced' || senior.test(goal) || senior.test(profile.roles);
   const vector = [];
   for (const [tokens,weight] of [[targets,4],[interests,3],[focusWords,1],[industries,1.4],
       [words(skills.join(' ')),1.7],[words(profile.degree),0.8],[words(profile.experience),0.25]]) {
@@ -204,27 +215,42 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
     const title = new Set(words(job.title));
-    const target = targets.filter(w=>title.has(w));
-    const overlap = interests.filter(w=>title.has(w));
+    // Score a title term once per signal and cite the actual posting wording.
+    const forms = new Map([...title].map(word=>[titleTerm(word),word]));
+    const matched = tokens=>[...new Set(tokens.map(w=>forms.get(titleTerm(w))).filter(Boolean))];
+    const target = matched(targets);
+    const overlap = matched(interests).filter(w=>!target.includes(w));
     const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
     const location=' '+words(job.location).join(' ')+' ';
     const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
     const typeMatch=signals.includes(profile.opportunity), modeMatch=signals.includes(profile.mode);
-    const related = focusWords.filter(w=>title.has(w));
+    const related = matched(focusWords);
     if(title.has('ux') && /\buser experience\b/i.test(focus))related.push('UX');
+    if(focusWords.includes('cybersecurity') && !title.has('cybersecurity')){
+      const cyber=job.title.match(/\b(information security|security analyst|cyber risk|security operations)\b/i);
+      if(cyber) related.push(cyber[0]);
+    }
     const similarity = norm && job.v.length ? vector.reduce((sum,v,i)=>sum+v*job.v[i],0)/(norm*10000) : 0;
     const early = starter.test(job.title), experienced = senior.test(job.title);
-    const wantsEarly = profile.opportunity!=='Experienced' &&
-      (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
     if (!target.length && !overlap.length && !shared.length && !related.length && similarity < 0.46) continue;
     if ((interests.length || targets.length) && !target.length && !overlap.length && !related.length && similarity < 0.2 && shared.length<2) continue;
-    const score = similarity*5 + 3.5*target.length + 2.2*overlap.length + 0.9*related.length + Math.min(shared.length,4)*1.15
-      + (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0)
-      - (experienced && !typeMatch && !senior.test(goal)?(wantsEarly?4:1.5):0);
+    const exact = targetTitles.has(job.title.toLowerCase().trim());
+    const specific = exact || target.some(w=>!broad.has(w));
+    const aligned = specific || related.length || shared.length>=2 || (!focusWords.length && !targets.length);
+    // Full-time is a schedule, not evidence of suitable seniority. Don't let
+    // logistical bonuses lift an explicitly senior role above entry options.
+    const tooSenior = wantsEarly && !wantsSenior && /\b(senior|sr|principal|director|vp|chief)\b/i.test(job.title);
+    const unconfirmedFullTime = signals.includes('Internship') && !typeMatch && profile.opportunity==='Full-time' && !exact;
+    const preferences = (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0);
+    const relevance = similarity*5 + (exact?3.5:0) + 3.5*target.length*(specific?1:0.3) + 2.2*overlap.length
+      + (related.length?3+0.9*related.length:0) + Math.min(shared.length,4)*1.15;
+    const score = tooSenior || unconfirmedFullTime ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
+      - (experienced && !wantsSenior?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
     const reasons = [];
-    if (target.length) reasons.push('Target title terms: '+target.join(', '));
+    if (exact) reasons.push('Target title: '+job.title);
+    else if (target.length) reasons.push('Target title terms: '+target.join(', '));
     if (overlap.length) reasons.push('Goal terms in title: '+overlap.join(', '));
     if (shared.length) reasons.push('Skills mentioned: '+shared.join(', '));
     if (related.length && !overlap.length && !target.length) reasons.push('Focus in title: '+related.join(', '));

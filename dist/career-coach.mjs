@@ -96,12 +96,20 @@ export function compareRole(model,p,posting,resume='',title='') {
   const known=mentioned.filter(term=>skills.has(key(term)) || evidence.some(line=>contains(line,term)));
   const gaps=mentioned.filter(term=>!known.includes(term));
   const proof=relevant(model,posting,examples,s=>s,2).map(r=>r.item);
-  const exampleSkill=known.find(term=>proof.some(line=>contains(key(skillText(line)),term)));
+  // When the title is prepended by the coach, prefer skills from the actual
+  // description. Keep complete phrases ("user research" over "research")
+  // and use broad communication wording only if there's no clearer prompt.
+  const body=key(skillText(title && posting.startsWith(title+' ')?posting.slice(title.length):posting));
+  const described=mentioned.filter(term=>contains(body,term) && key(term)!=='communication');
+  const topics=described.length?described.filter(term=>!described.some(other=>
+    key(other)!==key(term) && contains(key(other),term))):mentioned;
+  const familiar=topics.filter(term=>known.includes(term));
+  const exampleSkill=familiar.find(term=>proof.some(line=>contains(key(skillText(line)),term)));
   const role=title?'the '+title+' role':'this role';
   let question;
   if(exampleSkill) question='For '+role+', describe a time you used '+exampleSkill+'. What did you do, and how did you measure the result?';
-  else if(known.length) question='How would you use '+known[0]+' to solve a problem in '+role+'?';
-  else if(gaps.length) question='How would you get up to speed with '+gaps[0]+' for '+role+'?';
+  else if(familiar.length) question='How would you use '+familiar[0]+' to solve a problem in '+role+'?';
+  else if(topics.length) question='How would you get up to speed with '+topics[0]+' for '+role+'?';
   else question='Which project best prepares you for '+role+', and what would you do differently next time?';
   return {known,gaps,proof,question};
 }
