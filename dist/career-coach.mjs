@@ -1,4 +1,4 @@
-import {encode} from './career-research.mjs';
+import {encode,skillText} from './career-research.mjs';
 import {paths} from './career-paths.mjs';
 import {projects,projectByRole} from './planner-projects.mjs';
 import {leadTaskTitle,localDay,taskPriorities,taskTitleLimit} from './tasks.mjs';
@@ -53,9 +53,11 @@ function vocabulary(model,p) {
 }
 
 export function skillSuggestions(model,p,text) {
-  const source=key(text);
+  const terms=vocabulary(model,p);
+  const lines=String(text||'').split(/[\r\n]+|(?<=[.!?])\s+/);
+  const source=key(skillText(lines.flatMap(line=>positiveClauses(line,terms)).join(' ')));
   const known=new Set((p.skills||[]).map(key));
-  const found=vocabulary(model,p).filter(skill=>!known.has(key(skill)) && contains(source,skill));
+  const found=terms.filter(skill=>!known.has(key(skill)) && contains(source,skill));
   const query=direction(p)||text;
   if (!clean(query).length) return found.slice(0,12);
   return rankText(model,query,found,skill=>skill).map(r=>r.item).slice(0,12);
@@ -68,18 +70,39 @@ export function careerPaths(model,p) {
   }));
 }
 
-export function compareRole(model,p,posting,resume='') {
-  const source=key(posting);
+// Keep quoted evidence verbatim. Avoid suggesting an explicit denial as a
+// project, even when it is the closest semantic match to the vacancy.
+function positiveClauses(line,terms){
+  const noExperience=/\b(?:no|zero)\s+(?:[\w+#-]+\s+){0,3}(?:experience|knowledge|exposure|training)\b/i;
+  const noUse=/(?:\bnever|\bnot|n['’]t)\s+(?:yet\s+)?(?:used?|worked|know|familiar|experienced|trained|have experience|learned|built)\b/i;
+  const denied=s=>noExperience.test(s)||noUse.test(s);
+  const without=line.match(/\bwithout\s+(?:(?:any |prior )*experience (?:with|in) |using )?([^,;.]+)/i);
+  if(without){
+    const omitted=key(without[1]);
+    if(terms.some(term=>contains(omitted,term)))line=line.slice(0,without.index).trim();
+  }
+  if(!denied(line))return [line];
+  return line.split(/;\s*|,?\s+(?:but|however)\s+/i)
+    .filter(part=>part&&!denied(part));
+}
+
+export function compareRole(model,p,posting,resume='',title='') {
+  const source=key(skillText(posting));
   const skills=new Set((p.skills||[]).map(key));
-  const examples=[...lines(resume),...lines(p.experience)];
-  const evidence=key(examples.join(' '));
-  const mentioned=vocabulary(model,p).filter(term=>contains(source,term));
-  const known=mentioned.filter(term=>skills.has(key(term)) || contains(evidence,term));
+  const terms=vocabulary(model,p);
+  const examples=[...lines(resume),...lines(p.experience)].flatMap(line=>positiveClauses(line,terms)).filter(s=>s.length>=8);
+  const evidence=examples.map(example=>key(skillText(example)));
+  const mentioned=terms.filter(term=>contains(source,term));
+  const known=mentioned.filter(term=>skills.has(key(term)) || evidence.some(line=>contains(line,term)));
   const gaps=mentioned.filter(term=>!known.includes(term));
   const proof=relevant(model,posting,examples,s=>s,2).map(r=>r.item);
-  const focus=known[0] || gaps[0];
-  const question=focus ? 'How would you use '+focus+' to solve a problem in this role?'
-    : 'Which project best prepares you for this role, and what would you do differently next time?';
+  const exampleSkill=known.find(term=>proof.some(line=>contains(key(skillText(line)),term)));
+  const role=title?'the '+title+' role':'this role';
+  let question;
+  if(exampleSkill) question='For '+role+', describe a time you used '+exampleSkill+'. What did you do, and how did you measure the result?';
+  else if(known.length) question='How would you use '+known[0]+' to solve a problem in '+role+'?';
+  else if(gaps.length) question='How would you get up to speed with '+gaps[0]+' for '+role+'?';
+  else question='Which project best prepares you for '+role+', and what would you do differently next time?';
   return {known,gaps,proof,question};
 }
 
@@ -89,7 +112,7 @@ export function skillPatterns(model,p,jobs) {
   const profileSkills=new Set((p.skills||[]).map(key));
   const terms=vocabulary(model,p);
   for(const job of jobs) {
-    const text=key(job.excerpt);
+    const text=key(skillText(job.excerpt||''));
     for(const skill of terms) {
       if(!contains(text,skill)) continue;
       if(!groups.has(skill)) groups.set(skill,new Map());

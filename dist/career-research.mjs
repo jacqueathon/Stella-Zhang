@@ -82,7 +82,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
   const summary=boards.map(([,company],i)=>({company,checked:pages[i]?.checked,
     count:pages[i]?.jobs.length||0,error:!pages[i]}));
   const catalog={terms:model.terms,jobs:pages.flatMap(page=>page?.jobs||[]),sources:summary};
-  const shortlist=recommend(catalog,profile,Date.now(),15);
+  const shortlist=selectMatches(catalog,profile,Date.now(),15,true);
   const confirmed=await pool(shortlist,4,async ({job})=>{
     const row=await read(job.board,'/'+job.id.split(':')[1]);
     const detail=listing(job.board,job.company,row,new Date().toISOString());
@@ -91,7 +91,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
     // Treat descriptions as plain text only. No scripts, markup or URLs from them are rendered.
     const body=row.content.slice(0,100000).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
       .replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').slice(0,6500).toLowerCase();
-    const tokens=' '+words(job.title+' '+body).join(' ')+' ';
+    const tokens=' '+words(skillText(job.title+' '+body)).join(' ')+' ';
     detail.skills=model.skills.filter(s=>tokens.includes(' '+s+' '));
     detail.signals=postingSignals(detail,body);
     detail.excerpt=body;
@@ -120,6 +120,41 @@ function valid(job, now) {
   } catch {return false;}
 }
 
+// "Excel at problem solving" is not a spreadsheet requirement.
+export const skillText=text=>text.replace(/\bexcel\s+at\b/gi,' ');
+
+// A comma separates cities, but a trailing state code qualifies the preceding city.
+const states={
+  al:'alabama',ak:'alaska',az:'arizona',ar:'arkansas',ca:'california',co:'colorado',ct:'connecticut',
+  de:'delaware',dc:'district of columbia',fl:'florida',ga:'georgia',hi:'hawaii',id:'idaho',il:'illinois',
+  in:'indiana',ia:'iowa',ks:'kansas',ky:'kentucky',la:'louisiana',me:'maine',md:'maryland',ma:'massachusetts',
+  mi:'michigan',mn:'minnesota',ms:'mississippi',mo:'missouri',mt:'montana',ne:'nebraska',nv:'nevada',
+  nh:'new hampshire',nj:'new jersey',nm:'new mexico',ny:'new york',nc:'north carolina',nd:'north dakota',
+  oh:'ohio',ok:'oklahoma',or:'oregon',pa:'pennsylvania',ri:'rhode island',sc:'south carolina',
+  sd:'south dakota',tn:'tennessee',tx:'texas',ut:'utah',vt:'vermont',va:'virginia',wa:'washington',
+  wv:'west virginia',wi:'wisconsin',wy:'wyoming'
+};
+const stateByName=new Map(Object.entries(states).map(([code,name])=>[name,code]));
+function preferredAreas(value){
+  const areas=[];
+  for(const part of value.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)){
+    const last=areas.at(-1);
+    const code=Object.hasOwn(states,part)?part:stateByName.get(part);
+    if(last && code && !Object.hasOwn(states,last.city) && !last.state){
+      last.state=code;
+    }else areas.push({city:part});
+  }
+  return areas;
+}
+
+function matchesArea({city,state},location,raw){
+  if(Object.hasOwn(regions,city))return regions[city].test(raw);
+  const name=words(city).join(' ');
+  if(!name)return false;
+  if(!state)return location.includes(' '+name+' ');
+  return location.trim()===name || [state,states[state]].some(s=>location.includes(' '+name+' '+s+' '));
+}
+
 // Use explicit posting language for preferences. Missing evidence never disqualifies a role.
 function postingSignals(job,body='') {
   const headline=job.title+' '+job.location;
@@ -133,14 +168,22 @@ function postingSignals(job,body='') {
   for (const [label,pattern] of [['Part-time',/\bpart[- ]time\b/i],['Full-time',/\bfull[- ]time\b/i]]) {
     if (pattern.test(text)) signals.add(label);
   }
-  const modeText=headline+' '+body.replace(/\b(?:not|no|non)[ -](?:a |fully )?remote\b/gi,'');
+  const positiveModes=s=>s
+    .replace(/\b(?:not|no|non)[ -](?:(?:a|an|fully) )*(?:remote|hybrid|on[- ]?site)\b/gi,' ')
+    .replace(/\b(?:remote|hybrid|on[- ]?site)(?: work| working| arrangements?)? (?:is |are )?(?:not (?:available|offered|permitted|allowed)|unavailable)\b/gi,' ');
+  const modeHeadline=positiveModes(headline);
+  const modeText=modeHeadline+' '+positiveModes(body);
   if (/\bhybrid\b/i.test(modeText)) signals.add('Hybrid');
-  else if (/\bremote\b/i.test(headline) || /\b(fully remote|remote[- ]first|remote (role|position))\b/i.test(modeText)) signals.add('Remote');
+  else if (/\bremote\b/i.test(modeHeadline) || /\b(fully remote|remote[- ]first|remote (role|position))\b/i.test(modeText)) signals.add('Remote');
   else if (/\bon[- ]?site\b/i.test(modeText)) signals.add('On-site');
   return [...signals];
 }
 
 export function recommend(index, profile, now=Date.now(), limit=6) {
+  return selectMatches(index,profile,now,limit,false);
+}
+
+function selectMatches(index,profile,now,limit,checkingDetails) {
   const goal = profile.goal || '', skills = (profile.skills || []).map(s=>s.toLowerCase().trim()).filter(Boolean);
   const focus = profile.focus==='Career exploration' ? '' : profile.focus;
   const targets = [...new Set(words(profile.roles).filter(w=>!filler.has(w)))];
@@ -156,7 +199,7 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     }
   }
   const norm = Math.hypot(...vector);
-  const preferred = (profile.location||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+  const preferred = preferredAreas(profile.location||'');
   const candidates = [];
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
@@ -165,11 +208,11 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     const overlap = interests.filter(w=>title.has(w));
     const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
     const location=' '+words(job.location).join(' ')+' ';
-    const local = preferred.some(area=>Object.hasOwn(regions,area) ? regions[area].test(job.location)
-      : words(area).length && location.includes(' '+words(area).join(' ')+' '));
+    const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
     const typeMatch=signals.includes(profile.opportunity), modeMatch=signals.includes(profile.mode);
     const related = focusWords.filter(w=>title.has(w));
+    if(title.has('ux') && /\buser experience\b/i.test(focus))related.push('UX');
     const similarity = norm && job.v.length ? vector.reduce((sum,v,i)=>sum+v*job.v[i],0)/(norm*10000) : 0;
     const early = starter.test(job.title), experienced = senior.test(job.title);
     const wantsEarly = profile.opportunity!=='Experienced' &&
@@ -200,15 +243,31 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     candidates.push({job,score,reasons,cautions});
   }
   candidates.sort((a,b)=>b.score-a.score || String(b.job.published||'').localeCompare(String(a.job.published||'')));
-  const selected=[], employers=new Map(), seen=new Set();
-  for (const result of candidates) {
+  const selected=[], employers=new Map(), seen=new Set(), ids=new Set(), alternatives=[];
+  const add=result=>{
     const key=result.job.company;
-    const role=key+'|'+result.job.title.toLowerCase().trim();
-    if (seen.has(role) || (employers.get(key)||0)>=Math.ceil(limit/3)) continue;
-    seen.add(role);
+    if((employers.get(key)||0)>=Math.ceil(limit/3))return;
     employers.set(key,(employers.get(key)||0)+1);
     selected.push(result);
+  };
+  for (const result of candidates) {
+    if(ids.has(result.job.id))continue;
+    ids.add(result.job.id);
+    const key=result.job.company;
+    const role=key+'|'+result.job.title.toLowerCase().trim();
+    if(seen.has(role)){
+      if(checkingDetails)alternatives.push(result);
+      continue;
+    }
+    seen.add(role);
+    add(result);
     if(selected.length===limit) break;
+  }
+  // Distinct titles get first choice. Use spare verification slots for other
+  // requisitions: their descriptions can reveal a better location or work mode.
+  for(const result of alternatives){
+    if(selected.length===limit)break;
+    add(result);
   }
   return selected;
 }
