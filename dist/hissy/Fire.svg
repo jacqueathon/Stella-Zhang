@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 0 316 332"><defs><g id="hat" fill="#91acf3" stroke="#25293b" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.85">
+<path d="M149 50Q198 50 199 67C199 81 166 78 148 75Z" />
+<path d="M24 53C28 18 60 0 92 3C130 7 154 24 149 74L94 60C99 42 86 34 72 34Q56 33 52 53Z" />
+<path d="M80 11L76 26M79 18L89 19M91 12L87 27" fill="none" stroke="#fffdf2" stroke-width="3.4" />
+</g>
+<g id="dots" fill="#25293b"><circle cx="26" cy="86" r="2.9" /><circle cx="110" cy="89" r="2.9" /><path d="M56 99Q62 107 70 100" fill="none" stroke="#25293b" stroke-linecap="round" stroke-width="2.8" /></g>
+<g id="snake" stroke="#25293b" stroke-width="2.85" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#ccf3bf" d="M55 54Q49 27 77 31C94 31 105 44 97 62L144 68C160 76 161 106 148 136C135 170 99 193 96 216C130 205 175 208 189 229Q200 224 199 210C200 201 215 213 216 225C220 268 184 273 155 274C113 277 73 281 46 262C24 245 29 211 45 191C59 173 75 157 86 137C38 139 2 126 2 97Q1 72 27 52Z" />
+<use href="#hat" />
+<path d="M25 53C47 46 126 50 149 74M84 137L97 135M96 215Q95 221 97 225M188 228L191 233" fill="none" />
+<g stroke="none"><use href="#dots" /></g></g>
+<g id="Fire" stroke="#25293b" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(92 104) scale(.76)"><use href="#snake" transform="" /><path d="M-50 200Q-55 189 -45 189L40 190Q48 190 50 200L65 271L100 271Q108 276 101 281H-29Z" fill="#b3bee0" /><path d="M65 271L67 280" fill="none" /><path d="M1 233L9 229L12 220L18 229L28 230L22 238L24 247L14 243L6 249L7 239Z" fill="#fff9d4" /></g></g><g id="FireTalk" stroke="#25293b" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-2 150 44)"><path fill="white" d="M80 41Q82 7 148 7Q222 5 222 43Q222 77 161 78L141 101L143 78Q81 78 80 41Z" /><text font-size="28" x="150" y="54" text-anchor="middle" stroke="none" font-weight="bold" font-family="Nunito,Arial,sans-serif" fill="#25293b">FIRE.</text></g></g></defs><use href="#Fire"/><use href="#FireTalk"/></svg>

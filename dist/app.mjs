@@ -1,3 +1,4 @@
+import * as hissy from './hissy/workspace.mjs';
 import {requestReport,reportBody} from './job-demand.mjs';
 import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
 import {jobsNav} from './jobs-nav.mjs';
@@ -143,6 +144,7 @@ export async function loadDirectory(read){
 }
 let careerIndex, activeSearch;
 export function clearResearch() {
+  hissyPages.reset();
   closePlan(); planRequest=undefined;
   cloud?.stop();cloud=undefined;accountHistory=undefined;
   resumeVault?.stop();resumeVault=undefined;
@@ -278,6 +280,7 @@ for(const root of [app,modal]){
   for(const ev of ['focusin','pointerover','click'])root?.addEventListener?.(ev,e=>{const tag=e.target?.closest?.('button[data-skill]');if(tag)sampleSkill(tag);});
 }
 function landing(){
+  hissyPages.reset();
   profileDraftBaseline=null;pendingProfileSwitch=null;clearTimeout(eventDayTimer);uiVersion++;current=null;state=null;
   const route=i=>{const p=profiles[i],j=rankJobs(jobs,p)[0];return `<div class="plate-id">FIG. 0${i+1} / ${esc(p.name)}</div>${skillTerrain(j,p)}`};
   app.innerHTML=`<div class="atlas-entry"><nav aria-label="Welcome"><a class="demo-home" href="/" aria-label="HydraStack home">${brand()}</a><a href="/account/">Sign in ↗</a><hs-theme></hs-theme></nav><main id="main" class="atlas-cover">
@@ -288,6 +291,18 @@ function landing(){
   const preview=e=>{const row=e.target.closest('[data-route]');if(!row)return;const fig=$('#routePlate');if(fig.dataset.route!==row.dataset.route){fig.dataset.route=row.dataset.route;const prev=fig.querySelector(".terrain");const next=document.createElement("template");next.innerHTML=route(Number(row.dataset.route));const nextSvg=next.content.querySelector(".terrain");const shape=prev ? [...prev.querySelectorAll("[data-band]")].map(el=>getComputedStyle(el).d) : [];fig.replaceChildren(next.content);reshape(shape,nextSvg);}};
   $('.route-index')?.addEventListener('pointerover',preview);$('.route-index')?.addEventListener('focusin',preview);
 }
+const hissyPages=hissy.workspace({
+  icon,openModal,getState:()=>state,
+  task(title,company){
+    openModal('Add task',leadTaskForm(title+' · '+company,('Tailor résumé for '+title+' at '+company).slice(0,100)), 'MY TASKS');
+    modal.querySelector('#leadTaskForm').dataset.origin='hissy';
+  },
+  search(keywords){
+    jobTab=customer?'feed':'jobs';
+    if(customer)feedSearch.params={keywords,company:'',scope:'',place:'',h1b:'',page_number:1};
+    navigate('jobs',undefined,false,{homeSearch:keywords});
+  }
+});
 const navs=[['home','home','For you'],['jobs','jobs','Jobs & companies'],['network','people','My network'],['tasks','check','To-do list'],['progress','progress','My progress'],['profile','user','My profile']];
 function accountMenu(p) {
   return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
@@ -295,8 +310,9 @@ function accountMenu(p) {
     <button type="button" data-action="account-logout">Sign out</button></div></details>`;
 }
 function shell(place){
+  hissyPages.reset();
  if(capital.owner && capital.owner!==current)capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};
- if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career Atlas</span><div class="top-actions"><hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'For you',jobs:'Jobs',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
+ if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career Atlas</span>${hissy.navigation(view,icon)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'For you',jobs:'Jobs',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
 function render(place){if(!current)return landing();shell(place);}
 // ---- Career style questionnaire -------------------------------------------------
 function styleState(){return normalizeStyle(state?.style);}
@@ -374,7 +390,7 @@ function home(){
     .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
-  return forYou({
+  return hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length)+forYou({
     profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
@@ -392,8 +408,8 @@ const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,o
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
-  const title=customer ? jobsNav(jobTab)
-    : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS');
+  const title=(jobTab==='feed'||jobTab==='jobs'?hissy.jobHeading():'')+(customer ? jobsNav(jobTab)
+    : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS'));
   const tabs=
     [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>'],['package','Target a company']];
   const menu=customer?'':'<div class="tabs job-tabs">'+tabs.map(([key,label])=>
@@ -980,7 +996,13 @@ async function confirmBackupRestore(){
   $('[data-action="restore"]')?.focus();
   toast(preview?(added?added+(added===1?' item added':' items added'):'No new entries to add'):'Workspace restored');
 }
-function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs';const links=people.filter(p=>p.company===j.company);openModal(j.title,`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}${archivedSkills(j,state.profile)}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`,'JOB OPPORTUNITY');}
+function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs'||hissy.enabled();const links=people.filter(p=>p.company===j.company);const body=`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}${archivedSkills(j,state.profile)}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`;
+  if(hissy.enabled()){
+    if(modal.open)modal.close();
+    return hissyPages.archive(j,body,view==='jobs'?'All jobs':view==='home'?'Home':'Back');
+  }
+  openModal(j.title,body,'JOB OPPORTUNITY');
+}
 function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,p.directory?p.source:'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){if(!atlas)return;if(!regionalAtlas(atlas).companies[name]){
   if(atlas.companies[name])openModal(name,atlas.evidence.filter(e=>atlas.companies[name].evidence.includes(e.id)).map(renderEvidence).join(''),'Archived research');
@@ -999,7 +1021,7 @@ async function navigate(to,snapshot,fromHistory=false,place){
   deferredTaskRefresh=false;
   const latest=snapshot??await workspace.read(id);
   if(current!==id||uiVersion!==version)return;
-  state=latest;view=to;query='';region='';savedOnly=false;
+  state=latest;view=to;query=place?.homeSearch||'';region='';savedOnly=false;
   if(to==='progress'){
     progressFilters=initialFilters();
     selectedLead=place?.savedId||'';
@@ -1107,7 +1129,7 @@ async function saveLead(button){
     bookmark.setAttribute('aria-label',saved?'Remove saved lead':'Save lead');
   }else if(type==='person'&&$('#contactResults'))updatePriorityContacts();
   else renderPage();
-  if(detail&&state.leads[id]&&modal.contains(button)){
+  if(detail&&state.leads[id]&&(modal.contains(button)||button.closest?.(".h-original"))){
     button.setAttribute('aria-pressed','true');
     button.innerHTML=icon('check')+' Saved to my progress';
   }
@@ -1248,8 +1270,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='nav'){
    if(b.dataset.view==='jobs'){
-     if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : 'live';
-     else if(b.dataset.tab==='jobs')jobTab='jobs';
+     if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : hissy.enabled() && b.closest('.motion-deck')?'feed':'live';
+     else if(b.dataset.tab==='jobs'||(b.dataset.tab==='feed'&&hissy.enabled()))jobTab='jobs';
    }
    if(b.dataset.view==='network' && b.dataset.tab==='people') networkTab='people';
    navigate(b.dataset.view);
@@ -1684,7 +1706,7 @@ document.addEventListener('submit',async e=>{
  e.preventDefault();
  if(form.dataset.saving || !form.isConnected)return;
  const fromLead=form.id==='leadTaskForm';
- if(fromLead && ((view!=='progress' && !(customer && form.dataset.origin==='coach')) || !modal.open || !modal.contains(form)))return;
+ if(fromLead && ((view!=='progress' && form.dataset.origin!=='hissy' && !(customer && form.dataset.origin==='coach')) || !modal.open || !modal.contains(form)))return;
  const editing=form.id==='editTaskForm',id=editing?form.dataset.id:crypto.randomUUID();
  const values=Object.fromEntries(new FormData(form));
  const errorNotice=fromLead&&$('#leadTaskError');
@@ -1801,7 +1823,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
       }
     });
   }
-  jobTab = 'live';
+  jobTab = hissy.enabled()?'feed':'live';
   networkTab='people';dossierId=null;
   view = showJobs ? 'jobs' : 'home';
   accountHistory=dashboardHistory(window.history,crypto.randomUUID());

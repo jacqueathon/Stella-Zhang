@@ -6,10 +6,12 @@
   const initial = colour?.content;
   function apply(value) {
     const hissy = value === 'hissy';
+    const changed = hissy !== (root.dataset.hsTheme === 'hissy');
     if (hissy) root.dataset.hsTheme = 'hissy';
     else delete root.dataset.hsTheme;
     if (colour) colour.content = hissy ? '#f6f9ff' : initial;
     document.querySelectorAll('hs-theme').forEach(el => el.sync?.());
+    if (changed) document.dispatchEvent(new Event('hs-appearance'));
   }
   function restore() {
     try { apply(localStorage.getItem(key)); } catch { /* Storage may be unavailable. */ }
@@ -39,6 +41,8 @@
           .drop [aria-checked=true]::after{content:'✓';margin-left:auto;font-size:16px}
           img{width:26px;height:23px;object-fit:contain} svg{display:block}
           .toggle[aria-expanded=true] .chevron{transform:rotate(180deg)}
+          :host([fun]) .toggle{height:38px}
+          @media(max-width:1150px){:host([fun]) .toggle span{display:none}:host([fun]) .toggle{padding:0 8px;gap:4px}}
           @media(max-width:960px){.toggle span{display:none}.toggle{padding:0 9px;gap:4px}}
         </style>
         <button class="toggle" aria-haspopup="menu" aria-controls="choices" aria-expanded="false">
