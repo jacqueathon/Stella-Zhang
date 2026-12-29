@@ -94,3 +94,10 @@ test('navigation and progress include both live postings and research roles', ()
   assert.equal(counts.interviews, 1);
   assert.deepEqual([...render({leads}).matchAll(/<dd>(\d+)<\/dd>/g)].map(m=>m[1]), ['2','2','1']);
 });
+
+test('Explore more gives the style and optional event their own collapsed sections', () => {
+  const html = render({style:'<p>Style info</p>', event:'<p>Event info</p>'});
+  assert.ok(html.includes('<details><summary>Career Styles</summary><p>Style info</p></details>'));
+  assert.ok(html.includes('<details><summary>Upcoming Events</summary><p>Event info</p></details>'));
+  assert.doesNotMatch(render(), /Upcoming Events/);
+});
