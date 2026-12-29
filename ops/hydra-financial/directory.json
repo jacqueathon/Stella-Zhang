@@ -114,7 +114,11 @@
       "www.roku.com",
       "image.roku.com",
       "newsroom.roku.com"
-    ]
+    ],
+    "seeds": [
+      "https://image.roku.com/bWFya2V0aW5n/3Q26-Shareholder-Letter.pdf"
+    ],
+    "probe_fallback": true
   },
   "SpaceX": {
     "name": "SpaceX",
@@ -124,7 +128,11 @@
     "hosts": [
       "ir.spacex.com",
       "*.q4cdn.com"
-    ]
+    ],
+    "seeds": [
+      "https://s21.q4cdn.com/184289198/files/content_files/SpaceX-Reports-Third-Quarter-2026-Results.pdf"
+    ],
+    "probe_fallback": true
   },
   "The Trade Desk": {
     "name": "The Trade Desk",
@@ -134,7 +142,11 @@
     "hosts": [
       "investors.thetradedesk.com",
       "*.q4cdn.com"
-    ]
+    ],
+    "seeds": [
+      "https://investors.thetradedesk.com/news-and-events/news/news-details/2026/The-Trade-Desk-Reports-Third-Quarter-2026-Financial-Results/default.aspx"
+    ],
+    "probe_fallback": true
   },
   "Veeva Systems": {
     "name": "Veeva Systems",
@@ -144,7 +156,11 @@
     "hosts": [
       "ir.veeva.com",
       "*.q4cdn.com"
-    ]
+    ],
+    "seeds": [
+      "https://ir.veeva.com/news/news-details/2026/Veeva-Announces-Fiscal-2027-Third-Quarter-Results/default.aspx"
+    ],
+    "probe_fallback": true
   },
   "Viant Technology": {
     "name": "Viant Technology",

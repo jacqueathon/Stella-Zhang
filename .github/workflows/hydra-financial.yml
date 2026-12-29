@@ -31,8 +31,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -v
-      - name: Probe public IR listings without secrets or uploads
-        run: python3 -I discover.py "$RUNNER_TEMP/probe-v22.json"
+      - name: Check direct-release fallbacks without secrets or uploads
+        run: python3 -I discover.py --fallback-probe "$RUNNER_TEMP/probe-v22.json"
   financial:
     if: github.repository == 'jacqueathon/Stella-Zhang' && github.ref == 'refs/heads/main' && github.event.repository.private == false && vars.HYDRA_INTEL_PAUSED != 'true' && vars.HYDRA_FINANCIAL_PAUSED != 'true'
     runs-on: ubuntu-latest

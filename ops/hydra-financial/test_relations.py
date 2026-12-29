@@ -92,3 +92,14 @@ class IRTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r._fetch(URL,4)
             res.read.assert_not_called()
+
+    def test_direct_release_after_empty_index(self):
+        with patch('relations._fetch',side_effect=[b'<title>Investor centre</title>',RELEASE]),patch('relations.time.sleep'):
+            result=r.collect(dict(CONFIG,seeds=[URL]),'2026-04-09')
+        self.assertEqual([x['url'] for x in result['documents']],[URL])
+
+    def test_block_also_stops_direct_release(self):
+        with patch('relations._fetch',side_effect=HTTPError(ROOT,403,'',{},io.BytesIO())) as request:
+            result=r.collect(dict(CONFIG,seeds=[URL]),'2026-04-09')
+        self.assertEqual(request.call_count,1)
+        self.assertEqual(result['status'],'blocked')

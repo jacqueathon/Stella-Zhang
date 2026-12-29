@@ -13,10 +13,15 @@ from relations import collect
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('output',type=Path)
-    dest=parser.parse_args().output
+    parser.add_argument('--fallback-probe',action='store_true',
+                        help='Limit PR checks to the four listings that needed direct releases')
+    args=parser.parse_args()
+    dest=args.output
     day=datetime.now(timezone.utc).date().isoformat()
     results={}
     for name, cfg in DIRECTORY.items():
+        if args.fallback_probe and not cfg.get('probe_fallback'):
+            continue
         try:
             results[name]=collect(cfg,day)
         except (OSError,ValueError,AttributeError,RuntimeError,IndexError):

@@ -1,6 +1,6 @@
 # Hydra Intel V2.2 financial research
 
-Shaun (xzacutionar), Version 147, xzacutionar/hydra-financial-v22. Based on 3ee5651c6e7032d0bdda0fef45033197031183b0 including the independent theme change and #194. See PR for commit and merge status.
+Shaun (xzacutionar), Versions 147 and 148, xzacutionar/hydra-financial-v22. Based on 3ee5651c6e7032d0bdda0fef45033197031183b0 including the independent theme change and #194. See PR for commit and merge status.
 
 ## Operating boundary
 
@@ -18,7 +18,7 @@ The first snapshot contains 119 quarterly revenues for 15 issuers. Fourteen have
 
 ## Checks
 
-From ops/hydra-financial with Python 3.12 or later, run python3 -m unittest discover -v. PDF support uses pdftotext on Linux. 28 tests passed. The initial transactional replay retained one record per employer. Tested incomplete batch rejection and client permission restrictions. Inspect current coverage with the following SQL.
+From ops/hydra-financial with Python 3.12 or later, run python3 -m unittest discover -v. PDF support uses pdftotext on Linux. 30 tests passed. The initial transactional replay retained one record per employer. Tested incomplete batch rejection and client permission restrictions. Inspect current coverage with the following SQL.
 
 ```sql
 select employer, report->>'scope' as scope, report->>'consecutive' as revenue_periods,
@@ -28,3 +28,7 @@ from hydra_intel.financial_v22 order by employer;
 ```
 
 After merge confirm the first hosted save and the latest dates before considering any integration with the editorial or JD pages. The hosted schedule has no dependency on the frontend.
+
+## Source checks
+
+The original full PR probe found documents on eight listings. Four returned a block. The revised credential-free PR check covers only the four remaining sites that had an unavailable or empty index. A dated official release supplements those indexes. These examples provide historical context only. Never infer the latest quarter from retrieval time. Main still scans the whole directory. A block stops requests for that issuer, including its seed links.
