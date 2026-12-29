@@ -1,50 +1,50 @@
-# Hydra Intel V2.6 job detail pilot
+# Hydra Intel V3.0 job detail pilot
 
-Shaun (xzacutionar), Version 157, `xzacutionar/hydra-pilot-v26`, based on `77954c469dc394432fe5bedc0beee3127b3b90eb` after #203. The pull request records the checkpoint hash.
+Shaun (xzacutionar), Version 158, branch `xzacutionar/hydra-pilot-v26`. PR #204 records the checkpoint hash. The branch started at `77954c469dc394432fe5bedc0beee3127b3b90eb` after #203. This release supersedes the V2.6 interface in Version 157. Leave the V2.6 release table empty.
 
-## What appears
+## Student experience
 
-The collapsed Hydra Intel panel sits in Company hiring outlook in Explore Jobs and My Matches, in Standard and Hissy. It shows an employer's dated listing count, up to three groups inferred from job titles, unclassified listings, selected updates with source links, a caveat and an interview question. Where the review supports two explanations, the panel displays both as possibilities. The panel gives no score or recommendation. Existing job analysis and forecasts stay separate.
+Open a pilot listing in Explore Jobs or My Matches and expand Hydra Intel near Company hiring outlook. Standard and Hissy share the same signed-in reader. In Hissy, each employer has a Wall Street analyst, a Private Eye, an industry icon and a work illustration. The chart, hiring and question sections have their own icons. Art is local and static. Source links open in a separate tab.
 
-The ten pilot identities are in `ops/hydra-evidence/release26.sql`. The current My Matches board configuration covers DoorDash, Figma, Reddit and Rocket Lab. The other six can appear in Explore Jobs when listings are available. The pilot does not add jobs to either feed, request personal data or affect ranking. Archived jobs and the signed-out demo do not use the reader.
+The approved set covers Action Property Management, Anduril Industries, DoorDash, Figma, Hadrian, Reddit, Rocket Lab, Scale AI, SpaceX and True Anomaly. The existing My Matches board list includes DoorDash, Figma, Reddit and Rocket Lab. A brief appears only on a live job for the exact employer when the edition is available. The panel does not change which jobs appear, their scores or forecasts. Archived jobs and the signed-out demo do not use the reader.
 
-## Access and release
+The analysis and two possible explanations stay tied to the approved date. The listing count and groups based on job titles can refresh independently. Five briefs have revenue figures with links for six quarters. The other five use sourced company developments. No suitability rating or application recommendation is generated.
 
-Migration `20261229045326_hydra_intel_pilot_v26.sql` is installed in the main Supabase project. Do not reapply it there. It depends on V2.5. No editions were released as part of the migration. Merging the UI alone will leave the panel hidden until activation.
+## Operator release
 
-The no-argument RPC `public.hydra_pilot_briefs_v26()` returns a set of JSON objects. A signed-in, non-anonymous account can request all released briefs. This is an employer pilot with no cohort restriction. Direct access to private tables, editorial notes, drafts and the review inbox stays closed. Database checks bind a release to the company, review revision, selected URLs, caveat, question and exact review timestamp. V2.5 also validates identity, evidence and the current snapshots. Updates to advert counts alone can flow through if the title groups reconcile.
+The main Supabase project already has the V2.6 migration and `20261229072315_hydra_intel_edition_v30.sql`. Each installs an empty gate. Replaying migrations alone never publishes content. Do not run the V2.6 release script for this UI.
 
-1. After approval, the database operator should check the exact review batch and sources against the approved copy. Confirm ten current reviews, 19 selected facts and five pairs for the initial edition. If a review is stale or the content changed, investigate it with the [V2.5 guide](hydra-editorial-v25.md) before release.
-2. In a private copy of `ops/hydra-evidence/release26.sql`, replace `APPROVED_CHECKED_AT` with the exact verified batch timestamp including its time zone. The script deliberately has no default approval and will not overwrite existing releases. Do not commit a filled copy.
-3. Start a transaction, run the script and use the check below. The synthetic identity is transaction-local and never creates an account. Roll back on a discrepancy. Commit only the approved result. The first rehearsal used rollback.
+1. Confirm owner approval of the exact V3 edition. Check its named companies, citations, quarterly links, analysis dates, hiring counts and groups against the private source. Confirm all ten V2.5 reviews are current and all 19 selected URLs are represented.
+2. For the initial release use a private copy of `ops/hydra-evidence/release30.sql`. Supply the verified review timestamp and reviewed JSON array. Use the literal placeholders once, with a safe dollar-quote delimiter absent from the input. Keep data out of version control. Never schedule this step or replace the timestamp with the latest review automatically.
+3. Rehearse inside a transaction. Compare the entire response to the approved copy under the authenticated role, including the independent opening counts and groups. The first edition has 10 employers, 29 updates, 20 hypotheses and 30 revenue bars. Check anonymous sign-ins receive no rows and anon lacks execution. Roll back the rehearsal. Apply with the same assertions in one transaction only after checks pass. Repeated or partial inserts fail.
 
 ```sql
 select set_config('request.jwt.claims',
   jsonb_build_object('sub',gen_random_uuid(),'role','authenticated','is_anonymous',false)::text,true);
 set local role authenticated;
-select count(*) as employers, sum(jsonb_array_length(b->'facts')) as facts,
-       count(b->>'hypothesis') as hypotheses, count(b->>'alternative') as alternatives
-from public.hydra_pilot_briefs_v26() b;
+select count(*) as employers, sum(jsonb_array_length(b#>'{edition,facts}')) as updates,
+       sum(jsonb_array_length(b#>'{edition,hypotheses}')) as hypotheses,
+       sum(jsonb_array_length(b#>'{edition,chart,bars}')) as bars
+from public.hydra_pilot_briefs_v30() b;
 reset role;
 ```
 
-4. Confirm with a real signed-in account on the deployed build. Open a pilot job, expand the brief, switch both themes and test My Matches when the same employer appears. Confirm that source links match the selected updates. Sign out, confirm the panel clears and verify an unrelated posting has no panel.
+4. Check the production alias and client version. In a signed-in session open an eligible listing, check the source links in both themes, try My Matches when available, then sign out and check that the panel clears.
 
-To suspend access, a database operator can revoke execution of the public RPC from authenticated. For a single employer remove only its row from `hydra_intel.pilot_release_v26` after verifying the employer and edition. A changed review needs a new explicit release. Never schedule the release script. Reverting the UI does not revoke the RPC.
+## Access and withdrawal
 
-The first open pilot job requests the batch once per signed-in session cache. Both themes share the in-flight request. After two minutes the mounted copy expires and offers an on-demand refresh. The listing snapshot has a hard 36-hour limit. There is no polling or browser storage. Sign-out aborts and clears the reader. Revocation stops new reads and previously viewed information can remain in an open tab until cache expiry.
+The no-argument RPC `public.hydra_pilot_briefs_v30()` is for non-anonymous signed-in accounts. There is no cohort restriction. The private table enforces the exact edition fields. Drafts, unpublished leads, review notes and raw timelines stay private. Each edition is bound to the employer, revision, selected URLs, context, question and review timestamp. A changed review or stale snapshot hides the affected brief. Updated analysis requires a new explicit editorial release.
+
+To suspend new reads, revoke execute on `public.hydra_pilot_briefs_v30()` from authenticated. To withdraw one edition, verify and remove only its matching private row from `hydra_intel.edition_v30`. Rolling back the UI alone leaves the reader enabled. A tab may show cached data for up to two minutes. The hard age limit for listing data is 36 hours. Opening a pilot job starts one shared on-demand request. There is no polling, browser storage, profile upload or model call. Sign-out clears the reader.
 
 ## Checks
 
-- Ran `node --test tests/*.test.mjs` in an isolated checkout containing 14 relevant test files. All 97 passed. The complete repository suite was not run.
-- Ran the three migrations against a disposable PostgreSQL fixture with PGlite 0.6.4. Use the command below from the repository root with that package available in a separate test environment. It is not a production dependency. Covered 96 drafts, zero automatic releases, role checks, 30 suppression cases, four malformed nested values and refreshed listing counts.
-- Replayed the reviewed batch offline and tested the installed function in rolled-back Supabase transactions. The selected fields matched all ten employers. Anonymous sign-ins received zero rows. An incorrect timestamp or nine eligible employers aborted the initial release. The committed release table was empty after testing.
-- Chromium with local assets and fixture RPCs passed 20 scenarios, including both job views in both themes at 320, 390 and 1280 pixels. Additional checks covered all ten identities, jobs missing IDs, duplicate rows, delayed account switches, stale snapshots, expiry, withdrawal and refreshing an open brief. The separate private preview used the projected rows from the rollback test.
-- No changes to collectors, GitHub Actions, model processing, matching, networking, profile data, billing or platform configuration.
+- `node --test tests/*.test.mjs` passed 101 tests in a focused 15-file checkout. The full repository suite was outside this checkout.
+- Replay with @electric-sql/pglite 0.6.4 in a disposable test environment. Both tests use synthetic data. V3 covers grants, suppression, nested fields, rollback and refreshed counts.
+- Local Chromium checks used job components, the account reader and fixture responses. They covered both themes, both job views, six viewport widths, all eligible employers, source links, missing and stale data, expiry, logout and account switches. The Supabase rehearsal used transaction-local identities.
+- No changes to scheduled jobs, data collectors, LLM processing, ranking, networking, résumé features, billing or platform settings.
 
 ```sh
-node tests/hydra-pilot/check26.mjs \
-  supabase/migrations/20261229041258_hydra_intel_evidence_v24.sql \
-  supabase/migrations/20261229042931_hydra_intel_editorial_v25.sql \
-  supabase/migrations/20261229045326_hydra_intel_pilot_v26.sql
+node tests/hydra-pilot/check26.mjs supabase/migrations/*_hydra_intel_evidence_v24.sql supabase/migrations/*_hydra_intel_editorial_v25.sql supabase/migrations/*_hydra_intel_pilot_v26.sql
+node tests/hydra-pilot/check30.mjs supabase/migrations/*_hydra_intel_evidence_v24.sql supabase/migrations/*_hydra_intel_editorial_v25.sql supabase/migrations/*_hydra_intel_pilot_v26.sql supabase/migrations/*_hydra_intel_edition_v30.sql
 ```
