@@ -35,14 +35,14 @@
  #job-feed details {grid-column:1/-1}
  #job-feed .job-insight {padding:12px}
 }
-#job-feed .job-text {border-top:1px solid var(--line);padding-top:18px;max-width:78ch}
-#job-feed .job-text h4 {font-size:1.12rem;font-weight:750;margin-bottom:12px}
-#job-feed .job-text h5 {font-size:1rem;font-weight:700;line-height:1.4;margin:22px 0 6px}
-#job-feed .job-text h6 {font-size:.92rem;font-weight:700;line-height:1.45;margin:14px 0 4px}
-#job-feed .job-text h4 + h5 {margin-top:0}
-#job-feed .job-text p,#job-feed .job-text ul {font-size:.9rem;line-height:1.65;margin:0 0 10px}
-#job-feed .job-text ul {list-style:disc;padding-left:1.4em}
-#job-feed .job-text li {display:list-item;background:transparent;border:0;padding:0;margin:4px 0}
+:is(#job-feed,#live-careers) .job-text {border-top:1px solid var(--line);padding-top:18px;max-width:78ch}
+:is(#job-feed,#live-careers) .job-text h4 {font-size:1.12rem;font-weight:750;margin-bottom:12px}
+:is(#job-feed,#live-careers) .job-text h5 {font-size:1rem;font-weight:700;line-height:1.4;margin:22px 0 6px}
+:is(#job-feed,#live-careers) .job-text h6 {font-size:.92rem;font-weight:700;line-height:1.45;margin:14px 0 4px}
+:is(#job-feed,#live-careers) .job-text h4 + h5 {margin-top:0}
+:is(#job-feed,#live-careers) .job-text p,:is(#job-feed,#live-careers) .job-text ul {font-size:.9rem;line-height:1.65;margin:0 0 10px}
+:is(#job-feed,#live-careers) .job-text ul {list-style:disc;padding-left:1.4em}
+:is(#job-feed,#live-careers) .job-text li {display:list-item;background:transparent;border:0;padding:0;margin:4px 0}
 
 /* Employer history is separate from the language in the vacancy. */
 atlas-h1b {display:block;min-width:0;max-width:100%;margin:8px 0;font-size:.8rem;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
@@ -83,7 +83,7 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 
 #job-feed .hiring-sidebar {display:block;min-width:0;width:100%;padding:0;margin:0;background:none;border:0;box-shadow:none}
 #job-feed hs-dossier[hidden] {display:none}
-#job-feed details > summary:not(:has(.atlas-tag)) {color:var(--ink);background:var(--soft);border-color:var(--line)}
+#job-feed details > summary:not(:has(.atlas-tag)),#live-careers .job-insight .z-more>summary {color:var(--ink);background:var(--soft);border-color:var(--line)}
 @container (max-width:759.99px) {
   #job-feed .atlas-job-pair > .hiring-sidebar {display:contents}
   #job-feed .hiring-sidebar > hs-role-outlook {grid-row:1}
@@ -109,14 +109,16 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 #job-feed>ul>li {border:1px solid var(--line);border-radius:14px;margin:0 0 12px;align-items:start}
 #job-feed .feed-actions {gap:4px}
 #job-feed .job-insight {background:#fff;border:0;padding:0;margin-top:12px}
+#live-careers .job-insight .z-more {min-width:0;overflow-wrap:anywhere}
+#live-careers .job-insight .z-more>summary {cursor:pointer;font-size:.9rem;font-weight:650}
 #job-feed .job-insight>p {font-size:.82rem;color:var(--muted)}
-#job-feed .job-insight section {margin:12px 0 16px}
-#job-feed .z-more {border-top:1px solid var(--line);margin-top:10px}
-#job-feed .z-more>summary {background:transparent;border:0;min-height:44px;padding:12px 0;color:#16496b}
-#job-feed .z-more>section>h4 {display:none}
+:is(#job-feed,#live-careers) .job-insight section {margin:12px 0 16px}
+:is(#job-feed,#live-careers) .z-more {border-top:1px solid var(--line);margin-top:10px}
+:is(#job-feed,#live-careers) .z-more>summary {background:transparent;border:0;min-height:44px;padding:12px 0;color:#16496b}
+:is(#job-feed,#live-careers) .z-more>section>h4 {display:none}
 #job-feed .atlas-job-pair {display:block}
 #job-feed .atlas-job-pair>.hiring-sidebar {display:block}
-#job-feed .job-insight .job-text {margin-inline:auto}
+:is(#job-feed,#live-careers) .job-insight .job-text {margin-inline:auto}
 @media(max-width:800px){
  .z-scope .job-search-controls {width:100%}
  #job-feed .feed-actions {grid-column:1/-1;flex-direction:row;flex-wrap:wrap}

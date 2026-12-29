@@ -67,6 +67,31 @@ function matching(data,profileSkills){
   return {terms,matched:terms.filter(t=>saved.has(t)),other:terms.filter(t=>!saved.has(t)),saved};
 }
 
+// Both job sources share the same disclosure markup and escaped text formatter.
+function descriptionSections(description,evidence){
+  return `
+    ${['responsibilities','qualifications'].map(key=>{
+      const title=key==='responsibilities'?'Responsibilities':'Experience and qualifications';
+      const content=evidence(title,key);
+      return content?'<details class="z-more"><summary>'+title+'</summary>'+content+'</details>':'';
+    }).join('')}
+    <details class="z-more"><summary>Read full job description</summary>
+    <section class="job-text"><h4>Full Job Description</h4>${formatDescription(description)}</section>
+    <p>Some sections may be missing. Check the original posting before applying.</p></details>
+  `;
+}
+
+export function matchDetails({description,qualifications}){
+  if(!description)return '';
+  const evidence=(title,key)=>{
+    if(key!=='qualifications')return '';
+    const body=qualifications?formatDescription(qualifications):
+      '<p>We couldn’t identify a separate qualifications section. Check the full job description below.</p>';
+    return '<section class="job-text"><h4>'+title+'</h4>'+body+'</section>';
+  };
+  return '<div class="job-insight">'+descriptionSections(description,evidence)+'</div>';
+}
+
 export function jobDetail(data,profileSkills=[]) {
   const {description,analysis}=data;
   const reviewed=Array.isArray(data.review_fields);
@@ -97,14 +122,7 @@ export function jobDetail(data,profileSkills=[]) {
     ${evidence('Sponsorship and work authorisation','sponsorship',reviewed?'No verified sponsorship information. Confirm with the employer.':'No explicit terms detected. Confirm with the employer.')}
     ${eligibility.length?'<section><h4>Export control requirements</h4>'+eligibility.map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>':''}
     ${evidence('Work arrangement','workMode')}
-    ${['responsibilities','qualifications'].map(key=>{
-      const title=key==='responsibilities'?'Responsibilities':'Experience and qualifications';
-      const content=evidence(title,key);
-      return content?'<details class="z-more"><summary>'+title+'</summary>'+content+'</details>':'';
-    }).join('')}
-    <details class="z-more"><summary>Read full job description</summary>
-    <section class="job-text"><h4>Full Job Description</h4>${formatDescription(description)}</section>
-    <p>Some sections may be missing. Check the original posting before applying.</p></details>
+    ${descriptionSections(description,evidence)}
   </div>`;
 }
 
