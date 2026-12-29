@@ -34,14 +34,27 @@ export async function githubKeys(){
 const fields={id:[28,28],name:[3,100],title:[2,150],company:[2,140],school:[0,140],topic:[2,180],kind:[7,10],source_url:[12,1024],checked_on:[10,10]};
 export function validateRows(rows, today=new Date().toISOString().slice(0,10)){
   if(!Array.isArray(rows)||rows.length>400)throw Error('Unexpected batch');
-  const ids=new Set();
-  return rows.map(row=>{
-    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==Object.keys(fields).length)throw Error('Unexpected fields');
+  const ids=new Set(), profiles=new Set();
+  let hasProfiles=false;
+  const validated=rows.map(row=>{
+    if(!row||typeof row!=='object'||Array.isArray(row))throw Error('Unexpected fields');
+    const hasLink=Object.hasOwn(row,'linkedin_url');
+    if(Object.keys(row).length!==Object.keys(fields).length+Number(hasLink))throw Error('Unexpected fields');
     const out={};
     for(const [k,[min,max]] of Object.entries(fields)){
       const v=row[k];
-      if(typeof v!=='string'||v.length<min||v.length>max||/[\u0000-\u001f\u007f]/.test(v))throw Error('Invalid field');
+      if(!Object.hasOwn(row,k)||typeof v!=='string'||v.length<min||v.length>max||/[\u0000-\u001f\u007f]/.test(v))throw Error('Invalid field');
       out[k]=v;
+    }
+    if(hasLink){
+      hasProfiles=true;
+      const link=row.linkedin_url;
+      if(link!==null){
+        if(typeof link!=='string'||!/^https:\/\/www\.linkedin\.com\/in\/[A-Za-z0-9_-]{1,100}$/.test(link))throw Error('Invalid profile');
+        if(profiles.has(link.toLowerCase()))throw Error('Ambiguous profile');
+        profiles.add(link.toLowerCase());
+      }
+      out.linkedin_url=link;
     }
     if(!/^net-[a-f0-9]{24}$/.test(out.id)||ids.has(out.id)||out.checked_on!==today||!['speaker','leadership'].includes(out.kind))throw Error('Invalid record');
     ids.add(out.id);
@@ -53,6 +66,10 @@ export function validateRows(rows, today=new Date().toISOString().slice(0,10)){
     if(!leadership&&!speaker)throw Error('Source not allowed');
     return out;
   });
+  // PostgREST bulk writes require identical keys. Keep old clients compatible
+  // and clear stale links when an updated directory no longer confirms them.
+  if(hasProfiles)for(const row of validated)row.linkedin_url??=null;
+  return validated;
 }
 export async function boundedJson(req){
   if(!req.body)throw Error('Missing body');

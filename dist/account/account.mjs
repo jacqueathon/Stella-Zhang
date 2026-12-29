@@ -112,10 +112,16 @@ async function openDashboard(values, ticket) {
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
   void dashboard.loadDirectory(async()=>{
-    const {data,error}=await client.from('priority_directory')
-      .select('id,name,company,title,topic,school,kind,checked_on,source_url')
+    const fields='id,name,company,title,topic,school,kind,checked_on,source_url';
+    const signal=AbortSignal.timeout(10000);
+    const read=columns=>client.from('priority_directory').select(columns)
       .order('checked_on',{ascending:false}).order('id').limit(500)
-      .abortSignal(AbortSignal.timeout(10000));
+      .abortSignal(signal);
+    let {data,error}=await read(fields+',linkedin_url');
+    // During rollout the optional profile column may not yet be in the schema.
+    if(ticket===generation&&['42703','PGRST204'].includes(error?.code)&&/\blinkedin_url\b/.test(error.message)){
+      ({data,error}=await read(fields));
+    }
     if(error||ticket!==generation)throw Error('Directory unavailable');
     return data;
   });
