@@ -102,6 +102,11 @@ async function openDashboard(values, ticket) {
       if(!current())return null;
       const {data,error}=await client.rpc('z9_company_activity',params).abortSignal(signal);
       return !error&&current()?data:null;
+    },async signal=>{
+      const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
+      if(!current())return null;
+      const {data,error}=await client.rpc('hydra_pilot_briefs_v26').abortSignal(signal);
+      return !error&&current()?data:null;
     });
   if (ticket !== generation) return;
   dashboardVisible(true);

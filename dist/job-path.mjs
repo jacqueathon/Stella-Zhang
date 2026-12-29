@@ -1,3 +1,4 @@
+import {hydraIntel} from './hydra-intel.mjs';
 import {opportunity,reportControl} from './job-demand.mjs';
 import {workplace} from './job-workplace.mjs';
 import {strategy} from './job-strategy.mjs';
@@ -67,6 +68,7 @@ export function jobPath(job,actions='',back='',onDemand=false){
     <z-job-context employer="${esc(name)}" role-title="${esc(job.title||'')}" data-copy="${esc(initial)}" ${back?'archived':''}><small>Checking company developments…</small></z-job-context>
     ${onDemand?reportControl(job):''}
     <h4 class="z-step"><span>3</span>Company hiring outlook</h4>
+    ${back?'':hydraIntel(name)}
     <p data-activity hidden></p>
     <hs-outlook></hs-outlook>
     <div data-wave-slot></div>
