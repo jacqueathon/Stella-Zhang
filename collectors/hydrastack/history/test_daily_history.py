@@ -20,7 +20,15 @@ class Discovery(unittest.TestCase):
         self.assertEqual(h.plan(self.state,dt.date(2024,1,4)), [])
         self.state['done'] = [[repo,'2024-01-31'] for repo in h.REPOS]
         self.assertEqual(h.plan(self.state,dt.date(2024,2,10)), [])
-        self.assertTrue(all('2024'<=d[:4]<='2026' for _,d in h.plan(self.state,dt.date(2030,1,1))))
+        for year in (2027, 2030):
+            done = set()
+            state = dict(self.state, done=done)
+            while slots := h.plan(state, dt.date(year, 2, 10)):
+                self.assertFalse(done.intersection(slots))
+                done.update(slots)
+            self.assertEqual(max(d for _, d in done), f'{year}-01-31')
+        self.item['date_posted'] = 1800000000
+        self.assertEqual(len(h.extract([self.item], self.state['companies'], '2027-01-31')), 1)
 
     def test_evidence(self):
         rows = [self.item] + [dict(self.item, **change) for change in [

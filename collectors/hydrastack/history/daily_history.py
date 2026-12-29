@@ -1,4 +1,4 @@
-"""Private 2024-26 OC/LA early-career discovery. No live job writes."""
+"""Private 2024 onward OC/LA early-career discovery. No live job writes."""
 import calendar
 import datetime as dt
 import json
@@ -22,7 +22,7 @@ def plan(state, today):
     """Each file covers all employers. Favour months missing for the weakest group."""
     jobs = []
     done = {tuple(x) for x in state['done']}
-    for year in range(2024, 2027):
+    for year in range(2024, today.year + 1):
         for month in range(1, 13):
             end = dt.date(year, month, calendar.monthrange(year, month)[1])
             if end > today:
@@ -61,7 +61,7 @@ def extract(rows, companies, observed):
                 continue
             date = dt.datetime.fromtimestamp(float(row['date_posted']), dt.timezone.utc).date().isoformat()
             title, url, aid = row['title'].strip(), row['url'].strip(), row['id']
-            if not ('2024-01-01' <= date <= min('2026-12-31', observed) and title
+            if not ('2024-01-01' <= date <= observed and title
                     and re.fullmatch(r'https://[^\s]+', url) and re.fullmatch('[0-9a-f-]{36}', aid)):
                 continue
             found.append(dict(employer=name, title=title, locations='; '.join(loc),
@@ -109,6 +109,8 @@ def run(save=False):
     state = rpc('history_discovery_plan', {})
     selected = plan(state, dt.datetime.now(dt.timezone.utc).date())
     print('Employers:', len(state['companies']), 'Selected snapshots:', len(selected))
+    if not selected:
+        print('::notice::All available monthly slots processed. No snapshots downloaded.')
     failed = 0
     for repo, cutoff in selected:
         try:

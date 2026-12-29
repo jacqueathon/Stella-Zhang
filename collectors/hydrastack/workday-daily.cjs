@@ -142,7 +142,7 @@ async function runBoards(db,read=request,wait=sleep,clock=Date.now) {
       if(used) await wait(30000);
       const result=await scan(source,previous,read,wait,clock);
       if(result.status==='cooldown') {
-        console.log(name,'cooldown until',previous.next_attempt);
+        console.log('::warning::'+name+' skipped. Workday cooldown until '+new Date(previous.next_attempt).toISOString());
         continue;
       }
       used=true;

@@ -105,3 +105,7 @@ jobright,2025-10-31,7e9840e15391ba6befef329343bc4ab2e809412b
 jobright,2025-11-30,c6448f2b4ec8f602024eb5d0bf724a8589274ad4
 jobright,2025-12-31,f0a1a5be41f4af8d7616ced8036d0ad49cfde7b9
 linkedin_archive,2024-08-19,arshkon/linkedin-job-postings
+ashby,2026-12-28,data/date=2026-12-28/source=ashby/part-0.parquet
+greenhouse,2026-12-28,data/date=2026-12-28/source=greenhouse/part-0.parquet
+lever,2026-12-28,data/date=2026-12-28/source=lever/part-0.parquet
+smartrecruiters,2026-12-28,data/date=2026-12-28/source=smartrecruiters/part-0.parquet

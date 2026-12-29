@@ -15,6 +15,14 @@ from daily_history import key, LOCAL, rpc
 
 HF = 'edwarddgao/open-apply-jobs'
 REV = '94e9bfca9718d1acbce0b2c1d0c2e29c198866b2'
+# Keep the original archive pinned. A later revision covers only these reviewed files.
+DEC28_REV = 'dfedaa16044aa57edc7c3e80d9128c70d44ec9fd'
+
+
+def revision(entry):
+    return DEC28_REV if entry['observed']=='2026-12-28' else REV
+
+
 JR = 'jobright-ai/Daily-H1B-Jobs-In-Tech'
 KG = 'arshkon/linkedin-job-postings'
 KG_HASH = '4890ecccfdbd6b7ec0e57af6012cae2e960ba74c10702f5957be365469acc7a4'
@@ -100,7 +108,7 @@ def jobright(text, names, observed):
         company=re.search(r'\[([^]]+)\]',cells[0])
         ident=re.search(r'https://jobright\.ai/jobs/info/([0-9a-f]{24})\b',cells[5])
         date=cells[6]
-        if not company or not ident or not re.fullmatch(r'202[456]-\d\d-\d\d',date) or date>observed:
+        if not company or not ident or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date) or not '2024-01-01' <= date <= observed:
             continue
         name=names.get(key(company[1]))
         yield row(name,cells[1],[cells[3]],ident[1],'https://jobright.ai/jobs/info/'+ident[1],date,cells[2])
@@ -132,7 +140,7 @@ def choose(state, manifest, day):
         p = entry['provider']
         return sum((10 if not b['covered'] else 1)/(1+b['covered'])**2
                    for b in state['boards'] if b['provider']==p)
-    pending = [s for s in manifest if s['provider']+'/'+s['observed'] not in state['done']]
+    pending = [s for s in manifest if s['observed'] <= day.isoformat() and s['provider']+'/'+s['observed'] not in state['done']]
     pending.sort(key=lambda x:(-weight(x),x['observed']))
     if len(pending)<3:
         return pending
@@ -150,7 +158,7 @@ def collect(entry, state, path):
         rev=KG_HASH
     else:
         rows=parquet(path,provider,state,date)
-        rev=REV
+        rev=revision(entry)
     unique={r['native']:r for r in rows if r}
     return dict(**entry,revision=rev,rows=list(unique.values()))
 
@@ -163,7 +171,7 @@ def fetch(entry, state):
     elif p=='linkedin_archive' and ref==KG:
         url='https://www.kaggle.com/api/v1/datasets/download/'+KG
     elif p in HOSTS and ref.startswith(f"data/date={entry['observed']}/source={p}/") and re.fullmatch(r'data/date=[0-9-]+/source=[a-z]+/[a-z0-9-]+\.parquet',ref):
-        url=f'https://huggingface.co/datasets/{HF}/resolve/{REV}/{ref}'
+        url=f'https://huggingface.co/datasets/{HF}/resolve/{revision(entry)}/{ref}'
     else:
         raise ValueError('unexpected archive')
     with tempfile.TemporaryDirectory() as folder:
@@ -181,6 +189,8 @@ def run(save=False):
     failed=False
     selected=choose(state,sources(),dt.date.today())
     print('Selected snapshots',len(selected))
+    if not selected:
+        print('::notice::Manifest exhausted. Check the latest research archive inventory.')
     for entry in selected:
         try:
             batch=fetch(entry,state)
