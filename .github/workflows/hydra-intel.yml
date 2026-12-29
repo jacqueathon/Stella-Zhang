@@ -1,0 +1,52 @@
+name: Hydra Intel V2.0
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hydra-intel.yml']
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Refresh private employer profiles
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: hydra-intel-v2
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.ref == 'refs/heads/main' && github.event.repository.private == false && vars.HYDRA_INTEL_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    environment: hydrastack-collector
+    timeout-minutes: 9
+    defaults:
+      run:
+        shell: bash
+        working-directory: ops/hydra-intel
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_intel
+      - name: Retrieve SEC filings without database credentials
+        env:
+          SEC_CONTACT: ${{ vars.SEC_CONTACT || format('{0}@users.noreply.github.com', github.repository_owner) }}
+        run: python3 -I collect.py
+      - name: Refresh employer snapshots
+        if: github.event_name != 'workflow_dispatch' || inputs.save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 -I publish.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Report incomplete SEC access after preserving cached data
+        run: |
+          python3 -I - <<'PY'
+          import json
+          with open('packet.json') as stream:
+              rows = json.load(stream).values()
+          if any(r['status'] in ('error','blocked','deferred') for r in rows) or not any(r['status']=='ok' for r in rows):
+              raise SystemExit('SEC access incomplete. Check source statuses before retrying.')
+          PY
