@@ -8,6 +8,14 @@ export function hydraIntel(employer){
   return validName(employer)?`<hydra-intel hidden employer="${esc(employer)}"></hydra-intel>`:'';
 }
 
+// Follow the directory's order. Reopening the panel keeps the user's choice if still listed.
+export function employerDirectory(rows,previous){
+  if(!Array.isArray(rows)||!rows.length)return null;
+  const names=new Set(rows.map(row=>row?.employer));
+  if(names.size!==rows.length||rows.some(row=>!validName(row?.employer)))return null;
+  return {names,selected:names.has(previous)?previous:rows[0].employer};
+}
+
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const count=new Intl.NumberFormat('en-GB');
 const text=v=>typeof v==='string'&&v.trim().length>0;
@@ -345,7 +353,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       const find=s=>this.shadowRoot.querySelector(s);
       const panel=find('details'),select=find('select'),result=find('.result');
       const status=find('[role=status]'),retry=find('button');
-      let names=new Set();
+      let directory;
       const resetView=()=>{
         clearTimeout(this.expiry);
         this.ticket=null;
@@ -364,7 +372,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(!mounted())return;
         resetView();
         const employer=select.value;
-        if(!names.has(employer)||!panel.open)return;
+        if(select.disabled||!directory?.names.has(employer)||!panel.open)return;
+        directory.selected=employer;
         const ticket=this.ticket={};
         status.textContent='Loading employer brief…';
         const brief=await lookup(ctx,employer);
@@ -372,7 +381,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(!brief)return notice('This employer’s brief is currently unavailable.');
         result.innerHTML=brief.html;
         result.querySelector('details').open=true;
-        status.textContent='Brief ready below.';
+        status.textContent='Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
         this.expiry=setTimeout(()=>{
           if(!current(ticket))return;
           result.replaceChildren();
@@ -382,7 +391,6 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       const loadNames=async()=>{
         if(!mounted())return;
         resetView();
-        names.clear();
         select.disabled=true;
         select.length=1;
         select.value='';
@@ -392,15 +400,15 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         const entry=request(ctx,null);
         const rows=await entry.pending;
         if(!current(ticket))return;
-        names=new Set(rows.map(row=>row?.employer));
-        if(!rows.length||names.size!==rows.length||rows.some(row=>!validName(row?.employer))){
+        directory=employerDirectory(rows,directory?.selected);
+        if(!directory){
           entry.release();
-          names.clear();
           return notice('No employer briefs are available right now.');
         }
-        for(const name of names)select.add(new Option(name,name));
+        for(const name of directory.names)select.add(new Option(name,name));
+        select.value=directory.selected;
         select.disabled=false;
-        status.textContent=count.format(names.size)+(names.size===1?' employer':' employers');
+        return readBrief();
       };
       panel.addEventListener('toggle',loadNames);
       select.addEventListener('change',readBrief);
@@ -410,6 +418,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(entry?.failed)entry.release();
         readBrief();
       };
+      // Use the same toggle handler for first entry and manual reopens.
+      panel.open=true;
     }
   });
 }

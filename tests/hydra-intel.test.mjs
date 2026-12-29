@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hydraIntel,briefMarkup} from '../dist/hydra-intel.mjs';
+import {hydraIntel,briefMarkup,employerDirectory} from '../dist/hydra-intel.mjs';
 import {jobPath} from '../dist/job-path.mjs';
 import {listing} from '../dist/job-feed.mjs';
 import {researchPanel} from '../dist/career-research.mjs';
@@ -26,6 +26,23 @@ const bars=['Q2 25','Q3 25','Q4 25','Q1 26','Q2 26','Q3 26'].map((quarter,i)=>({
 }));
 const chart={unit:'US$ millions',yoy:'+80%',bars,extra:null};
 const renderChart=patch=>renderEdition({chart:{...chart,...patch}});
+
+test('the directory starts at the first returned employer and keeps a valid choice on reopening',()=>{
+  const rows=[{employer:'Roku'},{employer:'Figma'}];
+  const directory=employerDirectory(rows);
+  assert.deepEqual([...directory.names],['Roku','Figma']);
+  assert.equal(directory.selected,'Roku');
+  assert.equal(employerDirectory(rows,'Figma').selected,'Figma');
+  assert.equal(employerDirectory(rows,'Retired employer').selected,'Roku');
+  assert.equal(employerDirectory([{employer:'[solidcore]'}]).selected,'[solidcore]');
+});
+
+test('an empty, duplicate or malformed directory cannot auto-select an employer',()=>{
+  const valid={employer:'Roku'};
+  for(const rows of [[],[valid,valid],[null,valid],[valid,{employer:' Bad'}],[{employer:''}]]){
+    assert.equal(employerDirectory(rows),null);
+  }
+});
 
 test('shared live detail paths include the same collapsed brief host, excluding the archive',()=>{
   const job={company:employer,title:'Marketing Analyst',id:'rocketlab:123',location:'Long Beach',
