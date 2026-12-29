@@ -1,0 +1,185 @@
+{
+  "DoorDash": {
+    "name": "DoorDash",
+    "website": "https://www.doordash.com",
+    "url": "https://ir.doordash.com/financials/quarterly-results/",
+    "cik": 1792789,
+    "hosts": [
+      "ir.doordash.com",
+      "*.q4cdn.com"
+    ]
+  },
+  "Experian": {
+    "name": "Experian",
+    "website": "https://www.experian.com",
+    "url": "https://www.experianplc.com/investors/results-reports-presentations/results-presentations",
+    "cik": null,
+    "hosts": [
+      "www.experianplc.com"
+    ],
+    "calendar_months": false,
+    "seeds": [
+      "https://www.experianplc.com/newsroom/press-releases/2026/half-year-results-fy27"
+    ]
+  },
+  "FIGS": {
+    "name": "FIGS",
+    "website": "https://www.wearfigs.com",
+    "url": "https://ir.wearfigs.com/financials/quarterly-results/",
+    "cik": 1846576,
+    "hosts": [
+      "ir.wearfigs.com",
+      "*.q4cdn.com"
+    ]
+  },
+  "Figma": {
+    "name": "Figma",
+    "website": "https://www.figma.com",
+    "url": "https://investor.figma.com/financials/quarterly-results/",
+    "cik": 1579878,
+    "hosts": [
+      "investor.figma.com",
+      "*.q4cdn.com"
+    ]
+  },
+  "Match Group": {
+    "name": "Match Group",
+    "website": "https://mtch.com",
+    "url": "https://ir.mtch.com/investor-relations/news-events/quarterly-results/default.aspx",
+    "cik": 891103,
+    "hosts": [
+      "ir.mtch.com",
+      "*.q4cdn.com"
+    ]
+  },
+  "MediaAlpha": {
+    "name": "MediaAlpha",
+    "website": "https://www.mediaalpha.com",
+    "url": "https://investors.mediaalpha.com/financial-information/quarterly-results",
+    "cik": 1818383,
+    "hosts": [
+      "investors.mediaalpha.com"
+    ],
+    "seeds": [
+      "https://investors.mediaalpha.com/node/11881/html"
+    ]
+  },
+  "Reddit": {
+    "name": "Reddit",
+    "website": "https://www.reddit.com",
+    "url": "https://investor.redditinc.com/financials/quarterly-results/",
+    "cik": 1713445,
+    "hosts": [
+      "investor.redditinc.com",
+      "*.q4cdn.com"
+    ]
+  },
+  "Reformation": {
+    "name": "Reformation",
+    "website": "https://www.thereformation.com",
+    "url": "https://investors.thereformation.com/",
+    "cik": 1787117,
+    "hosts": [
+      "investors.thereformation.com"
+    ],
+    "calendar_months": false,
+    "seeds": [
+      "https://investors.thereformation.com/2026-11-05-Reformation-Announces-Third-Quarter-Fiscal-2026-Results"
+    ]
+  },
+  "Rexford Industrial": {
+    "name": "Rexford Industrial",
+    "website": "https://www.rexfordindustrial.com",
+    "url": "https://ir.rexfordindustrial.com/financial-info/quarterly-financial-results",
+    "cik": 1571283,
+    "hosts": [
+      "ir.rexfordindustrial.com"
+    ]
+  },
+  "Rocket Lab": {
+    "name": "Rocket Lab",
+    "website": "https://www.rocketlabcorp.com",
+    "url": "https://investors.rocketlabcorp.com/financial-information/quarterly-results",
+    "cik": 1819994,
+    "hosts": [
+      "investors.rocketlabcorp.com"
+    ]
+  },
+  "Roku": {
+    "name": "Roku",
+    "website": "https://www.roku.com",
+    "url": "https://www.roku.com/investor/quarterly-results",
+    "cik": 1428439,
+    "hosts": [
+      "www.roku.com",
+      "image.roku.com",
+      "newsroom.roku.com"
+    ],
+    "seeds": [
+      "https://image.roku.com/bWFya2V0aW5n/3Q26-Shareholder-Letter.pdf"
+    ],
+    "probe_fallback": true
+  },
+  "SpaceX": {
+    "name": "SpaceX",
+    "website": "https://www.spacex.com",
+    "url": "https://ir.spacex.com/investors/",
+    "cik": 1181412,
+    "hosts": [
+      "ir.spacex.com",
+      "*.q4cdn.com"
+    ],
+    "seeds": [
+      "https://s21.q4cdn.com/184289198/files/content_files/SpaceX-Reports-Third-Quarter-2026-Results.pdf"
+    ],
+    "probe_fallback": true
+  },
+  "The Trade Desk": {
+    "name": "The Trade Desk",
+    "website": "https://www.thetradedesk.com",
+    "url": "https://investors.thetradedesk.com/financials/quarterly-results/default.aspx",
+    "cik": 1671933,
+    "hosts": [
+      "investors.thetradedesk.com",
+      "*.q4cdn.com"
+    ],
+    "seeds": [
+      "https://investors.thetradedesk.com/news-and-events/news/news-details/2026/The-Trade-Desk-Reports-Third-Quarter-2026-Financial-Results/default.aspx"
+    ],
+    "probe_fallback": true
+  },
+  "Veeva Systems": {
+    "name": "Veeva Systems",
+    "website": "https://www.veeva.com",
+    "url": "https://ir.veeva.com/financials/quarterly-results/default.aspx",
+    "cik": 1393052,
+    "hosts": [
+      "ir.veeva.com",
+      "*.q4cdn.com"
+    ],
+    "seeds": [
+      "https://ir.veeva.com/news/news-details/2026/Veeva-Announces-Fiscal-2027-Third-Quarter-Results/default.aspx"
+    ],
+    "probe_fallback": true
+  },
+  "Viant Technology": {
+    "name": "Viant Technology",
+    "website": "https://www.viantinc.com",
+    "url": "https://investors.viantinc.com/financial-information/quarterly-results",
+    "cik": 1828791,
+    "hosts": [
+      "investors.viantinc.com"
+    ]
+  },
+  "ZipRecruiter": {
+    "name": "ZipRecruiter",
+    "website": "https://www.ziprecruiter.com",
+    "url": "https://ziprecruiter-investors.com/financials/quarterly-results/default.aspx",
+    "cik": 1617553,
+    "hosts": [
+      "ziprecruiter-investors.com",
+      "*.q4cdn.com",
+      "www.ziprecruiter-investors.com"
+    ]
+  }
+}
