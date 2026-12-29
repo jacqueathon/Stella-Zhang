@@ -232,3 +232,255 @@ html[data-hs-theme=hissy] .atlas-cover>header{min-height:clamp(220px,21vw,277px)
  html[data-hs-theme=hissy] .atlas-cover>header{min-height:0}
 }
 html[data-hs-theme=hissy] #account-panel h1{font-family:var(--hs-face);font-weight:800}
+
+/* The second shell shares data and controls with the Standard workspace. */
+.h-nav,.h-news,.h-welcome,.h-launch,.h-job-heading{display:none}
+html[data-hs-theme=hissy]{
+ --hs-width:1160px;--bg:#f7f9fd;--ink:#132950;--muted:#50647e;--blue:#315bec;
+ --line:#dce4ef;--hs-shadow:0 3px 0 #e9edf5;--hs-size:min(var(--hs-width),93%);
+}
+html[data-hs-theme=hissy] .shell{min-height:100vh;background:var(--bg);font:16px/1.48 var(--hs-face);color:var(--ink)}
+html[data-hs-theme=hissy] .shell .main{padding:26px 0 100px;margin:0 auto;width:var(--hs-size);max-width:none}
+html[data-hs-theme=hissy] .shell .atlas-mast{
+ position:sticky;top:0;min-height:64px;height:64px;border-bottom:1px solid var(--line);
+ padding:0 max(3.5%,calc((100% - var(--hs-width))/2));gap:12px;background:#fff;
+}
+html[data-hs-theme=hissy] .atlas-mast .brand{display:flex;font:800 25px/1 var(--hs-face);letter-spacing:-1.2px;align-items:center;gap:8px;-webkit-text-stroke:.65px}
+html[data-hs-theme=hissy] .atlas-mast .brand span{text-transform:capitalize;display:inline-block}
+html[data-hs-theme=hissy] .atlas-mast :is(.mast-title,.demo-badge,.mobile-profile,.profile-switch>span:not(.avatar),.customer-menu summary>span:not(.avatar)){display:none}
+html[data-hs-theme=hissy] .atlas-mast .avatar{display:grid;background:#edeaff;color:#5546b0;border:0;width:38px;height:38px;font:700 14px var(--hs-face);place-items:center}
+html[data-hs-theme=hissy] .atlas-mast :is(.profile-switch,.customer-menu summary){background:none;padding:0 2px;gap:6px;border:0}
+html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:12px}
+html[data-hs-theme=hissy] .atlas-mast .icon-button{border:0;box-shadow:none;width:30px;padding:0}
+html[data-hs-theme=hissy] .atlas-mast .h-news{display:inline-flex;align-items:center;color:var(--ink)}
+html[data-hs-theme=hissy] .shell .motion-deck{display:none}
+html[data-hs-theme=hissy] .h-nav{display:flex;align-items:center;gap:4px}
+html[data-hs-theme=hissy] .h-nav button,.h-launch button,.h-reader button{
+ font:700 16px/1.3 var(--hs-face);display:inline-flex;gap:8px;align-items:center;justify-content:center;
+ color:#425672;background:none;border:0;text-decoration:none;padding:11px 13px;border-radius:13px;cursor:pointer
+}
+html[data-hs-theme=hissy] .h-nav :is(button[aria-current],button:hover){color:#2155db;background:#eaf1ff}
+html[data-hs-theme=hissy] :is(.h-nav,.h-news) .icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.85}
+html[data-hs-theme=hissy] .h-welcome{display:block;background:#e4f3ff url(sky.svg) right bottom/50% auto no-repeat;border:1px solid #c9e2fb;border-radius:24px;padding:46px 51% 42px 34px;min-height:255px;box-shadow:0 3px #d7eafb}
+html[data-hs-theme=hissy] .h-welcome h1,html[data-hs-theme=hissy] .h-job-heading h1{font:800 clamp(30px,3vw,40px)/1.18 var(--hs-face);color:var(--ink);letter-spacing:-1.5px;margin:0;-webkit-text-stroke:.65px}
+.h-welcome span{color:var(--blue)}
+.h-welcome p,.h-job-heading p{margin:8px 0 0;color:var(--muted)}
+.h-welcome form{display:flex;gap:7px;margin-top:24px}
+.h-welcome form input{min-width:0;flex:1;padding:12px;border:1px solid #cedef1;background:white}
+.h-welcome form button,.h-reader a.h-primary{border:1px solid #234bd4;border-radius:14px;background:#315bea;color:#fff;box-shadow:0 3px #2345b9;padding:11px 18px;cursor:pointer;font:700 16px var(--hs-face)}
+html[data-hs-theme=hissy] .h-launch{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
+.h-launch button{background:white;border:1px solid var(--line);box-shadow:var(--hs-shadow);border-radius:17px;padding:14px;color:var(--ink);font-size:17px}
+.h-launch button:hover{border-color:#aac6ef;background:#f0f6ff}
+.h-launch img{width:73px;height:56px}
+html[data-hs-theme=hissy] .fy .fy-heading{background:none;box-shadow:none;padding:0;min-height:0;border:0;margin:0}
+html[data-hs-theme=hissy] .fy .fy-heading h1,html[data-hs-theme=hissy] .fy .fy-heading:not(:has(.fy-match)){display:none}
+html[data-hs-theme=hissy] .fy .fy-heading .fy-actions{width:100%;justify-content:space-between}
+html[data-hs-theme=hissy] .h-job-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.h-job-heading img{width:104px;height:76px}
+html[data-hs-theme=hissy] .h-job-heading+.page-heading,
+html[data-hs-theme=hissy] .h-job-heading+.z-jobs :is(h1,.z-mobile){display:none}
+html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs){display:flex;overflow:auto;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px;border:0;background:transparent;box-shadow:none;max-width:100%;width:100%}
+html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button{font:700 15px/1.3 var(--hs-face);padding:10px 14px;border:0;border-radius:13px;color:#435b77;background:none;box-shadow:none}
+html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button:is(.active,[aria-pressed=true],[aria-selected=true],:hover){background:#e4eeff;color:#204ecb;box-shadow:none}
+html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button:after{display:none}
+html[data-hs-theme=hissy] .main :is(.filter-bar,#job-feed>form){padding:16px;border:1px solid var(--line);background:white;box-shadow:var(--hs-shadow);border-radius:19px;margin:10px 0 18px}
+html[data-hs-theme=hissy] #main :is(input:not([type=checkbox],[type=radio]),textarea,select,.search-wrap){font-family:var(--hs-face);border-color:#d3dfed}
+html[data-hs-theme=hissy] #main .search-wrap input{border:0}
+html[data-hs-theme=hissy] #main .notice{border:1px solid #d2e4fd;background:#eaf4ff;border-radius:15px;color:#405a76}
+html[data-hs-theme=hissy] #main .list-meta{font-weight:700;color:var(--muted);margin:20px 0 14px}
+html[data-hs-theme=hissy] #main[data-section=jobs] .grid-3:has([data-action="job"],.research-card),
+html[data-hs-theme=hissy] #job-feed>ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+html[data-hs-theme=hissy] #job-feed>ul>li{padding:21px;margin:0;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:start;min-width:0}
+html[data-hs-theme=hissy] #job-feed .feed-copy h3{font:800 21px/1.25 var(--hs-face);color:var(--ink);letter-spacing:-.45px}
+html[data-hs-theme=hissy] #job-feed .feed-copy :is(span,p,small){color:var(--muted);font-family:var(--hs-face)}
+html[data-hs-theme=hissy] #job-feed>ul>li>details{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 0 0}
+html[data-hs-theme=hissy] #job-feed>ul>li>details>summary{font:700 15px var(--hs-face);color:#2555cc}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]){
+ display:grid;grid-template-columns:56px 1fr 38px;gap:7px 14px;align-content:start;align-items:start;
+ margin:0;padding:21px;min-width:0;cursor:pointer;transition:border-color .16s;
+}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]):hover,
+html[data-hs-theme=hissy] #job-feed>ul>li:hover{border-color:#abc8fa}
+html[data-hs-theme=hissy] .shell .company-mark{background:#fff;width:54px;height:54px;border:1px solid var(--line);box-shadow:0 2px #e8eef6;border-radius:16px;display:grid;place-items:center;position:relative;flex:none}
+html[data-hs-theme=hissy] .company-mark-image{border-radius:10px;object-fit:contain}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .card-top{display:contents}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card-top .company-mark{grid-area:1/1/3}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card-top .bookmark{grid-area:1/3}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) h3{grid-area:1/2;margin:0;font:800 21px/1.23 var(--hs-face);letter-spacing:-.45px;color:var(--ink)}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card .company-line{grid-area:2/2/3/-1;margin:0;display:flex;align-items:center;gap:6px;font:700 15px var(--hs-face);color:var(--muted)}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) :is(.tags,atlas-h1b){grid-column:2/-1;margin:2px 0 4px}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .pill{font:700 13px var(--hs-face);border:0;padding:5px 9px;border-radius:9px;background:#edf4fd;color:#435e78}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .pill:first-child{background:#e1f9eb;color:#11654b}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card .match-reason{grid-column:1/-1;border:0;background:#f0f6ff;padding:11px 12px;border-radius:12px;color:#345486;display:flex;margin:7px 0;font:600 14px/1.45 var(--hs-face)}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .card-footer{grid-column:1/-1;grid-row:auto;min-width:0;display:flex;justify-content:space-between;align-items:center;border:0;margin:0;padding:0;gap:6px}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card-footer .text-button{color:#244fc8;font:700 15px var(--hs-face)}
+html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) .role-skills,html[data-hs-theme=hissy] .home-jobs .role-skills{display:none}
+html[data-hs-theme=hissy] .shell .page-heading{border:0;padding-bottom:8px}
+html[data-hs-theme=hissy] .shell .page-heading :is(.eyebrow){display:none}
+html[data-hs-theme=hissy] .shell .page-heading>div:first-child{flex:1}
+html[data-hs-theme=hissy] .shell .page-heading h1{color:var(--ink)}
+
+html[data-hs-theme=hissy] .shell .atlas-mast .brand{margin:0}
+html[data-hs-theme=hissy] .shell #main.main{border:0;box-shadow:none}
+:is(.h-reader,.h-nav,.h-launch,.h-welcome) button{margin:0;min-height:0}
+html[data-hs-theme=hissy] #main .tabs.job-tabs::before,html[data-hs-theme=hissy] #main .tabs.job-tabs::after{display:none}
+html[data-hs-theme=hissy] .shell :is(.h-source,.h-original) .intel-timeline :is(p,small){color:#405778}
+
+/* Job reader */
+html[data-hs-theme=hissy] #main[hidden],.h-reader [hidden],.h-original:not(.h-visible),#main.h-source:not(.h-visible){display:none!important}
+.h-reader{width:var(--hs-size);margin:0 auto;color:var(--ink);font:16px/1.52 var(--hs-face);padding:22px 0 65px;overflow-wrap:anywhere}
+.h-reader :is(h1,h2,h3,p,ol,li),.h-popup :is(h3,p){margin:0;padding:0;color:inherit;font-family:inherit;letter-spacing:normal}
+.h-reader h1,.h-reader h2,.h-reader strong,.h-reader .h-kicker,.h-popup h3{font-weight:800;letter-spacing:-.035em;-webkit-text-stroke:.45px;color:var(--ink);line-height:1.23}
+.h-reader h1{font-size:clamp(29px,3vw,37px);-webkit-text-stroke:.9px;outline:0}
+.h-reader h2{font-size:22px;margin-bottom:11px;-webkit-text-stroke:.65px}
+.h-reader p,.h-popup p{color:#3c536f;line-height:1.55;font-size:16px}
+.h-reader .icon{width:17px;height:17px;stroke:currentColor;stroke-width:2;fill:none;flex:none}
+.h-reader :is(.h-row,.h-chips,.h-trail,.h-actions,.h-footer,.h-by,.h-kicker){display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.h-reader .h-trail{margin-bottom:22px;color:var(--muted);font-size:14px}
+.h-reader .h-back{margin-right:auto;padding-left:3px}
+.h-reader .h-guide{border:1px solid #cedef6;background:#ecf4ff;color:#1a50be;font-size:15px;padding:8px 13px}
+.h-title{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:18px 20px;margin:0 0 27px}
+html[data-hs-theme=hissy] .shell .h-title .company-mark{height:76px;width:76px;border-radius:21px}
+.h-title .company-mark img{width:44px;height:44px}
+.h-reader .h-by{margin-top:5px;font-weight:700;gap:6px;color:var(--muted)}
+.h-reader .h-by strong{letter-spacing:0;-webkit-text-stroke:0}
+.h-title>.h-chips{grid-column:2/-1}
+.h-title [data-h-meta]{display:contents}
+.h-actions{gap:14px!important;justify-content:flex-end}
+.h-reader .h-btn,.h-reader .h-primary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font:700 14px/1.32 var(--hs-face);padding:10px 14px;border-radius:13px;border:1.5px solid #c6d8ef;background:#fff;box-shadow:0 2.5px #cfddf2;color:#1d50c9}
+.h-reader .h-actions :is(.h-btn,.h-primary){font-size:16px;min-height:47px;padding:12px 21px}
+.h-reader .h-actions .h-primary{min-width:140px}
+.h-reader .h-btn:hover,.h-reader .h-guide:hover{background:#f4f9ff;border-color:#95b6f6}
+.h-reader .h-primary:hover,.h-welcome button:hover{background:#204ad2}
+.h-reader .h-link{font:700 15px/1.4 var(--hs-face);color:#2353ce;padding:0;text-decoration:none;border-radius:5px;cursor:pointer}
+.h-reader .h-link:hover,.h-reader .h-back:hover{text-decoration:underline;text-underline-offset:3px}
+.h-reader .h-chip{background:#edf3fa;color:#395475;font:700 14px/1.4 var(--hs-face);padding:6px 10px;border-radius:9px}
+.h-reader .h-chip.green{background:#e1f8ee;color:#07604b}
+.h-reader .h-chip.amber{background:#fff2d5;color:#79520d}
+.h-reader button.h-chip:hover{box-shadow:0 0 0 1.5px currentColor}
+.h-grid{display:grid;grid-template-columns:minmax(0,1.84fr) minmax(0,1fr);gap:24px;align-items:start}
+.h-grid>:is(.h-left,aside){display:grid;gap:22px;min-width:0}
+.h-grid .h-card{--paper:white;--edge:#dce3ec;min-width:0;padding:25px 26px;border:1.5px solid var(--edge);background:var(--paper);border-radius:21px;box-shadow:0 3px color-mix(in srgb,var(--edge) 58%,transparent);scroll-margin-top:85px}
+.h-grid .h-story{--paper:#e7f4ff;--edge:#c6e2fb;padding-top:29px;padding-bottom:29px}
+.h-grid .h-fit{--paper:#e7faed;--edge:#c3ecd3}
+.h-grid .h-plan{--paper:#fff5e0;--edge:#f6e5bf}
+.h-grid .h-comic{--paper:#ffebed;--edge:#fad9de;box-shadow:none;padding:14px 28px}
+.h-grid .h-forecast{--paper:#f0edff;--edge:#dbd4f9}
+.h-reader .h-split{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 32%;gap:10px}
+.h-reader .h-split>img,.h-reader .h-art img{width:100%;max-width:206px;justify-self:center}
+.h-reader .h-art{padding:0;width:100%}
+.h-reader .h-art img{max-width:223px}
+.h-reader .h-split hs-outlook{margin:0;width:100%;max-width:190px;justify-self:center}
+.h-reader .h-kicker{color:#1f51bf;letter-spacing:0;margin-bottom:15px;font-size:17px}
+.h-reader .h-kicker .icon{width:24px;height:24px;fill:currentColor}
+.h-reader .h-kicker span{font-size:13px;background:#ffffffca;padding:6px 9px;border-radius:10px;-webkit-text-stroke:0}
+.h-story h2{font-size:27px;margin:0 0 9px}
+.h-grid .h-row{margin-top:17px;gap:10px 14px}
+.h-reader .h-toggle{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:#d4f0e2;margin:3px 0 13px}
+.h-toggle .h-link{padding:7px 13px;border-radius:10px;font-size:14px;color:#174f3e}
+.h-toggle .h-link[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 2px 3px #234a3430}
+.h-fit [data-h-report]{margin-top:15px}
+.h-reader .z9-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(164px,100%),1fr));gap:17px;margin-top:20px;padding-top:17px;border-top:1px solid #e4d4ac}
+.h-reader .z9-plan p{font-size:14px}
+.h-reader .z9-plan strong{display:block;font-size:16px;margin-bottom:7px}
+.h-reader .h-skills h2{margin-bottom:3px}
+.h-skills .h-chips{margin:14px 0}
+.h-skills .h-link{display:block;margin-top:17px;text-align:left;font-size:16px}
+.h-reader .h-next h2{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.h-next img{width:42px;height:35px;object-fit:cover;margin-left:-7px}
+.h-reader .h-next ol{list-style:none;counter-reset:step}
+.h-reader .h-next li{padding:20px 0 20px 40px;position:relative;counter-increment:step}
+.h-reader .h-next li+li{border-top:1px solid var(--line)}
+.h-reader .h-next li:last-child{padding-bottom:0}
+.h-reader .h-next li:before{content:counter(step);position:absolute;top:18px;left:0;width:28px;height:28px;font-weight:800;color:#204eb5;background:#ecf2ff;border-radius:50%;display:grid;place-items:center}
+.h-reader .h-next p{font-size:15px;margin:6px 0 9px}
+.h-reader .h-next strong{font-size:17px}
+.h-reader .h-comic button{width:100%;justify-content:space-between;text-align:left;padding:0 14px;color:#203d68}
+.h-comic img{width:39%;max-width:130px}
+.h-comic strong{display:block;font-size:18px;margin-bottom:6px}
+.h-reader .h-footer{margin-top:26px;justify-content:space-between}
+.h-popup{font:16px/1.55 var(--hs-face);color:var(--ink);display:flow-root}
+.h-popup>img{float:right;width:32%;margin:0 0 12px 12px}
+.h-popup p{margin:8px 0 17px}
+.h-strip{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:9px}
+.h-strip>div{display:flex;flex-direction:column;justify-content:space-between;align-items:center;border-radius:15px;background:#ebf5ff;padding:16px 10px}
+.h-strip>div:nth-child(2){background:#ffe6e7}
+.h-strip>div:last-child{background:#e4f9ed}
+.h-strip img{width:100%;max-width:200px;margin-top:14px}
+.h-original.h-visible{background:white;border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:24px;max-height:none}
+.h-original .modal-actions,.h-original .company-detail-brand{display:none}
+html[data-hs-theme=hissy] .shell :is(.h-source,.h-original) *{scroll-margin-top:85px}
+#main.h-source.h-visible>:not(#job-feed,#live-careers),
+#main.h-source #job-feed>:not(ul),#main.h-source #job-feed>ul>li:not(.h-selected),
+#main.h-source #live-careers>:not(.career-research),#main.h-source .career-research>:not(.grid-3),
+#main.h-source .research-card:not(.h-selected){display:none}
+html[data-hs-theme=hissy] #main.h-source #job-feed>ul,html[data-hs-theme=hissy] #main.h-source .career-research .grid-3{display:block}
+html[data-hs-theme=hissy] #main.h-source #job-feed>ul>li.h-selected{display:block}
+.h-source .h-selected>details>summary{display:none}
+html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
+
+@media(max-width:1050px){
+ html[data-hs-theme=hissy] .shell .atlas-mast{padding:0 2%;gap:7px}
+ html[data-hs-theme=hissy] .atlas-mast .brand{font-size:21px;gap:4px}
+ html[data-hs-theme=hissy] .h-nav button{padding:11px 8px;gap:5px;font-size:14px}
+ html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:7px}
+ .h-grid .h-card{padding:20px}.h-grid{grid-template-columns:minmax(0,1.67fr) minmax(0,1fr);gap:16px}
+ .h-launch button{font-size:15px;padding:11px 6px;gap:4px}
+ .h-launch img{width:56px;height:44px}
+ .h-reader .h-actions :is(.h-btn,.h-primary){padding:11px 14px;font-size:15px;min-width:0}
+}
+@media(max-width:900px){
+ html[data-hs-theme=hissy] .h-nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:white;z-index:20;padding:6px 5px calc(6px + env(safe-area-inset-bottom));gap:2px;justify-content:space-evenly}
+ html[data-hs-theme=hissy] .h-nav button{flex-direction:column;gap:4px;flex:1;font-size:12px;padding:6px 2px}
+ html[data-hs-theme=hissy] .shell .atlas-mast{padding:0 3.5%}
+ html[data-hs-theme=hissy] .h-launch{grid-template-columns:1fr 1fr;gap:11px}
+ html[data-hs-theme=hissy] .h-welcome{padding:26px 47% 24px 22px;min-height:210px}
+ html[data-hs-theme=hissy] #main[data-section=jobs] .grid-3:has([data-action="job"],.research-card),html[data-hs-theme=hissy] #job-feed>ul{grid-template-columns:minmax(0,1fr)}
+ .h-reader{padding-bottom:102px}
+ .h-title{grid-template-columns:60px 1fr;gap:12px}
+ .h-title>.h-chips,.h-title>.h-actions{grid-column:1/-1;justify-content:flex-start}
+ html[data-hs-theme=hissy] .shell .h-title .company-mark{height:60px;width:60px}
+ .h-grid{grid-template-columns:1fr}
+ .h-reader .h-grid :is(.h-left,aside){display:contents}
+ .h-grid .h-skills{grid-row:3}
+ .h-grid .h-next{grid-row:5}
+ .h-grid .h-comic{grid-row:7}
+ .h-grid .h-split>img,.h-reader .h-art img{max-width:178px}
+}
+@media(max-width:680px){
+ html[data-hs-theme=hissy] .h-welcome{padding:24px 18px 41vw;background-size:100% auto}
+ html[data-hs-theme=hissy] .shell .atlas-mast{height:58px;min-height:58px}
+ html[data-hs-theme=hissy] .shell .atlas-mast .brand{font-size:18px}
+ html[data-hs-theme=hissy] .h-launch button{font-size:14px;flex-direction:column}
+ html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:4px}
+ html[data-hs-theme=hissy] .atlas-mast .avatar{width:30px;height:30px}
+ .h-welcome form button{padding:9px 13px;font-size:14px}
+ .h-welcome form input{font-size:15px;padding:10px}
+ .h-job-heading img{width:75px;height:65px}
+ .h-job-heading p{font-size:14px}
+ .h-reader{padding-top:14px}
+ .h-reader .h-trail{gap:6px;margin-bottom:16px}
+ .h-reader .h-trail>span{display:none}
+ .h-reader .h-title h1{font-size:25px}
+ .h-reader .h-by{font-size:14px}
+ .h-reader .h-actions{gap:10px!important}
+ .h-reader .h-actions>*{flex:1;white-space:nowrap}
+ .h-reader .h-title .h-chip{font-size:13px}
+ .h-reader .h-split{display:block}
+ .h-reader .h-split>img,.h-reader .h-art,.h-reader .h-split hs-outlook{display:block;width:136px;margin:14px auto 0;float:none}
+ .h-reader .h-split>img{width:112px}
+ .h-reader .h-card{padding:19px}
+ .h-reader h2{font-size:21px}
+ .h-reader .h-story h2{font-size:23px}
+ .h-reader .h-story .h-btn{padding:9px 10px;font-size:13px}
+ .h-reader .h-row{gap:9px}
+ .h-reader .h-chips{gap:6px}
+ .h-strip{grid-template-columns:1fr}
+ html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]),html[data-hs-theme=hissy] #job-feed>ul>li{padding:15px;gap:8px;grid-template-columns:44px minmax(0,1fr) 34px}
+ html[data-hs-theme=hissy] .shell .company-mark{width:42px;height:42px}
+ html[data-hs-theme=hissy] #job-feed .feed-copy{grid-column:2/-1}
+ html[data-hs-theme=hissy] #job-feed .feed-actions{grid-column:2/-1;align-items:flex-start}
+ html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) h3{font-size:18px}
+ html[data-hs-theme=hissy] #main[data-section=jobs] .card .company-line{font-size:13px;flex-wrap:wrap}
+ html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button{font-size:14px;padding:8px}
+}
