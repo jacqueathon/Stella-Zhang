@@ -149,7 +149,7 @@ def _questions(row):
     return f'<section class="ask"><h2>Hiring questions</h2>{body}</section>' if body else ''
 
 
-def _article(row, idx, selected):
+def _article(row, idx, selected, preview=None):
     pilot = '<span class="pill">Pilot</span>' if row['pilot'] else ''
     warning = '' if row['fresh'] else '<p class="warn">Historical snapshot · The inputs are out of date or do not align. Hiring hypotheses are withheld.</p>'
     if row['updates'] and not row['timeline'] and all(u['kind']=='context' for u in row['updates']):
@@ -157,12 +157,13 @@ def _article(row, idx, selected):
     return f'''<article id="company-{idx}" {"" if selected else "hidden"}>
       <div class="stamp">Employer brief&ensp;/&ensp;{_day(row["as_of"])} UTC&ensp;{pilot}</div>
       <h1>{_e(row['employer'])}</h1>{warning}
+      {preview(row) if preview else ''}
       <div class="grid">{_income(row)}{_jobs(row)}</div>
       <div class="grid story">{_events(row)}<aside>{_questions(row)}{_notes(row)}</aside></div>
       </article>'''
 
 
-def render(rows):
+def render(rows, *, preview=None, header=None):
     """Build a standalone review file from private snapshots, without persisting it."""
     rows = sorted(rows, key=lambda r:(not r['pilot'],r['employer'].casefold()))
     if not rows:
@@ -184,8 +185,8 @@ def render(rows):
         marker = '<small>Pilot</small>' if r['pilot'] else ''
         buttons.append(f'''<button data-filter="{matches}" aria-controls="company-{i}"
           aria-pressed="{"true" if i==default else "false"}"><span>{_e(r["employer"])}</span>{marker}</button>''')
-        pages.append(_article(r,i,i==default))
-    return (_START + f'''<nav aria-label="Employer directory"><label for="search">Find an employer</label>
+        pages.append(_article(r,i,i==default,preview))
+    return ((header or _START) + f'''<nav aria-label="Employer directory"><label for="search">Find an employer</label>
       <input type="search" id="search" placeholder="Search by name" autocomplete="off">
       <div class="choice"><span id="scopeName" aria-hidden="true">All employers</span>
         <select id="coverage" aria-label="Filter coverage">{options}</select></div>
