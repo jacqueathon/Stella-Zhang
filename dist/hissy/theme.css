@@ -316,6 +316,29 @@ html[data-hs-theme=hissy] .fy .home-jobs>.card{margin:0;padding:8px 12px}
 @media(max-width:520px),(min-width:741px) and (max-width:980px){
   html[data-hs-theme=hissy] .fy-feature:not(:has(.task-widget:not([hidden])))::after{flex-basis:30%}
 }
+/* Company insights keeps the instruction in both themes. */
+.insights-guide{margin:0 0 16px;color:var(--muted)}
+.insights-mascot,.insights-copy strong{display:none}
+.insights-copy{margin:0;font-size:15px;line-height:1.5;text-wrap:pretty}
+html[data-hs-theme=hissy] .insights-guide{display:flex;align-items:center;gap:18px}
+html[data-hs-theme=hissy] .insights-mascot{display:block;flex:0 0 clamp(64px,10vw,100px);transform:scaleX(-1)}
+.insights-mascot svg{display:block;width:100%;height:auto}
+html[data-hs-theme=hissy] .insights-copy{
+  position:relative;max-width:65ch;min-width:0;padding:13px 20px;background:#fff;
+  border:1px solid #cedef1;border-radius:19px;box-shadow:var(--hs-shadow);color:#405574;font-size:16px
+}
+html[data-hs-theme=hissy] .insights-copy::before{
+  content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;
+  background:#fff;border:solid #cedef1;border-width:0 0 1px 1px;transform:translateY(-50%) rotate(45deg)
+}
+html[data-hs-theme=hissy] .insights-copy strong{
+  display:block;color:var(--ink);font-size:19px;letter-spacing:-.035em;line-height:1.25;margin-bottom:4px
+}
+@media(max-width:520px){
+  html[data-hs-theme=hissy] .insights-guide{gap:13px}
+  html[data-hs-theme=hissy] .insights-copy{padding:11px 13px;font-size:14px;line-height:1.4}
+  html[data-hs-theme=hissy] .insights-copy strong{font-size:16px}
+}
 html[data-hs-theme=hissy] .h-job-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .h-job-heading img{width:104px;height:76px}
 html[data-hs-theme=hissy] .h-job-heading+.page-heading,

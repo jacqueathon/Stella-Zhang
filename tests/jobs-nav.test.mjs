@@ -27,6 +27,17 @@ test('only Company insights hosts the standalone employer browser, outside the n
   assert.match(job,/<hydra-intel hidden employer="Rocket Lab"><\/hydra-intel>/);
 });
 
+test('Company insights introduces the browser inline without changing the job tabs',()=>{
+  const html=jobsNav('companies');
+  const guide=html.slice(html.indexOf('</header>'),html.indexOf('<hydra-intel-directory'));
+  assert.equal(guide.split('class="insights-guide"').length,2);
+  assert.match(guide,/role="note"/);
+  assert.match(guide,/class="insights-mascot" aria-hidden="true"><svg/);
+  assert.match(guide,/hiring patterns/);
+  assert.doesNotMatch(guide,/<(?:dialog|button|details|input|a)\b|autofocus/);
+  for(const key of ['feed','live','jobs','package'])assert.doesNotMatch(jobsNav(key),/insights-guide/);
+});
+
 test('skills are observations, not a score, and original wording remains available',()=>{
   const data={description:'Full text',facts:{skills:['SQL','sql','Excel'],pay:'$50 per hour',sponsorship:'Check eligibility'}};
   const html=jobDetail(data,['SQL']);
