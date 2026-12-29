@@ -1,0 +1,50 @@
+name: Hydra Intel V2.3 private timelines
+on:
+  schedule:
+    - cron: '49 9 * * *'
+  pull_request:
+    paths: ['ops/hydra-timelines/**', '.github/workflows/hydra-timelines.yml']
+  workflow_dispatch:
+    inputs:
+      save:
+        description: Replace private employer drafts
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: hydra-timelines-v23-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -v
+        working-directory: ops/hydra-timelines
+  timeline:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.HYDRA_INTEL_PAUSED != 'true' && vars.HYDRA_TIMELINES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: hydrastack-collector
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare private timelines without uploading any files
+        working-directory: ops/hydra-timelines
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SAVE: ${{ github.event_name == 'schedule' || inputs.save }}
+        run: |
+          if [[ "$SAVE" == true ]]; then
+            python3 -I worker.py --save
+          else
+            python3 -I worker.py
+          fi
