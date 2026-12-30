@@ -84,6 +84,34 @@ test('profile and manual search are distinct, dated and escaped; sources are pre
   }
 });
 
+test('cards pair the employer with a shared or Discovery logo, never the event host',()=>{
+  for(const [person,domain] of [
+    [discoverPeople(current,[],today)[0],'rivian.com'],
+    [discoverPeople([],[{...past,company:'Grant Thornton'}],today)[0],'grantthornton.com']
+  ]){
+    const html=discoveryCard(person);
+    assert.ok(html.includes('data-logo-domain="'+domain+'"'));
+    assert.ok(html.includes('<strong>'+person.company+'</strong>'));
+    const [img]=html.match(/<img[^>]+>/g);
+    assert.ok(img.includes('domain='+domain+'&amp;sz='));
+    assert.match(img,/referrerpolicy="no-referrer"/);
+    assert.match(img,/loading="lazy"/);
+    assert.match(img,/alt=""/);
+    assert.doesNotMatch(img,/uci\.edu|Demo|linkedin/i);
+    assert.ok(html.includes(person.source));
+  }
+});
+
+test('ambiguous and unknown employers retain initials without sending a logo request',()=>{
+  for(const company of ['Example Company','Grant Thornton Labs','example.org','<bad> "company"','constructor']){
+    const [person]=discoverPeople([],[{...past,company}],today);
+    const html=discoveryCard(person);
+    assert.match(html,/class="company-initials"/);
+    assert.doesNotMatch(html,/<img|data-logo-domain|<bad>/);
+    if(company==='Example Company')assert.match(html,/>EC<\/span>/);
+  }
+});
+
 function root(){
   const controls=Object.fromEntries(['query','direct','level','industry','source'].map(name=>[name,{value:'',checked:false}]));
   const form={elements:controls,reset(){for(const field of Object.values(controls)){field.value='';field.checked=false;}}};

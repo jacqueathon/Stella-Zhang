@@ -190,7 +190,7 @@ def check(event,ctx,draft):
     if field:
         return 'assumption',f'In {field}, the reader is a visitor. Say what they can ask or choose, not how to run or promote a table.'
     if vague(draft['question']):
-        return 'review','The question is too general. Name one listed topic and ask which choice, example or obstacle in it matters.'
+        return 'review','The question is too general. Name one listed topic and ask about one choice, example or first step in it.'
     if untargeted(event,draft):
         return 'review','In note, say to choose two or three employers in one industry and research them before the fair.'
     grey=False

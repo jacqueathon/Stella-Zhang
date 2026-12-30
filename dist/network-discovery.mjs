@@ -1,4 +1,5 @@
 import {escapeHtml as esc} from './core.mjs';
+import {companyLogo} from './company-logos.mjs';
 import {employerIndustry} from './lead-ranking.mjs';
 import {FUNCTIONS, LEVELS, classifyTitle} from './discovery-functions.mjs';
 
@@ -79,6 +80,46 @@ export function filterDiscovery(people,{fields=[],level='',source='',query='',di
   });
 }
 
+// Supplement the shared catalogue only in Discovery. An event host is not the
+// speaker's employer. Never infer a domain from the source URL or free text.
+const employerDomains = new Map([
+  ['Alteryx','alteryx.com'],
+  ['Amyris','amyris.com'],
+  ['Ayco','ayco.com'],
+  ['CalMatters','calmatters.org'],
+  ['Considine & Considine','cccpa.com'],
+  ['Cotality','cotality.com'],
+  ['Google','google.com'],
+  ['Grant Thornton','grantthornton.com'],
+  ['ITT Inc.','itt.com'],
+  ['Johns Hopkins Bloomberg School of Public Health','publichealth.jhu.edu'],
+  ['KFF Health News','kffhealthnews.org'],
+  ['Kaiser Permanente','healthy.kaiserpermanente.org'],
+  ['Life-Assist','life-assist.com'],
+  ['Masimo','masimo.com'],
+  ['Mattel','corporate.mattel.com'],
+  ['Mehlman Consulting','mehlmanconsulting.com'],
+  ['MemorialCare','memorialcare.org'],
+  ['Metropolitan Water District of Southern California','mwdh2o.com'],
+  ['Modern Woodmen of America','modernwoodmen.org'],
+  ['National Academy for State Health Policy','nashp.org'],
+  ['New York University','nyu.edu'],
+  ['Rockwell Automation','rockwellautomation.com'],
+  ['SAP','sap.com'],
+  ['Skyline Investors','skylineinv.com'],
+  ['Social Media Examiner','socialmediaexaminer.com'],
+  ['Southern California Permanente Medical Group','permanente.org'],
+  ['Stanford University','stanford.edu'],
+  ['Tradeoffs','tradeoffs.org'],
+  ['UC Irvine Paul Merage School of Business','merage.uci.edu'],
+  ['UC Irvine School of Medicine','medschool.uci.edu'],
+  ['US Army','army.mil'],
+  ['University of California','universityofcalifornia.edu'],
+  ['University of California, Irvine','uci.edu'],
+  ['Western Digital','westerndigital.com'],
+  ['Your Local Epidemiologist','yourlocalepidemiologist.substack.com']
+]);
+
 const external=(url,label,style='')=>'<a class="'+style+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
 export function discoveryCard(p){
   const search='https://www.linkedin.com/search/results/people/?'+new URLSearchParams({keywords:p.name+' '+p.company});
@@ -86,7 +127,8 @@ export function discoveryCard(p){
   const direct=typeof p.profile==='string' && profile.test(p.profile);
   return '<article class="card nd-card">'+
     '<div class="nd-caption">'+esc(source)+'</div><h3>'+esc(p.name)+'</h3>'+
-    '<p>'+esc(p.title)+'<br><strong>'+esc(p.company)+'</strong></p>'+
+    '<div class="nd-employer">'+companyLogo(p.company,employerDomains.get(p.company))+
+      '<p>'+esc(p.title)+'<br><strong>'+esc(p.company)+'</strong></p></div>'+
     '<div class="nd-tags">'+[...p.functions,...(p.level==='Unspecified'?[]:[p.level])].map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>'+
     '<div class="nd-evidence">'+external(p.source,p.topic)+'</div>'+
     external(direct?p.profile:search,direct?'LinkedIn profile':'Search LinkedIn',direct?'btn linkedin-button':'btn outline')+
