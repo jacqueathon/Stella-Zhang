@@ -1,14 +1,14 @@
 # Workspace style consolidation
 
-Garry Chilton (@garrychilton) · `garry/consolidate-styles` · Garry Version 15 - Consolidate workspace styles and remove obsolete rules
-Base `f248eea61e6bfb2d2d457ec0807fd86cd82fe8e4`. The PR records the exact checkpoint and review status.
+Garry Chilton (@garrychilton) · `garry/consolidate-styles` · Garry Version 16 - Restore standard previews for workspace style consolidation
+Base `f248eea61e6bfb2d2d457ec0807fd86cd82fe8e4`. [PR #232](https://github.com/jacqueathon/Stella-Zhang/pull/232) records the exact checkpoint and review status.
 
 ## Changes
 
 - Remove 328 unused CSS rules, the unused network-map lookup and the local taskCounts import. Preserve dynamically built classes, both themes and reduced motion.
 - Share Export and Restore layout in the existing imported sheet. Keep their file formats, actions, review state and focus behavior. Six lazy loaders now use addStylesheet in core. To-do installs listeners only on insertion. The separate imports in Career Style and Progress keep concurrent import edits independent.
-- Skip the hosted preview for this branch only through the existing build filter. Main and other branches follow the existing rules.
-- The 16 frontend files shrink by 25,533 bytes of LF source and 5,566 bytes when individually gzip-compressed at level 9. No new requests or dependencies. Application and build logic +91 / −319 (net −228), tests +28 / −0, documentation +19 / −0.
+- Use the standard build filter from #169. Application changes remain eligible for Vercel previews.
+- The 16 frontend files shrink by 25,533 bytes of LF source and 5,566 bytes when individually gzip-compressed at level 9. No new requests or dependencies. Application +90 / −319 (net −229), tests +28 / −0 (net +28), documentation +19 / −0 (net +19). No other files or binaries changed.
 
 ## Validation and integration
 
