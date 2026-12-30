@@ -13,7 +13,7 @@ import {networkButton,showNetwork} from './job-network.mjs';
 import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
-import {connectedRole,roleOverview,roleCompany} from './connected-role.mjs';
+import {connectedRole,roleOverview,roleCompany,offerReview,similarRoles} from './connected-role.mjs';
 import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
@@ -786,9 +786,11 @@ function openConnectedRole(id,pane){
     openModal(title,`<button type="button" class="cr-back" data-action="connected-role" data-id="${esc(id)}" data-pane="overview">← Back to role</button>${body}`,label);
     modal.querySelector('.cr-back').focus({preventScroll:true});
   };
-  if(pane==='practice'){
-    return openCoach('role',{profile:customer,job},details,modal);
+  if(pane==='practice'||pane==='fit'){
+    return openCoach('role',{profile:customer,job,pane,notes:role.lead.notes},details,modal);
   }
+  if(pane==='offer')return details('Review offer',offerReview(job),job.company);
+  if(pane==='similar')return details('Find similar roles',similarRoles(role,state.leads,record,icon),job.company);
   if(pane==='people'){
     const imported=capital.owner===current&&!capital.ui.demo?capital.net?.people:null;
     showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,
@@ -803,8 +805,17 @@ function openConnectedRole(id,pane){
     details(job.company,roleCompany(role,evidence,icon),'Company research');
     return;
   }
-  openModal(job.title,roleOverview(role,icon),'Saved role');
+  openModal(job.title,roleOverview(role,icon),job.company);
   if(pane==='overview')modal.querySelector('[data-action="close"]').focus({preventScroll:true});
+}
+function refreshConnectedRole(source){
+  renderProgressBoard();
+  const focusTitle=()=>savedCard(source)?.querySelector('.cr-open')?.focus({preventScroll:true});
+  if(!modal.open){focusTitle();return;}
+  modal.addEventListener('close',()=>{
+    if(!modal.open && view==='progress' && document.activeElement===document.body)focusTitle();
+  },{once:true});
+  openConnectedRole(source);
 }
 function progressPage(){
   return `<div id="myProgress">${progressHeader(customer,icon,progressFilters,query)}
@@ -1627,12 +1638,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(item && lead){
      const identity=item.name||item.title;
      b.focus({preventScroll:true});
-     openModal('Add to To-do',leadTaskForm(identity,followUpTitle(item,lead.notes),id),'MY PROGRESS');
+     const schedule=b.matches('.cr-primary') && lead.application==='Applied';
+     openModal(schedule?'Schedule follow-up':'Add to To-do',leadTaskForm(identity,followUpTitle(item,schedule?'':lead.notes),id),'MY PROGRESS');
    }
  }
  if(a==='lead-notes'){
    const r=record(id);
-   openModal(state.leads[id].notes?'Edit note':'Add note',`<form id="notesForm" data-id="${esc(id)}">
+   const fromRole=!!b.closest('.cr-role');
+   openModal(state.leads[id].notes?'Edit note':'Add note',`<form id="notesForm" data-id="${esc(id)}"${fromRole?' data-from-role':''}>
      <label for="leadNotes">${esc(r.name||r.title)}</label>
      <textarea id="leadNotes" name="notes" class="draft-area" maxlength="2000">${esc(state.leads[id].notes||'')}</textarea>
      <div class="form-actions"><button class="btn">Save note</button></div></form>`,'MY PROGRESS');
@@ -1748,7 +1761,19 @@ document.addEventListener('submit',async e=>{
      if(!next.leads[editingId])return false;
      next.leads[editingId].notes=values.notes;
    });
-   if(ownsView&&modal.contains(form)&&modal.open){modal.close();if($('#progressBoard')){renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(editingId)}"]`)||$('#progressSearch'))?.focus();}else renderPage();toast(changed?'Note saved':'This lead is no longer saved.');}
+   if(ownsView&&modal.contains(form)&&modal.open){
+     if(changed && form.hasAttribute('data-from-role') && view==='progress'){
+       refreshConnectedRole(editingId);
+       modal.querySelector('[data-action=lead-notes]')?.focus();
+       return;
+     }
+     modal.close();
+     if($('#progressBoard')){
+       renderProgressBoard();
+       ($(`[data-action="lead-notes"][data-id="${CSS.escape(editingId)}"]`)||$('#progressSearch'))?.focus();
+     }else renderPage();
+     toast(changed?'Note saved':'This lead is no longer saved.');
+   }
  }
 });
 document.addEventListener('change',async e=>{
@@ -1765,14 +1790,7 @@ document.addEventListener('change',async e=>{
  });
  if(!ownsView)return;
  if(role && view==='progress'){
-   const source=role.dataset.id;
-   renderProgressBoard();
-   const focusTitle=()=>savedCard(source)?.querySelector('h3')?.focus({preventScroll:true});
-   if(!modal.open){focusTitle();return;}
-   modal.addEventListener('close',()=>{
-     if(!modal.open && view==='progress' && document.activeElement===document.body)focusTitle();
-   },{once:true});
-   openConnectedRole(source);
+   refreshConnectedRole(role.dataset.id);
    const next=modal.querySelector('.cr-follow>.cr-entry input, .cr-follow summary');
    (next??modal.querySelector('.cr-head button'))?.focus();
    return;

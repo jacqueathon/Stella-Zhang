@@ -16,6 +16,44 @@ const record=key=>leads[key]&&{id:key,...lead.posting,type:'job'};
 const context={leads,tasks:[task],record,now};
 const live={title,company,url,checked:stamp,excerpt:'Assess credit risk.'};
 
+test('job cards surface the first unfinished To-do in the same order and keep details under Manage',()=>{
+  const card={id,lead,title,item:record(id)};
+  const render=tasks=>boardContent(new Map([['Waiting',[card]]]),{customer:true,icon:()=>'',progressCard:x=>x,tasks});
+  const html=render([
+    {...task,title:'Later',due:'2027-01-12'},
+    {...task,title:'Completed',completed:true,due:'2027-01-01'},
+    {...task,title:'Other role',sourceLeadId:id+'2',due:'2027-01-01'},
+    {...task,title:'Lower priority',due:'2027-01-05',priority:'Low'},
+    {...task,title:'Review <risk>',due:'2027-01-05'}
+  ]);
+  const front=html.split('class="pg-editor"')[0];
+  assert.match(front,/Next follow-up/);
+  assert.match(front,/Jan 5/);
+  assert.match(front,/Review &lt;risk&gt;/);
+  assert.doesNotMatch(front,/Other role|Later|Lower priority|Saved Dec/);
+  assert.match(front,/>Open role /);
+  assert.match(html,/Follow-ups · 3 open · 1 completed/);
+  assert.match(render([task]),/Follow up/);
+  assert.match(render([{...task,completed:true}]),/All follow-ups complete/);
+  assert.doesNotMatch(render([]),/Next follow-up/);
+});
+
+test('the primary action follows the application status and never advances the board',async()=>{
+  const {roleOverview}=await import('../dist/connected-role.mjs');
+  for(const [status,label] of Object.entries({Interested:'Review job fit',Applied:'Schedule follow-up',
+    Interviewing:'Practice interview',Offer:'Review offer',Rejected:'Find similar roles',
+    Declined:'Find similar roles',Withdrawn:'Find similar roles'})){
+    const source={...lead,application:status};
+    const html=roleOverview({id,lead:source,job:live,url,tasks:[task]},()=>'',now);
+    assert.equal(html.match(/class="cr-primary"/g)?.length,1);
+    assert.match(html,new RegExp('class="cr-primary"[^>]*>'+label));
+    assert.equal(html.match(/data-pane="practice"/g)?.length,1);
+    assert.equal(html.match(/data-action="lead-to-task"/g)?.length,1);
+    assert.match(html,/value="0" max="1"/);
+    assert.equal(source.stage,'Waiting');
+  }
+});
+
 test('signed-in job cards open that role without replacing Manage or application controls',()=>{
   const card={id,lead,title,item:record(id)};
   const render=customer=>boardContent(new Map([['Waiting',[card]]]),{customer,icon:()=>'',progressCard:x=>x});

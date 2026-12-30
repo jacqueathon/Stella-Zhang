@@ -26,7 +26,7 @@ const saved=Object.fromEntries(rows.map(({employer,title,url},i)=>['posting:'+ur
   type:'job',stage:jobs[i][2],application:jobs[i][3],notes:jobs[i][4],savedAt:new Date(2026,11,22-i,12).toISOString(),
   posting:{url,title,company:employer}
 }]));
-const tasks=['Practice the credit risk case','Send a thank-you note to Maya','Review the annual report','Different role'].map((title,i)=>({
+const tasks=['Practice the credit risk case','Send a thank-you note to Maya','Review the annual report','Compare two portfolio strategies'].map((title,i)=>({
   title,id:'task-'+i,sourceLeadId:'posting:'+rows[i===3?4:0].url,createdAt:'2026-12-22T12:00:00Z',
   due:['2027-01-05','2027-01-07','',''][i],priority:'Medium',completed:i===2
 }));
@@ -79,21 +79,27 @@ try{
     assert.equal(await role.count(),1,'Each saved job needs an entry into the exact saved role');
     await page.locator('#toast.show').waitFor({state:'hidden'});
     await capture('board-');
+    if(process.env.ROLE_CAPTURES)await card(0).screenshot({path:resolve(process.env.ROLE_CAPTURES,'card-'+width+'.png')});
+    assert.equal(await role.innerText(),'Open role');
+    assert.match(await card(0).innerText(),/Practice the credit risk case/);
     await role.focus();
     await page.keyboard.press('Enter');
     await dialog.waitFor();
     assert.equal(await dialog.locator('h2').innerText(),'Credit Risk Analyst');
     assert.equal(await dialog.locator('a').first().getAttribute('href'),'https://jobs.lever.co/sample/0');
     assert.match(await dialog.innerText(),/Practice the credit risk case/);
-    assert.doesNotMatch(await dialog.innerText(),/Different role/);
+    assert.doesNotMatch(await dialog.innerText(),/Compare two portfolio strategies/);
     await checkWidth();
     await page.keyboard.press('Escape');
     await role.click();
     await capture('role-');
+    assert.match(await dialog.locator('.cr-primary').innerText(),/Practice interview/);
     const check=dialog.locator('input[data-task-toggle="task-0"]');
     assert.equal(await check.count(),1,'Follow-ups must be actionable here');
     await check.check();
     await dialog.getByText('2 completed',{exact:true}).waitFor();
+    assert.match(await card(0).innerText(),/Send a thank-you note to Maya/);
+    assert.equal(await dialog.locator('progress').getAttribute('value'),'2');
     await dialog.locator('summary').click();
     await check.uncheck();
     await dialog.getByText('1 completed',{exact:true}).waitFor();
@@ -113,6 +119,11 @@ try{
     await action('practice');
     await dialog.locator('.coach-results h3').first().waitFor();
     assert.match(await dialog.innerText(),/Credit Risk Analyst/);
+    await checkWidth();
+    assert.ok(await dialog.locator('.cr-question').evaluate(el=>el.getBoundingClientRect().top<innerHeight));
+    assert.equal(await dialog.locator('[name=posting]').isVisible(),false);
+    await capture('practice-');
+    await dialog.locator('summary').click();
     assert.doesNotMatch(await dialog.innerText(),/Board checked/);
     await dialog.locator('[name=posting]').fill('Assess credit risk using SQL');
     await dialog.locator('.coach-content form button').click();
@@ -134,6 +145,34 @@ try{
     assert.equal(await card(0).locator('[data-application]').inputValue(),'Interviewing');
     assert.equal(await card(0).locator('[data-stage]').inputValue(),'In progress');
     if(width===1440){
+      const setStatus=async status=>{
+        await card(0).locator('[data-application]').selectOption({label:status});
+        await role.click();
+        await dialog.locator('[data-status="'+status+'"]').waitFor();
+        await dialog.locator('.cr-primary').click();
+      };
+      await setStatus('Applied');
+      assert.equal(await dialog.locator('#leadTaskForm').getAttribute('data-source-lead-id'),'posting:https://jobs.lever.co/sample/0');
+      await dialog.locator('input[name=due]').waitFor();
+      await page.keyboard.press('Escape');
+      await setStatus('Offer');
+      await dialog.locator('[data-action=coach-task]').click();
+      assert.equal(await dialog.locator('#leadTaskForm').getAttribute('data-source-lead-id'),'posting:https://jobs.lever.co/sample/0');
+      await page.keyboard.press('Escape');
+      await setStatus('Rejected');
+      await dialog.getByText('Portfolio Analyst',{exact:false}).click();
+      assert.equal(await dialog.locator('h2').innerText(),'Portfolio Analyst');
+      await page.keyboard.press('Escape');
+      await setStatus('Interested');
+      await dialog.locator('.coach-content form').waitFor();
+      await page.keyboard.press('Escape');
+      await setStatus('Interviewing');
+      await action('overview');
+      await dialog.locator('[data-action=lead-notes]').click();
+      await dialog.locator('#leadNotes').fill('Review the forecast before Friday.');
+      await dialog.locator('#notesForm button').click();
+      await dialog.getByText('Review the forecast before Friday.').waitFor();
+      await page.keyboard.press('Escape');
       await nav('jobs');
       await page.locator('.job-tabs [data-tab=feed]').click();
       const fresh=page.locator('#job-feed > ul > li').filter({hasText:'Revenue Analyst'});
@@ -148,6 +187,7 @@ try{
       assert.equal(await dialog.locator('h2').innerText(),'Revenue Analyst');
       await action('practice');
       await dialog.locator('.coach-results h3').first().waitFor();
+      await dialog.locator('summary').click();
       assert.match(await dialog.innerText(),/Collected listing/);
       assert.equal(await dialog.locator('textarea[name=posting]').count(),0);
       assert.equal(await page.evaluate(()=>window.detailsRead),1);

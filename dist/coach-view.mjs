@@ -18,7 +18,7 @@ const card=body=>`<article class="coach-card">${body}</article>`;
 const note=text=>`<p class="facts">${e(text)}</p>`;
 const tags=items=>`<div class="coach-tags">${items.map(x=>'<span>'+e(x)+'</span>').join('')}</div>`;
 const reason=overlap=>note(overlap.length?'Shared terms · '+overlap.slice(0,5).join(', '):'Related language in the search model');
-const task=title=>`<button class="btn outline small" data-action="coach-task" data-title="${e(title)}">Review task</button>`;
+const task=(title,label='Review task')=>`<button class="btn outline small" data-action="coach-task" data-title="${e(title)}">${label}</button>`;
 const empty=note('No close match in this collection. Try a specific role, skill or topic.');
 const source=(url,label)=>safeUrl(url)?`<a href="${e(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${e(label)} ↗</a>`:'';
 const draft=(id,label,value)=>`<label>${label}<textarea autocomplete="off" id="${id}" rows="4" class="draft-area">${e(value)}</textarea></label>
@@ -66,34 +66,51 @@ function renderConversation(model,{profile,person}) {
     ${draft('coach-follow','Follow-up after acceptance',follow)}`;
 }
 
-function roleComparison(root,model,{profile,job}) {
+function roleComparison(root,model,{profile,job,pane,notes}) {
+  const practice=pane==='practice';
   const posting=job && [job.title, job.requirements, job.excerpt, ...(job.tags||[])].filter(Boolean).join(' ');
-  const provenance=job?.savedOnly ? 'Using the saved title. Add the job description for more specific practice.'
+  const provenance=job?.savedOnly ? 'Using the saved title. Add the job description for a closer comparison.'
     : job?.collected ? 'Collected listing · Last seen '+job.observedLabel+'. Confirm availability with the employer.'
     : job?.lastChecked ? 'Archived role · '+job.lastChecked : job ? 'Board checked '+job.checked.slice(0,10) : '';
-  root.innerHTML=`<form autocomplete="off">
-    ${job?`<h3>${e(job.title)} · ${e(job.company)}</h3>${source(job.url,'Employer posting')}
+  const fields=`<form autocomplete="off">
+    ${job?`${pane?'':`<h3>${e(job.title)} · ${e(job.company)}</h3>`}${source(job.url,'Employer posting')}
       ${note(provenance)}
       ${job.savedOnly?'<label>Job description (optional)<textarea name="posting" maxlength="18000" rows="3"></textarea></label>':''}`
       :'<label>Job description<textarea required name="posting" maxlength="18000" rows="6" placeholder="Paste a title and the responsibilities or requirements"></textarea></label>'}
     <label>Résumé or project examples (optional)<textarea name="resume" maxlength="12000" rows="3" placeholder="Add examples without contact details"></textarea></label>
     ${note('Uses your profile and this text in the current tab. Pasted text is discarded on close.')}
-    <button class="btn">${job?'Update comparison':'Compare with my profile'}</button></form>
-    <div class="coach-results" aria-live="polite"></div>`;
+    <button class="btn">${practice?'Update question':job?'Update comparison':'Compare with my profile'}</button></form>`;
+  const output='<div class="coach-results" aria-live="polite"></div>';
+  root.innerHTML=practice?`${output}
+    ${notes?.trim()?`<section class="cr-hint"><h3>My note</h3><p>${e(notes)}</p></section>`:''}
+    <details><summary>Tailor the question</summary>${fields}</details>`:fields+output;
   const form=root.querySelector('form'),results=root.querySelector('.coach-results');
   const run=()=>{
     const text=[posting,form.elements.posting?.value.trim()].filter(Boolean).join(' ');
     if(!text) { results.innerHTML=note('Enter a job description.'); return; }
     const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value,job?.title,job?.company);
+    const review=task('Prepare an interview example for '+(job?.title||known[0]||gaps[0]||'this role').slice(0,115),practice?'Plan a practice task':'Review task');
+    if(practice){
+      results.innerHTML=`<h3>Practice question</h3><p class="cr-question">${e(question)}</p>
+        <p>Talk through the situation, what you did and what changed. Aim for about a minute.</p>${review}`;
+      return;
+    }
     results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}
       <h3>Topics to check</h3>${gaps.length?tags(gaps):note('No additional terms recognized.')}
       ${note('These are terms in the text. Check the original requirements before treating a term as a skill gap.')}
       <h3>Examples you could discuss</h3>
       ${proof.length?proof.map(s=>card(e(s))).join(''):note('Add a project describing what you did and the result.')}
       <h3>Practice question</h3><p>${e(question)}</p>
-      ${task('Prepare an interview example for '+(job?.title||known[0]||gaps[0]||'this role').slice(0,115))}`;
+      ${review}`;
   };
-  form.onsubmit=event=>{event.preventDefault();run();};
+  form.onsubmit=event=>{
+    event.preventDefault();run();
+    if(practice){
+      form.closest('details').open=false;
+      results.tabIndex=-1;
+      results.focus();
+    }
+  };
   if(job) run();
 }
 
@@ -124,9 +141,10 @@ function companySearch(root,model,{profile,atlas,company}) {
 
 export async function openCoach(tool,context,openModal,modal) {
   if(!Object.hasOwn(labels,tool))return;
-  openModal(labels[tool],'<div class="coach"><div class="coach-content">Loading the matching model…</div>'+
-    note('Ranked locally with a model trained on job postings. Review suggestions against the original sources.')+'</div>',
-    'HYDRASTACK / LOCAL AI');
+  const heading=context.pane==='practice'?'Practice interview':context.pane==='fit'?'Review job fit':labels[tool];
+  openModal(heading,'<div class="coach"><div class="coach-content">Loading the matching model…</div>'+
+    note(context.pane==='practice'?'Practice stays in this tab. Only tasks you save are added to To-do.':'Ranked locally with a model trained on job postings. Review suggestions against the original sources.')+'</div>',
+    context.pane?context.job.title+' · '+context.job.company:'HYDRASTACK / LOCAL AI');
   const root=modal.querySelector('.coach-content');
   try {
     const model=await loadCareerModel();
