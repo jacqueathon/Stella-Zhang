@@ -17,6 +17,8 @@ import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
 import {mountFeed} from './job-feed.mjs';
+import {installBriefs} from './standard-brief.mjs';
+import {enhanceExplore} from './jobs-browse.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
@@ -211,6 +213,25 @@ function careerContent() {
   const label=activeSearch?'Checking employer boards…':careerIndex===undefined?'Find matching jobs':careerIndex?'Refresh matches':'Retry search';
   const times=careerIndex?.sources.map(source=>source.checked).filter(Boolean).sort();
   const checked=times?.length ? new Date(times.at(-1)).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+  if(!hissy.enabled()){
+    return `<div class="job-search-header">
+      <div class="match-target">
+        <div class="match-heading">
+          <h2>${esc(p.roles||p.focus)}</h2>
+          <a href="/account/?view=workspace&from=jobs" aria-label="Edit search preferences">Edit</a>
+        </div>
+        ${p.goal&&p.goal!==(p.roles||p.focus)?'<p>'+esc(p.goal)+'</p>':''}
+        ${choices.length?'<p class="subtitle">'+esc(choices.join(' · '))+'</p>':''}
+        <div class="job-search-controls">
+          <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
+          ${coachButton('compare')}
+        </div>
+      </div>
+      </div>
+      ${careerIndex===undefined
+        ? '<p class="match-intro">Search 10 employer boards using your profile. Employers won’t receive your profile.</p>'
+        : researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.matchHeader,{compact:true,checked})}`;
+  }
   return `<div class="job-search-header">
     <div><p class="eyebrow">YOUR TARGET</p><h2>${esc(p.roles||p.focus)}</h2>
     ${p.goal&&p.goal!==(p.roles||p.focus)?'<p>'+esc(p.goal)+'</p>':''}
@@ -220,7 +241,7 @@ function careerContent() {
       <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
       <small>${checked?'Last checked '+esc(checked):'10 employer boards'}</small>
     </div></div>
-    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.enabled()?hissy.matchHeader:undefined)}`;
+    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.matchHeader)}`;
 }
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
@@ -317,10 +338,14 @@ function landing(){
   const preview=e=>{const row=e.target.closest('[data-route]');if(!row)return;const fig=$('#routePlate');if(fig.dataset.route!==row.dataset.route){fig.dataset.route=row.dataset.route;const prev=fig.querySelector(".terrain");const next=document.createElement("template");next.innerHTML=route(Number(row.dataset.route));const nextSvg=next.content.querySelector(".terrain");const shape=prev ? [...prev.querySelectorAll("[data-band]")].map(el=>getComputedStyle(el).d) : [];fig.replaceChildren(next.content);reshape(shape,nextSvg);}};
   $('.route-index')?.addEventListener('pointerover',preview);$('.route-index')?.addEventListener('focusin',preview);
 }
+installBriefs(app,{
+  isHissy:hissy.enabled,profile:()=>customer,
+  findJob:id=>careerIndex?.jobs.find(job=>job.id===id),icon,openModal
+});
 // Switch match presentation using the current results, without refreshing boards.
 document.addEventListener('hs-appearance',()=>{
   const panel=document.getElementById('live-careers');
-  if(!panel||!customer||!careerIndex)return;
+  if(!panel||!customer)return;
   const opened=new Set([...panel.querySelectorAll('.research-card:has(.z-match[open])')].map(card=>card.dataset.matchId));
   panel.innerHTML=careerContent();
   for(const card of panel.querySelectorAll('.research-card')){
@@ -418,8 +443,13 @@ function renderPage(place){const main=$('#main');if(!main)return;
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
   stopFeed?.();
-  stopFeed = customer && view==='jobs' && jobTab==='feed'
-    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined) : undefined;
+  stopFeed=undefined;
+  if(customer && view==='jobs' && jobTab==='feed'){
+    const root=$('#job-feed');
+    const stop=mountFeed(root,readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined);
+    const detach=enhanceExplore(root.querySelector('form'),feedSearch,hissy.enabled);
+    stopFeed=()=>{detach();stop();};
+  }
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
 function home(){
   const p=state.profile;

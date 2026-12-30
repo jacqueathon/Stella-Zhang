@@ -205,6 +205,10 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
   return selectMatches(index,profile,now,limit,false);
 }
 
+function mentionsSkill(job,title,skill) {
+  return job.skills.includes(skill) || (words(skill).length && words(skill).every(w=>title.has(w)));
+}
+
 function selectMatches(index,profile,now,limit,checkingDetails) {
   const goal = profile.goal || '', skills = (profile.skills || []).map(s=>s.toLowerCase().trim()).filter(Boolean);
   const focus = profile.focus==='Career exploration' ? '' : profile.focus;
@@ -236,7 +240,7 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     const matched = tokens=>[...new Set(tokens.map(w=>forms.get(titleTerm(w))).filter(Boolean))];
     const target = matched(targets);
     const overlap = matched(interests).filter(w=>!target.includes(w));
-    const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
+    const shared = skills.filter(s=>mentionsSkill(job,title,s));
     const location=' '+words(job.location).join(' ')+' ';
     const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
@@ -326,7 +330,16 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   return selected;
 }
 
-export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader) {
+function matchEvidence(job,profile,reason) {
+  const title=new Set(words(job.title));
+  const skills=(profile.skills||[]).filter(s=>s.trim() && mentionsSkill(job,title,s.toLowerCase().trim()));
+  const evidence=skills.length
+    ? '<span>Skills mentioned</span>'+escapeText(skills.slice(0,3).join(' · '))+(skills.length>3?' +'+(skills.length-3):'')
+    : '<span>Why it fits</span>'+escapeText(reason);
+  return '<p class="match-evidence">'+evidence+'</p>';
+}
+
+export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader,{compact=false,checked=''}={}) {
   const e=escapeText;
   if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
   const results=recommend(index,profile,now);
@@ -341,7 +354,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
     const source=descriptions.get(job);
     return `<article class="panel research-card" data-match-id="${e(job.id)}">
     ${header||`<p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>`}
-    <details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
+    ${compact?matchEvidence(job,profile,reasons[0]):''}<details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
     ${firstStep}
     ${header?'':historyBadge(job.company)}
     <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
@@ -352,9 +365,13 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
     </details>
     ${header?'':bookmark?.(job)||''}</article>`;
   }).join('');
+  const heading=compact ? (results.length===1?'1 match':results.length+' matches') : 'Roles to consider';
+  const compare=compact
+    ? '<button class="btn outline coach-button" data-action="coach" data-tool="patterns" aria-label="Compare skills across matches">Compare skills<span> across matches</span></button>'
+    : '<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>';
   return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
-  <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
-  ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
+  <h2>${heading}</h2><p class="subtitle">${compact&&checked?'Last checked '+e(checked)+' · ':''}${fresh.length} boards checked within 24 hours${compact?'. ':' · '}${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
+  ${withCoach && results.length>1?compare:''}
   ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'}
   <details><summary>Sources and coverage</summary><ul>${index.sources.map(s=>`<li>${e(s.company)} · ${s.checked?e(date(s.checked))+' · '+e(s.count)+' listed':'no data'}${s.error?' · refresh failed':''}</li>`).join('')}</ul>
   <p>Ranked by similarity to posting text, title and skill matches, location and career stage. Coverage is limited to these boards. A listing is evidence of publication, not a guarantee of eligibility or hiring.</p></details></section>`;
