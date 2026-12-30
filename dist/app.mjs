@@ -1314,18 +1314,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='switch')requestProfileSwitch(b);
  if(a==='discard-profile-edits'&&modal.open&&pendingProfileSwitch?.profileId===current&&pendingProfileSwitch.form===$('#profileForm'))switchProfile();
- // The original board has no saved-item route. Focus the exact card on that layout.
- if(a==='open-saved' && view==='tasks' && id){
-   await navigate('progress');
-   if(view!=='progress')return;
-   const card=$('#progressBoard [data-action="lead-to-task"][data-id="'+CSS.escape(id)+'"]')?.closest('.lead-card');
-   if(!card)return toast('This item is no longer saved.');
-   const heading=card.querySelector('h3');
-   heading.tabIndex=-1;
-   heading.focus({preventScroll:true});
-   card.scrollIntoView({block:'nearest',inline:'nearest'});
-   return;
- }
  if(a==='task-filter'){taskFilter=b.dataset.filter;renderPage();$('.task-filters .active')?.focus();}
  if(a==='edit-task'){
    const task=state.tasks.find(t=>t.id===id);

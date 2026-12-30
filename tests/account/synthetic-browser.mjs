@@ -9,6 +9,20 @@ import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE_URL ? pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href : 'playwright');
 const root = resolve(import.meta.dirname, '../../dist');
 const rows = new Map();
+
+// Some signup forms require a resume before the first workspace save.
+async function attachResume(page, name) {
+  const input=page.locator('#resume-upload:required');
+  if(!await input.count())return;
+  const {resumeDocx}=await import('../../dist/company-docx.mjs');
+  const file=resumeDocx({header:[name, 'Irvine, CA | student@example.test'],sections:[
+    {title:'EDUCATION',entries:[{lines:['UC Irvine, September 2023 - June 2027'],bullets:[]}]},
+    {title:'EXPERIENCE',entries:[{lines:['Campus Studio, January 2024 - December 2025','Student assistant'],
+      bullets:['Organized weekly events for students and reviewed signup totals for the campus team.']}]}
+  ]});
+  await input.setInputFiles({name:'student.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(file)});
+}
+
 const mockSdk = `window.supabase = {createClient() {
   const owner = localStorage.getItem('synthetic-owner') || 'a';
   const identity = {id: owner, email: owner+'@example.test'};
@@ -26,7 +40,9 @@ const mockSdk = `window.supabase = {createClient() {
       const response=await fetch('/__rpc/'+name,{method:'POST',body:JSON.stringify(params),signal});
       return response.json();
     }}},
-    from(){return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
+    from(table){
+      if(table==='customer_insights')return {async upsert(){return {status:201,error:null}}};
+      return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
 }};`;
 const server = createServer(async (req,res) => {
   if(req.url.startsWith('/__rows')) {
@@ -48,19 +64,32 @@ const server = createServer(async (req,res) => {
   } catch {res.writeHead(404).end();}
 });
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-const url=`http://127.0.0.1:${server.address().port}/account/`;
+const serverOrigin=`http://127.0.0.1:${server.address().port}`;
+const url=serverOrigin+'/account/';
 let browser;
 try {
   browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL});
   for(const [width,height] of [[1440,900],[390,844]]) {
-    const a=await browser.newContext({viewport:{width,height}});
+    const newContext=async()=>{
+      const context=await browser.newContext({viewport:{width,height}});
+      // Only the local fixture and the explicit employer mocks below may respond.
+      await context.route('**/*',route=>new URL(route.request().url()).origin===serverOrigin
+        ? route.continue() : route.abort());
+      return context;
+    };
+    const a=await newContext();
     const requests=[];
     const feedCalls=[];
     let failRefresh=false;
     await a.route('**/__rpc/*',route=>{
-      const req=route.request(),params=JSON.parse(req.postData());
+      const req=route.request();
       const name=req.url().split('/').pop();
+      // Background lookups and sync are independent of paginated job searches.
       if(name==='atlas_h1b_summary')return route.fulfill({json:{data:[]}});
+      if(name!=='explore_jobs' && name!=='explore_job_detail'){
+        return route.fulfill({json:{data:null,error:'Service unavailable in the offline fixture'}});
+      }
+      const params=req.postDataJSON();
       feedCalls.push({name,params});
       if(name==='explore_job_detail') return route.fulfill({json:{data:{
         description:'Create marketing campaigns using Tableau and Python.',
@@ -88,6 +117,7 @@ try {
     first.on('pageerror',error=>errors.push(error.message));
     await first.getByText('Your workspace is empty').waitFor();
     await first.getByLabel('Your name').fill('Alex Synthetic');
+    await attachResume(first,'Alex Synthetic');
     await first.getByLabel('Career goal').fill('Marketing');
     await first.getByLabel('Career focus').selectOption({label:'Marketing & growth'});
     await first.getByLabel('Skills (comma separated)').fill('Marketing, Campaigns');
@@ -161,7 +191,8 @@ try {
       assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     }
     await first.getByRole('button',{name:'Find relevant contacts'}).click();
-    await dialog.getByRole('button',{name:'Prepare talking points'}).first().click();
+    await dialog.getByRole('button',{name:'Contact details'}).first().click();
+    await dialog.getByRole('button',{name:'Prepare talking points'}).click();
     assert.match(await dialog.getByLabel('Connection note').inputValue(),/Marketing Associate/);
     await closeTool();
     await first.getByRole('button',{name:'Jobs & companies'}).click();
@@ -178,18 +209,31 @@ try {
     assert.equal(requests.length,0);
     await first.getByRole('button',{name:'Find matching jobs'}).click();
     const results=first.locator('#live-careers');
-    await results.locator('.research-card').getByText('Marketing Associate',{exact:true}).waitFor();
+    const card=results.locator('.research-card').filter({hasText:'Marketing Associate'});
+    const closeBrief=first.getByRole('button',{name:'Close job brief'});
+    const openBrief=async panel=>{
+      // The toggle handler can move an already visible button into a hidden tab.
+      await Promise.all([
+        panel.evaluate(el=>new Promise(done=>el.addEventListener('toggle',()=>done(),{once:true}))),
+        panel.locator('summary').first().click()
+      ]);
+      const sources=first.getByRole('button',{name:'Details & sources'});
+      if(await sources.isVisible())await sources.click();
+      await panel.getByRole('button',{name:'Prepare for this role'}).waitFor();
+    };
+    const match=card.locator('details.z-match');
+    await openBrief(match);
     assert.equal(requests.length,12);
     assert.deepEqual(requests.slice(-2).sort(),['/v1/boards/figma/jobs/17','/v1/boards/figma/jobs/18']);
-    const card=results.locator('.research-card').filter({hasText:'Marketing Associate'});
     assert.equal(await card.getByRole('link',{name:'View employer posting'}).getAttribute('href'),posting.absolute_url);
-    assert.match(await results.innerText(),/Skills mentioned: marketing, campaigns/i);
-    await results.getByRole('button',{name:'Compare skills across matches'}).click();
-    await dialog.getByText('Campaigns · 2 of 2').waitFor();
-    await closeTool();
+    assert.match(await card.innerText(),/Skills mentioned: marketing, campaigns/i);
     await card.getByRole('button',{name:'Prepare for this role'}).click();
     await dialog.getByText('Practice question').waitFor();
     assert.match(await dialog.innerText(),/campaigns/i);
+    await closeTool();
+    if(await closeBrief.isVisible())await closeBrief.click();
+    await results.getByRole('button',{name:'Compare skills across matches'}).click();
+    await dialog.getByText('Campaigns · 2 of 2').waitFor();
     await closeTool();
     await first.getByRole('button',{name:'Refresh matches'}).click();
     await first.getByRole('button',{name:'Refresh matches'}).waitFor();
@@ -209,19 +253,22 @@ try {
     await explore.click();
     assert.equal(await search.inputValue(),'Marketing');
     assert.equal(feedCalls.length,1);
+    await feed.getByText('More filters',{exact:true}).click();
     await place.fill('Irvine');
     await employer.selectOption('Studio');
     await feed.getByRole('button',{name:'Search',exact:true}).click();
     await feed.getByRole('button',{name:'Next'}).click();
     await feed.getByText('Page 2 of 2').waitFor();
     assert.equal(await feed.getByRole('status').evaluate(el=>el===document.activeElement),true);
-    await first.getByRole('button',{name:'Live matches'}).click();
+    const matches=first.getByRole('button',{name:'My matches',exact:true});
+    await matches.click();
     await explore.click();
     await feed.getByText('Page 2 of 2').waitFor();
     assert.deepEqual(feedCalls.at(-1),{name:'explore_jobs',params:{keywords:'Marketing',place:'Irvine',company:'Studio',page_number:2}});
     assert.deepEqual(await Promise.all([search.inputValue(),place.inputValue(),employer.inputValue()]),['Marketing','Irvine','Studio']);
     assert.ok(feedCalls.every(c=>c.name==='explore_jobs'));
-    await feed.locator('summary').click();
+    const listing=feed.locator('details[data-job]');
+    await openBrief(listing);
     const prepare=feed.getByRole('button',{name:'Prepare for this role'});
     await prepare.click();
     await dialog.getByText('Practice question').waitFor();
@@ -232,15 +279,24 @@ try {
     assert.deepEqual(feedCalls.at(-1),{name:'explore_job_detail',params:{listing_id:'id-2'}});
     assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,1);
     await closeTool();
+    // A dialog must close to reach Refresh. Inline details should stay open across refreshes.
+    const separateBrief=await closeBrief.isVisible();
+    if(separateBrief)await closeBrief.click();
+    const checkListing=async()=>{
+      assert.equal(await listing.getAttribute('data-job'),'id-2');
+      if(separateBrief)await openBrief(listing);
+      await prepare.waitFor();
+      if(separateBrief)await closeBrief.click();
+    };
     const refresh=feed.getByRole('button',{name:'Refresh'});
     failRefresh=true;
     await refresh.click();
     await feed.getByText(/Refresh failed/).waitFor();
-    assert.equal(await prepare.isVisible(),true);
+    await checkListing();
     failRefresh=false;
     await refresh.click();
     await feed.getByText(/Newest first/).waitFor();
-    await prepare.waitFor();
+    await checkListing();
     assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,2);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     await feed.getByRole('button',{name:'Clear'}).click();
@@ -249,7 +305,7 @@ try {
     assert.equal(requests.length,24);
     await first.getByRole('button',{name:'Archive',exact:true}).click();
     await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
-    await first.getByRole('button',{name:'Companies',exact:true}).click();
+    await first.getByRole('button',{name:'Company insights',exact:true}).click();
     await first.getByRole('button',{name:'Search company evidence'}).click();
     await dialog.getByLabel('Research scope').selectOption('');
     await dialog.getByLabel('Topic or question').fill('Anduril campus');
@@ -257,7 +313,7 @@ try {
     await dialog.locator('.coach-card').filter({hasText:/Anduril/i}).first().waitFor();
     assert.match(await dialog.getByRole('link',{name:'Read source'}).first().getAttribute('href'),/^https:/);
     await closeTool();
-    await first.getByRole('button',{name:'Live matches'}).click();
+    await matches.click();
     assert.equal(requests.length,24);
     await first.getByRole('link',{name:'Edit search preferences'}).click();
     await first.getByLabel('Target job titles').waitFor();
@@ -282,17 +338,18 @@ try {
     await first.getByRole('button',{name:'Save workspace'}).click();
     await first.getByRole('button',{name:'For you'}).click();
     await first.locator('.home-jobs').waitFor();
-    const second=await browser.newContext({viewport:{width,height}});
+    const second=await newContext();
     await second.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const reload=await second.newPage(); await reload.goto(url);
     await reload.locator('.home-jobs').getByText('Assistant Brand Manager',{exact:false}).waitFor();
-    const b=await browser.newContext({viewport:{width,height}});
+    const b=await newContext();
     await b.addInitScript(()=>localStorage.setItem('synthetic-owner','b'));
     const other=await b.newPage(); await other.goto(url);
     await other.getByText('Your workspace is empty').waitFor();
     assert.equal(rows.has('b'),false);
     assert.equal(await other.getByLabel('Skills (comma separated)').inputValue(),'');
     await other.getByLabel('Your name').fill('Blair Synthetic');
+    await attachResume(other,'Blair Synthetic');
     await other.getByLabel('Career goal').fill('Finance');
     await other.getByLabel('Career focus').selectOption({label:'Finance & business'});
     await other.getByLabel('Skills (comma separated)').fill('Finance, Excel, Forecasting');

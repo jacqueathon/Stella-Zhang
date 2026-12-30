@@ -105,7 +105,7 @@ Workspace state contains the profile, saved leads, conversation plans, outreach 
 - **Export progress** on My progress or To-do opens a format picker. Reports cover the active profile's saved items, tasks and conversation plans across all filters. All three formats are prepared in the browser.
   - **PDF report** opens a printable report. Choose **Save as PDF** in the print dialog.
   - **Excel workbook** downloads an `.xlsx` workbook with separate sheets for the summary, saved items, tasks and conversations.
-  - **JSON backup** downloads the workspace backup, including private profile details and drafts. Keep this file private. Only JSON works with **Restore backup**. To restore a demo profile, select its JSON file in My progress, review the preview and confirm the replacement.
+  - **JSON backup** downloads the workspace backup, including private profile details and drafts. Keep this file private. Only JSON can replace the entire workspace and preserve links between tasks and saved items. PDF and Excel reports can add selected items to the workspace. To restore a demo profile, select its JSON file in My progress, review the preview and confirm the replacement.
 - **Reset this demo profile** clears that profile's edits and progress after confirmation; the other profiles remain unchanged.
 - If browser storage cannot be written, changes remain in memory for that session and the app displays a warning to export before closing.
 
