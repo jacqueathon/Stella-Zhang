@@ -132,7 +132,11 @@ function valid(job, now) {
 
 // "Excel at problem solving" is not a spreadsheet requirement.
 export function skillText(text,company=''){
-  const cleaned=text.replace(/\bexcel\s+at\b/gi,' ');
+  // Remove only mentions of the audience or team. Another clause can
+  // independently ask for leadership experience in the same posting.
+  const cleaned=text.replace(/\bexcel\s+at\b/gi,' ')
+    .replace(/\bleadership\s+teams?\b/gi,' ')
+    .replace(/\b(to\s+(?:stakeholders\s+and\s+)?(?:(?:the|senior|executive|company)\s+){0,2})leadership\b(?!\s+(?:skills|experience|development|training)\b)/gi,'$1 ');
   // A Figma employer introduction isn't evidence of tool proficiency.
   // Keep explicit usage, including lists of design tools.
   if(!/^figma$/i.test(company))return cleaned;

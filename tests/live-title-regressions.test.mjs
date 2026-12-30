@@ -58,3 +58,26 @@ test('Figma employer text alone is not a skill, a shared pattern or an interview
   assert.deepEqual(skillPatterns(model,p,index.jobs),[]);
   assert.ok(compareRole(model,p,'Figma required.','','','Other').known.includes('Figma'));
 });
+
+test('Reporting to leadership is not a leadership requirement for the analyst',async()=>{
+  const p={roles:'Analyst',skills:['Leadership','Excel','Testing']};
+  const model={terms:{},boards:{figma:'Figma'},skills:['excel','testing','leadership']};
+  const jobs=[
+    ['Sourcing Analyst','Present recommendations to stakeholders and leadership. Proficiency with Excel.','Excel'],
+    ['Controls Analyst','Join a company with an experienced leadership team. Perform control testing.','Testing'],
+    ['Planning Analyst','Present results to senior leadership. Demonstrate leadership skills.','Leadership']
+  ].map(([title,content,skill],id)=>({id,title,content,skill,location:{name:'Seattle'},
+    absolute_url:'https://job-boards.greenhouse.io/figma/jobs/'+id}));
+  const index=await searchBoards(model,p,async url=>({ok:true,json:async()=>url.endsWith('/jobs')?{jobs}:jobs[url.split('/').at(-1)]}));
+  assert.equal(index.jobs.length,3);
+  for(const job of index.jobs){
+    const {skill}=jobs.find(j=>j.title===job.title);
+    const posting=job.title+' '+job.excerpt;
+    const prep=compareRole(model,p,posting,'',job.title,job.company);
+    assert.ok(prep.question.includes('use '+skill+' '),prep.question);
+    assert.equal(job.skills.includes('leadership'),skill==='Leadership');
+    assert.equal(prep.known.includes('Leadership'),skill==='Leadership');
+    assert.equal(compareRole(model,{},posting).gaps.some(k=>/^leadership$/i.test(k)),skill==='Leadership');
+  }
+  assert.ok(!skillPatterns(model,p,index.jobs).some(s=>/^leadership$/i.test(s.skill)));
+});

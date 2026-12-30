@@ -3,6 +3,14 @@
 Brian Uong (@Brian-Uong) / brian/matching-interview-evals / base 0ef2a1e0498d28e46ed3adc35c7a04994782317c (PR #218).
 Brian Version 14 - Improve job matching and ground interview practice in student evidence. See the pull request for the checkpoint SHA.
 
+## Signed-in follow-up, December 29, 2026 (Pacific)
+
+Brian Version 17 - Distinguish leadership audiences from interview skills. Parent 0a05357708791be1429a043128daab5e5bc0ac31.
+
+- On the production dashboard in signed-in Chrome, For you → My matches → Find matching jobs checked all ten boards. At 1440×900 and 390×844 CSS pixels, opened the same five job briefs and their practice dialogs. All ten dialogs showed the selected title, linked to the same employer URL as the card, and returned focus to an unobscured Prepare button on Escape. No page-level horizontal overflow. Mobile was a viewport override, not a separate device. No saved profile edits or applications.
+- Production repeated generic questions. The branch already names the selected title. In a separate local replay with public postings and fictional skills, two postings treated an audience or employer team as a leadership skill. The new regression failed on the parent and passes here. The two prompts now target Excel and testing; genuine leadership requirements still count.
+- Repeated the Round 3 targeted and full commands: 109/109 and 543/543, no skips. Replaying the 40-profile snapshot retained all 200 ranked IDs in order and rendered all 200 comparisons. The signed-in production check does not validate the PR preview or a saved preference change.
+
 ## Round 3: public employer boards, December 29, 2026 (Pacific)
 
 Brian Version 16 - Refine live job title matching and interview skill evidence. Compared PR #220 at e2abae99eb85d31e8f1b1ebedbb6e2300f2126ed with the changes integrated on main 12cd8df4288746ddba3be64f6ce2688b863e4d83.
@@ -26,7 +34,7 @@ All ten public Greenhouse board APIs responded (2,062 list rows). Forty new fict
 
 - `node tests/live-student-eval.mjs --live` makes read-only requests to the app's public boards and prints the top five and comparison for each profile. Redirect outside the repository. Live inventory changes. The comparison above used recorded responses via a local fetch adapter to isolate ranking changes. Run `node --test tests/live-title-regressions.test.mjs` for deterministic offline cases: 2/8 on Version 15, 8/8 here.
 - `node --test tests/live-title-regressions.test.mjs tests/student-*.test.mjs tests/career-*.test.mjs`: 108/108. `node --test tests/*.test.mjs`: 542/542, no skips.
-- Browser gate still open: the preview reached the customer workspace page but Chrome blocked control while an extension UI was open. No authenticated test workspace was confirmed. The coach checks above use a minimal dialog fixture. On an approved test account, run the remaining pilot check below at 1440×900 and 390×844 and check the employer link, selected title, question, role-type cautions and return navigation after changing a preference.
+- These coach checks use a minimal dialog fixture. See the separate signed-in follow-up above for browser coverage.
 
 ## Round 2: top five and interview practice
 
