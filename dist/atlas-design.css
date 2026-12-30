@@ -176,6 +176,8 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
   .deck-stop[aria-current]::after { display: none; }
   .deck-axis { bottom: calc(5px + env(safe-area-inset-bottom)); }
   .main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+  /* Keep keyboard focus in job briefs clear of the fixed navigation. */
+  .research-card :is(summary, a, button) { scroll-margin-bottom: calc(108px + env(safe-area-inset-bottom)); }
   .onboarding-steps { flex-wrap: wrap; gap: 8px; line-height: 1.6; }
 }
 
