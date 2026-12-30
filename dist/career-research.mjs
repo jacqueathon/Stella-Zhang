@@ -2,10 +2,13 @@ import {postingText} from './match-description.mjs';
 import {matchDetails} from './job-detail.mjs';
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
+import {historyBonus} from './career-history.mjs';
 
 // Display only. Keep the original document out of ranking, saved jobs and
 // downstream tools. The entry expires with its in-memory search result.
 const descriptions=new WeakMap();
+// Keep optional résumé signals private to this search and this profile instance.
+const histories=new WeakMap();
 
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
 const words = value => String(value || '').toLowerCase().match(/[a-z][a-z0-9]+/g) || [];
@@ -69,7 +72,7 @@ function listing(board, company, row, checked) {
   return valid(job,Date.parse(checked)) ? job : null;
 }
 
-export async function searchBoards(model,profile,get=fetch,signal) {
+export async function searchBoards(model,profile,get=fetch,signal,history) {
   const read=async (board,id='')=>{
     signal?.throwIfAborted();
     const timeout=AbortSignal.timeout(12000);
@@ -112,6 +115,8 @@ export async function searchBoards(model,profile,get=fetch,signal) {
   signal?.throwIfAborted();
   catalog.jobs=confirmed.filter(Boolean);
   catalog.unconfirmed=shortlist.length-catalog.jobs.length;
+  const bonus=historyBonus(history,model,encode);
+  if(bonus) histories.set(catalog,{profile,bonus});
   return catalog;
 }
 function valid(job, now) {
@@ -227,6 +232,7 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   }
   const norm = Math.hypot(...vector);
   const preferred = preferredAreas(profile.location||'');
+  const history = histories.get(index);
   const candidates = [];
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
@@ -270,9 +276,17 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     const titleHits = fullTarget || exact ? target.length : target.filter(w=>!starter.test(w)).length;
     const relevance = similarity*5 + (exact?3.5:0) + titleBonus + 3.5*titleHits*(specific?1:0.3) + 2.2*overlap.length
       + (related.length?3+0.9*related.length:0) + Math.min(shared.length,4)*1.15;
-    const score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
+    let score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
       - (experienced && !wantsSenior?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
+    // Preserve the title-first shortlist and existing eligibility and stage checks.
+    if (history?.profile===profile && aligned && !tooSenior && !wrongStage && (!experienced || wantsSenior)) {
+      // A full-time internship can match the schedule but still be the wrong stage.
+      const placement = signals.includes('Internship') || signals.includes('Co-op');
+      if (!placement || !profile.opportunity || ['Internship','Co-op'].includes(profile.opportunity)) {
+        score += history.bonus(job);
+      }
+    }
     const reasons = [];
     if (exact) reasons.push('Target title: '+job.title);
     else if (target.length) reasons.push('Target title terms: '+target.join(', '));

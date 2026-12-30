@@ -167,7 +167,7 @@ export async function loadDirectory(read, readArchive){
   if(!modal.open && (view==='home'||(view==='network'&&networkTab==='people')||view==='progress')
       && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
 }
-let careerIndex, activeSearch;
+let careerIndex, activeSearch, readMatchHistory;
 export function clearResearch() {
   hissyPages.reset();
   closePlan(); planRequest=undefined;
@@ -183,6 +183,7 @@ export function clearResearch() {
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
+  readMatchHistory=undefined;
   resetDirectory();
   quiz=styleRemote=null;
 }
@@ -194,7 +195,9 @@ async function refreshResearch() {
   const update=()=>{const panel=document.getElementById('live-careers');if(panel && customer===owner)panel.innerHTML=careerContent();};
   update();
   try {
-    const data = await searchBoards(await loadCareerModel(),owner,fetch,signal);
+    const [model,history] = await Promise.all([loadCareerModel(),readMatchHistory?.(signal)]);
+    if(activeSearch!==controller || customer!==owner) return;
+    const data = await searchBoards(model,owner,fetch,signal,history);
     if(activeSearch===controller) careerIndex=data;
   } catch { if(activeSearch===controller) careerIndex=null; }
   finally {
@@ -1857,10 +1860,11 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel, readCareerHistory) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
+  readMatchHistory=readCareerHistory;
   planRequest = networkAIEnabled ? requestPlan : undefined;
   readFeed = fetchJobs;
   searchPeople = lookupPeople;

@@ -7,6 +7,7 @@ import { publicSettings } from './settings.mjs';
 import { linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName } from './linkedin.mjs';
 import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
 import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
+import {careerHistoryReader} from '../career-history.mjs';
 
 const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
@@ -107,7 +108,8 @@ async function openDashboard(values, ticket) {
       if(!current())return null;
       const {data,error}=await client.rpc('hydra_intel_brief_v30',{p_employer:employer}).abortSignal(signal);
       return !error&&current()?data:null;
-    });
+    }, careerHistoryReader(client, dashboardOwner,
+      () => ticket === generation && session?.user?.id === dashboardOwner));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
