@@ -3,14 +3,10 @@
 import {escapeHtml as esc} from './core.mjs';
 import {styleQuestions, scoreStyle, matchFamilies, describeStyle, rolesFor, targetIndustries, lookingFor} from './career-style.mjs';
 
-// The stylesheet is added on first use so both entry pages pick it up without editing them.
+import {addStylesheet} from './core.mjs';
+
 export function ensureStyleStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('career-style-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'career-style-style';
-  link.rel = 'stylesheet';
-  link.href = '/career-style.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'career-style-style', '/career-style.css');
 }
 
 const disclaimer = 'A reflection tool, not a test. It borrows ideas from Myers-Briggs preferences and CliftonStrengths domains but is neither assessment and is not affiliated with them. It does not measure ability.';

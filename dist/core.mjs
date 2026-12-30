@@ -10,3 +10,11 @@ export function followupDraft(person,profile){if (!profile.university || !profil
 
 export const selectEvidence=(all,ids)=>ids.map(id=>all.find(e=>e.id===id)).filter(Boolean);
 export const storageNotice=(message,persistent)=>persistent?message:message+" Session only: browser storage is unavailable. Export before closing.";
+
+export function addStylesheet(doc, id, href) {
+  if (!doc?.head || doc.getElementById(id)) return false;
+  const link = doc.createElement('link');
+  Object.assign(link, {id, rel: 'stylesheet', href});
+  doc.head.append(link);
+  return true;
+}

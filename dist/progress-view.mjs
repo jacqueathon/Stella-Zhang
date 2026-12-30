@@ -1,14 +1,10 @@
 import {escapeHtml as esc, safeUrl} from './core.mjs';
 import {progressStages} from './progress.mjs';
 import {applicationStages} from './workspace-backup.mjs';
+import {addStylesheet} from './core.mjs';
 
 export function ensureProgressStyles(doc=globalThis.document) {
-  if(!doc?.head||doc.getElementById('progress-style'))return;
-  const link=doc.createElement('link');
-  link.id='progress-style';
-  link.rel='stylesheet';
-  link.href='/progress-view.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'progress-style', '/progress-view.css');
 }
 
 const kinds={job:'Jobs',person:'People',company:'Companies',event:'Events'};

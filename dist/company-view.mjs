@@ -1,14 +1,9 @@
-import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {addStylesheet, escapeHtml as esc, safeUrl} from './core.mjs';
 import {verifyResume} from './resume-integrity.mjs';
 import {evidence, introducers, introStage, introTarget, knownPeople, messages, onlyPast, pageLines, parseResume, resumeText, roleQuestions, rolesFor, stages, storyFor, tailorResume, unlocked, weakest} from './company-package.mjs';
 
 export function ensureCompanyStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('company-package-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'company-package-style';
-  link.rel = 'stylesheet';
-  link.href = '/company-package.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'company-package-style', '/company-package.css');
 }
 const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(`${value}T12:00:00Z`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'}) : '';
 const source = (url, label = 'Source') => safeUrl(url) ? `<a class="company-source" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : '';

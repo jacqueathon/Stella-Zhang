@@ -1,13 +1,8 @@
-import {escapeHtml as esc} from './core.mjs';
+import {addStylesheet, escapeHtml as esc} from './core.mjs';
 import {isOverdue, localDay, selectTasks, taskCounts, taskPriorities, taskTitleLimit} from './tasks.mjs';
 
 export function ensureTodoStyles(doc=globalThis.document){
-  if(!doc?.head || doc.getElementById('todo-style'))return;
-  const link=doc.createElement('link');
-  link.id='todo-style';
-  link.rel='stylesheet';
-  link.href='/todo-list.css';
-  doc.head.append(link);
+  if (!addStylesheet(doc, 'todo-style', '/todo-list.css')) return;
   doc.addEventListener('click',event=>{
     const menu=doc.querySelector('#todo .td-menu[open]');
     if(!menu || event.target.closest('summary')===menu.querySelector('summary'))return;

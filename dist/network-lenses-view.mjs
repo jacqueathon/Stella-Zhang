@@ -1,16 +1,11 @@
 // Markup for the network maps inside Social Capital. app.mjs owns state and click handling.
-import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {addStylesheet, escapeHtml as esc, safeUrl} from './core.mjs';
 import {monthsAgo} from './social-capital.mjs';
 import {lenses, buildLens, lensLayout, coverage, hasCompany, hasTitle, detailKey, targetGaps, exportChangeDate} from './network-lenses.mjs';
 
 // The stylesheet is added on first use so both entry pages pick it up without editing them.
 export function ensureLensStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('network-lenses-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'network-lenses-style';
-  link.rel = 'stylesheet';
-  link.href = '/network-lenses.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'network-lenses-style', '/network-lenses.css');
 }
 
 const TIER = {Strong: 'strong', Good: 'good', Thin: 'thin', Cold: 'cold'};

@@ -1,5 +1,5 @@
 import {escapeHtml as esc} from './core.mjs';
-import {isOverdue, localDay, taskCounts, selectTasks, taskPriorities, taskTitleLimit} from './tasks.mjs';
+import {isOverdue, localDay, selectTasks, taskPriorities, taskTitleLimit} from './tasks.mjs';
 import {sourcePicker} from './todo-list.mjs';
 
 const formatDate = value => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'});
