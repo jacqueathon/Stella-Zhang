@@ -82,7 +82,7 @@ function roleComparison(root,model,{profile,job}) {
   const run=()=>{
     const text=posting||form.elements.posting.value.trim();
     if(!text) { results.innerHTML=note('Enter a job description.'); return; }
-    const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value);
+    const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value,job?.title,job?.company);
     results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}
       <h3>Topics to check</h3>${gaps.length?tags(gaps):note('No additional terms recognized.')}
       ${note('These are terms in the text. Check the original requirements before treating a term as a skill gap.')}

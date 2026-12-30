@@ -17,6 +17,16 @@ const regions = {
 };
 const senior = /\b(senior|sr|director|principal|staff|head of|vp|lead|manager|chief)\b/i;
 const starter = /\b(intern(ship)?|graduate|junior|entry.level|early career|associate)\b/i;
+// These words occur across disciplines. Keep them useful for an exact title,
+// but don't let "intern" plus a preferred city outweigh the student's field.
+const broad = new Set('analyst associate specialist coordinator intern junior senior assistant manager lead director engineer internal staff product'.split(' '));
+// "Staff accountant" and "product manager" are occupations, not a request
+// for senior positions. Avoid treating these as proof of seniority.
+const seniorTitle = text=>senior.test(String(text||'').replace(/\b(?:staff accountant|product manager)\b/gi,' '));
+const titleForms = new Map(Object.entries({
+  financial:'finance', accountant:'accounting', auditor:'audit', designer:'design'
+}));
+const titleTerm = word=>titleForms.get(word) || word;
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g,c => '&#' + c.charCodeAt(0) + ';');
 const date = value => new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 export const monthLabel = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
@@ -82,7 +92,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
   const summary=boards.map(([,company],i)=>({company,checked:pages[i]?.checked,
     count:pages[i]?.jobs.length||0,error:!pages[i]}));
   const catalog={terms:model.terms,jobs:pages.flatMap(page=>page?.jobs||[]),sources:summary};
-  const shortlist=recommend(catalog,profile,Date.now(),15);
+  const shortlist=selectMatches(catalog,profile,Date.now(),15,true);
   const confirmed=await pool(shortlist,4,async ({job})=>{
     const row=await read(job.board,'/'+job.id.split(':')[1]);
     const detail=listing(job.board,job.company,row,new Date().toISOString());
@@ -91,7 +101,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
     // Treat descriptions as plain text only. No scripts, markup or URLs from them are rendered.
     const body=row.content.slice(0,100000).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
       .replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').slice(0,6500).toLowerCase();
-    const tokens=' '+words(job.title+' '+body).join(' ')+' ';
+    const tokens=' '+words(skillText(job.title+' '+body,job.company)).join(' ')+' ';
     detail.skills=model.skills.filter(s=>tokens.includes(' '+s+' '));
     detail.signals=postingSignals(detail,body);
     detail.excerpt=body;
@@ -120,6 +130,53 @@ function valid(job, now) {
   } catch {return false;}
 }
 
+// "Excel at problem solving" is not a spreadsheet requirement.
+export function skillText(text,company=''){
+  // Remove only mentions of the audience or team. Another clause can
+  // independently ask for leadership experience in the same posting.
+  const cleaned=text.replace(/\bexcel\s+at\b/gi,' ')
+    .replace(/\bleadership\s+teams?\b/gi,' ')
+    .replace(/\b(to\s+(?:stakeholders\s+and\s+)?(?:(?:the|senior|executive|company)\s+){0,2})leadership\b(?!\s+(?:skills|experience|development|training)\b)/gi,'$1 ');
+  // A Figma employer introduction isn't evidence of tool proficiency.
+  // Keep explicit usage, including lists of design tools.
+  if(!/^figma$/i.test(company))return cleaned;
+  const toolUse=/\b(?:use|using|in|with|like|such as|including|tools?:|skills?:)\s+figma\b(?!['’]s|\s+(?:employees|teams|products|designers))|\bfigma\s+(?:skills|proficiency|experience|plugins|prototypes)\b/i;
+  if(toolUse.test(cleaned.replace(/&#(?:39|x27);|&apos;/gi,"'")))return cleaned;
+  return cleaned.replace(/\bfigma\b/gi,' ');
+}
+
+// A comma separates cities, but a trailing state code qualifies the preceding city.
+const states={
+  al:'alabama',ak:'alaska',az:'arizona',ar:'arkansas',ca:'california',co:'colorado',ct:'connecticut',
+  de:'delaware',dc:'district of columbia',fl:'florida',ga:'georgia',hi:'hawaii',id:'idaho',il:'illinois',
+  in:'indiana',ia:'iowa',ks:'kansas',ky:'kentucky',la:'louisiana',me:'maine',md:'maryland',ma:'massachusetts',
+  mi:'michigan',mn:'minnesota',ms:'mississippi',mo:'missouri',mt:'montana',ne:'nebraska',nv:'nevada',
+  nh:'new hampshire',nj:'new jersey',nm:'new mexico',ny:'new york',nc:'north carolina',nd:'north dakota',
+  oh:'ohio',ok:'oklahoma',or:'oregon',pa:'pennsylvania',ri:'rhode island',sc:'south carolina',
+  sd:'south dakota',tn:'tennessee',tx:'texas',ut:'utah',vt:'vermont',va:'virginia',wa:'washington',
+  wv:'west virginia',wi:'wisconsin',wy:'wyoming'
+};
+const stateByName=new Map(Object.entries(states).map(([code,name])=>[name,code]));
+function preferredAreas(value){
+  const areas=[];
+  for(const part of value.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)){
+    const last=areas.at(-1);
+    const code=Object.hasOwn(states,part)?part:stateByName.get(part);
+    if(last && code && !Object.hasOwn(states,last.city) && !last.state){
+      last.state=code;
+    }else areas.push({city:part});
+  }
+  return areas;
+}
+
+function matchesArea({city,state},location,raw){
+  if(Object.hasOwn(regions,city))return regions[city].test(raw);
+  const name=words(city).join(' ');
+  if(!name)return false;
+  if(!state)return location.includes(' '+name+' ');
+  return location.trim()===name || [state,states[state]].some(s=>location.includes(' '+name+' '+s+' '));
+}
+
 // Use explicit posting language for preferences. Missing evidence never disqualifies a role.
 function postingSignals(job,body='') {
   const headline=job.title+' '+job.location;
@@ -129,24 +186,37 @@ function postingSignals(job,body='') {
   if (/\bco[- ]?op\b/i.test(job.title)) signals.add('Co-op');
   if (/\b(new grad(uate)?|university grad(uate)?|recent grad(uate)?)\b/i.test(job.title)) signals.add('New graduate');
   if (/\b(junior|entry.level|early career)\b/i.test(job.title) || signals.has('New graduate')) signals.add('Entry level');
-  if (senior.test(job.title)) signals.add('Experienced');
+  if (seniorTitle(job.title)) signals.add('Experienced');
   for (const [label,pattern] of [['Part-time',/\bpart[- ]time\b/i],['Full-time',/\bfull[- ]time\b/i]]) {
     if (pattern.test(text)) signals.add(label);
   }
-  const modeText=headline+' '+body.replace(/\b(?:not|no|non)[ -](?:a |fully )?remote\b/gi,'');
+  const positiveModes=s=>s
+    .replace(/\b(?:not|no|non)[ -](?:(?:a|an|fully) )*(?:remote|hybrid|on[- ]?site)\b/gi,' ')
+    .replace(/\b(?:remote|hybrid|on[- ]?site)(?: work| working| arrangements?)? (?:is |are )?(?:not (?:available|offered|permitted|allowed)|unavailable)\b/gi,' ');
+  const modeHeadline=positiveModes(headline);
+  const modeText=modeHeadline+' '+positiveModes(body);
   if (/\bhybrid\b/i.test(modeText)) signals.add('Hybrid');
-  else if (/\bremote\b/i.test(headline) || /\b(fully remote|remote[- ]first|remote (role|position))\b/i.test(modeText)) signals.add('Remote');
+  else if (/\bremote\b/i.test(modeHeadline) || /\b(fully remote|remote[- ]first|remote (role|position))\b/i.test(modeText)) signals.add('Remote');
   else if (/\bon[- ]?site\b/i.test(modeText)) signals.add('On-site');
   return [...signals];
 }
 
 export function recommend(index, profile, now=Date.now(), limit=6) {
+  return selectMatches(index,profile,now,limit,false);
+}
+
+function selectMatches(index,profile,now,limit,checkingDetails) {
   const goal = profile.goal || '', skills = (profile.skills || []).map(s=>s.toLowerCase().trim()).filter(Boolean);
   const focus = profile.focus==='Career exploration' ? '' : profile.focus;
+  const targetTitles = new Set(String(profile.roles||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean));
   const targets = [...new Set(words(profile.roles).filter(w=>!filler.has(w)))];
   const interests = [...new Set(words(goal).filter(w=>!filler.has(w) && !targets.includes(w)))];
   const industries = words(profile.industries).filter(w=>!filler.has(w));
   const focusWords = words(focus).filter(w=>!filler.has(w));
+  const wantsEarly = profile.opportunity!=='Experienced' &&
+    (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
+  const wantsSenior = profile.opportunity==='Experienced' || seniorTitle(goal) || seniorTitle(profile.roles);
+  const targetPhrases=[...targetTitles].map(s=>words(s).filter(w=>!filler.has(w) && !starter.test(w)).map(titleTerm));
   const vector = [];
   for (const [tokens,weight] of [[targets,4],[interests,3],[focusWords,1],[industries,1.4],
       [words(skills.join(' ')),1.7],[words(profile.degree),0.8],[words(profile.experience),0.25]]) {
@@ -156,32 +226,56 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     }
   }
   const norm = Math.hypot(...vector);
-  const preferred = (profile.location||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+  const preferred = preferredAreas(profile.location||'');
   const candidates = [];
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
     const title = new Set(words(job.title));
-    const target = targets.filter(w=>title.has(w));
-    const overlap = interests.filter(w=>title.has(w));
+    // Score a title term once per signal and cite the actual posting wording.
+    const forms = new Map([...title].map(word=>[titleTerm(word),word]));
+    const matched = tokens=>[...new Set(tokens.map(w=>forms.get(titleTerm(w))).filter(Boolean))];
+    const target = matched(targets);
+    const overlap = matched(interests).filter(w=>!target.includes(w));
     const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
     const location=' '+words(job.location).join(' ')+' ';
-    const local = preferred.some(area=>Object.hasOwn(regions,area) ? regions[area].test(job.location)
-      : words(area).length && location.includes(' '+words(area).join(' ')+' '));
+    const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
     const typeMatch=signals.includes(profile.opportunity), modeMatch=signals.includes(profile.mode);
-    const related = focusWords.filter(w=>title.has(w));
+    // "Product design" is not evidence of a product management focus.
+    const related = /^product management$/i.test(focus)
+      ? (job.title.match(/\bproduct (?:management|manager)\b/i)?.slice(0,1) || [])
+      : matched(focusWords);
+    if(title.has('ux') && /\buser experience\b/i.test(focus))related.push('UX');
+    if(focusWords.includes('cybersecurity') && !title.has('cybersecurity')){
+      const cyber=job.title.match(/\b(information security|security analyst|cyber risk|security operations|security engineer|security scientist)\b/i);
+      if(cyber) related.push(cyber[0]);
+    }
     const similarity = norm && job.v.length ? vector.reduce((sum,v,i)=>sum+v*job.v[i],0)/(norm*10000) : 0;
-    const early = starter.test(job.title), experienced = senior.test(job.title);
-    const wantsEarly = profile.opportunity!=='Experienced' &&
-      (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
+    const experienced = seniorTitle(job.title), early = starter.test(job.title) && !experienced;
     if (!target.length && !overlap.length && !shared.length && !related.length && similarity < 0.46) continue;
     if ((interests.length || targets.length) && !target.length && !overlap.length && !related.length && similarity < 0.2 && shared.length<2) continue;
-    const score = similarity*5 + 3.5*target.length + 2.2*overlap.length + 0.9*related.length + Math.min(shared.length,4)*1.15
-      + (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0)
-      - (experienced && !typeMatch && !senior.test(goal)?(wantsEarly?4:1.5):0);
+    const exact = targetTitles.has(job.title.toLowerCase().trim());
+    const normalizedTitle = ' '+words(job.title).map(titleTerm).join(' ')+' ';
+    const fullTarget = targetPhrases.some(phrase=>phrase.length>=2 && normalizedTitle.includes(' '+phrase.join(' ')+' '));
+    const specific = exact || fullTarget || target.some(w=>!broad.has(w));
+    const aligned = specific || related.length || shared.length>=2 || (!focusWords.length && !targets.length);
+    // Full-time is a schedule, not evidence of suitable seniority. Don't let
+    // logistical bonuses lift an explicitly senior role above entry options.
+    const tooSenior = wantsEarly && !wantsSenior && experienced && /\b(senior|sr|principal|director|vp|chief|staff)\b/i.test(job.title);
+    const wrongStage = signals.includes('Internship') && !typeMatch &&
+      ['Entry level','New graduate','Full-time','Experienced'].includes(profile.opportunity) &&
+      !exact && !/\bintern(ship)?\b/i.test(profile.roles);
+    const preferences = (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0);
+    const titleBonus = fullTarget && (profile.opportunity!=='Internship' || typeMatch) ? 5 : 0;
+    const titleHits = fullTarget || exact ? target.length : target.filter(w=>!starter.test(w)).length;
+    const relevance = similarity*5 + (exact?3.5:0) + titleBonus + 3.5*titleHits*(specific?1:0.3) + 2.2*overlap.length
+      + (related.length?3+0.9*related.length:0) + Math.min(shared.length,4)*1.15;
+    const score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
+      - (experienced && !wantsSenior?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
     const reasons = [];
-    if (target.length) reasons.push('Target title terms: '+target.join(', '));
+    if (exact) reasons.push('Target title: '+job.title);
+    else if (target.length) reasons.push('Target title terms: '+target.join(', '));
     if (overlap.length) reasons.push('Goal terms in title: '+overlap.join(', '));
     if (shared.length) reasons.push('Skills mentioned: '+shared.join(', '));
     if (related.length && !overlap.length && !target.length) reasons.push('Focus in title: '+related.join(', '));
@@ -192,6 +286,9 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     if (early && !typeMatch) reasons.push('Early-career wording in title');
     const cautions = [];
     if (experienced) cautions.push('Check seniority and experience requirements.');
+    if (/\b(?:ph\.?\s?d|doctoral)\b/i.test(job.title)) cautions.push('Check doctoral degree or enrollment requirements.');
+    if (targetPhrases.length && !fullTarget && !exact && targetPhrases.every(phrase=>phrase.length>=2))
+      cautions.push('Related result. Check how the responsibilities compare with your target title.');
     if (preferred.length && !local) cautions.push('Preferred location not confirmed.');
     if (profile.mode && !modeMatch) cautions.push('Check whether '+profile.mode.toLowerCase()+' work is available.');
     if (profile.opportunity && !typeMatch) cautions.push('Confirm role type: '+profile.opportunity+'.');
@@ -200,15 +297,31 @@ export function recommend(index, profile, now=Date.now(), limit=6) {
     candidates.push({job,score,reasons,cautions});
   }
   candidates.sort((a,b)=>b.score-a.score || String(b.job.published||'').localeCompare(String(a.job.published||'')));
-  const selected=[], employers=new Map(), seen=new Set();
-  for (const result of candidates) {
+  const selected=[], employers=new Map(), seen=new Set(), ids=new Set(), alternatives=[];
+  const add=result=>{
     const key=result.job.company;
-    const role=key+'|'+result.job.title.toLowerCase().trim();
-    if (seen.has(role) || (employers.get(key)||0)>=Math.ceil(limit/3)) continue;
-    seen.add(role);
+    if((employers.get(key)||0)>=Math.ceil(limit/3))return;
     employers.set(key,(employers.get(key)||0)+1);
     selected.push(result);
+  };
+  for (const result of candidates) {
+    if(ids.has(result.job.id))continue;
+    ids.add(result.job.id);
+    const key=result.job.company;
+    const role=key+'|'+result.job.title.toLowerCase().trim();
+    if(seen.has(role)){
+      if(checkingDetails)alternatives.push(result);
+      continue;
+    }
+    seen.add(role);
+    add(result);
     if(selected.length===limit) break;
+  }
+  // Distinct titles get first choice. Use spare verification slots for other
+  // requisitions: their descriptions can reveal a better location or work mode.
+  for(const result of alternatives){
+    if(selected.length===limit)break;
+    add(result);
   }
   return selected;
 }
