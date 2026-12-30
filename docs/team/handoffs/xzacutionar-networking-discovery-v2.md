@@ -46,6 +46,12 @@ Shaun Version 178 continues the same branch with the changes from main at `7718d
 
 Before release, the two Python suites passed 35 tests and the networking and dashboard Node suites passed 83. A Chromium session using a test customer, intercepted images and the reviewed archive exercised both themes, desktop and mobile navigation, filters, pagination, one archive load, failed images and a failed archive. A disposable PostgreSQL instance verified the migration and repeat-safe import, visibility of 18 reviewed rows, exclusion of four invalid or hidden controls, anonymous denial and client write denial. No real customer account was used. The authenticated archive is separate from the existing directory and its publisher.
 
+### Signed-in logo checks
+
+Shaun Version 180 fixes five employers whose favicon requests returned a generic globe. Only Discover people uses these static images. The exact employer label selects the asset, with initials on load failure. Logos identify the organisation listed by the source at that time. They do not indicate endorsement or verify current employment.
+
+Image sources for `dist/discovery-logos/` are [Hyundai Capital America](https://www.prnewswire.com/news-releases/hyundai-capital-america-reinforces-decade-long-partnership-with-safe-guard-302108319.html), [US Army](https://jcpost.com/posts/1e480bad-2ebe-4074-a2d8-07c3678d932d), [Rockwell Automation](https://seekvectors.com/post/rockwell-automation-logo-vector), [NASHP](https://theorg.com/org/national-academy-for-state-health-policy) and [Metropolitan Water District](https://commons.wikimedia.org/wiki/File:Metropolitan_Water_District_Seal.jpg).
+
 ## Archive publication
 
 Shaun Version 179 aligns the migration filename with the version assigned by Supabase. The migration was applied once in production. The live authenticated query returned all 18 reviewed entries and matched every field in the private import. The directory still held 164 published rows. Client grants on the new table are limited to authenticated SELECT and row-level security is enabled. No existing table or automation was changed. The import is a reviewed snapshot. Future additions require separate review.

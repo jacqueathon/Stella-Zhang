@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createDiscovery,discoverPeople,discoveryCard,filterDiscovery} from '../dist/network-discovery.mjs';
 import {routeForHistory} from '../dist/dashboard-history.mjs';
 import {directoryPeople} from '../dist/priority-directory.mjs';
@@ -99,6 +100,25 @@ test('cards pair the employer with a shared or Discovery logo, never the event h
     assert.match(img,/alt=""/);
     assert.doesNotMatch(img,/uci\.edu|Demo|linkedin/i);
     assert.ok(html.includes(person.source));
+  }
+});
+
+test('employers with generic favicons have local images with fallback initials',()=>{
+  for(const [company,file,initials] of [
+    ['Hyundai Capital America','hyundai-capital','HC'],
+    ['Metropolitan Water District of Southern California','metropolitan-water','MW'],
+    ['National Academy for State Health Policy','nashp','NA'],
+    ['Rockwell Automation','rockwell-automation','RA'],
+    ['US Army','us-army','UA']
+  ]){
+    const [person]=discoverPeople([],[{...past,company}],today);
+    const html=discoveryCard(person);
+    const src='/discovery-logos/'+file+'.png';
+    assert.ok(html.includes('src="'+src+'"'));
+    assert.ok(html.includes('class="company-initials">'+initials+'</span>'));
+    assert.doesNotMatch(html,/www\.google\.com|data-logo-domain/);
+    const png=readFileSync(new URL('../dist'+src,import.meta.url));
+    assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
   }
 });
 
