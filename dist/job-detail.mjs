@@ -142,6 +142,7 @@ export function installDetails(root,read,prepareJob,onDescription) {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
+      onDescription?.(id,data.description);
       const story=panel.querySelector('z-job-context');
       const {matched,other,saved}=matching(data,profileSkills);
       const held=array(data.review_fields).includes('skills');
@@ -156,7 +157,6 @@ export function installDetails(root,read,prepareJob,onDescription) {
         panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
-      onDescription?.(id,data.description);
       const control=panel.querySelector('.z12-request');
       if(control && story){
         const args={p_action:'overview',p_url:panel.dataset.posting,p_listing_id:id};
