@@ -1,0 +1,168 @@
+// Run from the repo root with the Playwright settings used for progress-board-browser.mjs.
+import assert from 'node:assert/strict';
+import {resolve,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL?pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href:'playwright');
+const origin='https://progress.test';
+const root=resolve(import.meta.dirname,'../../dist');
+const entry=`
+import {mountCustomer} from '/app.mjs';
+document.querySelector('#account-panel').hidden=true;
+document.querySelector('#dashboard').hidden=false;
+document.querySelector('link[href="/account/account.css"]').disabled=true;
+for(const sheet of document.querySelectorAll('[data-dashboard-style]'))sheet.media='all';
+const jobs=[
+ ['Pacific Life','Credit Risk Analyst','In progress','Interviewing','Bring a clear example of how I used SQL to flag a change in credit risk.'],
+ ['Rivian','Operations Analyst','Saved','Interested',''],
+ ['Capital Group','Investment Analyst','Waiting','Applied',''],
+ ['Fender','Marketing Analyst','Completed','Withdrawn',''],
+ ['Pacific Life','Portfolio Analyst','Saved','Interested',''],
+ ['Northstar Health','Data Analyst','In progress','Applied',''],
+ ['Summit Health','Research Analyst','Waiting','Applied','']
+];
+const rows=jobs.map(([employer,title],i)=>({employer,title,url:'https://jobs.lever.co/sample/'+i,location:'Irvine, CA'}));
+const saved=Object.fromEntries(rows.map(({employer,title,url},i)=>['posting:'+url,{
+  type:'job',stage:jobs[i][2],application:jobs[i][3],notes:jobs[i][4],savedAt:new Date(2026,11,22-i,12).toISOString(),
+  posting:{url,title,company:employer}
+}]));
+const tasks=['Practice the credit risk case','Send a thank-you note to Maya','Review the annual report','Different role'].map((title,i)=>({
+  title,id:'task-'+i,sourceLeadId:'posting:'+rows[i===3?4:0].url,createdAt:'2026-12-22T12:00:00Z',
+  due:['2027-01-05','2027-01-07','',''][i],priority:'Medium',completed:i===2
+}));
+const id='account-connected-check',key='hydra-stack-demo-v1:'+id;
+if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({profile:{id},leads:saved,tasks}));
+window.lookups=0;window.detailsRead=0;
+rows.push({employer:'Pacific Life',title:'Revenue Analyst',id:70,
+  url:'https://jobs.lever.co/sample/7',location:'Irvine, CA',observed:'2026-12-23T12:00:00Z'});
+await mountCustomer('connected-check',{display_name:'Alex Rivera',career_goal:'Financial analyst',
+  career_focus:'Finance & business',skills:'SQL, Excel, Tableau'},false,
+  async params=>{
+    if(params.listing_id){
+      window.detailsRead++;
+      return {data:{description:'Use SQL to analyze revenue by region.'},profileSkills:['SQL']};
+    }
+    return {data:{rows,employers:[],total:rows.length}};
+  },async()=>{window.lookups++;throw Error('Unexpected search');});
+`;
+const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL});
+try{
+  for(const [width,height] of [[1440,960],[390,844],[320,640]]){
+    const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,reducedMotion:width===390?'reduce':'no-preference'});
+    const page=await context.newPage(), errors=[];
+    page.setDefaultTimeout(4500);
+    page.on('pageerror',err=>{errors.push(err.message);console.error(err.message);});
+    await context.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname==='/account/account.mjs')return route.fulfill({body:entry,contentType:'text/javascript'});
+      const path=resolve(root,'.'+url.pathname);
+      if(!path.startsWith(root+sep))return route.abort();
+      try{await route.fulfill({path,...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})});}
+      catch{await route.abort();}
+    });
+    const capture=async name=>{
+      if(!process.env.ROLE_CAPTURES)return;
+      await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{})));});
+      await page.screenshot({path:resolve(process.env.ROLE_CAPTURES,name+width+'.png'),animations:'disabled'});
+    };
+    const nav=view=>page.locator('.deck-stop[data-view="'+view+'"]').click();
+    const card=n=>page.locator('[data-saved-id$="/'+n+'"]');
+    const dialog=page.locator('#modal[open]');
+    const role=card(0).locator('[data-action=connected-role]');
+    const checkWidth=async()=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width<=innerWidth));
+    const action=name=>dialog.locator('[data-pane="'+name+'"]').click();
+    await page.goto(origin+'/account/index.html');
+    await page.locator('[data-action=style-skip]').click();
+    await nav('progress');
+    await card(0).waitFor();
+    assert.equal(await role.count(),1,'Each saved job needs an entry into the exact saved role');
+    await page.locator('#toast.show').waitFor({state:'hidden'});
+    await capture('board-');
+    await role.focus();
+    await page.keyboard.press('Enter');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('h2').innerText(),'Credit Risk Analyst');
+    assert.equal(await dialog.locator('a').first().getAttribute('href'),'https://jobs.lever.co/sample/0');
+    assert.match(await dialog.innerText(),/Practice the credit risk case/);
+    assert.doesNotMatch(await dialog.innerText(),/Different role/);
+    await checkWidth();
+    await page.keyboard.press('Escape');
+    await role.click();
+    await capture('role-');
+    const check=dialog.locator('input[data-task-toggle="task-0"]');
+    assert.equal(await check.count(),1,'Follow-ups must be actionable here');
+    await check.check();
+    await dialog.getByText('2 completed',{exact:true}).waitFor();
+    await dialog.locator('summary').click();
+    await check.uncheck();
+    await dialog.getByText('1 completed',{exact:true}).waitFor();
+    await dialog.locator('[data-action=lead-to-task]').click();
+    assert.equal(await dialog.locator('#leadTaskForm').getAttribute('data-source-lead-id'),'posting:https://jobs.lever.co/sample/0');
+    await dialog.locator('button[data-action=close]').last().click();
+    await role.click();
+    await action('company');
+    assert.match(await dialog.innerText(),/Portfolio Analyst/);
+    assert.doesNotMatch(await dialog.innerText(),/Operations Analyst/);
+    await action('overview');
+    await action('people');
+    assert.match(await dialog.innerText(),/Pacific Life/);
+    assert.equal(await dialog.locator('[data-lookup]').count(),0);
+    assert.equal(await page.evaluate(()=>window.lookups),0);
+    await action('overview');
+    await action('practice');
+    await dialog.locator('.coach-results h3').first().waitFor();
+    assert.match(await dialog.innerText(),/Credit Risk Analyst/);
+    assert.doesNotMatch(await dialog.innerText(),/Board checked/);
+    await dialog.locator('[name=posting]').fill('Assess credit risk using SQL');
+    await dialog.locator('.coach-content form button').click();
+    await dialog.locator('[data-action=coach-task]').click();
+    const form=dialog.locator('#leadTaskForm');
+    assert.equal(await form.getAttribute('data-source-lead-id'),'posting:https://jobs.lever.co/sample/0');
+    await form.locator('input[name=title]').fill('Rehearse a SQL example');
+    await form.locator('button[type=submit]').click();
+    await page.getByText('Rehearse a SQL example',{exact:true}).first().waitFor();
+    await page.reload();
+    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
+    await nav('progress');
+    await role.click();
+    assert.match(await dialog.innerText(),/Rehearse a SQL example/);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    assert.ok(await role.evaluate(b=>b===document.activeElement));
+    assert.equal(await card(0).locator('[data-application]').inputValue(),'Interviewing');
+    assert.equal(await card(0).locator('[data-stage]').inputValue(),'In progress');
+    if(width===1440){
+      await nav('jobs');
+      await page.locator('.job-tabs [data-tab=feed]').click();
+      const fresh=page.locator('#job-feed > ul > li').filter({hasText:'Revenue Analyst'});
+      await fresh.locator('.atlas-title').click();
+      await fresh.locator('details[data-loaded=true]').waitFor({state:'attached'});
+      if(await page.locator('dialog.jb[open]').count())await page.keyboard.press('Escape');
+      const save=fresh.locator('[data-action=save-posting]');
+      await save.click();
+      await save.filter({hasText:'View saved job'}).click();
+      const open=card(7).locator('[data-action=connected-role]');
+      await open.click();
+      assert.equal(await dialog.locator('h2').innerText(),'Revenue Analyst');
+      await action('practice');
+      await dialog.locator('.coach-results h3').first().waitFor();
+      assert.match(await dialog.innerText(),/Collected listing/);
+      assert.equal(await dialog.locator('textarea[name=posting]').count(),0);
+      assert.equal(await page.evaluate(()=>window.detailsRead),1);
+      await action('overview');
+      await dialog.locator('[data-action=lead-to-task]').click();
+      await form.locator('input[name=title]').fill('Check the revenue forecast');
+      await form.locator('button[type=submit]').click();
+      await page.locator('[data-action=open-saved][data-id$="/7"]').click();
+      assert.equal(await card(7).locator('h3').evaluate(h=>h===document.activeElement),true);
+      await open.click();
+      assert.match(await dialog.innerText(),/Check the revenue forecast/);
+      assert.doesNotMatch(await dialog.innerText(),/Rehearse a SQL example/);
+    }
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log('Verified linked role, local prep, persistence, return focus and layout at '+width);
+  }
+}finally{await browser.close();}

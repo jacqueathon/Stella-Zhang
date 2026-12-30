@@ -126,7 +126,7 @@ export function jobDetail(data,profileSkills=[]) {
   </div>`;
 }
 
-export function installDetails(root,read,prepareJob) {
+export function installDetails(root,read,prepareJob,onDescription) {
   const lifetime=new AbortController();
   const cache=new Map();
   async function show(event) {
@@ -156,6 +156,7 @@ export function installDetails(root,read,prepareJob) {
         panel.querySelector('.z-actions').prepend(button);
       }
       panel.dataset.loaded='true';
+      onDescription?.(id,data.description);
       const control=panel.querySelector('.z12-request');
       if(control && story){
         const args={p_action:'overview',p_url:panel.dataset.posting,p_listing_id:id};

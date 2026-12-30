@@ -13,6 +13,7 @@ import {networkButton,showNetwork} from './job-network.mjs';
 import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
+import {connectedRole,roleOverview,roleCompany} from './connected-role.mjs';
 import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
@@ -429,7 +430,7 @@ function home(){
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
   return hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length)+forYou({
-    profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
+    profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks,customer&&state.leads),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
     archive:ranked.slice(0,3),
@@ -777,6 +778,34 @@ function progressCard({ id, item, lead }) {
   return {id,item,lead,title,detailId,expanded:openLeads.has(id),selected:selectedLead===id};
 }
 let progressFilters=initialFilters(), selectedLead='', openLeads=new Set();
+function openConnectedRole(id,pane){
+  const role=connectedRole(id,{...state,record,jobs:careerIndex?.jobs,feed:feedSearch});
+  if(!role){toast('This job is no longer available in your progress.');return;}
+  const {job}=role;
+  const details=(title,body,label)=>{
+    openModal(title,`<button type="button" class="cr-back" data-action="connected-role" data-id="${esc(id)}" data-pane="overview">← Back to role</button>${body}`,label);
+    modal.querySelector('.cr-back').focus({preventScroll:true});
+  };
+  if(pane==='practice'){
+    return openCoach('role',{profile:customer,job},details,modal);
+  }
+  if(pane==='people'){
+    const imported=capital.owner===current&&!capital.ui.demo?capital.net?.people:null;
+    showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,
+      [...myContacts(),...(imported||[]),...directory],null,false,true);
+    return;
+  }
+  if(pane==='company'){
+    const regional=atlas&&regionalAtlas(atlas);
+    const source=regional&&Object.hasOwn(regional.companies,job.company)?regional:atlas;
+    const evidence=source&&Object.hasOwn(source.companies,job.company)
+      ?evidenceFor(source,job.company).map(renderEvidence).join(''):'';
+    details(job.company,roleCompany(role,evidence,icon),'Company research');
+    return;
+  }
+  openModal(job.title,roleOverview(role,icon),'Saved role');
+  if(pane==='overview')modal.querySelector('[data-action="close"]').focus({preventScroll:true});
+}
 function progressPage(){
   return `<div id="myProgress">${progressHeader(customer,icon,progressFilters,query)}
     ${meetingPlans()}</div>`;
@@ -1269,7 +1298,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
        getState:()=>customer===owner&&current===owner.id?state:null,
        sessionOnly:()=>workspace.isSessionOnly(current),
        onChange(){
-         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks);
+         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks,customer&&state.leads);
          if(view==='tasks')renderPage();
        }
      });
@@ -1297,7 +1326,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return;
  }
  if(a==='coach-task' && customer && modal.open && modal.contains(b)){
-   openModal('Review suggested task',leadTaskForm('Edit the suggestion before saving.',b.dataset.title),'CAREER WORKSPACE');
+   const source=modal.querySelector('.cr-back')?.dataset.id;
+   openModal('Review suggested task',leadTaskForm('Edit the suggestion before saving.',b.dataset.title,source),'CAREER WORKSPACE');
    modal.querySelector('#leadTaskForm').dataset.origin='coach';
    return;
  }
@@ -1561,6 +1591,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    renderProgressBoard();
  }
  if(a==='progress-browse'){jobTab=customer?'feed':'jobs';return navigate('jobs');}
+ if(a==='connected-role'&&customer&&view==='progress')return openConnectedRole(id,b.dataset.pane);
  if(a==='progress-manage'){
    const editor=savedCard(id).querySelector('.pg-editor');
    const show=editor.hidden;
@@ -1591,7 +1622,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='reload-atlas')loadAtlas();
  if(a==='copy'){const el=$('#'+b.dataset.target);try{await navigator.clipboard.writeText(el.value);toast('Draft copied. Review before sending.');}catch{el.select();toast('Select and copy this draft using your keyboard.');}}
- if(a==='lead-to-task'&&view==='progress'&&!modal.open){
+ if(a==='lead-to-task'&&view==='progress'&&(!modal.open||modal.contains(b)&&b.closest('.cr-role'))){
    const item=record(id), lead=state.leads[id];
    if(item && lead){
      const identity=item.name||item.title;
@@ -1723,14 +1754,29 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle,completed=e.target.checked;
+ const role=e.target.closest('.cr-role');
  let found;
  const {changed,ownsView}=await writeWorkspace(next=>{
+   if(role&&!next.tasks.some(task=>task.id===id&&task.sourceLeadId===role.dataset.id))return false;
    const tasks=setTaskCompleted(next.tasks,id,completed);
    found=tasks!==null;
    if(!found||tasks===next.tasks)return false;
    next.tasks=tasks;
  });
  if(!ownsView)return;
+ if(role && view==='progress'){
+   const source=role.dataset.id;
+   renderProgressBoard();
+   const focusTitle=()=>savedCard(source)?.querySelector('h3')?.focus({preventScroll:true});
+   if(!modal.open){focusTitle();return;}
+   modal.addEventListener('close',()=>{
+     if(!modal.open && view==='progress' && document.activeElement===document.body)focusTitle();
+   },{once:true});
+   openConnectedRole(source);
+   const next=modal.querySelector('.cr-follow>.cr-entry input, .cr-follow summary');
+   (next??modal.querySelector('.cr-head button'))?.focus();
+   return;
+ }
  renderPage();
  const checkbox=[...document.querySelectorAll('[data-task-toggle]')].find(el=>el.dataset.taskToggle===id);
  (checkbox||$('.task-filters .active')||$('[data-view="tasks"]'))?.focus();

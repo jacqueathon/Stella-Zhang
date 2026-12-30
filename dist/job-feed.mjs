@@ -1,6 +1,7 @@
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
 
+import {rememberBrief} from './connected-role.mjs';
 import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
@@ -147,15 +148,17 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
       const focused=document.activeElement?.closest('#job-feed details[data-job]')?.dataset.job;
       stopDetails?.();
       results.innerHTML = rows.map(row=>listing(row,bookmark)).join('');
-      stopDetails=installDetails(results,read,prepareJob && ((id,description)=>{
+      const withListing=use=>(id,description)=>{
         // Only rendered listings have passed the employer link allowlist.
         const row=rows.find(job=>String(job?.id)===id);
         const url=listingUrl(row);
-        if (!disposed && url) prepareJob({
+        if (!disposed && url) use({
           title:row.title,company:row.employer,url,excerpt:description,
           collected:true,observedLabel:when(row.observed)
         });
-      }));
+      };
+      stopDetails=installDetails(results,read,prepareJob&&withListing(prepareJob),
+        withListing(job=>rememberBrief(searchState,job)));
       for (const panel of results.querySelectorAll('details[data-job]')) {
         if (expanded.has(panel.dataset.job)) panel.open=true;
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});

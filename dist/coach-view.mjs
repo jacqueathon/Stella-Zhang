@@ -68,11 +68,13 @@ function renderConversation(model,{profile,person}) {
 
 function roleComparison(root,model,{profile,job}) {
   const posting=job && [job.title, job.requirements, job.excerpt, ...(job.tags||[])].filter(Boolean).join(' ');
-  const provenance=job?.collected ? 'Collected listing · Last seen '+job.observedLabel+'. Confirm availability with the employer.'
+  const provenance=job?.savedOnly ? 'Using the saved title. Add the job description for more specific practice.'
+    : job?.collected ? 'Collected listing · Last seen '+job.observedLabel+'. Confirm availability with the employer.'
     : job?.lastChecked ? 'Archived role · '+job.lastChecked : job ? 'Board checked '+job.checked.slice(0,10) : '';
   root.innerHTML=`<form autocomplete="off">
     ${job?`<h3>${e(job.title)} · ${e(job.company)}</h3>${source(job.url,'Employer posting')}
-      ${note(provenance)}`
+      ${note(provenance)}
+      ${job.savedOnly?'<label>Job description (optional)<textarea name="posting" maxlength="18000" rows="3"></textarea></label>':''}`
       :'<label>Job description<textarea required name="posting" maxlength="18000" rows="6" placeholder="Paste a title and the responsibilities or requirements"></textarea></label>'}
     <label>Résumé or project examples (optional)<textarea name="resume" maxlength="12000" rows="3" placeholder="Add examples without contact details"></textarea></label>
     ${note('Uses your profile and this text in the current tab. Pasted text is discarded on close.')}
@@ -80,7 +82,7 @@ function roleComparison(root,model,{profile,job}) {
     <div class="coach-results" aria-live="polite"></div>`;
   const form=root.querySelector('form'),results=root.querySelector('.coach-results');
   const run=()=>{
-    const text=posting||form.elements.posting.value.trim();
+    const text=[posting,form.elements.posting?.value.trim()].filter(Boolean).join(' ');
     if(!text) { results.innerHTML=note('Enter a job description.'); return; }
     const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value,job?.title,job?.company);
     results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}

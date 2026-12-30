@@ -110,7 +110,7 @@ function renderCard({id,item,lead,title,detailId,expanded,selected},customer,ico
     <div class="pg-title">
       ${letters?`<span class="pg-initials" aria-hidden="true">${esc(letters)}</span>`:''}
       <div>
-        <h3 tabindex="-1">${name}</h3>
+        <h3 tabindex="-1">${customer&&job?`<button type="button" class="cr-open" data-action="connected-role" data-id="${key}" aria-haspopup="dialog" aria-label="Open role, ${name} at ${esc(organization)}">${name} ${icon('arrow')}</button>`:name}</h3>
         <p>${esc(subtitle)}</p>
       </div>
     </div>

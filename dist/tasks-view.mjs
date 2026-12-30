@@ -16,7 +16,7 @@ export function taskRows(tasks, {compact = false, today = localDay()} = {}) {
   }).join('')}</ul>`;
 }
 
-export function taskWidget(tasks) {
+export function taskWidget(tasks,leads) {
   const today = localDay();
   const open = selectTasks(tasks, 'open', '', today);
   const task = open[0];
@@ -33,6 +33,8 @@ export function taskWidget(tasks) {
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
         Mark complete
       </label>
+      ${leads&&task.sourceLeadId&&Object.hasOwn(leads,task.sourceLeadId)&&leads[task.sourceLeadId].type==='job'
+        ?`<button type="button" data-action="open-saved" data-id="${esc(task.sourceLeadId)}">View saved job</button>`:''}
       <button type="button" data-action="nav" data-view="tasks">Open to-do list →</button>
     </div>
   </div>`;
