@@ -25,6 +25,8 @@ html[data-hs-theme=hissy] .nd { --nd-accent:#2850cf }
 .nd .nd-employer p { min-width:0;margin:0;overflow-wrap:anywhere }
 .nd .nd-employer .company-logo.company-mark { width:44px;height:44px;flex:none;border-radius:12px }
 .nd .nd-employer .company-mark-image { width:34px;height:34px }
+.nd .nd-employer .company-mark.nd-wordmark { width:82px }
+.nd .nd-employer .nd-wordmark .company-mark-image { width:76px;height:38px }
 .nd .nd-tags span { font-size:12px;line-height:1.45;padding:4px 9px;border-radius:8px;background:#ebf2ff;color:#244c8f;font-weight:700 }
 .nd .nd-evidence { font-size:14px;line-height:1.45;margin-top:auto;padding:6px 0 }
 .nd .nd-evidence a { color:var(--nd-accent);text-decoration:underline;text-underline-offset:3px }
