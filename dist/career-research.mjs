@@ -201,6 +201,7 @@ function postingSignals(job,body='') {
   return [...signals];
 }
 
+export {valid as validLiveJob};
 export function recommend(index, profile, now=Date.now(), limit=6) {
   return selectMatches(index,profile,now,limit,false);
 }

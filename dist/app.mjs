@@ -112,6 +112,32 @@ function postingButton(job){
   const key='posting:'+url;
   return '<button type="button" class="btn outline" data-action="save-posting" data-id="'+esc(key)+'" data-title="'+esc(job.title)+'" data-company="'+esc(job.employer||job.company)+'">'+(state.leads[key]?'View saved job':'Save job')+'</button>';
 }
+// Keep employer bookmarks in the same account-scoped workspace as saved jobs.
+function employerPreferences(owner){
+  const active=()=>customer===owner&&current===owner.id&&view==='jobs'&&jobTab==='companies'&&!hissy.enabled();
+  return {
+    read(){
+      if(!active())return {};
+      const saved=Object.entries(state.leads)
+        .filter(([id,lead])=>id.startsWith('company:')&&lead.type==='company')
+        .sort(([,a],[,b])=>b.savedAt.localeCompare(a.savedAt)).map(([id])=>id.slice(8));
+      return {saved,profile:owner,jobs:savedRoles(state.leads,record),index:careerIndex};
+    },
+    async save(name,enabled){
+      const {bookmarkEmployer}=await import('./company-insights.mjs');
+      if(!active())return;
+      const id='company:'+name;
+      const expected=state.leads[id]?.savedAt;
+      const result=await writeWorkspace(next=>active()&&bookmarkEmployer(next,name,enabled,expected));
+      if(!active()||!result.ownsView)return;
+      if(!enabled&&state.leads[id]){
+        toast('Review this saved employer in My progress before removing it.');
+        return navigate('progress',undefined,false,{savedId:id});
+      }
+      if(result.changed)toast(enabled?'Employer saved to My progress':'Employer removed from My progress');
+    }
+  };
+}
 function progressSummary(){
   const {jobs,active,interviews}=jobCounts(state.leads);
   const missing=active.filter(job=>!job.notes?.trim()).length;
@@ -201,6 +227,7 @@ async function refreshResearch() {
     if(activeSearch===controller){
       activeSearch=null;
       update();
+      if(customer===owner&&view==='jobs'&&jobTab==='companies')$('hydra-intel-directory')?.refreshEmployers?.();
       if(customer===owner&&view==='network'&&networkTab==='people'&&!modal.open)renderPage();
     }
   }
@@ -1060,6 +1087,11 @@ function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);i
 }
 function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${p.directory?directoryContactLinks(p):sourceLink(p.sourceUrl,'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){
+  if(customer&&!hissy.enabled()&&state.leads['company:'+name]&&
+    (!atlas||(!Object.hasOwn(atlas.companies,name)&&!Object.hasOwn(regionalAtlas(atlas).companies,name)))){
+    jobTab='companies';
+    return navigate('jobs',undefined,false,{employer:name});
+  }
   if(!atlas)return;
   const regional=regionalAtlas(atlas);
   // View details in My progress still opens the saved employer's own evidence.
@@ -1101,6 +1133,10 @@ async function navigate(to,snapshot,fromHistory=false,place){
   if(to==='jobs'&&place?.params)feedSearch.params=place.params;
   if(modal.open)modal.close();
   render(place);
+  if(place?.employer&&view==='jobs'&&jobTab==='companies'){
+    const directory=$('hydra-intel-directory');
+    if(directory)directory.preferredEmployer=place.employer;
+  }
   if(!fromHistory){
     recordRoute();
     if(place?.savedId)accountHistory?.remember(place);
@@ -1869,7 +1905,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   configureOutlook(customer,readTitles);
   configureWaves(readWaves);
   configureJobContext(readActivity);
-  configureHydraIntel(readIntel);
+  configureHydraIntel(readIntel,employerPreferences(customer));
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;
