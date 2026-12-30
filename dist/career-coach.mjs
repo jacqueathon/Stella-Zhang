@@ -86,8 +86,8 @@ function positiveClauses(line,terms){
     .filter(part=>part&&!denied(part));
 }
 
-export function compareRole(model,p,posting,resume='',title='') {
-  const source=key(skillText(posting));
+export function compareRole(model,p,posting,resume='',title='',company='') {
+  const source=key(skillText(posting,company));
   const skills=new Set((p.skills||[]).map(key));
   const terms=vocabulary(model,p);
   const examples=[...lines(resume),...lines(p.experience)].flatMap(line=>positiveClauses(line,terms)).filter(s=>s.length>=8);
@@ -99,7 +99,7 @@ export function compareRole(model,p,posting,resume='',title='') {
   // When the title is prepended by the coach, prefer skills from the actual
   // description. Keep complete phrases ("user research" over "research")
   // and use broad communication wording only if there's no clearer prompt.
-  const body=key(skillText(title && posting.startsWith(title+' ')?posting.slice(title.length):posting));
+  const body=key(skillText(title && posting.startsWith(title+' ')?posting.slice(title.length):posting,company));
   const described=mentioned.filter(term=>contains(body,term) && key(term)!=='communication');
   const topics=described.length?described.filter(term=>!described.some(other=>
     key(other)!==key(term) && contains(key(other),term))):mentioned;
@@ -120,7 +120,7 @@ export function skillPatterns(model,p,jobs) {
   const profileSkills=new Set((p.skills||[]).map(key));
   const terms=vocabulary(model,p);
   for(const job of jobs) {
-    const text=key(skillText(job.excerpt||''));
+    const text=key(skillText(job.excerpt||'',job.company));
     for(const skill of terms) {
       if(!contains(text,skill)) continue;
       if(!groups.has(skill)) groups.set(skill,new Map());

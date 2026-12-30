@@ -121,13 +121,36 @@ function progressSummary(){
 }
 let searchPeople, readFeed, stopFeed, feedSearch;
 let directory=people, directoryStatus='', directoryGeneration=0;
+let discovery, readPastProgrammes;
+async function openDiscovery(node){
+  const owner=customer, generation=directoryGeneration;
+  if(!owner || !node)return;
+  try{
+    const {createDiscovery}=await import('./network-discovery.mjs');
+    if(!node.isConnected || owner!==customer || generation!==directoryGeneration)return;
+    if(!document.getElementById('discovery-style')){
+      const link=document.createElement('link');
+      link.id='discovery-style';
+      link.rel='stylesheet';
+      link.href=new URL('./network-discovery.css',import.meta.url).href;
+      document.head.append(link);
+    }
+    discovery??=createDiscovery(()=>readPastProgrammes());
+    discovery.mount(node,directory);
+  }catch{
+    if(node.isConnected)node.textContent='Discovery is temporarily unavailable. Try Priority contacts.';
+  }
+}
 function resetDirectory(){
+  discovery?.dispose();
+  discovery=readPastProgrammes=undefined;
   directoryGeneration++;
   for(const person of directory)if(person.directory)recordsById.delete(person.id);
   directory=people;
   directoryStatus='';
 }
-export async function loadDirectory(read){
+export async function loadDirectory(read, readArchive){
+  readPastProgrammes=readArchive;
   const owner=customer, generation=++directoryGeneration;
   if(!owner)return;
   try{
@@ -140,6 +163,7 @@ export async function loadDirectory(read){
     if(customer!==owner||generation!==directoryGeneration)return;
     directoryStatus='Directory unavailable. Showing the recruiter snapshot only.';
   }
+  discovery?.update(directory);
   if(!modal.open && (view==='home'||(view==='network'&&networkTab==='people')||view==='progress')
       && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
 }
@@ -392,6 +416,7 @@ function renderPage(place){const main=$('#main');if(!main)return;
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
     ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined) : undefined;
@@ -459,7 +484,7 @@ function networkEvidence(){
     <p>Choose a role to find people at that company. Only submitting a search uses your search allowance.</p>
     ${targets.map(j=>`<div class="section-heading"><span><strong>${esc(j.company)}</strong> · ${esc(j.title)}</span>${networkButton(j)}</div>`).join('')}</details>`:''}`;
 }
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],...(customer?[['discover','Discover people']]:[]),['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='discover'&&customer?'<section class="nd" id="discoverPeople" aria-label="Discover people">Loading contacts…</section>':networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
 // The imported network with any company or job title the student added laid over it.
 function detailedNet(){
   const net=capital.net;
@@ -474,6 +499,15 @@ function refreshLenses(focus){
   if(!section||!net){renderPage();return;}
   section.outerHTML=lensSection(net,lensUi,rankJobs(jobs,state.profile));
   if(focus)$(focus)?.focus({preventScroll:true});
+}
+function directoryContactLinks(person){
+  const {url,label}=person.linkedin;
+  const style=url.startsWith('https://www.linkedin.com/in/')?'linkedin-button':'outline';
+  return `<div class="contact-links">
+    <a class="btn ${style}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)} for ${esc(person.name)}">${esc(label)} ${icon('arrow')}</a>
+    ${sourceLink(person.sourceUrl,person.source)}
+    ${person.education?sourceLink(person.education.url,'Education source'):''}
+  </div>`;
 }
 function contactCard(person){
   const url = safeUrl(person.sourceUrl);
@@ -497,7 +531,7 @@ function contactCard(person){
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
     ${person.rank?rankLine(person,esc):''}<div class="tags">${pill(person.focus,'muted')}</div>
     <div class="match-reason">${icon('people')}<span>${person.priority ? (person.priority.points?'<strong>Why this person</strong><br>'+person.priority.reasons.map(esc).join('<br>'):'Directory contact · No direct match yet') : esc(person.relationship)+' · Hiring link unconfirmed'}</span></div>
-    <div class="contact-links">${person.directory?sourceLink(url,person.source):linkedin}${person.directory&&person.education?sourceLink(person.education.url,'Education source'):''}</div>
+    ${person.directory?directoryContactLinks(person):`<div class="contact-links">${linkedin}</div>`}
     <div class="card-footer"><small>${person.priority?.stale?'Recheck role':'Source checked'} · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
   </article>`;
 }
@@ -1024,7 +1058,7 @@ function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);i
   }
   openModal(j.title,body,'JOB OPPORTUNITY');
 }
-function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${sourceLink(p.sourceUrl,p.directory?p.source:'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
+function personDetail(id){const p=findPerson(id);if(!p)return;if(p.own){openModal(p.name,contactDetail(p,{profile:state.profile,draft:state.drafts[id]?.connection,saved:Boolean(state.leads[id]),helpers:{avatar,icon,pill,date}}),'YOUR CONTACT');return;}const draft=state.drafts[id]?.connection??connectionDraft(p,state.profile),follow=state.drafts[id]?.followup??followupDraft(p,state.profile);openModal(p.name,`<div class="person-row">${avatar(p,'big')}<div class="info"><strong>${esc(p.title)}</strong><small>${esc(p.company)} · ${esc(p.city)}</small></div>${pill('Potential connection','teal')}</div><div class="notice amber">${icon('info')}<span>${esc(p.caution)} No referral offer or hiring authority is confirmed.</span></div>${customer?coachButton('conversation',id):''}<h3>Why connect</h3><p>Explore ${esc(p.focus.toLowerCase())} at ${esc(p.company)}. A conversation could help you understand which teams and skills to research for your ${esc(state.profile.focus.toLowerCase())} goals.</p><h3>Connection note</h3><p class="facts">Based on the listed professional role and your profile. Review and personalise before sending.</p><textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${id}" maxlength="200" aria-label="Connection note">${esc(draft)}</textarea><div class="draft-actions"><small id="draftCount">${draft.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div><h3>Follow-up after confirmed acceptance</h3><textarea class="draft-area" id="followupDraft" data-draft="followup" data-person="${id}" aria-label="Follow-up draft" maxlength="2500">${esc(follow)}</textarea><div class="draft-actions"><small>Use only after they accept · Not sent</small><button class="btn outline small" data-action="copy" data-target="followupDraft">${icon('copy')} Copy follow-up</button></div><h3>Evidence & limitations</h3><p>${esc(p.activity)} Public-source snapshot checked ${date(p.lastChecked)}. Mentorship availability and sponsorship support are unconfirmed.</p>${p.directory?directoryContactLinks(p):sourceLink(p.sourceUrl,'Public profile listed in Brian Uong’s research')}<div class="modal-actions"><button class="btn" data-action="save-detail" data-id="${id}" data-type="person" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save connection'}</button><button class="btn outline" data-action="meeting" data-id="${id}">${icon('calendar')} Plan a conversation</button></div>`,'PRIORITY CONTACT');}
 function companyDetail(name){
   if(!atlas)return;
   const regional=regionalAtlas(atlas);

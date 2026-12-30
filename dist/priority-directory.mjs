@@ -31,18 +31,32 @@ const degrees = new Map([
   }]
 ]);
 
+// Old snapshots may still show their source. Only the current publisher's
+// leadership pages and event programmes can supply direct profile links.
+function directoryLinkedIn(row,leadership){
+  const speaker=row.kind==='speaker'&&/^https:\/\/(?:ics\.uci\.edu\/event\/[^/?#\s]+\/?|merage\.uci\.edu\/events\/20\d{2}\/\d{2}\/[^/?#\s]+\.html)$/.test(row.source_url);
+  const url=row.linkedin_url;
+  if((speaker||(row.kind==='leadership'&&leadership))&&typeof url==='string'&&
+     /^https:\/\/www\.linkedin\.com\/in\/[A-Za-z0-9_-]{1,100}$/.test(url)){
+    return {label:'LinkedIn profile',url};
+  }
+  const query=new URLSearchParams({keywords:row.name+' '+row.company});
+  return {label:'Search LinkedIn',url:'https://www.linkedin.com/search/results/people/?'+query};
+}
+
 export function directoryPeople(base,rows){
   const seen=new Set(base.map(key)), result=[...base];
   for(const row of rows){
     if(!/^net-[a-f0-9]{24}$/.test(row.id)||!['name','company','title','topic','source_url','school','checked_on'].every(k=>typeof row[k]==='string'))continue;
-    if(!(Object.hasOwn(leadershipSources,row.source_url)&&leadershipSources[row.source_url]===row.company)&&!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
+    const leadership=Object.hasOwn(leadershipSources,row.source_url)&&leadershipSources[row.source_url]===row.company;
+    if(!leadership&&!/^https:\/\/(www\.edwards\.com|www\.ingrammicro\.com|ics\.uci\.edu|merage\.uci\.edu|sites\.uci\.edu|infosec-conferences\.com|www\.socialmediaexaminer\.com)\//.test(row.source_url)||seen.has(key(row)))continue;
     seen.add(key(row));
     const candidate=degrees.get(row.id);
     const education=candidate?.name===row.name&&candidate.company===row.company?candidate:null;
     const speaker=row.kind==='speaker', source=speaker?'Event programme':'Organisation leadership';
     result.push({id:row.id,type:'person',name:row.name,title:row.title,company:row.company,
       focus:row.topic,industry:leadIndustry({title:row.title,company:row.company,directory:true}),school:row.school,education,
-      url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,
+      url:row.source_url,sourceUrl:row.source_url,source,lastChecked:row.checked_on,linkedin:directoryLinkedIn(row,leadership),
       activity:source+' · '+row.topic,caution:'Check current role and affiliation at the source.',
       relationship:source,city:'',state:'',region:'',directory:true});
   }

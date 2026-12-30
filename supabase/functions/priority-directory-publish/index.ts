@@ -1,6 +1,8 @@
 import {githubIdentity,githubKeys,validateRows,boundedJson} from './guard.mjs';
 
-const reply=(status:number,body:object)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reply=(status:number,body:object)=>Response.json(body,{status,headers:{
+  'Cache-Control':'no-store','X-Directory-LinkedIn':'1'
+}});
 Deno.serve(async req=>{
   if(req.method!=='POST')return reply(405,{error:'Method not allowed'});
   const auth=req.headers.get('Authorization')||'';

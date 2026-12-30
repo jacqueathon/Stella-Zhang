@@ -19,7 +19,10 @@ const senior = /\b(senior|sr|director|principal|staff|head of|vp|lead|manager|ch
 const starter = /\b(intern(ship)?|graduate|junior|entry.level|early career|associate)\b/i;
 // These words occur across disciplines. Keep them useful for an exact title,
 // but don't let "intern" plus a preferred city outweigh the student's field.
-const broad = new Set('analyst associate specialist coordinator intern junior senior assistant manager lead director'.split(' '));
+const broad = new Set('analyst associate specialist coordinator intern junior senior assistant manager lead director engineer internal staff product'.split(' '));
+// "Staff accountant" and "product manager" are occupations, not a request
+// for senior positions. Avoid treating these as proof of seniority.
+const seniorTitle = text=>senior.test(String(text||'').replace(/\b(?:staff accountant|product manager)\b/gi,' '));
 const titleForms = new Map(Object.entries({
   financial:'finance', accountant:'accounting', auditor:'audit', designer:'design'
 }));
@@ -98,7 +101,7 @@ export async function searchBoards(model,profile,get=fetch,signal) {
     // Treat descriptions as plain text only. No scripts, markup or URLs from them are rendered.
     const body=row.content.slice(0,100000).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
       .replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').slice(0,6500).toLowerCase();
-    const tokens=' '+words(skillText(job.title+' '+body)).join(' ')+' ';
+    const tokens=' '+words(skillText(job.title+' '+body,job.company)).join(' ')+' ';
     detail.skills=model.skills.filter(s=>tokens.includes(' '+s+' '));
     detail.signals=postingSignals(detail,body);
     detail.excerpt=body;
@@ -128,7 +131,15 @@ function valid(job, now) {
 }
 
 // "Excel at problem solving" is not a spreadsheet requirement.
-export const skillText=text=>text.replace(/\bexcel\s+at\b/gi,' ');
+export function skillText(text,company=''){
+  const cleaned=text.replace(/\bexcel\s+at\b/gi,' ');
+  // A Figma employer introduction isn't evidence of tool proficiency.
+  // Keep explicit usage, including lists of design tools.
+  if(!/^figma$/i.test(company))return cleaned;
+  const toolUse=/\b(?:use|using|in|with|like|such as|including|tools?:|skills?:)\s+figma\b(?!['’]s|\s+(?:employees|teams|products|designers))|\bfigma\s+(?:skills|proficiency|experience|plugins|prototypes)\b/i;
+  if(toolUse.test(cleaned.replace(/&#(?:39|x27);|&apos;/gi,"'")))return cleaned;
+  return cleaned.replace(/\bfigma\b/gi,' ');
+}
 
 // A comma separates cities, but a trailing state code qualifies the preceding city.
 const states={
@@ -171,7 +182,7 @@ function postingSignals(job,body='') {
   if (/\bco[- ]?op\b/i.test(job.title)) signals.add('Co-op');
   if (/\b(new grad(uate)?|university grad(uate)?|recent grad(uate)?)\b/i.test(job.title)) signals.add('New graduate');
   if (/\b(junior|entry.level|early career)\b/i.test(job.title) || signals.has('New graduate')) signals.add('Entry level');
-  if (senior.test(job.title)) signals.add('Experienced');
+  if (seniorTitle(job.title)) signals.add('Experienced');
   for (const [label,pattern] of [['Part-time',/\bpart[- ]time\b/i],['Full-time',/\bfull[- ]time\b/i]]) {
     if (pattern.test(text)) signals.add(label);
   }
@@ -200,7 +211,8 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   const focusWords = words(focus).filter(w=>!filler.has(w));
   const wantsEarly = profile.opportunity!=='Experienced' &&
     (starter.test(goal) || Boolean(profile.graduation) || ['Internship','Co-op','Entry level','New graduate'].includes(profile.opportunity));
-  const wantsSenior = profile.opportunity==='Experienced' || senior.test(goal) || senior.test(profile.roles);
+  const wantsSenior = profile.opportunity==='Experienced' || seniorTitle(goal) || seniorTitle(profile.roles);
+  const targetPhrases=[...targetTitles].map(s=>words(s).filter(w=>!filler.has(w) && !starter.test(w)).map(titleTerm));
   const vector = [];
   for (const [tokens,weight] of [[targets,4],[interests,3],[focusWords,1],[industries,1.4],
       [words(skills.join(' ')),1.7],[words(profile.degree),0.8],[words(profile.experience),0.25]]) {
@@ -225,27 +237,36 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
     const typeMatch=signals.includes(profile.opportunity), modeMatch=signals.includes(profile.mode);
-    const related = matched(focusWords);
+    // "Product design" is not evidence of a product management focus.
+    const related = /^product management$/i.test(focus)
+      ? (job.title.match(/\bproduct (?:management|manager)\b/i)?.slice(0,1) || [])
+      : matched(focusWords);
     if(title.has('ux') && /\buser experience\b/i.test(focus))related.push('UX');
     if(focusWords.includes('cybersecurity') && !title.has('cybersecurity')){
-      const cyber=job.title.match(/\b(information security|security analyst|cyber risk|security operations)\b/i);
+      const cyber=job.title.match(/\b(information security|security analyst|cyber risk|security operations|security engineer|security scientist)\b/i);
       if(cyber) related.push(cyber[0]);
     }
     const similarity = norm && job.v.length ? vector.reduce((sum,v,i)=>sum+v*job.v[i],0)/(norm*10000) : 0;
-    const early = starter.test(job.title), experienced = senior.test(job.title);
+    const experienced = seniorTitle(job.title), early = starter.test(job.title) && !experienced;
     if (!target.length && !overlap.length && !shared.length && !related.length && similarity < 0.46) continue;
     if ((interests.length || targets.length) && !target.length && !overlap.length && !related.length && similarity < 0.2 && shared.length<2) continue;
     const exact = targetTitles.has(job.title.toLowerCase().trim());
-    const specific = exact || target.some(w=>!broad.has(w));
+    const normalizedTitle = ' '+words(job.title).map(titleTerm).join(' ')+' ';
+    const fullTarget = targetPhrases.some(phrase=>phrase.length>=2 && normalizedTitle.includes(' '+phrase.join(' ')+' '));
+    const specific = exact || fullTarget || target.some(w=>!broad.has(w));
     const aligned = specific || related.length || shared.length>=2 || (!focusWords.length && !targets.length);
     // Full-time is a schedule, not evidence of suitable seniority. Don't let
     // logistical bonuses lift an explicitly senior role above entry options.
-    const tooSenior = wantsEarly && !wantsSenior && /\b(senior|sr|principal|director|vp|chief)\b/i.test(job.title);
-    const unconfirmedFullTime = signals.includes('Internship') && !typeMatch && profile.opportunity==='Full-time' && !exact;
+    const tooSenior = wantsEarly && !wantsSenior && experienced && /\b(senior|sr|principal|director|vp|chief|staff)\b/i.test(job.title);
+    const wrongStage = signals.includes('Internship') && !typeMatch &&
+      ['Entry level','New graduate','Full-time','Experienced'].includes(profile.opportunity) &&
+      !exact && !/\bintern(ship)?\b/i.test(profile.roles);
     const preferences = (local?2:0) + (typeMatch?4:0) + (modeMatch?2.5:0) + (wantsEarly && early?2:0);
-    const relevance = similarity*5 + (exact?3.5:0) + 3.5*target.length*(specific?1:0.3) + 2.2*overlap.length
+    const titleBonus = fullTarget && (profile.opportunity!=='Internship' || typeMatch) ? 5 : 0;
+    const titleHits = fullTarget || exact ? target.length : target.filter(w=>!starter.test(w)).length;
+    const relevance = similarity*5 + (exact?3.5:0) + titleBonus + 3.5*titleHits*(specific?1:0.3) + 2.2*overlap.length
       + (related.length?3+0.9*related.length:0) + Math.min(shared.length,4)*1.15;
-    const score = tooSenior || unconfirmedFullTime ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
+    const score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
       - (experienced && !wantsSenior?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
     const reasons = [];
@@ -261,6 +282,9 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     if (early && !typeMatch) reasons.push('Early-career wording in title');
     const cautions = [];
     if (experienced) cautions.push('Check seniority and experience requirements.');
+    if (/\b(?:ph\.?\s?d|doctoral)\b/i.test(job.title)) cautions.push('Check doctoral degree or enrollment requirements.');
+    if (targetPhrases.length && !fullTarget && !exact && targetPhrases.every(phrase=>phrase.length>=2))
+      cautions.push('Related result. Check how the responsibilities compare with your target title.');
     if (preferred.length && !local) cautions.push('Preferred location not confirmed.');
     if (profile.mode && !modeMatch) cautions.push('Check whether '+profile.mode.toLowerCase()+' work is available.');
     if (profile.opportunity && !typeMatch) cautions.push('Confirm role type: '+profile.opportunity+'.');

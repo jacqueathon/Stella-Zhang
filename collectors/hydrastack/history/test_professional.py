@@ -28,6 +28,7 @@ class Professional(unittest.TestCase):
         self.assertEqual(p.choose(state,slots,day)[0],slots[1])
         state['done']=['lever/2026-07-01','lever/2026-08-01']
         self.assertEqual(p.choose(state,slots,day),slots[:1])
+        self.assertFalse(p.choose(state,[dict(provider='lever',observed='2027-01-01')],day))
         manifest=p.sources()
         self.assertEqual(len(manifest),len(set((r['provider'],r['observed']) for r in manifest)))
 
@@ -35,6 +36,8 @@ class Professional(unittest.TestCase):
         text='Date Posted\n| **[Zoox](https://zoox.com)** | Operations Lead | Senior | Los Angeles, CA | - | [apply](https://jobright.ai/jobs/info/'+'a'*24+') | 2025-02-15 |'
         self.assertEqual(list(p.jobright(text,{'zoox':'Zoox'},'2025-02-28'))[0]['category'],'operations')
         self.assertFalse(list(p.jobright(text,{'zoox':'Zoox'},'2025-02-01')))
+        later=text.replace('2025-02-15','2027-02-15')
+        self.assertEqual(len(list(p.jobright(later,{'zoox':'Zoox'},'2027-02-28'))),1)
         with self.assertRaises(ValueError):
             list(p.jobright('empty',{},'2025-02-01'))
 

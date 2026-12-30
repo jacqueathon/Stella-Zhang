@@ -3,6 +3,31 @@
 Brian Uong (@Brian-Uong) / brian/matching-interview-evals / base 0ef2a1e0498d28e46ed3adc35c7a04994782317c (PR #218).
 Brian Version 14 - Improve job matching and ground interview practice in student evidence. See the pull request for the checkpoint SHA.
 
+## Round 3: public employer boards, December 29, 2026 (Pacific)
+
+Brian Version 16 - Refine live job title matching and interview skill evidence. Compared PR #220 at e2abae99eb85d31e8f1b1ebedbb6e2300f2126ed with the changes integrated on main 12cd8df4288746ddba3be64f6ce2688b863e4d83.
+
+All ten public Greenhouse board APIs responded (2,062 list rows). Forty new fictional profiles covered ten fields, including product management and electrical engineering. Each field had entry-level, full-time, internship and new-graduate variants. Reused the list responses across profiles and cached individual employer details by URL, fetching newly shortlisted IDs as needed. Replayed both versions locally against that cache. No credentials, real profiles or employer response dumps in the PR.
+
+| Check | Version 15 | Version 16 |
+| --- | ---: | ---: |
+| Top-five slots with matching coach title, source and question markup | 200/200 | 200/200 |
+| Distinct job IDs in those slots | 96 | 116 |
+| Internship titles for other job types | 24/150 | 0/150 |
+| Internship first when requested | 9/10 | 9/10 |
+| Internship titles when requested | 37/50 | 28/50 |
+| Doctoral title placements with degree caution | 0/9 | 5/5 |
+
+- Examples of first results: Staff Accountant changed from Associate Accounting Manager to Accountant; Electrical Engineer from Junior Manufacturing Engineer to Digital & Embedded Electrical Engineer - Dot; Internal Auditor from AI Engineer, Internal Tools to Internal Audit Manager. The last still needs a seniority check.
+- Common title words and career-stage bonuses no longer count as strongly as an occupational phrase. The result set includes related options when the desired type is scarce. Some discarded internship titles were in design for a product management student or software for an electrical engineering student. The Associate Product Manager result explicitly asks for internship verification. A closer occupation may still be a poor eligibility match.
+- The coach previously asked a software intern to learn Figma based on employer boilerplate. Suppress employer-only mentions while retaining explicit tool use. This is a bounded wording heuristic. The more varied titles and successful rendering are not measures of real-world relevance.
+
+### Replay
+
+- `node tests/live-student-eval.mjs --live` makes read-only requests to the app's public boards and prints the top five and comparison for each profile. Redirect outside the repository. Live inventory changes. The comparison above used recorded responses via a local fetch adapter to isolate ranking changes. Run `node --test tests/live-title-regressions.test.mjs` for deterministic offline cases: 2/8 on Version 15, 8/8 here.
+- `node --test tests/live-title-regressions.test.mjs tests/student-*.test.mjs tests/career-*.test.mjs`: 108/108. `node --test tests/*.test.mjs`: 542/542, no skips.
+- Browser gate still open: the preview reached the customer workspace page but Chrome blocked control while an extension UI was open. No authenticated test workspace was confirmed. The coach checks above use a minimal dialog fixture. On an approved test account, run the remaining pilot check below at 1440×900 and 390×844 and check the employer link, selected title, question, role-type cautions and return navigation after changing a preference.
+
 ## Round 2: top five and interview practice
 
 Brian Version 15 - Prioritize relevant student matches and practice job-specific skills. Comparison point: PR #220 at 092fd5f75700b3cd698195b65e3f6176f553820a (Version 14).

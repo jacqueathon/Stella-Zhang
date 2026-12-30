@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib import request, robotparser
 from leadership import pairs
+from profile_links import ProfileClaims, person_links
 
 events = Path(__file__).resolve().parents[1] / 'daily-events'
 sys.path.insert(0, str(events))
@@ -34,10 +35,16 @@ def row(name, title, company, topic, url, checked, kind, school=''):
                 school=school, source_url=url, checked_on=checked, kind=kind)
 
 
-def speakers(page, source, url, today):
+def speakers(page, source, url, today, claims=None):
     # Check each individual Event with the existing public collector's validity rules.
     nodes=list(web.nodes(page.scripts))
-    by_id={n['@id']:n for n in nodes if isinstance(n.get('@id'),str)}
+    by_id, duplicate_ids = {}, set()
+    for node in nodes:
+        key = node.get('@id')
+        if isinstance(key, str):
+            if key in by_id:
+                duplicate_ids.add(key)
+            by_id[key] = node
     for node in nodes:
         if not any(t == 'Event' or (isinstance(t,str) and t.endswith('Event')) for t in ([node.get('@type')] if isinstance(node.get('@type'),str) else node.get('@type',[]))):
             continue
@@ -48,16 +55,23 @@ def speakers(page, source, url, today):
         for field in ('performer', 'speaker'):
             entries = node.get(field, [])
             for p in entries if isinstance(entries, list) else [entries]:
+                referenced = {}
                 if isinstance(p,dict) and isinstance(p.get('@id'),str):
-                    p={**by_id.get(p['@id'],{}),**p}
+                    referenced = by_id.get(p['@id'], {})
+                    p={**referenced,**p}
                 if not isinstance(p,dict) or 'Person' not in ([p.get('@type')] if isinstance(p.get('@type'),str) else p.get('@type',[])):
                     continue
                 def label(key):
                     obj = p.get(key, '')
                     if isinstance(obj,dict) and isinstance(obj.get('@id'),str): obj={**by_id.get(obj['@id'],{}),**obj}
                     return obj.get('name') if isinstance(obj, dict) else obj
-                yield row(p.get('name'), p.get('jobTitle'), label('worksFor'),
-                          node.get('name'), url, today.isoformat(), 'speaker', label('alumniOf'))
+                item = row(p.get('name'), p.get('jobTitle'), label('worksFor'),
+                           node.get('name'), url, today.isoformat(), 'speaker', label('alumniOf'))
+                if item and claims is not None and referenced.get('@id') not in duplicate_ids and all(
+                        p.get(k) == referenced[k] for k in ('name', 'jobTitle', 'worksFor') if k in referenced):
+                    claims.add(item, person_links(p))
+                    claims.add(item, person_links(referenced))
+                yield item
 
 
 class Leaders(HTMLParser):
@@ -104,6 +118,7 @@ def discover(today=None, fetcher=None, delay=0.5):
     sources=json.loads((Path(__file__).parent/'sources.json').read_text())
     events_sources=json.loads((events/'sources.json').read_text())
     rows,checked,robots_cache,success_companies={},0,{},set()
+    claims = ProfileClaims()
     def fetch_allowed(url,host):
         if host not in robots_cache:
             try:
@@ -117,13 +132,16 @@ def discover(today=None, fetcher=None, delay=0.5):
             raise ValueError('robots unavailable or excluded')
         time.sleep(delay)
         return fetcher(url,host)
-    def accept(items):
-        seen=set()
+    def accept(items, body, *, leadership=False):
+        seen={}
         for item in items:
             if item and item['id'] not in seen:
-                seen.add(item['id'])
+                seen[item['id']] = item
                 rows.setdefault(item['id'],item)
                 if len(seen)>=35:break
+        if seen and leadership and 'ld+json' in body.lower():
+            claims.leadership(seen.values(), web.nodes(web.Page(body).scripts))
+        claims.cards(seen.values(), body)
         return len(seen)
     for source in sources:
         company,url=source['company'],source['url']
@@ -135,11 +153,11 @@ def discover(today=None, fetcher=None, delay=0.5):
             if source['mode']=='legacy':items=leaders(body,company,url,today)
             else:
                 items=(row(n,t,company,source.get('topic','Executive leadership'),url,today.isoformat(),'leadership') for n,t in pairs(body,source))
-            accepted=accept(items)
+            accepted=accept(items, body, leadership=True)
             if accepted:success_companies.add(company)
-            print(f"{company}: {url} accepted {accepted} errors 0")
+            print(f"{host}: accepted {accepted} errors 0")
         except Exception as exc:
-            print(f"{company}: {url} accepted 0 errors 1 ({type(exc).__name__} {getattr(exc,'code','')})")
+            print(f"{host}: accepted 0 errors 1 ({type(exc).__name__} {getattr(exc,'code','')})")
     for source in events_sources:
         host,listing=source['host'],source['listing']
         errors=accepted=0
@@ -155,13 +173,18 @@ def discover(today=None, fetcher=None, delay=0.5):
             for url in ordered[:12]:
                 try:
                     body=fetch_allowed(url,host);checked+=1
-                    accepted+=accept(speakers(web.Page(body),source,url,today))
+                    accepted+=accept(speakers(web.Page(body),source,url,today,claims), body)
                 except Exception:errors+=1
         except Exception:errors+=1
         print(host,'event speakers accepted',accepted,'errors',errors)
     if not checked or len(rows)>400:
         raise RuntimeError('Check source coverage or unexpected volume')
     if not rows:print('::warning::No structured professionals found. Retaining existing directory.')
+    claims.apply(rows.values())
+    linked = sum('linkedin_url' in item for item in rows.values())
+    print('Public LinkedIn profiles:', linked, 'of', len(rows))
+    if rows and not linked:
+        print('::warning::No direct LinkedIn profiles confirmed on the retained directory pages.')
     return list(rows.values())
 
 if __name__ == '__main__':

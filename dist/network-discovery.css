@@ -1,0 +1,36 @@
+.nd { --nd-accent:var(--teal,#214e81); --nd-border:var(--line,#dce2ea); margin:20px 0 40px }
+html[data-hs-theme=hissy] .nd { --nd-accent:#2850cf }
+.nd .nd-intro h2,.nd .nd-card h3 { margin:0;letter-spacing:-.025em }
+.nd .nd-intro p,.nd .nd-card p { margin:6px 0 0;line-height:1.5 }
+.nd .nd-controls { background:var(--white,#fff);border:1px solid var(--nd-border);border-radius:16px;padding:18px;margin:18px 0 12px }
+.nd .nd-controls fieldset { padding:0;border:0;min-width:0;margin:0 }
+.nd .nd-controls legend,.nd .nd-filters label { font-size:13px;font-weight:700;padding:0 }
+.nd .nd-chips,.nd .nd-choices,.nd .nd-tags { display:flex;flex-wrap:wrap;gap:8px;align-items:center }
+.nd .nd-chips { margin:10px 0 16px }
+.nd .nd-chips button { padding:8px 13px;border:1px solid var(--nd-border);font:inherit;font-weight:600;font-size:14px;border-radius:24px;cursor:pointer;background:transparent;color:inherit }
+.nd .nd-chips button:hover { border-color:var(--nd-accent) }
+.nd .nd-chips button[aria-pressed="true"] { background:var(--nd-accent);border-color:var(--nd-accent);color:white }
+.nd .nd-filters,.nd .nd-results { display:grid;gap:14px }
+.nd .nd-filters { grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)) }
+.nd .nd-filters input,.nd .nd-filters select { display:block;width:100%;padding:10px 12px;min-height:44px;box-sizing:border-box;margin-top:6px;border:1px solid var(--nd-border);background:white;color:inherit;font:inherit;font-weight:400;font-size:16px;border-radius:10px }
+.nd .nd-choices { margin-top:16px;justify-content:space-between }
+.nd .nd-choices label { display:flex;align-items:center;gap:8px;font-size:14px }
+.nd .nd-choices input { width:17px;height:17px;accent-color:var(--nd-accent);margin:0 }
+.nd .nd-note,.nd .nd-caption { font-size:13px;color:#52657a;line-height:1.55 }
+.nd .nd-count { font-size:15px;font-weight:700;margin:20px 0 12px }
+.nd .nd-results { grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr)) }
+.nd .nd-card { display:flex;flex-direction:column;align-items:flex-start;padding:20px;gap:10px;overflow-wrap:anywhere;min-width:0 }
+.nd .nd-card h3 { font-size:20px }
+.nd .nd-employer { display:flex;align-items:center;gap:12px;width:100% }
+.nd .nd-employer p { min-width:0;margin:0;overflow-wrap:anywhere }
+.nd .nd-employer .company-logo.company-mark { width:44px;height:44px;flex:none;border-radius:12px }
+.nd .nd-employer .company-mark-image { width:34px;height:34px }
+.nd .nd-employer .company-mark.nd-wordmark { width:82px }
+.nd .nd-employer .nd-wordmark .company-mark-image { width:76px;height:38px }
+.nd .nd-tags span { font-size:12px;line-height:1.45;padding:4px 9px;border-radius:8px;background:#ebf2ff;color:#244c8f;font-weight:700 }
+.nd .nd-evidence { font-size:14px;line-height:1.45;margin-top:auto;padding:6px 0 }
+.nd .nd-evidence a { color:var(--nd-accent);text-decoration:underline;text-underline-offset:3px }
+.nd [data-more] { margin:18px 0 }
+.nd [hidden] { display:none!important }
+.nd :is(button,a,input,select):focus-visible { outline:3px solid var(--nd-accent);outline-offset:3px }
+@media(max-width:520px){.nd .nd-controls,.nd .nd-card { padding:14px }.nd .nd-chips button { min-height:42px }.nd .nd-card .btn { width:100% }}

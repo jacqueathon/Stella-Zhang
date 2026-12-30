@@ -1,0 +1,33 @@
+name: Networking Discovery V2 preview
+on:
+  workflow_dispatch:
+    inputs:
+      fetch:
+        type: boolean
+        description: Check approved public event pages and report aggregate counts only
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-networking-discovery-v2
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main' && vars.NETWORKING_V2_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Validate synthetic fixtures and sources offline
+        run: |
+          python3 -B -m unittest discover -s collectors/networking_v2
+          python3 -B collectors/networking_v2/preview.py
+          node --test tests/discovery-functions.test.mjs tests/network-discovery.test.mjs
+      - name: Report coverage only
+        if: inputs.fetch
+        run: python3 -B collectors/networking_v2/preview.py --fetch
