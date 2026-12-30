@@ -46,8 +46,12 @@ Shaun Version 178 continues the same branch with the changes from main at `7718d
 
 Before release, the two Python suites passed 35 tests and the networking and dashboard Node suites passed 83. A Chromium session using a test customer, intercepted images and the reviewed archive exercised both themes, desktop and mobile navigation, filters, pagination, one archive load, failed images and a failed archive. A disposable PostgreSQL instance verified the migration and repeat-safe import, visibility of 18 reviewed rows, exclusion of four invalid or hidden controls, anonymous denial and client write denial. No real customer account was used. The authenticated archive is separate from the existing directory and its publisher.
 
+## Archive publication
+
+Shaun Version 179 aligns the migration filename with the version assigned by Supabase. The migration was applied once in production. The live authenticated query returned all 18 reviewed entries and matched every field in the private import. The directory still held 164 published rows. Client grants on the new table are limited to authenticated SELECT and row-level security is enabled. No existing table or automation was changed. The import is a reviewed snapshot. Future additions require separate review.
+
 ## Staged release and rollback
 
-Apply `supabase/migrations/20261229233000_networking_discovery_events.sql` once per environment. Check anon access is denied, authenticated access returns only published rows in the permitted window, and authenticated writes are denied. Import only the separately reviewed SQL with a trusted database owner. Confirm Network → Discover people → Source → Past programmes. The existing directory's optional profile field and publisher from PR #223 have a separate deployment procedure. V2 can operate without that field.
+Apply `supabase/migrations/20261230010541_networking_discovery_events.sql` once per environment. Check anon access is denied, authenticated access returns only published rows in the permitted window, and authenticated writes are denied. Import only the separately reviewed SQL with a trusted database owner. Confirm Network → Discover people → Source → Past programmes. The existing directory's optional profile field and publisher from PR #223 have a separate deployment procedure. V2 can operate without that field.
 
 No existing workflow needs to be paused or modified. To roll back the feature, revert this branch's UI and collector changes and leave the standalone archive unused. Withdrawing a historical record can be done by the archive owner setting its published flag to false.
