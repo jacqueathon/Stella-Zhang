@@ -11,6 +11,13 @@ try {
   const context=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block',reducedMotion:'reduce'});
   await context.route('**/*',async r=>{
     const u=new URL(r.request().url());
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
+      const {company,keywords,page_number}=r.request().postDataJSON();
+      const one=company||keywords;
+      const job={title:'Analyst',employer:'Test employer',location:'Irvine',url:'https://jobs.lever.co/example/start',discovered:'2026-12-30'};
+      return r.fulfill({json:{total:one?1:21,updated:'2026-12-30',employers:[['Test employer',one?1:21]],
+        days:[['2026-12-30',1]],rows:Array(one||page_number>1?1:20).fill(job)}});
+    }
     if(u.origin!=='https://workspace.test'||r.request().method()!=='GET')return r.abort();
     if(u.pathname==='/account/config.mjs')return r.fulfill({contentType:'text/javascript',
       body:"export const projectUrl='https://workspace.test';export const publicKey='sb_publishable_fixture';"});
@@ -47,18 +54,27 @@ try {
     assert.match(await guest.locator('main').innerText(),/who’s hiring, why they’re hiring and how to get hired/);
     await guest.getByRole('img',{name:/Hissy here. Let me help you land that job/}).waitFor();
     assert.equal(await guest.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/account/');
-    await click('hs-guest [data-do="start"]');
-    await guest.getByRole('dialog',{name:/What brings/}).waitFor();
-    await click('hs-guest [data-do="close"]');
-    await click('hs-guest [data-do="demo:0"]');
-    for(let i=1;i<5;i++)await click('hs-guest [data-do="demo:'+i+'"]');
-    await click('hs-guest [data-do="demoEnd"]');
-    await guest.getByRole('heading',{name:'My tasks'}).waitFor();
-    await check('guest-tasks');
-    await click('hs-guest [data-do="go:jobs"]');
-    await click('hs-guest [data-do="go:job/3"]');
-    await guest.getByRole('heading',{name:'Stretch opportunity'}).waitFor();
-    await check('guest-job');
+    await guest.locator('.jobs article').first().waitFor();
+    assert.equal(await guest.locator('.jobs article').count(),20);
+    assert.doesNotMatch(await guest.locator('main').innerText(),/Alex Rivera|Sample data|Archived matches/);
+    await click('hs-guest [data-page="1"]');
+    await guest.getByText('Page 2 of 2').waitFor();
+    await guest.locator('#hero input').fill('Analyst');
+    await click('hs-guest #hero button');
+    await guest.getByText('1 job · 1 employer').waitFor();
+    await click('hs-guest [type=reset]');
+    await click('hs-guest nav a[href="#radar"]');
+    await guest.locator('.rank').first().waitFor();
+    await guest.locator('#range').selectOption('14');
+    assert.equal(await guest.locator('.days div').count(),14);
+    await check('guest-radar');
+    await click('hs-guest .rank');
+    await guest.getByText('1 job · 1 employer').waitFor();
+    await click('hs-guest nav a[href="#home"]');
+    await guest.locator('#hero').waitFor();
+    await click('hs-guest [data-private="profile"]');
+    await guest.getByRole('dialog',{name:'My profile'}).waitFor();
+    await p.keyboard.press('Escape');
     await click('hs-guest hs-theme .toggle');
     await click('hs-guest hs-theme [data-id=standard]');
     await p.waitForSelector('#how-it-works');
