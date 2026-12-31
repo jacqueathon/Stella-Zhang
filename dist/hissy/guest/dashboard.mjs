@@ -49,7 +49,7 @@ export function guestBriefing(root){
      if(!active)return
      const stories=postings.slice(0,12-reports.length).map(({job,url})=>
        `<li><div><strong>${esc(job.employer)} listed “${esc(job.title)}”</strong><small>${job.discovered?'HydraStack first spotted this role on '+date(job.discovered)+'. ':''}The posting date is unconfirmed.</small></div>
-       <a class="mr-source" data-topic="jobs" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Review role ↗</a></li>`)
+       <a class="mr-source" data-topic="jobs" href="${esc(url)}">Review role →</a></li>`)
      stories.splice(1,0,...reports)
      if(!stories.length){root.hidden=true;return}
      player.show('<ul class="mr-lines">'+stories.join('')+'</ul>',snapshotLabel(false,data?.updated))

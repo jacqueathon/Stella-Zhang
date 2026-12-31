@@ -28,14 +28,24 @@ function employerLink(job){
    !/^(?:boards\.greenhouse\.io|job-boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|jobs\.smartrecruiters\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com)$/.test(url.hostname))return ''
  return url.href
 }
+function detailRoute(hash){
+ const match=/^#(radar|jobs|home)\/job\/(.*)$/.exec(hash)
+ if(!match)return null
+ let url=''
+ try{url=decodeURIComponent(match[2])}catch{}
+ return {from:match[1],url:url.length<=2048&&employerLink({url})?url:''}
+}
+function detailLink(job){
+ return employerLink(job)?'#'+view()+'/job/'+encodeURIComponent(job.url):''
+}
 function listing(job){
- const url=employerLink(job)
+ const url=detailLink(job)
  if(!url)return ''
  return `<article>${companyLogo(job.employer,job.domain)}
-   <div><small>${esc(job.employer)}</small><h3><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(job.title)}</a></h3>
+   <div><small>${esc(job.employer)}</small><h3><a href="${esc(url)}">${esc(job.title)}</a></h3>
    <span>${esc(job.location||'Location not listed')}</span></div>
    <div class="meta"><small>First seen ${date(job.discovered)}</small>
-   <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(job.title)} at ${esc(job.employer)} on employer site">View job ↗</a></div></article>`
+   <a href="${esc(url)}" aria-label="View job · ${esc(job.title)} at ${esc(job.employer)}">View job →</a></div></article>`
 }
 
 function charts(data,range){
@@ -147,13 +157,44 @@ export async function mount(){
      '<section>No openings found. Try another title or location. <button data-reset>Clear filters</button></section>')
  }
  function showHome(data){
-   const postings=(data?.rows||[]).map(job=>({job,url:employerLink(job)})).filter(entry=>entry.url)
+   const postings=(data?.rows||[]).map(job=>({job,url:detailLink(job)})).filter(entry=>entry.url)
    player.show(data,postings,date)
    $('#latest').innerHTML=data?`<small>${num(data.total)} jobs · ${num(data.employers.length)} employers</small>`+
-     postings.slice(0,4).map(({job,url})=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${companyLogo(job.employer,job.domain)}<span>${esc(job.title)}<small>${esc(job.employer)} · ${esc(job.location||'Location not listed')}</small></span>↗</a>`).join('')+
+     postings.slice(0,4).map(({job,url})=>`<a href="${esc(url)}">${companyLogo(job.employer,job.domain)}<span>${esc(job.title)}<small>${esc(job.employer)} · ${esc(job.location||'Location not listed')}</small></span>→</a>`).join('')+
      '<a href="#jobs">View all jobs →</a>':'<p role="alert">Listings are unavailable. <button data-retry>Try again</button></p>'
  }
- async function load(){
+ async function openJob({url,from}){
+   const {signal}=controller=new AbortController()
+   const label={radar:'Hiring Radar',jobs:'Explore jobs',home:'Home'}[from]
+   const back=`<a href="#${from}" data-list>‹ Back to ${label}</a>`
+   document.title='Job details · HydraStack'
+   results.innerHTML=back+'<p role="status">Loading job details…</p>'
+   results.focus({preventScroll:true})
+   try{
+     let job=null,html=''
+     if(url){
+       const [response,{jobPage}]=await Promise.all([
+         fetch(projectUrl+'/rest/v1/rpc/hissy_job',{
+           method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal,
+           headers:{apikey:publicKey,'Content-Type':'application/json'},
+           body:JSON.stringify({p_url:url})
+         }),import('./job.mjs')
+       ])
+       if(!response.ok)throw Error()
+       job=await response.json()
+       html=jobPage(job,url,date)
+     }
+     if(signal.aborted)return
+     results.innerHTML=back+(html||'<section role="status">This listing is no longer available. <a href="#jobs">Browse current jobs</a></section>')
+     if(html){
+       document.title=job.title+' · '+job.employer+' · HydraStack'
+       results.querySelector('h1').focus({preventScroll:true})
+     }
+   }catch{
+     if(!signal.aborted)results.innerHTML=back+'<section role="alert">We couldn’t load this job. <button data-retry>Try again</button></section>'
+   }
+ }
+ async function load(restore){
    controller?.abort()
    const {signal}=controller=new AbortController()
    last=null
@@ -175,26 +216,29 @@ export async function mount(){
        fields.company.replaceChildren(new Option('All employers',''),...directory.map(name=>new Option(name,name)))
        fields.company.value=params.company
      }
-     if(view()==='home')return showHome(data)
+     if(view()==='home'){showHome(data);if(restore)restorePosition(restore);return}
      last=data
      paint(data)
+     if(restore)restorePosition(restore)
    }catch{
      if(!signal.aborted&&view()==='home')return showHome(null)
      if(!signal.aborted)results.innerHTML='<section role="alert">We couldn’t load the listings. <button data-reload>Try again</button></section>'
    }
  }
- function render(){
+ function render(restore){
    stop()
-   const route=view(),home=route==='home',radar=route==='radar',insights=route==='insights'
+   const detail=detailRoute(location.hash),route=detail?'job':view(),home=route==='home',radar=route==='radar',insights=route==='insights'
    for(const el of root.querySelectorAll('.welcome,.shortcuts,.dashboard'))el.hidden=!home
-   research.hidden=home||radar
-   form.hidden=results.hidden=home||insights
+   research.hidden=home||radar||!!detail
+   results.hidden=home||insights
+   form.hidden=results.hidden||!!detail
    results.replaceChildren()
    $('.intro').hidden=!radar
    $('.intro h1').textContent='Hiring Radar'
    $('.intro p').textContent='Compare employers and see when openings first appeared.'
    document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',radar:'Hiring Radar'})[route]+' · HydraStack'
-   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(insights?'jobs':route)?'page':'false')
+   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||(insights?'jobs':route))?'page':'false')
+   if(detail)return openJob(detail)
    if(!research.hidden)showTabs(insights)
    if(insights)return
    if(home){
@@ -207,7 +251,12 @@ export async function mount(){
    hero.value=fields.keywords.value=params.keywords
    fields.place.value=params.place
    fields.company.value=params.company
-   load()
+   load(restore)
+ }
+ function restorePosition(restore){
+   const link=Array.from(root.querySelectorAll('a')).find(a=>a.hash===restore.job&&a.matches(restore.selector))
+   link?.focus({preventScroll:true})
+   window.scrollTo(0,restore.y)
  }
  function search(clear=false){
    page=1
@@ -228,6 +277,22 @@ export async function mount(){
    if(!el)return
    const d=el.dataset
    if(el.matches('.skip')){e.preventDefault();$('main').focus();return}
+   if(el.tagName==='A'&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){
+     if(detailRoute(el.hash)&&!el.target){
+       e.preventDefault()
+       const selector=el.closest('.meta')?'.meta a':el.closest('h3')?'h3 a':'a'
+       history.replaceState({...history.state,hissyList:{page,range,params,y:window.scrollY,job:el.hash,selector}},'')
+       history.pushState({hissyJob:true},'',el.hash)
+       render()
+       window.scrollTo(0,0)
+       return
+     }
+     if('list' in d&&history.state?.hissyJob){
+       e.preventDefault()
+       history.back()
+       return
+     }
+   }
    if('retry' in d)return render()
    if(d.tab==='companies'||d.tab==='feed'){
      location.hash=d.tab==='companies'?'insights':'jobs'
@@ -236,7 +301,7 @@ export async function mount(){
    const key=d.private||d.tab
    if(el.id==='guide'||Object.hasOwn(personal,key)){
      $('#title').textContent=personal[key]||'Hissy’s guide'
-     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check Hiring Radar to compare employers, then open a job to read the original listing.'
+     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check Hiring Radar to compare employers, then open a job to review the role and qualifications here.'
      $('dialog').showModal()
    }else if(d.employer){
      fields.company.value=d.employer
@@ -251,9 +316,11 @@ export async function mount(){
  })
  window.addEventListener('hashchange',()=>{
    if(host.hidden)return
-   page=1
+   const restore=history.state?.hissyList
+   page=restore?.page||1
+   if(restore){params=restore.params;range=restore.range}
    $('dialog').close()
-   render()
+   render(restore)
    window.scrollTo(0,0)
  })
  return {picker,show(enabled){

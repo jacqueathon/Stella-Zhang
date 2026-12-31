@@ -214,3 +214,29 @@ hs-market button{box-shadow:none}
  .insights-guide{display:grid;grid-template-columns:minmax(56px,12%) 1fr;gap:10px 15px}
  .insights-guide>a{grid-column:2;margin-left:0;justify-self:start}
 }
+
+/* Single guest role, with the same disclosures as My matches. */
+#results:has([data-list]){max-width:940px;margin:0 auto}
+.role-page{overflow-wrap:anywhere}
+.role-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px}
+.role-head h1{font-size:clamp(1.55rem,3vw,2.15rem);letter-spacing:-.035em}
+.role-head h1:focus{outline:none}
+.role-head .primary{min-height:46px}
+.role-intro,.role-page details{border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);background:#fff;margin-top:18px}
+.role-intro{background:#e4f3ff;display:flex;align-items:center;gap:24px;padding:18px 24px;border-color:#c9e2fb}
+.role-intro img{width:clamp(108px,17%,160px);flex:none;margin-left:auto}
+.role-page summary{cursor:pointer;font-weight:700;color:var(--blue);padding:18px 20px}
+#results .role-page .job-text{box-shadow:none;border:0;border-radius:0;padding:0 20px;background:none}
+.role-page .job-text h4{display:none}
+.role-page .job-text>:nth-child(2){margin-top:0}
+.role-page .job-text :is(h5,h6){margin:18px 0 6px;font-size:1rem}
+.role-page .job-text ul{padding-left:22px}
+.role-page details[open]{padding-bottom:20px}
+.role-page details>p{margin:18px 20px 0;font-size:.9rem}
+@media(max-width:720px){
+ .role-head{grid-template-columns:auto minmax(0,1fr);gap:12px}
+ .role-head .primary{grid-column:1/-1}
+ .role-intro{display:block;padding:16px}
+ .role-intro img{display:none}
+ .role-page summary{padding:15px}
+}

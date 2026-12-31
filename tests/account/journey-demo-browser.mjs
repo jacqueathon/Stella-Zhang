@@ -27,6 +27,14 @@ try {
           facts:[{date:hiring_at.slice(0,10),title:'Release',fact:'New project',url:'https://example.org/report'}]}};
       return r.fulfill({json:[{employer,report:employer==='Disney'?null:report,forecast:['SpaceX','Disney'].includes(employer)?forecast:null}]});
     }
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_job'){
+      assert.equal(r.request().method(),'POST');
+      const {p_url:url}=r.request().postDataJSON();
+      if(url.endsWith('/expired'))return r.fulfill({json:null});
+      assert.equal(url,'https://jobs.lever.co/example/start');
+      return r.fulfill({json:{url,title:'Analyst',employer:'Test employer',location:'Irvine',
+        discovered:'2026-12-30',observed:'2026-12-31',description:'Analyse campaigns.\nQualifications:\n• SQL experience\nBenefits:\nAnnual leave.'}});
+    }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
       const {company,keywords,page_number}=r.request().postDataJSON();
       const one=company||keywords;
@@ -104,6 +112,11 @@ try {
     assert.doesNotMatch(await guest.locator('main').innerText(),/Alex Rivera|Sample data|Archived matches/);
     await click('hs-guest [data-page="1"]');
     await guest.getByText('Page 2 of 2').waitFor();
+    await click('hs-guest .jobs h3 a');
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    assert.match(p.url(),/#jobs\/job\//);
+    await p.goBack();
+    await guest.getByText('Page 2 of 2').waitFor();
     await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero input').fill('Analyst');
     await click('hs-guest #hero button');
@@ -116,6 +129,37 @@ try {
     await check('guest-radar');
     await click('hs-guest .rank');
     await guest.getByText('1 job · 1 employer').waitFor();
+    const viewJob=guest.getByRole('link',{name:/View job · Analyst/});
+    assert.equal(await viewJob.getAttribute('target'),null);
+    await viewJob.click();
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    assert.match(p.url(),/^https:\/\/workspace\.test\/#radar\/job\//);
+    assert.equal(context.pages().length,1);
+    await guest.locator('summary').filter({hasText:'Experience and qualifications'}).click();
+    await guest.locator('details[open]').getByText('SQL experience',{exact:true}).waitFor();
+    await guest.locator('summary').filter({hasText:'Read full job description'}).click();
+    await guest.getByText('Annual leave.',{exact:true}).waitFor();
+    const apply=guest.getByRole('link',{name:/Apply on employer site/});
+    assert.equal(await apply.getAttribute('href'),'https://jobs.lever.co/example/start');
+    assert.equal(await apply.getAttribute('target'),'_blank');
+    await check('guest-role');
+    await p.reload();
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    await guest.getByRole('link',{name:/Back to Hiring Radar/}).click();
+    await guest.getByText('1 job · 1 employer').waitFor();
+    assert.equal(await guest.locator('#range').inputValue(),'14');
+    assert.equal(await guest.locator('select[name=company]').inputValue(),'Test employer');
+    await click('hs-guest nav a[href="#home"]');
+    await guest.locator('#hero').waitFor();
+    await guest.locator('.mr-source[data-topic="jobs"]').first().waitFor({state:'attached'});
+    assert.match(await guest.locator('.mr-source[data-topic="jobs"]').first().getAttribute('href'),/^#home\/job\//);
+    await click('hs-guest #latest a');
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    await guest.getByRole('link',{name:'‹ Back to Home'}).click();
+    await guest.locator('#hero').waitFor();
+    await p.goto('https://workspace.test/#radar/job/'+encodeURIComponent('https://jobs.lever.co/example/expired'));
+    await guest.getByText(/This listing is no longer available/).waitFor();
+    assert.equal(await guest.locator('.role-page').count(),0);
     await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero').waitFor();
     await click('hs-guest [data-private="profile"]');
