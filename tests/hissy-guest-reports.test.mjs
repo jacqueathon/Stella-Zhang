@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {withCoverage} from '../dist/company-coverage.mjs'
 import assert from 'node:assert/strict'
 import {waveChart,category,categories,guestDirectory} from '../dist/hissy/guest/insights.mjs'
 
@@ -21,9 +22,11 @@ test('incomplete, malformed or expired forecasts produce no chart',()=>{
 
 test('coverage groups organise the pilot without restricting any released brief',()=>{
  assert.equal(category({report:true,outlook:true,featured:true}),0)
- assert.equal(category({report:true,outlook:false,featured:true}),1)
- assert.equal(category({report:false,outlook:true}),2)
- assert.equal(category({report:true,outlook:false,featured:false}),3)
+ assert.equal(category({report:true,outlook:false,featured:true}),2)
+ assert.equal(category({report:false,outlook:true}),3)
+ assert.equal(category({report:true,outlook:false,featured:false}),4)
+ assert.equal(category({report:true,outlook:true,featured:false}),1)
+ assert.equal(categories.length,5)
  assert.doesNotMatch(categories.join(' '),/register|account required/i)
  const dir=guestDirectory()
  const report={html:'Reviewed report',at:now}
@@ -37,4 +40,15 @@ test('a missing report or a mismatched company cannot render a brief',()=>{
  const dir=guestDirectory()
  assert.equal(dir.prepare({employer:'Test'},'Test',()=>null),null)
  assert.equal(dir.prepare({employer:'Other'},'Test',()=>assert.fail()),null)
+})
+
+test('member coverage uses exact employer names and adds only forecast-only choices',()=>{
+ const members=[{employer:'A Co'},{employer:'B Co'}]
+ const rows=withCoverage(members,[
+   {employer:'A Co',featured:true,outlook:true,report:true},
+   {employer:'B CO',outlook:true,report:true},
+   {employer:'C Co',outlook:true,report:false}
+ ])
+ assert.deepEqual(rows.map(row=>[row.employer,category(row)]),[['A Co',0],['B Co',4],['C Co',3]])
+ assert.deepEqual(withCoverage(members,[]).map(row=>row.employer),['A Co','B Co'])
 })

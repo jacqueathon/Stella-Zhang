@@ -84,7 +84,7 @@
     }
     sync() {
       const mode = root.dataset.hsTheme || 'standard';
-      this.toggleAttribute('fun', mode === 'hissy');
+      this.toggleAttribute('fun', mode === 'hissy' || !!this.closest('.atlas-mast'));
       this.toggle.querySelector('span').textContent = names[mode];
       this.toggle.setAttribute('aria-label', 'Choose theme, '+names[mode]);
       this.toggle.title = names[mode];

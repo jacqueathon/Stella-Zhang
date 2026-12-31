@@ -21,20 +21,20 @@ html[data-hs-theme=hissy] #main[data-section=radar]{padding-top:8px}
 #main .job-tabs,#main .job-tabs>div{flex-wrap:wrap}
 #main .job-tabs button{white-space:normal}
 @media(max-width:1150px) and (min-width:901px) {
- html[data-hs-theme=hissy] .h-nav button{font-size:13px;padding:9px 5px;gap:4px}
- html[data-hs-theme=hissy] .h-nav{gap:0}
- html[data-hs-theme=hissy] .h-nav button .icon{display:none}
+ html .shell .h-nav button{font-size:13px;padding:9px 5px;gap:4px}
+ html .shell .h-nav{gap:0}
+ html .shell .h-nav button .icon{display:none}
 }
 @media(max-width:900px) {
- html[data-hs-theme=hissy] .h-nav button {min-width:0;min-height:47px;white-space:normal;line-height:1.1}
- html[data-hs-theme=hissy] .h-nav button[data-view=radar]{max-width:75px}
+ html .shell .h-nav button {min-width:0;min-height:47px;white-space:normal;line-height:1.1}
+ html .shell .h-nav button[data-view=radar]{max-width:75px}
  .deck-stop[data-view=radar] .station-label{white-space:normal;line-height:1.05}
  .sj-signup{max-width:82px;text-align:center}
 }
 @media(max-width:500px) {
- html[data-hs-theme=hissy] .h-nav button{font-size:clamp(10px,2.88vw,12px);padding-inline:0}
- html[data-hs-theme=hissy] .h-nav{gap:0;align-items:stretch}
- html[data-hs-theme=hissy] .h-nav button[data-view=radar]{max-width:60px}
+ html .shell .h-nav button{font-size:clamp(10px,2.88vw,12px);padding-inline:0}
+ html .shell .h-nav{gap:0;align-items:stretch}
+ html .shell .h-nav button[data-view=radar]{max-width:60px}
  .top-actions .sj-signup {font-size:11px;max-width:63px}
  #main .job-tabs button{padding-inline:8px}
 }
@@ -45,16 +45,14 @@ html[data-hs-theme=hissy] #main[data-section=radar]{padding-top:8px}
 .sj-goal p{margin:.25rem 0;color:inherit}
 .sj-goal .sj-actions{margin:0}
 .sj-goal .sj-actions button:last-child{margin-left:auto}
-html:not([data-hs-theme=hissy]) .atlas-mast .sj-signup{color:#dcf0ff}
-html:not([data-hs-theme=hissy]) .atlas-mast .sj-signup:hover{text-decoration:underline}
+html .shell .atlas-mast .sj-signup:hover{text-decoration:underline}
 @media(min-width:901px){
- html[data-hs-theme=hissy] .shell .atlas-mast .brand{min-width:max-content}
- html[data-hs-theme=hissy] .shell .h-nav button{white-space:nowrap;gap:5px;font-size:14px;padding:11px 8px}
- html[data-hs-theme=hissy] .atlas-mast .sj-signup{max-width:79px;text-align:center;font-size:13px}
- html:not([data-hs-theme=hissy]) .top-actions .mobile-profile{display:inline-flex}
+ html .shell .atlas-mast .brand{min-width:max-content}
+ html .shell .h-nav button{white-space:nowrap;gap:5px;font-size:14px;padding:11px 8px}
+ html .shell .atlas-mast .sj-signup{max-width:79px;text-align:center;font-size:13px}
 }
 @media(min-width:901px) and (max-width:1150px){
- html[data-hs-theme=hissy] .shell .h-nav button{font-size:13px;padding:9px 6px}
- html[data-hs-theme=hissy] .shell .atlas-mast{padding-inline:2%;gap:7px}
- html[data-hs-theme=hissy] .shell .atlas-mast .top-actions{gap:7px}
+ html .shell .h-nav button{font-size:13px;padding:9px 6px}
+ html .shell .atlas-mast{padding-inline:2%;gap:7px}
+ html .shell .atlas-mast .top-actions{gap:7px}
 }

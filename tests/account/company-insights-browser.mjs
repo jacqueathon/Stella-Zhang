@@ -38,6 +38,17 @@ try{
       reducedMotion:width===390?'reduce':'no-preference'});
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url());
+      if(url.origin===origin&&url.pathname==='/rest/v1/rpc/hissy_company_reports'){
+        assert.equal(route.request().headers().authorization,undefined);
+        const {p_employer:employer}=route.request().postDataJSON();
+        if(employer===null)return route.fulfill({json:[
+          {employer:'Studio B',report:true,outlook:true,featured:true},
+          {employer:'Acme & Co.',report:true,featured:true},
+          {employer:'Forecast Ltd',report:false,outlook:true}
+        ]});
+        assert.ok(['Studio B','Forecast Ltd'].includes(employer));
+        return route.fulfill({json:[{employer,forecast:{year:2027,as_of:new Date(Date.now()-1000).toISOString(),probabilities:[.12,.35,.47,.68]}}]});
+      }
       if(url.origin!==origin||route.request().method()!=='GET')return route.abort();
       if(url.pathname==='/role-history.json')return route.fulfill({json:{}});
       if(url.pathname==='/account/account.mjs')return route.fulfill({body:entry,contentType:'text/javascript'});
@@ -59,8 +70,8 @@ try{
     });
     const openDirectory=async suffix=>{
       await page.goto(origin+'/account/index.html'+suffix);
-      await page.locator('[data-action=nav][data-view=jobs]:visible').first().click();
-      await page.locator('.z-jobs [data-tab=companies]:visible').first().click();
+      await page.locator('.h-nav [data-menu=jobs]').click();
+      await page.locator('.h-nav [data-action=atlas]').click();
     };
     const host=page.locator('hydra-intel-directory');
     const input=host.getByRole('searchbox');
@@ -113,11 +124,31 @@ try{
       await checkActions(employer);
       assert.equal(await follow.isVisible(),true);
     };
+    const header=()=>page.locator('.atlas-mast').evaluate(el=>{
+      const nav=el.querySelector('.h-nav');
+      return [getComputedStyle(el).backgroundColor,getComputedStyle(nav).position,
+        ...[el,nav,el.querySelector('.brand'),el.querySelector('.avatar')].map(t=>Math.round(t.getBoundingClientRect().height))];
+    });
     await openDirectory('?illustrated');
     await checkHissy('Studio B');
+    const picker=host.locator('select');
+    assert.equal(await picker.locator('optgroup').count(),4);
+    assert.equal(await picker.locator('optgroup').first().getAttribute('label'),'Quarterly forecast + revenue chart (1)');
+    assert.equal(await host.locator('.odds-grid b').count(),4);
+    await host.locator('.whisper').waitFor();
+    if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/company'+width+'.png',fullPage:true});
+    await picker.selectOption('Forecast Ltd');
+    await host.getByText('Forecast only',{exact:true}).waitFor();
+    assert.equal(await actions.locator('button').count(),0);
+    await picker.selectOption('Studio B');
+    await checkHissy('Studio B');
     assert.deepEqual(directoryFiles,[],'Hissy must not request the Standard search, styles or history');
+    const hissyNav=await header();
     await theme('standard');
     await host.locator('.company-name strong').waitFor();
+    if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/standard-company'+width+'.png'});
+    assert.deepEqual(await header(),hissyNav,'Both dashboards use the same masthead and mobile navigation');
+    assert.equal(await page.locator('.motion-deck').isVisible(),false);
     assert.equal(await host.locator('.company-name strong').textContent(),'Studio B');
     assert.deepEqual(await page.evaluate(()=>calls),[null,'Studio B']);
     await checkActions('Studio B');
@@ -211,7 +242,8 @@ try{
     await checkHissy('Studio B');
     assert.deepEqual(directoryFiles,[],'An existing bookmark must not personalise the Hissy picker');
     // A specific Progress link must take priority over the first directory row.
-    await page.locator('[data-action=nav][data-view=progress]:visible').first().click();
+    await page.locator('.h-nav [data-menu=tasks]').click();
+    await page.locator('.h-nav [data-view=progress]').click();
     const saved=page.locator('[data-saved-id="company:Example"]');
     await saved.locator('[data-action=progress-manage]').click();
     await saved.locator('[data-action=company]').click();

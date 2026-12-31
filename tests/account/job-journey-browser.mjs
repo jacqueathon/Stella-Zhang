@@ -1,5 +1,6 @@
 // Run with node tests/account/job-journey-browser.mjs after building dist.
 // Chromium only receives intercepted, in-memory responses. No live accounts or APIs.
+import {openView} from './workspace-nav.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -51,6 +52,14 @@ async function respond(route){
       {jobs:u.pathname.endsWith('/doordashusa/jobs')?[posting]:[]};
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   }
+  if(u.origin==='http://localhost:5555'&&u.pathname.startsWith('/rest/v1/rpc/')){
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey, content-type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204});
+    const {p_employer:employer}=route.request().postDataJSON();
+    if(u.pathname.endsWith('/hissy_company_reports'))return route.fulfill({headers,json:employer===null?
+      [{employer:'DoorDash',report:true,outlook:false}]:[{employer,report:employerBrief}]});
+    if(u.pathname.endsWith('/hissy_radar_totals'))return route.fulfill({headers,json:{employer,days:[],quarters:[],h1b:[]}});
+  }
   if(u.origin!==origin)return route.abort();
   if(u.pathname==='/api/labour-news'){
     assert.equal(u.search,'');
@@ -89,7 +98,7 @@ try{
     page.setDefaultTimeout(6000);
     page.on('pageerror',error=>errors.push(error.message));
     const tab=value=>page.locator('.job-tabs [data-tab="'+value+'"]').click();
-    const nav=value=>page.locator('[data-action=nav][data-view="'+value+'"]:visible').first().click();
+    const nav=view=>openView(page,view);
     const drawer=page.locator('#main dialog.jb[open]');
     const brief=page.locator(hissy?'.h-reader':'#main dialog.jb[open] details[data-role-state=ready]');
     async function inspect(source){

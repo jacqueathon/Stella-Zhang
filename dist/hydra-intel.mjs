@@ -1,3 +1,5 @@
+import {readReport} from './radar-data.mjs';
+import {addForecast,populate,withCoverage} from './company-coverage.mjs';
 import {artwork} from './hydra-intel-art.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
@@ -29,10 +31,35 @@ const safe=url=>text(url)&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'\\]+$
 // and checklist icons, with a stable pair of characters derived from their name.
 const poses=['Rocket Lab','Figma','SpaceX','Reddit','DoorDash','True Anomaly',
   'Anduril Industries','Action Property Management','Scale AI','Hadrian'];
+function poseIndex(company){
+  const known=poses.indexOf(company);
+  return known>=0?known:Array.from(company).reduce((n,c)=>(n*31+c.codePointAt(0))%poses.length,0);
+}
+
+// Put the dialogue outside the SVG so it stays legible at phone sizes.
+const leads=[
+  'I’ve got two leads. And no fingerprints.',
+  'The numbers talk. I take notes.',
+  'Two theories. One very quiet suspect.',
+  'I know a guy. He knows a spreadsheet.',
+  'Follow the money. I’ll take the vents.',
+  'Keep this between us and the filing cabinet.',
+  'I went undercover. The hat did most of it.',
+  'I smell a pattern. Technically, I taste it.',
+  'The plot thickens. Unlike my résumé.',
+  'Nobody move. The numbers just did.'
+];
+const cold=['The trail goes cold here. Keep the file open.',
+  'I could guess. That’s how you frame the wrong guy.',
+  'The numbers are keeping quiet. For now.'];
+function detectiveLine(company,hasLeads){
+  const lines=hasLeads?leads:cold;
+  return lines[poseIndex(company)%lines.length];
+}
 function icon(company,kind){
   let svg=artwork(company,kind);
   if(!svg){
-    const index=Array.from(company).reduce((n,c)=>(n*31+c.codePointAt(0))%poses.length,0);
+    const index=poseIndex(company);
     const key=kind==='industry'?'Action Property Management':kind==='work'?'Rocket Lab':poses[index];
     svg=artwork(key,kind);
   }
@@ -125,7 +152,8 @@ function buildBrief(row,employer,now=Date.now()){
     </section>
     <section class="hypotheses">
       <div class="banner"><div><span class="persona">Private Eye Hissy</span>
-        <h4>${hypotheses.length?'<span class="standard">Two possible explanations</span><span class="themed">Hiring hypotheses</span>':'What remains unknown'}</h4></div>
+        <h4>${hypotheses.length?'<span class="standard">Two possible explanations</span><span class="themed">Hiring hypotheses</span>':'What remains unknown'}</h4>
+        <p class="themed whisper">${detectiveLine(employer,hypotheses.length)}</p></div>
         ${icon(employer,'noir')}</div>
       ${hypotheses.length?`<p class="hint">These are hypotheses about the employer. The reason for a particular vacancy may differ.</p>
         <ol>${hypotheses.map(h=>`<li><strong>${esc(h.title)}</strong><p>${esc(h.body)}</p></li>`).join('')}</ol>`
@@ -180,6 +208,13 @@ const css=`<style>
   .persona{color:#264fb5;letter-spacing:.08em;font-size:12px;font-weight:800;text-transform:uppercase;margin-bottom:5px}
   :host([illustrated]) .hypotheses .banner{background:#fff2db}
   .hypotheses .persona{color:#895022}
+  .whisper{position:relative;background:#fff;border:1.5px solid #28344c;border-radius:14px;
+    padding:9px 14px;font-size:15px;font-weight:700;line-height:1.35;max-width:30ch;text-wrap:pretty}
+  .whisper:after{content:'';position:absolute;right:-7px;top:38%;width:11px;height:11px;
+    background:white;border:solid #28344c;border-width:1.5px 1.5px 0 0;transform:skewY(15deg) rotate(45deg)}
+  @container(max-width:320px){
+    .whisper:after{top:-7px;right:48%;transform:rotate(-45deg)}
+  }
   .analyst,.noir{width:clamp(70px,24cqi,135px)}
   ul{padding:0 0 0 17px;margin:0}
   ul li{margin-top:14px}
@@ -242,28 +277,29 @@ const css=`<style>
 let session;
 export function configureHydraIntel(read,preferences,guest=null){
   session?.controller.abort();
-  if(session)for(const entry of session.cache.values())entry.release();
-  session=typeof read==='function'?{read,preferences,guest,controller:new AbortController(),cache:new Map()}:null;
+  if(session)for(const cache of [session.cache,session.publicCache])for(const entry of cache.values())entry.release();
+  session=typeof read==='function'?{read,preferences,guest,controller:new AbortController(),cache:new Map(),publicCache:new Map()}:null;
   for(const el of globalThis.document?.querySelectorAll?.('hydra-intel,hydra-intel-directory')||[])el.reset();
 }
 
 // Share only exact requests in the current session. The null key holds names only.
 // No prefetch, browser storage, background polling or profile data.
-function request(ctx,key){
-  const cached=ctx.cache.get(key);
+function request(ctx,key,coverage=false){
+  const cache=coverage?ctx.publicCache:ctx.cache;
+  const cached=cache.get(key);
   const now=Date.now();
   if(cached&&cached.expires>now)return cached;
   const signal=AbortSignal.any([ctx.controller.signal,AbortSignal.timeout(8000)]);
   const entry={expires:now+120000};
   entry.release=()=>{
     clearTimeout(entry.timer);
-    if(ctx.cache.get(key)===entry)ctx.cache.delete(key);
+    if(cache.get(key)===entry)cache.delete(key);
   };
-  entry.pending=Promise.resolve().then(()=>signal.aborted?null:ctx.read(signal,key)).then(rows=>{
+  entry.pending=Promise.resolve().then(()=>signal.aborted?null:coverage?readReport(signal,key):ctx.read(signal,key)).then(rows=>{
     if(signal.aborted||!Array.isArray(rows))throw Error('Intel unavailable');
     return rows;
   }).catch(()=>{if(key===null)entry.release();return null;});
-  ctx.cache.set(key,entry);
+  cache.set(key,entry);
   entry.timer=setTimeout(entry.release,120000);
   return entry;
 }
@@ -378,7 +414,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       const find=s=>this.shadowRoot.querySelector(s);
       const panel=find('details'),select=find('select'),result=find('.result');
       const status=find('[role=status]'),retry=find('button');
-      let directory,search,brief,ready;
+      let directory,search,brief,ready,coverage=new Map();
       const mounted=()=>this.isConnected&&ctx===session&&this.shadowRoot.contains(panel);
       this.refreshEmployers=()=>search?.refresh();
       const sheet=document.createElement('link');
@@ -410,7 +446,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         this.toggleAttribute('enhanced',!!ctx.preferences);
         if(brief&&!brief.forecastOnly)draw(result.querySelector('details').open);
       };
-      this.appearance=()=>{
+      const updateAppearance=()=>{
         if(this.hasAttribute('illustrated')){
           this.enhancement?.abort();
           this.enhancement=null;
@@ -428,7 +464,6 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
           ready=Promise.race([enhance(signal),cancelled]);
         }
       };
-      this.appearance();
       const resetView=()=>{
         clearTimeout(this.expiry);
         this.ticket=null;
@@ -452,13 +487,24 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         directory.selected=employer;
         const ticket=this.ticket={};
         status.textContent='Loading employer brief…';
-        const response=await lookup(ctx,employer);
+        const meta=coverage.get(employer);
+        const release=meta?.outlook===true?request(ctx,employer,true):null;
+        const [detail,published]=await Promise.all([
+          meta?.report===false?null:lookup(ctx,employer),release?.pending
+        ]);
         if(!current(ticket))return;
+        let response=detail;
+        if(release){
+          const forecast=published?.length===1&&published[0].employer===employer?published[0].forecast:null;
+          const combined=addForecast(detail,forecast,employer);
+          if(combined)response={...combined,expires:Math.min(detail?.expires??Infinity,release.expires)};
+          else release.release();
+        }
         if(!response)return notice('We couldn’t load this report. Please try again.');
         if(response.empty)return notice('No verified report is available right now. Please check back later.','Check again');
         brief=response;
         draw();
-        status.textContent=ctx.guest?(brief.forecastOnly?'Forecast only':'Public report'):
+        status.textContent=brief.forecastOnly?'Forecast only':ctx.guest?'Public report':
           'Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
         this.expiry=setTimeout(()=>{
           if(!current(ticket))return;
@@ -470,14 +516,16 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(!mounted())return;
         resetView();
         select.disabled=true;
-        select.length=1;
+        select.replaceChildren(new Option('Choose an employer',''));
+        coverage.clear();
         select.value='';
         search?.update();
         if(!panel.open)return;
         const ticket=this.ticket={};
         status.textContent='Loading employers…';
         const entry=request(ctx,null);
-        const [rows]=await Promise.all([entry.pending,ready]);
+        const extra=!ctx.guest&&this.hasAttribute('illustrated')?request(ctx,null,true):null;
+        const [rows,metadata]=await Promise.all([entry.pending,extra?.pending,ready]);
         if(!current(ticket))return;
         // Explicit links from Progress and Hiring Radar take precedence in both
         // themes. On reopening a directory keep the user's most recent choice.
@@ -488,7 +536,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
           return notice('No employer briefs are available right now.');
         }
         if(ctx.guest)ctx.guest.populate(select,rows);
-        else for(const name of directory.names)select.add(new Option(name,name));
+        else if(employerDirectory(metadata)){
+          const merged=withCoverage(rows,metadata);
+          directory=employerDirectory(merged,requested);
+          coverage=new Map(merged.map(row=>[row.employer,row]));
+          populate(select,merged);
+        }else for(const name of directory.names)select.add(new Option(name,name));
         select.value=directory.selected;
         select.disabled=false;
         if(requested&&!directory.names.has(requested)){
@@ -504,6 +557,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
           search.mark();
         }
         return readBrief();
+      };
+      updateAppearance();
+      this.appearance=()=>{
+        updateAppearance();
+        // Rebuild the picker on a theme switch, retaining the selected name.
+        if(panel.open&&this.ticket&&retry.hidden)loadNames();
       };
       panel.addEventListener('toggle',loadNames);
       select.addEventListener('change',readBrief);
