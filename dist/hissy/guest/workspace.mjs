@@ -1,4 +1,4 @@
-import {menu,installMenus} from '../navigation.mjs'
+import {menu,installMenus,brain,dish} from '../navigation.mjs'
 import {dashboard,guestBriefing} from './dashboard.mjs'
 import { projectUrl, publicKey } from '../../account/config.mjs'
 import { escapeHtml as esc } from '../../core.mjs'
@@ -7,7 +7,6 @@ import { companyLogo, installLogoFallback } from '../../company-logos.mjs'
 const paths={
  Home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
  Jobs:'M3 7h18v13H3ZM8 7V4h8v3M3 11q9 5 18 0M12 12v3',
- 'Hiring Radar':'M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6',
  Network:'M9 12a4 4 0 1 0-.1 0M2 20v-1q0-5 7-5t7 6M16 4a4 4 0 0 1 0 8M18 15q4 0 4 5',
  Events:'M3 5h18v16H3ZM3 10h18M7 3v4M17 3v4M7 14h2M12 14h2M7 17h2',
  Tasks:'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 14l3 3 5-6',
@@ -20,11 +19,11 @@ const num=n=>n.toLocaleString('en-GB')
 const date=d=>d&&Number.isFinite(Date.parse(d))?new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'Unavailable'
 const size=20
 const topNav=`<a href="#home">${icon('Home')}Home</a>
- ${menu('jobs','Jobs',icon('Jobs'),`<a href="#jobs">${icon('Jobs')}Explore jobs</a><a href="#radar">${icon('Hiring Radar')}Hiring Radar</a>`)}
+ ${menu('jobs','Jobs',icon('Jobs'),`<a href="#jobs">${icon('Jobs')}Explore Jobs</a><a href="#insights">${brain}Company Insights</a><a href="#radar">${dish}Hiring Radar</a>`)}
  <button data-private="network">${icon('Network')}Network</button>
  <a href="#events">${icon('Events')}Events</a>
  ${menu('tasks','Tasks',icon('Tasks'),`<button data-private="tasks">${icon('Tasks')}My tasks</button><button data-private="progress">${icon('Progress')}Progress</button>`)}`
-const personal={profile:'My profile',network:'Network',tasks:'My tasks',progress:'Progress'}
+const personal={follow:'Follow employer',profile:'My profile',network:'Network',tasks:'My tasks',progress:'Progress'}
 Object.assign(personal,{live:'My matches',saved:'Saved jobs',jobs:'Archive',paths:'Explore career paths',events:'Upcoming Events',styles:'Career Styles'})
 const view=()=>['#jobs','#radar','#insights','#events'].includes(location.hash)?location.hash.slice(1):'home'
 function employerLink(job){
@@ -101,7 +100,9 @@ export async function mount(){
     ${[['profile','credentials'],['network','coffee'],['tasks','checklist']].map(([key,img])=>`<button data-private="${key}">${art(img)}${personal[key]}</button>`).join('')}</div>
    ${dashboard}
    <div id="research" hidden></div>
-   <div class="row intro"><div><h1></h1><p></p></div>${art('growth')}</div>
+   <div class="intro" hidden><h1>Hiring Radar</h1><div id="radar"></div>
+     <button data-regional aria-expanded="false" aria-controls="filters results">Browse regional openings</button>
+   </div>
    <form id="filters" role="search" aria-label="Filter openings">
     <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
     <label>Location<input name="place" type="search" maxlength="80" placeholder="Orange County & Los Angeles"></label>
@@ -122,10 +123,12 @@ export async function mount(){
  try{await ready}catch(error){host.remove();throw error}
  installLogoFallback(root)
  installMenus(root)
- let player,closeDirectory,routeTicket=0
+ let player,closeDirectory,routeTicket=0,radarController,employer='',selectedBrief='',regional=false
  const research=$('#research')
  function stop(){
    routeTicket++
+   radarController?.abort()
+   $('#radar').replaceChildren()
    controller?.abort()
    player?.destroy()
    player=null
@@ -143,7 +146,8 @@ export async function mount(){
        if(ticket!==routeTicket)return
        closeDirectory=openDirectory()
      }
-     research.innerHTML=jobsNav(insights?'companies':'feed',{saved:true})
+     research.innerHTML=jobsNav(insights?'companies':'feed',{saved:true,company:selectedBrief})
+     if(insights)selectedBrief=''
    }catch{
      if(ticket===routeTicket)research.innerHTML='<p role="alert">Company insights couldn’t load. <button data-retry>Try again</button></p>'
    }
@@ -228,6 +232,7 @@ export async function mount(){
      if(page>1&&!data.rows.length){page=Math.max(1,Math.ceil(data.total/size));return load()}
      if(!params.keywords&&!params.place&&!params.company||!directory.length){
        directory=data.employers.map(([name])=>name).sort((a,b)=>a.localeCompare(b))
+       if(params.company&&!directory.includes(params.company))directory.push(params.company)
        fields.company.replaceChildren(new Option('All employers',''),...directory.map(name=>new Option(name,name)))
        fields.company.value=params.company
      }
@@ -250,24 +255,42 @@ export async function mount(){
      if(ticket===routeTicket)results.innerHTML='<p role="alert">Events couldn’t load. <button data-retry>Try again</button></p>'
    }
  }
+ async function showRadar(){
+   const {signal}=radarController=new AbortController()
+   const panel=document.createElement('hs-market')
+   panel.className='mr-radar'
+   panel.textContent='Preparing Hiring Radar…'
+   $('#radar').replaceChildren(panel)
+   try{
+     const {guestRadar}=await import('../../market-radar.mjs')
+     if(!signal.aborted)await guestRadar(panel,employer,signal,name=>{employer=name})
+   }catch{
+     if(!signal.aborted)panel.innerHTML='<p role="alert">Hiring Radar couldn’t load. <button data-retry>Try again</button></p>'
+   }
+ }
  function render(restore){
    stop()
    const detail=detailRoute(location.hash),route=detail?'job':view(),home=route==='home',radar=route==='radar',insights=route==='insights'
    for(const el of root.querySelectorAll('.welcome,.shortcuts,.dashboard'))el.hidden=!home
    const events=route==='events'
    research.hidden=home||radar||events||!!detail
-   results.hidden=home||insights
+   if(!radar)regional=false
+   else if(restore)regional=true
+   results.hidden=home||insights||(radar&&!regional)
    form.hidden=results.hidden||events||!!detail
    results.replaceChildren()
    $('.intro').hidden=!radar
-   $('.intro h1').textContent='Hiring Radar'
-   $('.intro p').textContent='Compare employers and see when openings first appeared.'
+   if(radar){
+     $('[data-regional]').setAttribute('aria-expanded',String(regional))
+     $('[data-regional]').textContent=regional?'Hide regional openings':'Browse regional openings'
+     showRadar()
+   }
    document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',radar:'Hiring Radar'})[route]+' · HydraStack'
-   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||(insights?'jobs':route))?'page':'false')
+   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||route)?'page':'false')
    if(events)return showEvents()
    if(detail)return openJob(detail)
    if(!research.hidden)showTabs(insights)
-   if(insights)return
+   if(insights||radar&&!regional)return
    if(home){
      params={keywords:'',place:'',company:''}
      page=1
@@ -321,6 +344,30 @@ export async function mount(){
      }
    }
    if('retry' in d)return render()
+   if('regional' in d){
+     regional=!regional
+     el.setAttribute('aria-expanded',String(regional))
+     el.textContent=regional?'Hide regional openings':'Browse regional openings'
+     form.hidden=results.hidden=!regional
+     if(regional){
+       fields.keywords.value=params.keywords
+       fields.place.value=params.place
+       fields.company.value=params.company
+       load()
+     }else controller?.abort()
+     return
+   }
+   if(d.action==='radar-company'){
+     selectedBrief=d.company
+     location.hash='insights'
+     return
+   }
+   if(d.action==='radar-jobs'){
+     params={keywords:'',place:'',company:d.company||''}
+     if(params.company&&!Array.from(fields.company.options).some(o=>o.value===params.company))fields.company.add(new Option(params.company,params.company))
+     location.hash='jobs'
+     return
+   }
    if(d.tab==='companies'||d.tab==='feed'){
      location.hash=d.tab==='companies'?'insights':'jobs'
      return
@@ -329,7 +376,7 @@ export async function mount(){
    const key=d.private||d.tab
    if(el.id==='guide'||Object.hasOwn(personal,key)){
      $('#title').textContent=personal[key]||'Hissy’s guide'
-     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check Hiring Radar to compare employers, then open a job to review the role and qualifications here.'
+     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check an employer’s hiring patterns in Hiring Radar, then open a job to review the role and qualifications here.'
      $('dialog').showModal()
    }else if(d.employer){
      fields.company.value=d.employer

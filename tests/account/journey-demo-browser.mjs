@@ -21,6 +21,15 @@ try {
       return r.fulfill({json:!released?{state:'pending'}:
         {state:'ready',version:13,context:'Published vacancy context',strategy:'Bring an example of a pricing test.',question:'How do you check conversion rates?'}});
     }
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_radar_totals'){
+      const {p_employer:employer}=r.request().postDataJSON();
+      assert.deepEqual(r.request().postDataJSON(),{p_employer:employer});
+      assert.equal(r.request().headers().authorization,undefined);
+      const ago=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+      return r.fulfill({json:{employer,days:[[ago(8),25],[ago(1),37]],calculated:ago(1),
+        quarters:[[2025,4,10],[2026,1,18],[2026,2,24],[2026,3,39]],
+        h1b:[{fy:2025,employer,approvals:12,new_employment:4}]}});
+    }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_company_reports'){
       assert.equal(r.request().method(),'POST');
       const {p_employer:employer}=r.request().postDataJSON();
@@ -100,7 +109,9 @@ try {
     await guest.locator('#latest a').first().waitFor();
     await guest.getByRole('heading',{name:'Career tools'}).waitFor();
     await check('guest-dashboard');
-    await guest.getByRole('link',{name:'Company insights'}).click();
+    await click('hs-guest [data-menu=jobs]');
+    assert.deepEqual((await guest.locator('#hs-jobs-links a').allTextContents()).map(t=>t.trim()),['Explore Jobs','Company Insights','Hiring Radar']);
+    await click('hs-guest nav a[href="#insights"]');
     await guest.getByText('Hiring across the company',{exact:true}).waitFor();
     const directory=guest.locator('hydra-intel-directory');
     const companies=directory.locator('select');
@@ -143,10 +154,27 @@ try {
     await click('hs-guest [data-menu=jobs]');
     await check('guest-jobs-menu');
     await click('hs-guest nav a[href="#radar"]');
+    const radar=guest.locator('hs-market.mr-radar');
+    await radar.locator('.mr-odds').waitFor();
+    assert.equal(await radar.locator('select').count(),1);
+    assert.equal(await radar.locator('.mr-bars').count(),4);
+    assert.equal(await radar.locator('.mr-odds strong').count(),4);
+    await check('guest-radar');
+    await radar.locator('[data-private=follow]').click();
+    await guest.locator('dialog[open] button').click();
+    await radar.locator('select').selectOption('Figma');
+    await radar.getByText('Figma · Hiring activity').waitFor();
+    assert.equal(await radar.locator('.mr-odds').count(),0);
+    await radar.locator('[data-action=radar-company]').click();
+    await directory.getByText('Figma update').waitFor();
+    await click('hs-guest [data-menu=jobs]');
+    await click('hs-guest nav a[href="#radar"]');
+    await radar.getByText('Figma · Hiring activity').waitFor();
+    await click('hs-guest [data-regional]');
     await guest.locator('.rank').first().waitFor();
     await guest.locator('#range').selectOption('14');
     assert.equal(await guest.locator('.days div').count(),14);
-    await check('guest-radar');
+    await check('guest-openings');
     await click('hs-guest .rank');
     await guest.getByText('1 job · 1 employer').waitFor();
     const viewJob=guest.getByRole('link',{name:/View job · Analyst/});
@@ -351,15 +379,25 @@ try {
   await p.waitForSelector('[data-section="tasks"]');
   assert.match(await p.locator('#main').innerText(),/Build a project using Python/);
   await check('tasks');
+  if(theme==='hissy'){
+    await click('.h-nav [data-menu=jobs]');
+    const links=p.locator('.h-nav #hs-jobs-links button');
+    assert.deepEqual((await links.allTextContents()).map(t=>t.trim()),['Explore Jobs','Company Insights','Hiring Radar']);
+    await check('jobs-menu');
+    await click('.h-nav [data-action=atlas]');
+    await p.waitForSelector('#regional-research');
+    assert.equal(await p.locator('.h-nav [data-action=atlas]').getAttribute('aria-current'),'page');
+  }
   await nav('radar');
-  await p.waitForSelector('.mr-compare select');
+  await p.waitForSelector('.mr-radar select');
+  assert.equal(await p.locator('.mr-radar select').count(),1);
   await check('radar');
-  await click('.mr-compare [data-action="save"]');
-  await p.waitForSelector('.mr-compare [data-action="save"][aria-pressed=true]');
-  await click('.mr-compare [data-action="save"][aria-pressed=true]');
+  await click('.mr-radar [data-action="save"]');
+  await p.waitForSelector('.mr-radar [data-action="save"][aria-pressed=true]');
+  await click('.mr-radar [data-action="save"][aria-pressed=true]');
   await p.waitForSelector('#leadRemovalDescription');
   await click('#modal [data-action=close]');
-  assert.equal(await p.locator('.mr-compare [aria-pressed=true]').count(),1);
+  assert.equal(await p.locator('.mr-radar [aria-pressed=true]').count(),1);
   await nav('home');
   await openGuide();
   await p.keyboard.press('Escape');
@@ -394,6 +432,27 @@ try {
   await nav('network');
   await p.waitForSelector('.network-tabs');
   await check('network');
+  // Run the signed-in rendering path with local fixtures and no live credentials.
+  await p.evaluate(async()=>{
+    const {configureMarket,market}=await import('/market-radar.mjs');
+    configureMarket({});
+    const profile={name:'Student'};
+    const opts={customer:profile,state:{profile,leads:{'company:SpaceX':{type:'company'}}},
+      directory:[{company:'SpaceX',name:'Private contact'}]};
+    document.querySelector('#main').innerHTML=market(opts,'radar');
+  });
+  const panel=p.locator('#main .mr-radar');
+  await panel.locator('.mr-odds').waitFor();
+  assert.equal(await panel.locator('select').count(),1);
+  assert.equal(await panel.locator('.mr-bars').count(),4);
+  assert.equal(await panel.locator('[data-action=save]').getAttribute('aria-pressed'),'true');
+  await panel.getByText('1 contact in your directory').waitFor();
+  await check('member-radar');
+  await panel.locator('select').selectOption('Disney');
+  await panel.getByText('Disney · Hiring forecast for 2027').waitFor();
+  await panel.getByText('0 contacts in your directory').waitFor();
+  assert.equal(await panel.locator('.mr-team').count(),0);
+  assert.equal(await panel.locator('[data-action=radar-jobs]').getAttribute('data-company'),'Disney');
   await context.close();
   console.log(theme,width,'demo passed');
  }

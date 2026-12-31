@@ -171,3 +171,18 @@ test('Radar draws only comparable weekly observations, keeping counts and missin
   const data={employer,calculated:'2026-12-30',seasonal:{year:2027,quarters:{1:{kind:'sample',periods:[[2026,4,2,1]]}}}};
   assert.match(seasonal(data,employer,now),/mr-quarter.*Q4 2025 <b>—.*Q1 2026 <b>4/);
 });
+
+test('The guest dashboard never displays private actions, follows or contact counts',()=>{
+  const totals={...activity,calculated:'2026-12-30T08:00Z',quarters:[[2025,4,25],[2026,2,104]],
+    h1b:[{employer,fy:2025,approvals:15,new_employment:4}]};
+  const forecast={year:2027,as_of:totals.calculated,probabilities:[0,.25,.5,1]};
+  const guest={...context,guest:true,following:[employer],directory:[{company:employer,name:'Private'}]};
+  const html=comparisonCard(guest,employer,now,totals,null,forecast);
+  assert.match(html,/Q4 2025 <b>25.*Q1 2026 <b>—.*Q2 2026 <b>104/);
+  assert.match(html,/15 approvals · 4 for new employment/);
+  assert.match(html,/0%<\/strong>.*100%<\/strong>/);
+  assert.match(html,/data-private="follow"/);
+  assert.doesNotMatch(html,/Private|1 contact|Following|data-action="save"|data-action="radar-people"/);
+  const wrong=comparisonCard(guest,employer,now,{...totals,employer:'Other'},null,{...forecast,as_of:'2026-12-15'});
+  assert.doesNotMatch(wrong,/mr-quarter|mr-visa|mr-week|mr-odds/);
+});
