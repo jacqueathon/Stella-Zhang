@@ -14,7 +14,6 @@ const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(`${value
 const source = (url, label = 'Source') => safeUrl(url) ? `<a class="company-source" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : '';
 const button = (action, label, extra = '', cls = 'btn outline') => `<button type="button" class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const steps = [['network', 'Network'], ['company', 'Company'], ['resumes', 'Resumes'], ['interview', 'Interview']];
-const locked = step => step === 'resumes' || step === 'interview';
 
 function networkStep(company, pack, {known = [], hissy, tasks = []}, open) {
   const found = knownPeople(company, pack, ...known);
@@ -32,9 +31,9 @@ function networkStep(company, pack, {known = [], hissy, tasks = []}, open) {
       <label class="company-goal">Agreed introductions <strong>${progress} of ${introTarget}</strong>
         <progress value="${progress}" max="${introTarget}"></progress>
       </label>
-      <p>${open ? `${goal}. Résumés and interview prep are now available.`
+      <p>${open ? `${goal}.`
         : people ? 'Ask for an introduction to a colleague. If your contact agrees, choose Update and enter the colleague’s name or team.'
-        : 'Ask an employee for an introduction to a teammate. If they agree, record who you’ll meet to unlock résumés and interview prep.'}</p>
+        : 'Ask an employee to introduce you to someone on their team. You can work on your résumé or practice interviews at any time.'}</p>
       ${open ? button('company-step', 'Tailor a résumé', 'data-step="resumes"', 'btn') : ''}
       ${people}${add}${suggested}
       <details class="company-tasks"><summary>Outreach plan <small>${tasks.length} tasks</small></summary>
@@ -135,13 +134,14 @@ export function companyHeading(company, hissy) {
 
 export function companyPage(company, pack, ui) {
   const open = unlocked(pack), step = steps.some(([key]) => key === ui.step) ? ui.step : 'network';
-  const body = locked(step) && !open
+  const locked = key => ui.hissy && !open && (key === 'resumes' || key === 'interview');
+  const body = locked(step)
     ? `<section class="panel company-locked"><p class="eyebrow">LOCKED</p><h3>${step === 'resumes' ? 'Your tailored resumes open' : 'Interview prep opens'} once someone agrees to introduce you</h3>
         <p>${step === 'resumes' ? 'You will get a separate resume for each posting, with what it asks for matched to your own lines.' : 'You will get four parts: informational, behavioral, technical, and team and culture fit. Each ends with three questions to ask.'}</p>
         <p class="facts">If a posting is about to close, apply on the employer's site now. This lock only affects this page.</p>${button('company-step', 'Work on my network', 'data-step="network"', 'btn')}</section>`
     : step === 'company' ? companyStep(company) : step === 'resumes' ? resumesStep(company, pack, ui) : step === 'interview' ? interviewStep(company, pack, ui) : networkStep(company, pack, ui, open);
   return `<div class="company-package" data-employer="${esc(company.id)}"><header class="company-head">${companyHeading(company, ui.hissy)}</header>
-    <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) && !open ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
+    <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
     <div class="company-body">${ui.vaultPanel && step==='resumes' ? '<section class="panel" data-resume-vault-panel>'+ui.vaultPanel+'</section>' : ''}${body}</div>
     <p class="facts">Facts were read on ${esc(day(company.checked))} and go out of date. Open the source before you rely on one. No AI service is used, and nothing you enter here is sent to the company.</p></div>`;
 }

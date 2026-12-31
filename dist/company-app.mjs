@@ -24,7 +24,7 @@ export function createCompanyPackages(host) {
   const canExport = value => { const result=verifyResume(base(),value); if(!result.verified) host.toast('Not source-verified. Update your main resume with only true evidence, then tailor again.'); return result.verified; };
   const actions = {
     open() { mine(); host.open(); },
-    step(button) { mine().step = button.dataset.step; redraw('.company-steps [aria-current]'); },
+    step(button) { mine().step = button.dataset.step; delete ui.draft; redraw('.company-steps [aria-current]'); },
     part(button) { mine().part = button.dataset.part; redraw('.company-parts .active'); },
     role(button) { mine().role = button.dataset.id; redraw('.company-role.active'); },
     person(button) { const person = pack().people.find(item => item.id === button.dataset.id); host.openModal(person ? `Update ${person.name}` : 'Add a person', personForm(company, person), `${company.short} network`.toUpperCase()); },
@@ -58,12 +58,12 @@ export function createCompanyPackages(host) {
   };
   const forms = {
     async companyPersonForm(form, values) {
-      const id = form.dataset.id || `person-${crypto.randomUUID()}`, before = unlocked(pack());
+      const id = form.dataset.id || `person-${crypto.randomUUID()}`, gated = isHissy() && !unlocked(pack());
       try {
         const {ownsView} = await save(now => savePerson(now, values, id));
         if (!ownsView) return;
         host.modal.close(); redraw();
-        host.toast(!before && unlocked(pack()) ? 'Resumes and interview prep are open' : 'Saved');
+        host.toast(gated && unlocked(pack()) ? 'Resumes and interview prep are open' : 'Saved');
       } catch (error) { fail('#companyPersonError', error); }
     },
     async companyPostingForm(form, values) {
@@ -92,12 +92,24 @@ export function createCompanyPackages(host) {
     if (installed) return;
     installed = true;
     ensureCompanyStyles(doc);
-    // Only Network changes layout. Leave unsaved résumé edits in place.
     doc.addEventListener('hs-appearance', () => {
       const header = $('.company-head');
       if (!header) return;
-      if (mine().step === 'network') host.refresh();
-      else header.innerHTML = companyHeading(company, isHissy());
+      const view = mine();
+      if (view.step === 'network') return host.refresh();
+      if (unlocked(pack())) {
+        header.innerHTML = companyHeading(company, isHissy());
+        return;
+      }
+      // Hissy still gates prep. Keep unsaved text across a round trip to that theme.
+      const editor = $('.company-body textarea[name=resume]');
+      if (editor && editor.value !== editor.defaultValue) view.draft = {id: editor.form.id, text: editor.value};
+      host.refresh();
+      if (view.draft && !isHissy()) {
+        const box = $(`#${view.draft.id} textarea`);
+        if (box) { box.value = view.draft.text; box.dispatchEvent(new Event('input', {bubbles: true})); }
+        delete view.draft;
+      }
     });
     doc.addEventListener('click', event => {
       const button = event.target.closest?.('[data-action^="company-"]');
