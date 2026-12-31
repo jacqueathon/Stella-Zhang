@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {searchBoards,recommend,researchPanel} from '../dist/career-research.mjs';
-import {careerHistoryReader} from '../dist/career-history.mjs';
+import {careerHistoryReader,historyBonus} from '../dist/career-history.mjs';
 
 const model=JSON.parse(readFileSync(new URL('../dist/career-model.json',import.meta.url)));
 const profile={id:'account-one',focus:'Data & analytics',roles:'Data Analyst',goal:'Analyze business performance',
@@ -70,15 +70,15 @@ test('missing, questionnaire-only and malformed history retain exact scores, ord
   }
 });
 
-test('title, industry, transferable experience and general years provide separate bounded evidence',async()=>{
+test('title, industry and transferable experience count but years never change the score',async()=>{
   const score=async history=>ranked(await search(history)).find(x=>x.title==='Credit Risk Data Analyst').score;
   const base=await score();
   const noTransfer={...bank,industry_history:[]};
   assert.ok(await score({recent_titles:bank.recent_titles})>base);
   assert.ok(await score({top_industry:bank.top_industry})>base);
   assert.ok(await score(bank)>await score(noTransfer));
-  assert.ok(await score({years_experience:3})>base);
-  assert.equal(await score({years_experience:2.9}),base);
+  assert.equal(await score({years_experience:3}),base);
+  assert.deepEqual(ranked(await search({...bank,years_experience:0})),ranked(await search(bank)));
   assert.ok(await score(bank)<=base+3.25);
   assert.equal(await score({...bank,industry_history:[{...bank.industry_history[0],why:'different text'}]}),await score(bank));
 });
@@ -97,7 +97,7 @@ test('history cannot override seniority or stage, or be mistaken for specialist 
   assert.deepEqual(ranked(await search({years_experience:6},d,p),p),base);
 });
 
-test('transferable roles can cross industries and years must describe general work',async()=>{
+test('transferable roles can cross industries without rewarding general or specialist years',async()=>{
   const jobs=mockBoards([
     ['discord','Credit Risk Data Analyst','Use SQL and Tableau to model risk for a technology platform.',0],
     ['figma','Operations Data Analyst','Use SQL. 3+ years of professional experience required.',0],
@@ -106,8 +106,7 @@ test('transferable roles can cross industries and years must describe general wo
   const scores=async row=>Object.fromEntries(ranked(await search(row,jobs)).map(r=>[r.title,r.score]));
   const original=await scores(null);
   const general=await scores({years_experience:3});
-  assert.ok(general['Operations Data Analyst']>original['Operations Data Analyst']);
-  assert.equal(general['Product Data Analyst'],original['Product Data Analyst']);
+  assert.deepEqual(general,original);
   assert.ok((await scores(bank))['Credit Risk Data Analyst']>(await scores({...bank,industry_history:[]}))['Credit Risk Data Analyst']);
 });
 
@@ -123,7 +122,7 @@ test('only the signed-in owner is queried, with stale sessions, cancellation and
   };
   const read=careerHistoryReader(client,'one',()=>active);
   assert.deepEqual(await read(),bank);
-  assert.deepEqual(calls,['customer_insights','years_experience,top_industry,industry_history,recent_titles',['owner_id','one']]);
+  assert.deepEqual(calls,['customer_insights','top_industry,industry_history,recent_titles',['owner_id','one']]);
   client.maybeSingle=async()=>{active=false;return {data:bank}};
   assert.equal(await read(),null);
   const count=calls.length;
@@ -135,4 +134,15 @@ test('only the signed-in owner is queried, with stale sessions, cancellation and
   assert.equal(await read(),null);
   client.maybeSingle=async()=>{throw Error('offline')};
   assert.equal(await read(),null);
+});
+
+test('only encode relevant career evidence once per search and never encode years',()=>{
+  let calls=0;
+  const encode=()=>{calls++;return [1]};
+  assert.equal(historyBonus({years_experience:5},{},encode),null);
+  const bonus=historyBonus(bank,{},encode);
+  assert.equal(bonus({title:'Product Analyst',excerpt:'Retail',v:[1]}),0);
+  assert.equal(calls,0);
+  for(let i=0;i<3;i++) assert.ok(bonus({title:'Credit Risk Analyst',excerpt:'Banking',v:[1]})>0);
+  assert.equal(calls,1);
 });

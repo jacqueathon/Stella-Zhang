@@ -7,7 +7,7 @@ export function careerHistoryReader(client, owner, current) {
       const timeout = AbortSignal.timeout(2500);
       const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const {data, error} = await client.from('customer_insights')
-        .select('years_experience,top_industry,industry_history,recent_titles')
+        .select('top_industry,industry_history,recent_titles')
         .eq('owner_id', owner).abortSignal(stop).maybeSingle();
       return error || stop.aborted || !current() ? null : data;
     } catch {
@@ -28,14 +28,9 @@ const industryTerms = name => name.toLowerCase().split(/\s+(?:&|and)\s+/)
   .map(t => tokens(t).join(' '))
   .filter(t => t.length >= 3 && !['consumer','services','food service'].includes(t));
 
-// Only explicit general experience minima. Total working years do not establish
-// years using a particular tool, in an industry or in a specific job.
-const generalYears = /\b(?:(?:minimum(?: of)?|at least)\s+(\d{1,2})\+?|(\d{1,2})\+)\s+years?\s+of\s+(?:(?:total|professional|work|overall)\s+)*experience(?: required)?(?=\s*(?:[.;]|$))/i;
-
+// Employment duration never changes a match. Use only role and industry evidence.
 export function historyBonus(row, model, encode) {
   if (!row) return null;
-  const years = Number.isFinite(row.years_experience) && row.years_experience > 0 && row.years_experience <= 80
-    ? row.years_experience : 0;
   const titles = Array.isArray(row.recent_titles) ? row.recent_titles.slice(0,5).map(s => clean(s,70)) : [];
   const prior = meaningful(titles.join(' '));
   const sectors = new Map();
@@ -48,9 +43,9 @@ export function historyBonus(row, model, encode) {
       if (name && ['direct','transferable','limited'].includes(entry.relevance)) sectors.set(name,entry.relevance);
     }
   }
-  if (!years && !prior.length && !sectors.size) return null;
+  if (!prior.length && !sectors.size) return null;
   const industries = [...sectors].map(([name,level]) => ({terms:industryTerms(name),level,primary:name===top}));
-  const vector = encode(model, prior.join(' ')+' '+top);
+  let vector;
   return job => {
     const title = new Set(tokens(job.title));
     const role = prior.some(t => title.has(t));
@@ -64,12 +59,11 @@ export function historyBonus(row, model, encode) {
     // A past industry can differ from the new one. Only carry the transferable
     // label across sectors when a specific past responsibility also matches.
     if (!industry && role && industries.some(item => item.level==='transferable')) industry = 0.35;
-    const requirement = job.excerpt?.match(generalYears);
-    const minimum = Number(requirement?.[1] ?? requirement?.[2]);
-    const experience = minimum>0 && years>=minimum ? 0.45 : 0;
     // Use the same normalized 10,000-scale projection as Brian's job vectors.
     // Require concrete overlap before adding semantic similarity. No deductions.
-    const similarity = role || industry ? vector.reduce((sum,x,i)=>sum+x*(job.v[i]||0),0)/1e8 : 0;
-    return Math.min(3.25,(role ? 1.25 : 0) + industry + experience + 0.4*Math.max(0,similarity));
+    if (!role && !industry) return 0;
+    vector ??= encode(model, prior.join(' ')+' '+top);
+    const similarity = vector.reduce((sum,x,i)=>sum+x*(job.v[i]||0),0)/1e8;
+    return Math.min(3.25,(role ? 1.25 : 0) + industry + 0.4*Math.max(0,similarity));
   };
 }

@@ -49,9 +49,15 @@ button { background: var(--primary); border-color: var(--primary); border-radius
 #workspace :is(input,textarea,select):focus { background:white; }
 #workspace .field-help { margin:.55rem 0 0; font-size:.88rem; color:#48596b; }
 #workspace button { margin-top:1rem; padding-inline:1.5rem; }
+#review-result:empty,
+#school-tools:has(.resume-choice) > :is(.field-help,label:has(#school-source)),
+#workspace:has(#resume-upload) #school-tools:has(.resume-choice) > label { display:none; }
+#workspace .resume-choice label { display:flex; align-items:center; gap:.55rem; margin:.75rem 0 0; cursor:pointer; }
+#workspace .resume-choice input[type=checkbox] { width:1.15rem; height:1.15rem; min-height:0; margin:0; padding:0; accent-color:var(--primary); }
+#school-options { overflow-wrap:anywhere; }
 #profile-error { color:#962818; }
 #skill-tools { border-top:1px solid var(--line); margin-top:1rem; padding-top:1rem; }
-#skill-tools summary { color:var(--primary); font-weight:600; cursor:pointer; }
+#skill-tools summary, #school-tools summary { color:var(--primary); font-weight:600; cursor:pointer; }
 #workspace #skill-results button { margin:.5rem .45rem 0 0; padding:.4rem .8rem; }
 @media(max-width:640px) {
   #workspace .profile-grid { grid-template-columns:minmax(0,1fr); }

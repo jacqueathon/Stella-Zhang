@@ -35,6 +35,7 @@ export function installSchoolPicker(form){
     file.value=source.value='';
     out.replaceChildren();
     el('school-tools').open=false;
+    el('review-result').textContent='';
   }
   function suggest(value){
     out.replaceChildren();
@@ -52,20 +53,38 @@ export function installSchoolPicker(form){
     }
     if(!out.children.length)out.textContent='Enter your university or college above.';
   }
-  source.oninput=()=>{revision++;file.value='';suggest(source.value);};
+  source.oninput=()=>{revision++;el('review-result').textContent='';file.value='';suggest(source.value);};
+  function finish(field) {
+    reset();
+    if (field) {
+      el('review-result').textContent='Added to your draft. Save your workspace to keep changes.';
+      form.elements[field].focus();
+    } else el('school-tools').querySelector('summary').focus();
+  }
+  function render(module,sections) {
+    module.showReview(form,out,module.reviewOptions(sections),finish);
+    el('school-tools').open=true;
+  }
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
     source.value='';
     out.replaceChildren();
+    el('review-result').textContent='';
     if(!f)return;
-    if(f.size>100000 || !/\.txt$/i.test(f.name)){
-      out.textContent='Choose a .txt file under 100 KB or paste your education section.';
+    const word=/\.docx$/i.test(f.name);
+    if(word ? f.size>5*1024*1024 : !/\.txt$/i.test(f.name) || f.size>100000){
+      out.textContent='Choose a .txt file up to 100 KB or a .docx file up to 5 MB.';
       return;
     }
     try{
-      const value=await f.text();
-      if(ticket===revision)suggest(value);
-    }catch{if(ticket===revision)out.textContent='Paste your education section instead.';}
+      const read=word ? Promise.all([import('../company-docx.mjs'),f.arrayBuffer()])
+        .then(([doc,bytes])=>doc.readResumeFile(f.name,new Uint8Array(bytes))) : f.text();
+      const [module,value]=await Promise.all([import('./resume-review.mjs'),read]);
+      if(ticket!==revision)return;
+      const sections=module.sectionsForReview(value);
+      if(sections.length)render(module,sections);
+      else suggest(value.slice(0,12000));
+    }catch{if(ticket===revision)out.textContent='Could not read that file. Enter your details manually.';}
   };
   return reset;
 }

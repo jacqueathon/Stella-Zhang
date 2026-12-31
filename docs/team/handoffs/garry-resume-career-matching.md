@@ -1,21 +1,18 @@
-# Career history in My matches
+# Résumé review and matching in My matches
 
-Garry Chilton (@garrychilton) · `garry/resume-career-matching` · Garry Version 13 - Use résumé career history in live job matching
+Garry Chilton (@garrychilton), `garry/resume-career-matching`, [PR #229](https://github.com/jacqueathon/Stella-Zhang/pull/229). Original checkpoint Garry Version 13 (`80ed258`), based on #227 (`f468092`). Local follow-up, published version unassigned. See the session handoff for the new hash.
 
-Based on main `f4680929aa6aaf0007a46afaf34eb0c043c114f9` (#227). See the PR for the final checkpoint SHA, current checks and merge order.
+## What changed
 
-## Behavior
+- The existing school picker reviews text and Word files on the device. It keeps the pasted-school lookup. Students can edit, check and add school, degree and project suggestions to the existing draft, or skip them. No preselection or automatic skill extraction. The separate manual skill helper stays available.
+- A successful review fills only empty education fields and appends distinct confirmed projects within the form limits. Nothing is written until Save workspace. A replacement file or account reset clears pending results. Scans and unconventional headings can require manual entry.
+- Preserve #220's board selection, verified shortlist, career-stage checks, skill weighting and interview evidence. Only related jobs can receive up to 3.25 points for title and industry evidence. Do not request total years or score duration. Keep the signed-in owner filter, profile isolation, abort signal, stale-session protection and original ranking fallback. Contact data and private notes stay out of job requests.
+- #222 (`26f8ba3`) separately owns sign-up uploads, customer insights, their migration and disclosure. This branch targets main. The shared PDF/Word upload connection was tested locally with #222 and is held separately until its upload code lands. Recheck against the merged version before connecting it. Do not import the other PR into this branch or ask students to upload twice.
 
-Only a signed-in live job search reads the owner's years worked, top industry, industry history and prior titles from the optional `customer_insights` table introduced by #222. No join, write, new table or UI change. The regular workspace is still the source of current goals and skills. The reader uses the signed-in client, owner filter, session generation and search abort signal. A missing migration, no résumé, questionnaire alone, failed read or inactive account leaves ranking unchanged.
+## Efficiency and verification
 
-#220 still selects and verifies the shortlist. The optional adjustment only applies to already relevant, eligible-for-ranking results after verification. It uses the existing semantic projection alongside specific previous role terms, the strongest matching industry, transferable experience and explicit general years. It adds up to 3.25 points, never rejects a job and does not infer time using a specific tool. The weights are a design choice to evaluate with students. The scorer is private to the search and profile instance. No history in profile storage, job payloads, cards or employer requests. Network and prep tools that consume the live jobs can see the updated ordering.
+Reuse the school picker, school aliases, Word reader, profile validation, workspace save and existing job encoder. The tailoring parser treats the first block as a header and can mistake degree abbreviations for headings. The review reads only bounded sections and offers at most three schools, three degrees and five projects. Load review code on file selection, discard stale work and defer the history vector until the first concrete match. Removed the years query, threshold matcher and bonus. Existing form styles remain shared.
 
-## Compatibility and review
+Run `node --test tests/*.test.mjs` and `npm run build:account` with fixture settings. Local checks passed in the standalone branch and a disposable #222 integration, with synthetic accounts only. In the integrated browser fixture, the upload read one file, loaded one additional local review module (~3 KB gzip), and issued no extra account or board requests. Check keyboard selection, skip, edits, replacement, persistence and narrow layouts in both themes. Real migrated staging access remains unverified.
 
-- #222 (`26f8ba3`) supplies the original scanner, account write and owner-only read policy. Leave its deployment and disclosure checks in place. Either change can merge first. Until the table exists, searches fall back to profile-only results. No backfill or migration here.
-- Preserve #220 (`3f3d856`) matching, interview evidence and board limits, #227 navigation, archived jobs, and the existing signed-in account integrations. Review shared dashboard and ranking paths alongside the Jobs redesign (`59afc4a`).
-- Check #173 (`1ac38eb`) and #221 (`47fad12`) independently and together with #222. The V12 handoff records the replacement of drafts #172 (`4ae5a6b`) and #174 (`c780dc8`). Their existing conflicts on main remain separate. Keep that stack out of deployment.
-
-## Verification
-
-Ran `node --test tests/career-history.test.mjs` with privacy, ranking, stage, transfer, fallback and cancellation cases. A local Chrome check used fake accounts and board responses to exercise the signed-in search, an absent table and a later refresh without history. Use `node --test tests/*.test.mjs` and `npm run build:account` in clean snapshots. Final combined results are recorded on the PR. No production data or deployment. Verify owner isolation and query timing against a migrated staging project before rollout.
+Against main, application +278 / −17 / net +261, tests +243 / −0 / net +243, documentation +18 / −0 / net +18. No other or binary changes.
