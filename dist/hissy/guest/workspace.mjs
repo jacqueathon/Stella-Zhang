@@ -129,8 +129,8 @@ export async function mount(){
      research.innerHTML=jobsNav(insights?'companies':'feed',{saved:true})
      if(insights){
        const note=document.createElement('a')
-       note.href='/account/'
-       note.textContent='Sign in for more employers →'
+       note.href='/account/?view=signup'
+       note.textContent='Register for more reports →'
        research.querySelector('.insights-guide').append(note)
      }
    }catch{

@@ -240,10 +240,10 @@ const css=`<style>
 </style>`;
 
 let session;
-export function configureHydraIntel(read,preferences){
+export function configureHydraIntel(read,preferences,guest=null){
   session?.controller.abort();
   if(session)for(const entry of session.cache.values())entry.release();
-  session=typeof read==='function'?{read,preferences,controller:new AbortController(),cache:new Map()}:null;
+  session=typeof read==='function'?{read,preferences,guest,controller:new AbortController(),cache:new Map()}:null;
   for(const el of globalThis.document?.querySelectorAll?.('hydra-intel,hydra-intel-directory')||[])el.reset();
 }
 
@@ -272,7 +272,7 @@ async function lookup(ctx,employer){
   const entry=request(ctx,employer);
   const rows=await entry.pending;
   if(ctx!==session||Date.now()>=entry.expires)return null;
-  const brief=rows?.length===1&&buildBrief(rows[0],employer);
+  const brief=rows?.length===1&&(ctx.guest?ctx.guest.prepare(rows[0],employer,buildBrief):buildBrief(rows[0],employer));
   // Both views can mount in successive tasks. Share a miss briefly so an
   // immediate failure does not issue a second call for the same open job.
   if(!brief){
@@ -286,7 +286,7 @@ async function lookup(ctx,employer){
     }
     return rows?.length===0?{empty:true}:null;
   }
-  return {...brief,expires:entry.expires,cutoff:Date.parse(rows[0].hiring_at)+maxAge};
+  return {...brief,expires:entry.expires,cutoff:brief.cutoff??(Date.parse(rows[0].hiring_at)+maxAge)};
 }
 
 if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
@@ -386,6 +386,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       sheet.href='/company-insights.css';
       const draw=(open=true)=>{
         result.innerHTML=brief.html;
+        if(brief.forecastOnly)return;
+        if(brief.forecast)result.querySelector('.lead').insertAdjacentHTML('afterend',brief.forecast);
         const details=result.querySelector('details');
         // The approved report and the listing snapshot can have different dates.
         details.querySelector('summary .hint').innerHTML=`<span>Report date ${dated(brief.asOf)}</span>
@@ -406,7 +408,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         search=ui.employerSearch(panel,select,ctx.preferences,history);
         this.shadowRoot.append(sheet);
         this.toggleAttribute('enhanced',!!ctx.preferences);
-        if(brief)draw(result.querySelector('details').open);
+        if(brief&&!brief.forecastOnly)draw(result.querySelector('details').open);
       };
       this.appearance=()=>{
         if(this.hasAttribute('illustrated')){
@@ -417,7 +419,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
           search=null;
           sheet.remove();
           this.removeAttribute('enhanced');
-          if(brief)draw(result.querySelector('details').open);
+          if(brief&&!brief.forecastOnly)draw(result.querySelector('details').open);
         }else{
           // A switch back to Hissy must not wait for Standard's optional assets.
           this.enhancement=new AbortController();
@@ -448,6 +450,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         const employer=select.value;
         if(select.disabled||!directory?.names.has(employer)||!panel.open)return;
         directory.selected=employer;
+        const prompt=ctx.guest?.gate(employer);
+        if(prompt){
+          result.innerHTML=prompt;
+          status.textContent='Account required';
+          return;
+        }
         const ticket=this.ticket={};
         status.textContent='Loading employer brief…';
         const response=await lookup(ctx,employer);
@@ -456,7 +464,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(response.empty)return notice('No verified report is available right now. Please check back later.','Check again');
         brief=response;
         draw();
-        status.textContent='Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
+        status.textContent=ctx.guest?(brief.forecastOnly?'Forecast only':'Public report'):
+          'Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
         this.expiry=setTimeout(()=>{
           if(!current(ticket))return;
           resetView();
@@ -484,7 +493,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
           entry.release();
           return notice('No employer briefs are available right now.');
         }
-        for(const name of directory.names)select.add(new Option(name,name));
+        if(ctx.guest)ctx.guest.populate(select,rows);
+        else for(const name of directory.names)select.add(new Option(name,name));
         select.value=directory.selected;
         select.disabled=false;
         if(requested&&!directory.names.has(requested)){
