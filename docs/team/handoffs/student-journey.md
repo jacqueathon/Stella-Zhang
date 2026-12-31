@@ -38,7 +38,13 @@ The headline names the employer and role. Only a confirmed posting date within t
 
 The 30 December edition includes [Los Angeles metro payroll figures](https://www.bls.gov/news.release/metro.htm), [hiring plans](https://www.prnewswire.com/news-releases/2027-hiring-forecast-84-of-us-hiring-managers-remain-positive-despite-persistent-talent-shortages-302975372.html) and [consumer perceptions](https://www.prnewswire.com/news-releases/us-consumer-confidence-retreated-in-december-302973651.html). These manually verified reports expire after 14 days for payrolls and 28 days for surveys. Survey results describe what respondents said. To add a new survey, verify the dated release, wording, time period and link before updating the edition in `dist/labour-briefing.mjs`.
 
-On signed-in Home visits, a read-only Vercel function at `/api/labour-news` checks [The Economics Daily](https://www.bls.gov/opub/ted/) for a relevant US Bureau of Labor Statistics headline less than seven calendar days old. It requests a fixed public URL without user data. The browser reuses results for an hour and the CDN can cache successful reads for six hours. No scheduler or account key is needed. If this route is unavailable, including on static-only hosts, Home keeps its own stories and any unexpired reports. The demo uses only the bundled edition.
+On a signed-in Home visit, the read-only `/api/labour-news` function checks the US Bureau of Labor Statistics’ [The Economics Daily](https://www.bls.gov/opub/ted/). If there is no eligible headline, it checks the annual index and then the Department of Labor’s [weekly unemployment claims releases](https://www.dol.gov/index.php/newsroom/releases/eta). A blocked or rate-limited host receives no second request. The function accepts only fixed official sources, a matching publication date and a link less than seven calendar days old. Requests include no account data. There is no timer, scheduler or account key.
+
+The `X-Hydra-News` response header reports what each source returned. A successful response may be cached by the CDN for an hour and by the browser for 15 minutes. A miss is eligible for another attempt on a later visit after five minutes at the CDN or one minute in the browser. A warm server or browser can retain a previously verified headline until its original expiry. Static demo accounts use the bundled reports only.
+
+## Company report dates
+
+Both Company Insights themes display the approved report’s date and the separately checked listings date in UTC. A valid empty response means that no verified edition was returned. It can be awaiting review, stale or unavailable for another reason. Do not infer a cause in the interface or use an unapproved draft. A connection failure offers a retry. Existing hiring snapshot and evidence checks still apply.
 
 ## Reproduce the original discrepancy
 

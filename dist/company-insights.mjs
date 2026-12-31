@@ -335,8 +335,9 @@ export function employerSearch(panel,select,preferences,history){
 function formatBrief(details,employer,mix){
   const title=details.querySelector('summary strong').parentElement;
   title.className='company-name';
-  const [total,date]=title.querySelector('.hint').textContent.split(' · ');
-  title.innerHTML=`<span class="intel-label">Hydra Intel</span><strong>${esc(employer)}</strong><span class="hint">${esc(total)}<span>${esc(date)}</span></span>`;
+  const dates=title.querySelector('.hint');
+  title.innerHTML=`<span class="intel-label">Hydra Intel</span><strong>${esc(employer)}</strong>`;
+  title.append(dates);
 
   const body=details.querySelector('.body');
   const [updates,hiring,explanations,work,question]=body.querySelectorAll(':scope > section');
