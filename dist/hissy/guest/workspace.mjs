@@ -1,3 +1,4 @@
+import {welcomeMessage} from '../welcome.mjs'
 import {dashboard,guestBriefing} from './dashboard.mjs'
 import { projectUrl, publicKey } from '../../account/config.mjs'
 import { escapeHtml as esc } from '../../core.mjs'
@@ -79,7 +80,7 @@ export async function mount(){
     <h1>Welcome to <span>HydraStack!</span></h1>
     <p>I’ll show you who’s hiring, why they’re hiring and how to get hired.</p>
     <form id="hero" role="search"><input name="term" maxlength="100" type="search" aria-label="Search jobs or companies" placeholder="Search jobs or companies"><button class="primary">Find jobs</button></form>
-    <img src="/hissy/guest/welcome.svg" alt="Hissy here. Let me help you land that job.">
+    ${welcomeMessage}
    </section>
    <div class="shortcuts"><a href="#insights">${art('city')}Company insights</a>
     ${[['profile','credentials'],['network','coffee'],['tasks','checklist']].map(([key,img])=>`<button data-private="${key}">${art(img)}${personal[key]}</button>`).join('')}</div>

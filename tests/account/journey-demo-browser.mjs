@@ -56,6 +56,17 @@ try {
     assert.ok(size[0]<=size[1]+1,theme+' '+s+' overflows '+size);
     assert.deepEqual(errors,[]);
   }
+  async function checkBanner(banner){
+    const line=banner.locator('form + .h-career-line');
+    assert.equal(await line.innerText(),'Alternative data isn’t just for Wall Street.\nPut it to work for your career.');
+    const image=banner.getByRole('img',{name:'Hissy Here. Let me help you land that job.',exact:true});
+    await image.waitFor();
+    await image.evaluate(img=>img.decode());
+    const [box,search,message,art]=await Promise.all([banner,banner.locator('form'),line,image].map(el=>el.boundingBox()));
+    assert.ok(message.y>=search.y+search.height);
+    assert.ok(message.x+message.width<=art.x+1 || message.y+message.height<=art.y+1);
+    assert.ok(art.y>=box.y-1 && art.y+art.height<=box.y+box.height+1);
+  }
   const click=selector=>p.locator(selector).first().click();
   const openGuide=async()=>{
     if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
@@ -68,7 +79,7 @@ try {
     await guest.waitFor({state:'visible'});
     await check('guest-home');
     assert.match(await guest.locator('main').innerText(),/who’s hiring, why they’re hiring and how to get hired/);
-    await guest.getByRole('img',{name:/Hissy here. Let me help you land that job/}).waitFor();
+    await checkBanner(guest.locator('.welcome'));
     assert.equal(await guest.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/account/');
     await guest.locator('.mr-home .mr-lines').waitFor();
     await guest.locator('#latest a').first().waitFor();
@@ -164,6 +175,7 @@ try {
   await p.waitForSelector('.mr-home .mr-lines > li:visible');
   await p.evaluate(()=>document.fonts.ready);
   await check('home');
+  if(theme==='hissy')await checkBanner(p.locator('.h-welcome'));
   const edges=await p.locator('.h-launch:visible,hs-market.mr-home,.fy').evaluateAll(nodes=>
     nodes.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right)]}));
   assert.equal(edges.length,theme==='hissy'?3:2);
