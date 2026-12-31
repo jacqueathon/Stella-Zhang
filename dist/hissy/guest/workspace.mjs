@@ -127,12 +127,6 @@ export async function mount(){
        closeDirectory=openDirectory()
      }
      research.innerHTML=jobsNav(insights?'companies':'feed',{saved:true})
-     if(insights){
-       const note=document.createElement('a')
-       note.href='/account/?view=signup'
-       note.textContent='Register for more reports →'
-       research.querySelector('.insights-guide').append(note)
-     }
    }catch{
      if(ticket===routeTicket)research.innerHTML='<p role="alert">Company insights couldn’t load. <button data-retry>Try again</button></p>'
    }

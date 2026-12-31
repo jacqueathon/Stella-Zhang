@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {waveChart,registration,guestDirectory} from '../dist/hissy/guest/insights.mjs'
+import {waveChart,category,categories,guestDirectory} from '../dist/hissy/guest/insights.mjs'
 
 const forecast={year:2027,as_of:'2026-12-31T00:00:00Z',probabilities:[0,.26,.68,1]}
 const now=Date.parse(forecast.as_of)
@@ -19,12 +19,22 @@ test('incomplete, malformed or expired forecasts produce no chart',()=>{
  for(const time of [now-3600000,now+72*3600000])assert.equal(waveChart(forecast,'Test',time),'')
 })
 
-test('unknown employers default to registration and never render a report',()=>{
+test('coverage groups organise the pilot without restricting any released brief',()=>{
+ assert.equal(category({report:true,outlook:true,featured:true}),0)
+ assert.equal(category({report:true,outlook:false,featured:true}),1)
+ assert.equal(category({report:false,outlook:true}),2)
+ assert.equal(category({report:true,outlook:false,featured:false}),3)
+ assert.doesNotMatch(categories.join(' '),/register|account required/i)
  const dir=guestDirectory()
- const panel=dir.gate('<Test>')
- assert.equal(panel,registration('<Test>'))
- assert.match(panel,/&lt;Test&gt;/)
- assert.match(panel,/href="\/account\/\?view=signup"/)
- assert.equal(dir.prepare({employer:'Test',forecast},'Test',()=>assert.fail()),null)
+ const report={html:'Reviewed report',at:now}
+ const result=dir.prepare({employer:'Test',report},'Test',r=>r)
+ assert.equal(result.html,report.html)
+ assert.equal(result.forecast,'')
+ assert.equal(result.cutoff,now+36*3600000)
+})
+
+test('a missing report or a mismatched company cannot render a brief',()=>{
+ const dir=guestDirectory()
+ assert.equal(dir.prepare({employer:'Test'},'Test',()=>null),null)
  assert.equal(dir.prepare({employer:'Other'},'Test',()=>assert.fail()),null)
 })

@@ -450,12 +450,6 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         const employer=select.value;
         if(select.disabled||!directory?.names.has(employer)||!panel.open)return;
         directory.selected=employer;
-        const prompt=ctx.guest?.gate(employer);
-        if(prompt){
-          result.innerHTML=prompt;
-          status.textContent='Account required';
-          return;
-        }
         const ticket=this.ticket={};
         status.textContent='Loading employer brief…';
         const response=await lookup(ctx,employer);

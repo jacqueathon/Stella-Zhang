@@ -15,17 +15,17 @@ try {
       assert.equal(r.request().method(),'POST');
       const {p_employer:employer}=r.request().postDataJSON();
       if(employer===null)return r.fulfill({json:[
-        {employer:'SpaceX',report:true,outlook:true},{employer:'Figma',report:true,outlook:false},
-        {employer:'Disney',report:false,outlook:true},{employer:'Locked',report:false,outlook:false}
+        {employer:'SpaceX',report:true,outlook:true},{employer:'Figma',report:true,outlook:false,featured:true},
+        {employer:'Disney',report:false,outlook:true},{employer:'Anduril Industries',report:true,outlook:false}
       ]});
-      assert.ok(['SpaceX','Figma','Disney'].includes(employer));
+      assert.ok(['SpaceX','Figma','Disney','Anduril Industries'].includes(employer));
       const hiring_at=new Date(Date.now()-60000).toISOString();
       const forecast={as_of:hiring_at,year:2027,probabilities:[0.25,0.5,0.8,0.6]};
       const report={employer,hiring_at,openings:2,departments:{engineering:2},
         edition:{employer,as_of:hiring_at,lead:employer+' update',reading:'Hiring mix',work:'Work',
           question:'What does the team need?',hypotheses:[],chart:null,
           facts:[{date:hiring_at.slice(0,10),title:'Release',fact:'New project',url:'https://example.org/report'}]}};
-      return r.fulfill({json:[{employer,report:employer==='Disney'?null:report,forecast:employer==='Figma'?null:forecast}]});
+      return r.fulfill({json:[{employer,report:employer==='Disney'?null:report,forecast:['SpaceX','Disney'].includes(employer)?forecast:null}]});
     }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
       const {company,keywords,page_number}=r.request().postDataJSON();
@@ -83,16 +83,19 @@ try {
     await directory.getByText('SpaceX update').waitFor();
     assert.equal(await directory.locator('.odds-grid b').count(),4);
     await check('guest-company');
-    await companies.selectOption('Locked');
-    assert.equal(await directory.locator('.join').getAttribute('href'),'/account/?view=signup');
-    assert.equal(await directory.locator('.lead,.odds').count(),0);
-    await check('guest-register');
+    assert.equal(await companies.locator('optgroup').count(),4);
+    assert.doesNotMatch(await companies.textContent(),/Register|Account required/);
+    await companies.selectOption('Anduril Industries');
+    await directory.getByText('Anduril Industries update').waitFor();
+    assert.equal(await directory.locator('.odds').count(),0);
+    assert.equal(await directory.getByRole('link',{name:'Create account'}).count(),0);
+    await check('guest-brief');
     await companies.selectOption('Disney');
     await directory.getByText(/Disney · Hiring wave probability/).waitFor();
-    assert.equal(await directory.locator('.lead,.join').count(),0);
+    assert.equal(await directory.locator('.lead').count(),0);
     await companies.selectOption('Figma');
     await directory.getByText('Figma update').waitFor();
-    assert.equal(await directory.locator('.odds,.join').count(),0);
+    assert.equal(await directory.locator('.odds').count(),0);
     await companies.selectOption('SpaceX');
     await directory.getByText('SpaceX update').waitFor();
     await guest.getByRole('button',{name:'Explore jobs'}).click();
