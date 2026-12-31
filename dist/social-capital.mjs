@@ -41,7 +41,9 @@ export function normCompany(n) {
   let s = (n || '').toLowerCase().replace(/&/g, ' and ').replace(/[.,'’"()/-]/g, ' ');
   s = s.replace(/\b(inc|llc|ltd|limited|corp|corporation|co|company|plc|gmbh|lp|llp|the)\b/g, ' ');
   s = s.replace(/\b(u s a|u s|united states|usa)\b/g, 'us').replace(/\s+/g, ' ').trim();
-  return s.replace(/ and$/, '').trim();
+  s = s.replace(/ and$/, '').trim();
+  // The sample export contains both spellings. Never match arbitrary prefixes.
+  return s === 'anduril' ? 'anduril industries' : s;
 }
 
 const INDEP = /^(self employed|selfemployed|freelance|freelancer|independent|independent consultant|stealth|stealth startup|confidential|n a|na|none|unemployed|retired|student|seeking.*|looking.*|open to work|consultant)$/;
@@ -82,15 +84,19 @@ export function seniority(title) {
 }
 
 const RXREC = /\b(recruit\w*|talent acquisition|talent partner|sourcer|headhunter|staffing|human resources|hr business partner|people operations)\b/;
-const RXMGR = /\b(manager|director|head of|lead|principal|chair|dean|supervisor|captain|major|colonel|commander|chief of staff)\b/;
+const RXMGR = /\b(manager|director|head of|team lead|chair|dean|supervisor|captain|colonel|commander|chief of staff)\b/;
+export function possibleTeamLead(title) {
+  const t = (title || '').toLowerCase();
+  return RXMGR.test(t) && !/\b(project|product|account|program|programme|portfolio|case|community|social media) manager\b/.test(t);
+}
 export function hireRole(title, sen) {
   const t = (title || '').toLowerCase();
   if (RXREC.test(t)) return 'recruiter';
   if (sen >= 4) return 'executive';
-  if (RXMGR.test(t)) return 'manager';
+  if (possibleTeamLead(t)) return 'manager';
   return '';
 }
-export const HIRE_LABELS = Object.freeze({recruiter: 'Recruiters', manager: 'Hiring managers', executive: 'Executives'});
+export const HIRE_LABELS = Object.freeze({recruiter: 'Recruiters', manager: 'Possible team leads', executive: 'Executives'});
 
 // raw: output of readConnections. now: ms timestamp (injectable so tests are stable).
 export function buildNetwork(raw, now = Date.now()) {
@@ -156,7 +162,7 @@ export function hiringGroups(net) {
 export function peopleAt(net, companyName) {
   const k = normCompany(companyName);
   if (!k) return [];
-  return Object.values(net.comps).filter(c => c.key !== 'independent' && (c.key === k || c.key.startsWith(k + ' ') || k.startsWith(c.key + ' '))).flatMap(c => c.people);
+  return k !== 'independent' && Object.hasOwn(net.comps,k) ? net.comps[k].people.slice() : [];
 }
 
 // Fictional demo network so the tab works without a real export. Names are invented.

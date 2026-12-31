@@ -1,4 +1,5 @@
 // Run from the repository root with the same Playwright variables as synthetic-browser.mjs.
+import {openView} from './workspace-nav.mjs';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
@@ -39,13 +40,13 @@ try{
       await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{})));});
       await page.screenshot({path:resolve(process.env.PROGRESS_CAPTURES,name+width+'.png'),animations:'disabled'});
     };
-    const nav=view=>page.locator('.deck-stop[data-view="'+view+'"]').click();
+    const nav=view=>openView(page,view);
     const card=n=>page.locator('[data-saved-id$="/'+n+'"]');
     const focused=locator=>locator.evaluate(el=>document.activeElement===el);
     const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 &&
       [...document.querySelectorAll('#myProgress .pg-item,#myProgress .pg-controls')].every(el=>el.scrollWidth<=el.clientWidth+1)));
     await page.goto(origin+'/account/index.html');
-    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    await page.locator('.h-nav [data-menu=tasks]').waitFor();
     if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await card(0).waitFor();

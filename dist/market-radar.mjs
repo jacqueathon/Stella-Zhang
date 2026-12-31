@@ -2,13 +2,16 @@
 // contacts never become search terms in a background request.
 import {escapeHtml as esc} from './core.mjs';
 import {employerDirectory,briefMarkup} from './hydra-intel.mjs';
-import {historyBadge} from './h1b.mjs';
+import {readReport,readTotals,validForecast} from './radar-data.mjs';
+import {indexHistory,historyContent} from './h1b.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {recent,companyNote} from './job-intelligence.mjs';
-import {timing,timelineListings} from './role-outlook.mjs';
+import {timing} from './role-outlook.mjs';
+import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 import {fetchDailyArticle,labourItems} from './labour-briefing.mjs';
 import {extraBriefs} from './briefing-items.mjs';
+import {companyLogo,installLogoFallback} from './company-logos.mjs';
 import {mountBriefing,snapshotLabel} from './briefing-player.mjs';
 
 const sampleCompanies=regionalAtlas({}).companies;
@@ -123,7 +126,7 @@ export function daily(ctx,rows,observations,now){
     lines.push(item(name+' had '+noun(obs.count,'local job listing')+' on '+date(obs.last),
       (demo?'Archived example. ':'')+change+' The figures track adverts only.',action('open','Compare employers',name)));
   }else lines.push(item(follows.length?'You’re following '+noun(follows.length,'employer'):'Which companies are advertising more roles?',
-    follows.length?'We don’t have comparable recent counts for these employers yet.':'Compare local adverts and follow an employer to see changes here.',action('open','Hiring Radar')));
+    follows.length?'We don’t have comparable recent counts for these employers yet.':'Follow an employer in Hiring Radar to see changes here.',action('open','Hiring Radar')));
   if(news.length)lines.push(news.shift());
   if(repeated.length){
     const {posting,newer,savedAt}=repeated[0];
@@ -186,7 +189,7 @@ export function market({state,customer,atlas,employer,event,directory=[],matches
     matches:demo?demoJobs:matches};
   pending.set(id,ctx);
   queueMicrotask(()=>pending.delete(id));
-  return '<hs-market data-render="'+id+'" class="mr-'+esc(mode)+'"><p role="status">Preparing your '+(mode==='home'?'briefing':'comparison')+'…</p></hs-market>';
+  return '<hs-market data-render="'+id+'" class="mr-'+esc(mode)+'"><p role="status">Preparing '+(mode==='home'?'your briefing':'Hiring Radar')+'…</p></hs-market>';
 }
 
 async function home(root,ctx){
@@ -203,7 +206,7 @@ async function home(root,ctx){
   root.stopBriefing=briefing.destroy;
   root.addEventListener('click',event=>{
     const company=event.target.closest('[data-action="radar-open"]')?.dataset.company;
-    if(owner&&valid(company))owner.selected=[company,...owner.selected.filter(n=>n!==company)].slice(0,2);
+    if(owner&&valid(company))owner.selected=[company];
   });
   const fallback=demo?'DoorDash':ctx.matches[0]?.company;
   const shortlist=(following.length?following:[fallback]).filter(valid).slice(0,3);
@@ -232,17 +235,28 @@ async function home(root,ctx){
 }
 
 
+// Each chart uses its own verified series. Never fill missing observations
+// with zero, join across gaps, or infer a trend from unrelated employers.
+function bars(label,values,type){
+  const peak=Math.max(1,...values.map(([,n])=>n||0));
+  return '<div class="mr-bars '+type+'" role="group" aria-label="'+esc(label)+'">'+values.map(([key,n])=>
+    '<span>'+esc(key)+' <b>'+(n??'—')+'</b><i aria-hidden="true" style="--share:'+
+    (n?100*n/peak:0)+'%"></i></span>').join('')+'</div>';
+}
 function trend(o){
   if(!o)return '<p>No recent local count to verify.</p>';
   const description=o.delta===undefined?'A second comparable date is needed.':
     (o.delta===0?'Unchanged':(o.delta>0?'+':'')+o.delta)+' from '+o.previous+' on '+date(o.first);
-  return '<p><b>'+o.count.toLocaleString('en-GB')+'</b> on '+date(o.last)+'</p><small>'+description+'</small>';
+  const graph=o.delta===undefined?'':bars('Local adverts one week apart',[
+    [date(o.first),o.previous],[date(o.last),o.count]
+  ],'mr-week');
+  return '<p><b>'+o.count.toLocaleString('en-GB')+'</b> on '+date(o.last)+'</p><small>'+description+'</small>'+graph;
 }
 function departments(row){
   if(!row)return '<p>No verified department breakdown.</p>';
   const byTeam=Object.entries(row.departments).filter(([,count])=>count>0).sort((a,b)=>b[1]-a[1]);
-  return '<p>'+noun(row.openings,'tracked advert')+' · '+date(row.hiring_at)+'</p><div class="mr-chips">'+
-    byTeam.map(([name,count])=>'<span>'+esc(name==='unknown'?'Unclassified':name)+' <b>'+count+'</b></span>').join('')+'</div>';
+  return '<p>'+noun(row.openings,'tracked advert')+' · '+date(row.hiring_at)+'</p>'+
+    bars('Tracked adverts by department',byTeam.map(([k,n])=>[k==='unknown'?'Unclassified':k,n]),'mr-team');
 }
 function source(ctx,name,row,now){
   const note=companyNote(name,'',now);
@@ -266,93 +280,130 @@ export function seasonal(activity,name,now=Date.now()){
   if(activity?.employer!==name||!(age>=0&&age<2*day)||activity.seasonal?.year!==2027)return '';
   const mix=timing(activity.seasonal.quarters);
   if(!mix.total)return '';
-  return '<p>Sample of past adverts · '+date(activity.calculated)+'</p><div class="mr-chips">'+
-    [3,0,1,2].map(i=>'<span>Q'+(i+1)+' '+(i===3?'2025':'2026')+' <b>'+(mix.counts[i]||'—')+'</b></span>').join('')+
-    '</div><small>Partial archive. A dash means the sample is missing.</small>';
+  return quarterChart(q=>mix.counts[q-1]||null,activity.calculated);
+}
+function quarterChart(count,calculated){
+  return '<p>Sample of past adverts · '+date(calculated)+'</p>'+
+    bars('Historical adverts by quarter',[4,1,2,3].map(q=>['Q'+q+' '+(q===4?'2025':'2026'),count(q)]),'mr-quarter')+
+    '<small>Partial archive. A dash means the sample is missing.</small>';
 }
 
-export function comparisonCard(ctx,name,now,observation,brief){
-  const {following,directory,demo}=ctx;
-  const local=localChange(observation,name,now,demo);
-  const row=Array.isArray(brief)&&brief.length===1&&briefMarkup(brief[0],name,now)?brief[0]:null;
-  const people=directory.filter(p=>p.company===name);
-  const school=schoolContacts(people,ctx.profile.university);
-  const followed=following.includes(name);
-  const follow='<button type="button" data-action="save" data-type="company" data-id="company:'+esc(name)+'" aria-pressed="'+followed+
-    '" aria-label="Follow '+esc(name)+'">'+(followed?'Following':'Follow employer')+'</button>';
+function pastQuarters(data,now){
+  const age=now-Date.parse(data?.calculated);
+  if(!(age>=0&&age<2*day)||!Array.isArray(data.quarters))return '';
+  const periods=new Map();
+  for(const period of data.quarters){
+    if(!Array.isArray(period))return '';
+    const [y,q,n]=period;
+    if(![1,2,3,4].includes(q)||y!==(q===4?2025:2026)||periods.has(q)||!Number.isSafeInteger(n)||n<=0)return '';
+    periods.set(q,n);
+  }
+  if(!periods.size)return '';
+  return quarterChart(q=>periods.get(q),data.calculated);
+}
 
-  return '<div class="mr-buttons">'+follow+action('company','Company insights',name)+action('jobs',demo?'Sample roles':'View jobs',name)+'</div>'+
-    '<section><h3>Local adverts · OC &amp; LA</h3>'+trend(local)+'</section>'+
-    '<section><h3>Across departments</h3>'+departments(row)+'</section>'+
-    '<section><h3>People to ask</h3><p>'+noun(people.length,'contact')+' in your directory'+
-      (ctx.profile.university?' · '+noun(school.length,'school link'):'')+'</p>'+
-      action('people',school.length?'Check school connections':'Explore people',name,school.length?'data-id="'+esc(school[0].id)+'"':'')+'</section>'+
-    '<section><h3>Company news</h3>'+source(ctx,name,row,now)+'</section>'+
-    '<section><h3>Sponsorship history</h3>'+(demo?'':historyBadge(name)||'')+
-      '<small>'+(demo?'History is unavailable in the sample. ':'')+'Past approvals cannot confirm sponsorship for a vacancy.</small></section>'+
-    '<section><h3>Seasonal patterns</h3><div class="mr-seasons"><p>No comparable quarterly sample.</p></div>'+
-      (demo?'':'<details><summary>Quarterly forecast</summary><hs-wave-summary employer="'+esc(name)+'">Checking forecast…</hs-wave-summary></details>')+'</section>';
+function sponsorship(data,name){
+  const rows=data?.h1b;
+  try{
+    if(Array.isArray(rows)&&rows.every(r=>r?.employer===name)){
+      const history=rows.length?indexHistory({data:rows}):new Map();
+      return (rows.length?bars('Regional approvals by financial year',rows.map(r=>['FY'+r.fy,r.approvals]),'mr-visa'):'')+
+        historyContent(history,name)+'<small>Past approvals cannot confirm sponsorship for a vacancy.</small>';
+    }
+  }catch{} // Invalid rows are unavailable, never zero.
+  return '<p>Regional approval totals are unavailable.</p>';
+}
+
+const art=key=>'<img class="mr-art" alt="" src="/hissy/'+key+'.svg">';
+function outlook(name,forecast,now,local){
+  if(!validForecast(forecast,now))return '<div class="mr-outlook"><div><h2>'+esc(name)+' · Hiring activity</h2>'+
+    '<p>'+(local?'Start with the '+noun(local.count,'local advert')+' seen on '+date(local.last)+'. ':'')+
+    'There’s no current quarterly forecast for this employer.</p></div>'+art('rocket')+'</div>';
+  const {year,probabilities,as_of}=forecast;
+  return '<div class="mr-outlook"><div><small>Experimental · Low confidence · '+date(as_of)+' UTC</small>'+
+    '<h2>'+esc(name)+' · Hiring forecast for '+year+'</h2>'+
+    '<p>Estimated chance of a surge in local job adverts each quarter. Your own chances of getting hired will vary.</p>'+
+    '<div class="mr-odds" role="group" aria-label="Hiring wave probabilities">'+probabilities.map((p,i)=>{
+      const n=Math.round(p*100);
+      return '<div>Q'+(i+1)+' <span>'+['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'][i]+'</span><strong>'+n+
+        '%</strong><i aria-hidden="true" style="--pct:'+n+'%"></i></div>';
+    }).join('')+'</div></div>'+art('Hissy-Orb-Maybe')+'</div>';
+}
+
+export function comparisonCard(ctx,name,now,observation,brief,forecast){
+  const {following,directory,demo,guest}=ctx;
+  const data=observation?.employer===name?observation:null;
+  const local=localChange(data,name,now,demo);
+  const row=Array.isArray(brief)&&brief.length===1&&briefMarkup(brief[0],name,now)?brief[0]:null;
+  const employer=normCompany(name);
+  const people=guest||!employer?[]:directory.filter(p=>normCompany(p.company)===employer);
+  const school=guest?[]:schoolContacts(people,ctx.profile.university);
+  const followed=!guest&&following.includes(name);
+  const follow='<button type="button" '+(guest?'data-private="follow"':'data-action="save" data-type="company" data-id="company:'+esc(name)+'" aria-pressed="'+followed+'"')+
+    ' aria-label="Follow '+esc(name)+'">'+(followed?'Following':'Follow employer')+'</button>';
+  const card=(title,icon,body)=>'<section><div class="mr-title"><h3>'+title+'</h3>'+art(icon)+'</div>'+body+'</section>';
+  const contacts=guest?'<p>Sign in to see contacts and school connections at '+esc(name)+'.</p><button data-private="network">Sign in to explore people</button>':
+    '<p>'+noun(people.length,'contact')+' in your directory'+(ctx.profile.university?' · '+noun(school.length,'school link'):'')+'</p>'+
+    action('people',school.length?'Check school connections':'Explore people',name,school.length?'data-id="'+esc(school[0].id)+'"':'');
+  return '<div class="mr-buttons">'+follow+action('company','Company Insights',name)+action('jobs',demo?'Sample roles':'View jobs',name)+'</div>'+
+    outlook(name,forecast,now,local)+
+    card('Local adverts · OC &amp; LA','growth',trend(local)+'<small>Active adverts observed locally. Reposts can affect the count.</small>')+
+    card('Seasonal patterns','event-calendar',pastQuarters(data,now)||'<p>No comparable quarterly sample.</p>')+
+    card('Across departments','city',departments(row)+'<small>Company-wide listings can cover more locations than the local count.</small>')+
+    card('H-1B sponsorship history','credentials',demo?'<p>History is unavailable in the sample.</p>':sponsorship(data,name))+
+    card('Company news','write',source(ctx,name,row,now))+
+    card('People to ask','coffee',contacts);
+}
+
+export function guestRadar(root,employer,signal,onSelect){
+  const owner={cancel:{signal},cache:new Map(),selected:[]};
+  return radar(root,{guest:true,owner,employer,onSelect,profile:{},directory:[],following:[],snapshot:regionalAtlas({})});
 }
 
 async function radar(root,ctx){
   const {owner,demo,following,snapshot}=ctx;
-  const directory=demo?null:employerDirectory(await query(owner,'directory',signal=>owner.readIntel(signal,null)));
+  const rows=demo?null:await query(owner,'radar-directory',signal=>readReport(signal,null));
   if(!root.isConnected||owner?.cancel.signal.aborted)return;
-  const names=demo?Object.keys(snapshot.companies):[...(directory?.names||[])];
+  const names=demo?Object.keys(snapshot.companies):[...(employerDirectory(rows)?.names||[])];
   if(!names.length){
-    root.innerHTML='<p role="status">Employer comparisons are unavailable right now.</p><button type="button" data-mr-retry>Try again</button> '+action('jobs',demo?'View sample roles':'Explore jobs');
+    root.innerHTML='<p role="status">The employer directory is unavailable.</p><button type="button" data-mr-retry>Try again</button> '+action('jobs','Explore Jobs');
     root.querySelector('[data-mr-retry]').onclick=()=>{
-      owner?.cache.delete('directory');
+      owner?.cache.delete('radar-directory');
       root.innerHTML='<p role="status">Checking employers…</p>';
       radar(root,ctx);
     };
     return;
   }
-  const defaults=demo?['DoorDash','SpaceX']:[];
-  const choices=[...new Set([ctx.employer,...(owner?.selected||[]),...following,...defaults,...ctx.matches.map(nameOf),...names])].filter(n=>names.includes(n));
-  const selected=choices.slice(0,2);
-  if(owner)owner.selected=selected;
+  const initial=[ctx.employer,owner?.selected[0],demo?'DoorDash':'SpaceX'].find(n=>names.includes(n))||names[0];
   const options=names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
-  root.innerHTML='<div class="mr-head"><h2>Compare employers</h2><span>'+(demo?'Archived examples':noun(names.length,'employer'))+'</span></div>'+
-    '<p>Compare local job adverts with wider company research. The two counts cover different groups of jobs. Adverts can include reposts and do not measure hires.</p>'+
-    '<details class="mr-follow"><summary>Followed employers ('+following.length+')</summary><div class="mr-buttons">'+
-    (following.length?following.map(name=>names.includes(name)?'<button type="button" data-compare="'+esc(name)+'">'+esc(name)+'</button>':
-      '<small>'+esc(name)+' · Outside this directory</small>').join(''):'<p>Follow a company below to include it in your daily briefing.</p>')+'</div></details>'+
-    '<div class="mr-compare">'+selected.map((_,i)=>'<article><label>Employer '+(i+1)+'<select>'+options+'</select></label><div class="mr-report"></div></article>').join('')+'</div>'+
-    '<p>News can inform your interview questions. It cannot establish the reason for a vacancy. Experimental forecasts describe advertising activity across teams, not your chance of getting hired.</p>';
-  const selects=[...root.querySelectorAll('select')];
-  function sync(){
-    selects.forEach((s,i)=>{
-      s.value=selected[i];
-      for(const opt of s.options)opt.disabled=opt.value===selected[1-i];
-    });
-  }
-  async function load(i){
-    const name=selected[i];
-    const report=selects[i].closest('article').querySelector('.mr-report');
+  const follows=ctx.guest?'':'<details class="mr-follow"><summary>Followed employers ('+following.length+')</summary><div class="mr-buttons">'+
+    (following.length?following.map(name=>names.includes(name)?'<button type="button" data-pick="'+esc(name)+'">'+esc(name)+'</button>':
+      '<small>'+esc(name)+' · Outside this directory</small>').join(''):'<p>Follow a company to include it in your daily briefing.</p>')+'</div></details>';
+  root.innerHTML='<div class="mr-picker"><div class="mr-company"></div><label>Employer<select>'+options+'</select></label>'+
+    '<small>'+(demo?'Archived examples':noun(names.length,'employer'))+'</small>'+follows+'</div><div class="mr-report"></div>';
+  if(!ctx.guest)installLogoFallback(root);
+  const select=root.querySelector('select'),report=root.querySelector('.mr-report');
+  async function load(name){
+    if(!names.includes(name))return;
+    select.value=name;
+    if(owner)owner.selected=[name];
+    ctx.onSelect?.(name);
+    root.querySelector('.mr-company').innerHTML=companyLogo(name,name==='SpaceX'?'spacex.com':'');
     report.innerHTML='<p role="status">Checking employer evidence…</p>';
-    const [obs,brief]=await Promise.all([
-      observation(owner,name),query(owner,'intel:'+name,signal=>owner.readIntel(signal,name))
+    const [totals,release]=await Promise.all([
+      query(owner,'totals:'+name,signal=>readTotals(signal,name)),
+      query(owner,'brief:'+name,signal=>readReport(signal,name))
     ]);
-    if(!report.isConnected||owner?.cancel.signal.aborted||selected[i]!==name)return;
-    report.innerHTML=comparisonCard(ctx,name,Date.now(),obs,brief);
-    if(!demo){
-      const titles=await timelineListings(name);
-      if(!report.isConnected||owner?.cancel.signal.aborted||selected[i]!==name)return;
-      const summary=seasonal(titles?.activity,name);
-      if(summary)report.querySelector('.mr-seasons').innerHTML=summary;
-    }
+    if(!report.isConnected||owner?.cancel.signal.aborted||select.value!==name)return;
+    const item=release?.length===1&&release[0].employer===name?release[0]:null;
+    report.innerHTML=comparisonCard(ctx,name,Date.now(),totals,[item?.report],item?.forecast);
   }
-  sync();
-  for(const [i,s] of selects.entries()){
-    s.onchange=()=>{if(!names.includes(s.value)||s.value===selected[1-i])return sync();selected[i]=s.value;sync();load(i);};
-    load(i);
-  }
-  root.querySelectorAll('button[data-compare]').forEach(button=>button.onclick=()=>{
-    const name=button.dataset.compare;
-    if(!selected.includes(name)){selected[0]=name;sync();load(0);}
-    selects[selected.indexOf(name)].focus();
+  select.onchange=()=>load(select.value);
+  root.querySelectorAll('button[data-pick]').forEach(button=>button.onclick=()=>{
+    load(button.dataset.pick);
+    select.focus();
   });
+  await load(initial);
 }
 
 if(typeof customElements!=='undefined'&&!customElements.get('hs-market')){

@@ -7,7 +7,7 @@
 // list, and combine an older full export with a newer one.
 //
 // Pure functions only, no DOM and no network. Works on the `net` built by social-capital.mjs.
-import {accessOf, monthsAgo, normCompany} from './social-capital.mjs';
+import {accessOf, monthsAgo, normCompany, possibleTeamLead} from './social-capital.mjs';
 
 export const exportChangeDate = '2026-12-20';
 const unlistedCompany = 'Independent / unlisted', unlistedTitle = 'No title listed';
@@ -27,7 +27,7 @@ export function personType(person) {
   for (const [name, pattern] of typeRules) if (pattern.test(title)) return name;
   if (person.sen >= 5) return 'C-suite & founders';
   if (person.sen >= 3) return 'Directors & VPs';
-  if (/\b(manager|supervisor|team lead|lead|head)\b/.test(title)) return 'Managers';
+  if (possibleTeamLead(title)) return 'Managers';
   if (person.sen === 2) return 'Senior specialists';
   return 'Early career';
 }
@@ -87,8 +87,8 @@ export const maxGroups = 12;
 const advice = {
   'Recruiters & talent': 'Recruiters know which teams are hiring. Ask one what they look for in early-career applicants.',
   'C-suite & founders': 'Senior leaders rarely handle applications, but a short, specific question can earn an introduction.',
-  'Directors & VPs': 'People at this level often own hiring decisions. Ask about their team’s priorities, not for a job.',
-  'Managers': 'Managers hire for their own teams. Ask what a strong first year on their team looks like.',
+  'Directors & VPs': 'Ask about their team’s priorities and which skills they need.',
+  'Managers': 'Ask what a strong first year on their team looks like.',
   'Senior specialists': 'Experienced practitioners can tell you what the work is really like and which skills matter.',
   'Early career': 'People a few years ahead of you remember the hiring process best. Ask how they got in.',
   'Students & interns': 'Classmates become colleagues. Share leads now and they will do the same later.',
@@ -253,6 +253,24 @@ export function mergeConnections(...lists) {
   return [...merged.values()];
 }
 
+// Keep every imported row in its original position so the session can
+// distinguish imports from personal contacts. Never modify either input.
+// Name alone is too weak to merge records across these two sources.
+export function addContactRows(imports, contacts) {
+  const identity = row => {
+    const key = detailKey(row);
+    return key.startsWith('name:') ? JSON.stringify([key,normCompany(row.company),clean(row.title,90).toLowerCase()]) : key;
+  };
+  const saved = new Map(contacts.map(row => [identity(row),row]));
+  const rows = imports.map(row => {
+    const key = identity(row), contact = saved.get(key);
+    if (!contact) return row;
+    saved.delete(key);
+    return {...row, company: contact.company || row.company, title: contact.title || row.title};
+  });
+  return [...rows,...saved.values()];
+}
+
 // Companies from the student's ranked jobs where they know nobody yet.
 export function targetGaps(net, rankedJobs = [], limit = 4) {
   const known = new Set(net.people.filter(hasCompany).map(person => normCompany(person.company)));
@@ -261,7 +279,7 @@ export function targetGaps(net, rankedJobs = [], limit = 4) {
     const key = normCompany(job.company);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    if (![...known].some(company => company === key || company.startsWith(`${key} `) || key.startsWith(`${company} `))) gaps.push(job.company);
+    if (!known.has(key)) gaps.push(job.company);
     if (gaps.length === limit) break;
   }
   return gaps;

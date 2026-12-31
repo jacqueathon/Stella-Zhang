@@ -1,5 +1,6 @@
 // Run with the same Playwright environment as synthetic-browser.mjs.
 // Serve the real dashboard from disk and substitute only the account entry point.
+import {openView} from './workspace-nav.mjs';
 import {readFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -39,14 +40,14 @@ try{
     const dialog=page.locator('#modal');
     const button=name=>dialog.getByRole('button',{name,exact:true});
     const open=()=>page.locator('[data-tool=plan]').click();
-    const nav=view=>page.locator('.deck-stop[data-view="'+view+'"]').click();
+    const nav=view=>openView(page,view);
     const close=async()=>{await button('Close dialog').click();await dialog.waitFor({state:'hidden'})};
     const numbering=async n=>{
       assert.deepEqual(await dialog.locator('.hs-index').allTextContents(),['1','2','3'].slice(0,n));
       assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     };
     await page.goto(origin+'/account/index.html');
-    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    await page.locator('.h-nav [data-menu=tasks]').waitFor();
     if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await open();
@@ -127,7 +128,7 @@ try{
     await button('Undo').click();
     await check.waitFor();
     await close();
-    assert.equal(await page.locator('.deck-stop[aria-current=page]').getAttribute('data-view'),'progress');
+    assert.equal(await page.locator('.h-nav [aria-current=page]').getAttribute('data-view'),'progress');
     await page.locator('[data-action=export]').click();
     assert.deepEqual(await dialog.locator('[data-format]').evaluateAll(nodes=>nodes.map(n=>n.dataset.format)),['pdf','xlsx','json']);
     const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-format=json]').click()]);

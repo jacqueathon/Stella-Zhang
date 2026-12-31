@@ -1,5 +1,6 @@
 // Run with PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_BROWSERS_PATH, or an installed Playwright package.
 // Mock account service; exercises the real static entry, workspace form and dashboard in Chromium.
+import {openView} from './workspace-nav.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve, extname, sep} from 'node:path';
@@ -151,7 +152,7 @@ try {
     assert.ok(!JSON.stringify(rows.get('a')).includes('private-sample-821'));
     const dialog=first.locator('#modal');
     const navigate = async view => {
-      await first.locator('.motion-deck [data-action="nav"][data-view="'+view+'"]').click();
+      await openView(first,view);
       await first.locator('main[data-section="'+view+'"]').waitFor();
     };
     assert.equal(await dialog.isVisible(),false);
@@ -205,7 +206,8 @@ try {
     await first.getByRole('link',{name:'Back to dashboard'}).click();
     await first.locator('.home-jobs').waitFor();
     assert.equal(new URL(first.url()).pathname,'/account/');
-    assert.match(await first.locator('.customer-menu summary').innerText(),/Alex Synthetic/);
+    assert.equal(await first.locator('.customer-menu summary').getAttribute('aria-label'),'Account menu for Alex Synthetic');
+    assert.equal(await first.locator('.customer-menu summary .avatar').innerText(),'AS');
     assert.equal(await first.locator('#credentials').isVisible(),false);
     await first.getByRole('button',{name:'Browse archive'}).click();
     await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
@@ -224,6 +226,7 @@ try {
     assert.match(await dialog.getByLabel('Connection note').inputValue(),/Marketing Associate/);
     await closeTool();
     await navigate('jobs');
+    await first.locator('.job-tabs [data-tab=live]').click();
     await first.getByRole('button',{name:'Find matching jobs'}).waitFor();
     assert.equal(requests.length,0);
     await first.getByRole('button',{name:'Compare a job description'}).click();

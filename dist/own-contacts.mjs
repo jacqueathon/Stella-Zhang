@@ -1,8 +1,10 @@
 // Contacts the student adds themselves. They sit alongside the researched recruiter
 // snapshot in Priority contacts and the mind map, and are stored in the browser
 // workspace with tasks and leads. Pure functions only: no DOM and no network.
+import {connectionDraft} from './core.mjs';
+
 export const contactLimit = 200;
-export const relationships = Object.freeze(['Met at an event', 'Classmate or alumni', 'Colleague or former colleague', 'Introduced by someone', 'Recruiter I spoke with', 'Friend or family', 'Found online', 'Other']);
+export const relationships = Object.freeze(['Other', 'Met at an event', 'Classmate or alumni', 'Colleague or former colleague', 'Introduced by someone', 'Recruiter I spoke with', 'Friend or family', 'Found online']);
 export const suggestedIndustries = Object.freeze(['Technology', 'Finance', 'Consulting', 'Healthcare', 'Medical devices', 'Defense technology', 'Automotive', 'Video games', 'Media & entertainment', 'Retail & consumer', 'Education', 'Government & non-profit', 'Energy & industrial', 'Real estate']);
 
 const text = (value, limit) => {
@@ -38,7 +40,7 @@ export function contactFrom(values, id, now = new Date().toISOString(), previous
     title: text(values.title, 90) || 'Role not listed', company,
     industry: text(values.industry, 50) || 'Other industries',
     city: text(values.city, 60), state: '', region: '',
-    focus: relationship, relationship: 'You know them', met: relationship,
+    focus: relationship, relationship, met: relationship,
     notes: text(values.notes, 500),
     // The event where the student met this person, when added from an event dossier.
     eventId: /^[a-z0-9-]{1,80}$/.test(String(values.eventId ?? '')) ? String(values.eventId) : previous?.eventId || '',
@@ -84,9 +86,9 @@ export const metAt = (contacts, eventId) => normalizeContacts(contacts).filter(c
 export const removeContact = (contacts, id) => normalizeContacts(contacts).filter(contact => contact.id !== id);
 
 // Rows in the shape Social Capital reads from a LinkedIn export, so added contacts
-// count in its reach bubbles as soon as they are saved.
+// count in its reach bubbles. An online lead alone is not an established connection.
 export function connectionRows(contacts) {
-  return normalizeContacts(contacts).map(contact => {
+  return normalizeContacts(contacts).filter(contact => contact.met !== 'Found online').map(contact => {
     const [first, ...rest] = contact.name.split(' ');
     return {first, last: rest.join(' '), url: contact.url, company: contact.company, title: contact.title === 'Role not listed' ? '' : contact.title, date: new Date(contact.addedAt)};
   });
@@ -94,14 +96,15 @@ export function connectionRows(contacts) {
 
 // A short, editable check-in note. Template only; nothing is sent.
 export function checkInDraft(contact, profile) {
+  if (['Found online','Classmate or alumni','Other'].includes(contact.met)) return connectionDraft(contact, profile || {});
   const first = contact.name.split(' ')[0], me = String(profile?.name || '').split(' ')[0];
   const opener = {
     'Met at an event': 'it was good to meet you recently',
-    'Classmate or alumni': 'I hope things are going well since we last spoke',
     'Colleague or former colleague': 'I hope things are going well since we worked together',
     'Introduced by someone': 'thank you for making time after the introduction',
     'Recruiter I spoke with': 'thank you for speaking with me',
   }[contact.met] || 'I hope you are well';
   const focus = String(profile?.focus || '').toLowerCase();
-  return `Hi ${first}, ${opener}. I’m exploring ${focus || 'my next step'} and would value 15 minutes to hear about your work at ${contact.company}.${me ? ` Thanks, ${me}` : ''}`.slice(0, 200);
+  const note = `Hi ${first}, ${opener}. I’m exploring ${focus || 'my next step'} and would value 15 minutes to hear about your work at ${contact.company}.${me ? ` Thanks, ${me}` : ''}`;
+  return note.length <= 200 ? note : connectionDraft(contact, profile || {});
 }

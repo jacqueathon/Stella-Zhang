@@ -5,8 +5,52 @@ export const initialState=profile=>({profile:structuredClone(profile),leads:{},m
 export function updateLead(state,id,changes){return {...state,leads:{...state.leads,[id]:{...state.leads[id],...changes}}};}
 export function eligibility(job,profile){if(job.id==='anduril-finance-data-2027'&&profile.graduation&&(profile.graduation<'2027-12'||profile.graduation>'2028-06'))return 'Graduation mismatch: snapshot asks for December 2027–June 2028. Confirm with the employer.';return job.start==='August 2027'?'August 2027 start is stated in the snapshot. Confirm programme eligibility and availability.':'Start timing is unconfirmed. Do not assume compatibility with your graduation date.';}
 export function rankJobs(list,profile){return list.map(j=>{const matched=j.tags.filter(t=>profile.skills.some(s=>s.toLowerCase()===t.toLowerCase()));let score=matched.length*3;if(profile.focus.startsWith('Marketing')&&j.tags.includes('Marketing'))score+=5;if(profile.focus.startsWith('Finance')&&j.tags.includes('Finance'))score+=5;if(profile.focus.startsWith('Data')&&j.tags.includes('SQL'))score+=5;if(profile.focus.startsWith('Operations')&&/\b(?:operations|supply chain|logistics|procurement|process)\b/i.test([j.title,...j.tags].join(' ')))score+=5;if(j.region===profile.location)score+=1;if(j.start==='August 2027')score+=1;if(j.id==='anduril-finance-data-2027'&&profile.graduation&&(profile.graduation<'2027-12'||profile.graduation>'2028-06'))score-=20;return {...j,score,reasons:matched.length?matched.map(s=>`${s} overlaps with your profile`):['Explore this adjacent career path'],fit:score>=10?'Strong skill overlap':score>=5?'Worth exploring':'Adjacent opportunity'};}).sort((a,b)=>b.score-a.score);}
-export function connectionDraft(person,profile){if (!profile.university || !profile.degree) return `Hi ${person.name.split(' ')[0]}, I’m ${profile.name.split(' ')[0]}. I’m exploring ${profile.focus.slice(0,60)} and would value connecting.`.slice(0,200);const first=profile.name.split(' ')[0];return `Hi ${person.name.split(' ')[0]}, I’m ${first}, studying ${profile.degree.replace('Business Administration','Business')} at ${profile.university}. I’m exploring ${profile.focus.toLowerCase()} and would value connecting.`.slice(0,200);}
-export function followupDraft(person,profile){if (!profile.university || !profile.degree) return `Thanks for connecting, ${person.name.split(' ')[0]}. As I explore ${profile.focus}, what would you recommend I learn about ${person.company} before applying?`;return `Thanks for connecting, ${person.name.split(' ')[0]}. Your public profile lists a talent acquisition role at ${person.company}, which caught my attention as I explore ${profile.focus.toLowerCase()}. I’m studying ${profile.degree} at ${profile.university}, with a focus on ${profile.skills.slice(0,2).join(' and ')}. I’m trying to understand how to prepare a useful portfolio before graduation. From your perspective, what is one skill or example of work that helps an early-career candidate stand out in your area?`;}
+// Keep complete sentences even for unusually long job titles. A degree or
+// school on file does not establish current enrolment or graduation status.
+function draftText(value, limit){
+  const text=typeof value==='string'?value.trim().replace(/\s+/g,' '):'';
+  return text.length<=limit?text:'';
+}
+const givenName=value=>draftText(typeof value==='string'?value.trim().split(/\s+/)[0]:'',36);
+
+function conversationTopic(person,profile){
+  const title=draftText(person.title,180);
+  const role=/^(role not listed|role unconfirmed|unknown|n\/a)$/i.test(title)?'':title;
+  const company=draftText(person.company,180);
+  const included=company&&role.toLowerCase().endsWith(' at '+company.toLowerCase());
+  const at=company?' at '+company:'';
+  const focus=draftText(profile.focus,100);
+  const roles=draftText(profile.roles,80);
+  const goal=focus&&!/^career exploration$/i.test(focus)?focus.replace(/ & /g,' and '):roles;
+  const subject=role?'the '+(included?role.slice(0,-at.length):role)+' role':'your work';
+  return {role, at, subject, interest:goal?' I’m exploring '+goal+'.':''};
+}
+
+export function connectionDraft(person,profile){
+  const {at,subject,interest}=conversationTopic(person,profile);
+  const first=givenName(person.name),me=givenName(profile.name);
+  const hello=(first?'Hi '+first:'Hello')+(me?', I’m '+me+'.':'!');
+  return [
+    hello+interest+' I’d love to learn about '+subject+at+'. Could we connect?',
+    hello+' I’d love to learn about '+subject+at+'. Could we connect?',
+    hello+' I’d love to learn about your work'+at+'. Could we connect?',
+    hello+' Would you be open to connecting?'
+  ].find(note=>note.length<=200);
+}
+
+export function followupDraft(person,profile){
+  const {role,at,subject,interest}=conversationTopic(person,profile);
+  const first=givenName(person.name);
+  const intro='Thanks for connecting'+(first?', '+first:'')+'!';
+  const question=/\b(recruiter|recruiting|talent acquisition)\b/i.test(role)
+    ? 'What is one way a candidate can demonstrate relevant experience?'
+    : /\b(marketing|campaigns?|advertising)\b/i.test(role)
+    ? 'Which measures help you decide whether to change a campaign?'
+    : /\b(data|analytics|analyst)\b/i.test(role)
+    ? 'Could you share an example of a decision your analysis helped inform?'
+    : 'Which part of that work would surprise someone new to the field?';
+  return intro+interest+' I’d love to hear about '+subject+at+'. '+question;
+}
 
 export const selectEvidence=(all,ids)=>ids.map(id=>all.find(e=>e.id===id)).filter(Boolean);
 export const storageNotice=(message,persistent)=>persistent?message:message+" Session only: browser storage is unavailable. Export before closing.";

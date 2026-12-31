@@ -162,3 +162,38 @@ test('Remembered links which differ only by Greenhouse domain are not reposts',(
   const row={...recent,url:'https://job-boards.greenhouse.io/company/jobs/1234?src=test'};
   assert.deepEqual(briefingSignals({now,profile,leads:{lead:{...saved,posting}},rows:[row]}).repeated,[]);
 });
+
+test('Radar draws only comparable weekly observations, keeping counts and missing quarters distinct',()=>{
+  const draw=obs=>comparisonCard(context,employer,now,obs,null);
+  assert.match(draw(activity),/mr-week.*22 Dec 2026 <b>102.*29 Dec 2026 <b>103/);
+  assert.doesNotMatch(draw({...activity,days:activity.days.slice(1)}),/mr-week/);
+  assert.doesNotMatch(draw({...activity,employer:'Other'}),/mr-week/);
+  const data={employer,calculated:'2026-12-30',seasonal:{year:2027,quarters:{1:{kind:'sample',periods:[[2026,4,2,1]]}}}};
+  assert.match(seasonal(data,employer,now),/mr-quarter.*Q4 2025 <b>—.*Q1 2026 <b>4/);
+});
+
+test('The guest dashboard never displays private actions, follows or contact counts',()=>{
+  const totals={...activity,calculated:'2026-12-30T08:00Z',quarters:[[2025,4,25],[2026,2,104]],
+    h1b:[{employer,fy:2025,approvals:15,new_employment:4}]};
+  const forecast={year:2027,as_of:totals.calculated,probabilities:[0,.25,.5,1]};
+  const guest={...context,guest:true,following:[employer],directory:[{company:employer,name:'Private'}]};
+  const html=comparisonCard(guest,employer,now,totals,null,forecast);
+  assert.match(html,/Q4 2025 <b>25.*Q1 2026 <b>—.*Q2 2026 <b>104/);
+  assert.match(html,/15 approvals · 4 for new employment/);
+  assert.match(html,/0%<\/strong>.*100%<\/strong>/);
+  assert.match(html,/data-private="follow"/);
+  assert.doesNotMatch(html,/Private|1 contact|Following|data-action="save"|data-action="radar-people"/);
+  const wrong=comparisonCard(guest,employer,now,{...totals,employer:'Other'},null,{...forecast,as_of:'2026-12-15'});
+  assert.doesNotMatch(wrong,/mr-quarter|mr-visa|mr-week|mr-odds/);
+});
+
+test('Radar counts canonical employer matches without exposing import data or counting related companies',()=>{
+  const person={company:'DoorDash Inc.',name:'Private Name',url:'https://www.linkedin.com/in/private',imported:true};
+  const directory=[person,{...person,company:'DoorDash Labs'}];
+  const html=comparisonCard({...context,directory},employer,now,null,null);
+  assert.match(html,/1 contact in your directory/);
+  assert.match(html,/data-action="radar-people" data-company="DoorDash"/);
+  assert.doesNotMatch(html,/Private Name|linkedin\.com/);
+  const guest=comparisonCard({...context,directory,guest:true},employer,now,null,null);
+  assert.doesNotMatch(guest,/contact in your directory|Private Name|linkedin\.com/);
+});

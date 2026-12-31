@@ -60,3 +60,15 @@ test('view escapes untrusted names and renders empty state', () => {
   assert.ok(!html.includes('<img src=x>'));
   assert.match(renderCapital({net: null, ui: {}}), /sample network/);
 });
+
+test('target employers use exact company identity, show one role each and explain empty results', () => {
+  const net=buildNetwork([{first:'Ivy',last:'Jones',company:'Rivian Inc',title:'Program Manager'}],NOW);
+  const args={net,ui:{industry:'',company:'',demo:false}};
+  assert.equal(peopleAt(net,'Rivian').length,1);
+  assert.equal(peopleAt(net,'Rivian Labs').length,0);
+  assert.equal(net.people[0].hire,'');
+  assert.match(renderCapital(args),/Save a job or refresh My matches/);
+  const html=renderCapital({...args,rankedJobs:[{company:'Rivian',title:'Saved role'},{company:'Rivian, Inc.',title:'Another match'}]});
+  assert.match(html,/Saved role/);
+  assert.doesNotMatch(html,/Another match|hiring-capable|Hiring managers|HIRING POWER/i);
+});

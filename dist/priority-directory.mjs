@@ -1,7 +1,8 @@
 import {leadershipSources} from './directory-source-policy.mjs';
 import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
-import {aiMatch,leadIndustry} from './lead-ranking.mjs';
+import {classifyTitle} from './discovery-functions.mjs';
+import {aiMatch,leadIndustry,strongMatchPoints} from './lead-ranking.mjs';
 
 const norm=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const groupPatterns=[
@@ -15,7 +16,16 @@ const groupPatterns=[
  ['talent',/\b(human resources|talent|recruiting|recruiter)\b/],
  ['gaming',/\b(gaming|games?|esports)\b/]
 ];
-const groups=s=>groupPatterns.filter(([,pattern])=>pattern.test(norm(s))).map(([name])=>name);
+// Additional fields use Discovery's title rules. Only existing, reviewed
+// role scores can produce an AI reason. Keep broad 'analyst' out of scoring.
+const additionalFields=new Set(['Sales','Consulting','Product & design','Education & research','Legal & policy']);
+function groups(s){
+  const value=norm(s);
+  const existing=groupPatterns.filter(([,pattern])=>pattern.test(value)).map(([name])=>name);
+  return existing.concat(classifyTitle(s).functions.filter(f=>additionalFields.has(f)).map(f=>f.toLowerCase()));
+}
+const knownRelationships=new Set(['Met at an event','Colleague or former colleague','Recruiter I spoke with','Friend or family']);
+
 const tokens=s=>new Set(norm(s).split(' ').filter(w=>w.length>3&&!/^(business|career|exploration|manager|director|senior|role|jobs|company|chief|officer|vice|president|work|with|analyst|team|internship|associate|student|professional|from|operations?)$/.test(w)));
 const key=p=>norm(p.name)+'|'+normCompany(p.company);
 // Review exact public identities and degree evidence. Never infer from employment.
@@ -72,14 +82,18 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
   const liveFields=groups(live.map(j=>j.title).join(' '));
   return people.map(person=>{
     const company=normCompany(person.company), job=company&&savedBy.get(company), match=company&&liveBy.get(company);
-    // A directory lead's industry describes the employer, so it only counts towards the student's chosen industries.
-    const evidence=[person.focus,person.title,person.directory?'':person.industry].join(' ');
+    // A saved relationship label and the employer's industry are not job titles.
+    const evidence=[person.title,person.own?'':person.focus].join(' ');
     const fields=groups(evidence), reasons=[];
     let points=0;
     function add(value,why){points+=value;reasons.push(why);}
-    if(person.own)add(30,'You already know them');
+    const known=person.own&&knownRelationships.has(person.met);
+    const introduced=person.own&&person.met==='Introduced by someone';
+    if(known)add(30,'You already know them');
+    if(introduced)add(30,'Introduced by someone');
+    // Credit the employer once, with the user's saved role taking precedence.
     if(job)add(36,'Saved job · '+job.title);
-    if(match)add(32,'Live match · '+match.title);
+    else if(match)add(32,'Live match · '+match.title);
     const shared=fields.find(g=>directions.includes(g));
     const keyword=[...tokens(evidence)].find(t=>terms.has(t));
     if(shared||keyword)add(22,'Profile overlap · '+(shared||keyword));
@@ -98,6 +112,8 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
     if([person.city,person.region].some(x=>norm(x)&&norm(x)===norm(profile.location)))add(4,'Location · '+profile.location);
     const rated=aiMatch(person,directions,ratings);
     if(rated)add(rated.points,`Networking AI · ${rated.label} role for ${rated.field}`);
+    // An employer, its sector and a location alone cannot establish a strong connection.
+    if(!(known||introduced||shared||keyword||related||school||rated))points=Math.min(points,strongMatchPoints-1);
     const stale=!(Date.parse(person.lastChecked)<=today && today-Date.parse(person.lastChecked)<120*86400000);
     return {...person,priority:{points:stale?Math.floor(points/2):points,reasons,stale}};
   }).sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));

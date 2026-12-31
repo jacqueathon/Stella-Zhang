@@ -26,8 +26,7 @@ export function snapshotLabel(demo,updated,now=Date.now()){
   if(!String(updated).includes('T'))return 'Listings · '+new Intl.DateTimeFormat('en-GB',options).format(time);
   return 'Listings · '+new Intl.DateTimeFormat('en-GB',{...options,hour:'2-digit',minute:'2-digit'}).format(time)+' UTC';
 }
-// Both themes use exactly the same content, order and destinations. The
-// Standard view adds a topic column and has no player or automatic rotation.
+// Both themes identify the story by its destination, independent of its position.
 function topic({action,view,company,keywords}){
   if(action==='radar-open'||(action==='radar-jobs'&&company&&!keywords))return ['employers','Employers'];
   if(action==='radar-people')return ['people','Networking'];
@@ -53,6 +52,15 @@ function digestFrame(){
   </section>`;
 }
 
+function labelStories(list,{arrows=false}={}){
+  for(const row of list.children){
+    const action=row.querySelector('button[data-action],a.mr-source');
+    const [icon,label]=topic(action.matches('a')?{action:action.dataset.topic}:action.dataset);
+    row.insertAdjacentHTML('afterbegin','<span class="mr-topic">'+glyph(icon)+label+'</span>');
+    if(arrows&&!action.matches('a'))action.insertAdjacentHTML('beforeend',glyph('arrow'));
+  }
+}
+
 function showDigest(root,stamp){
   const panel=root.querySelector('.mr-digest');
   const list=panel?.querySelector?.('.mr-lines');
@@ -60,12 +68,7 @@ function showDigest(root,stamp){
   const more=panel.querySelector('.mr-more');
   const rows=Array.from(list.children);
   panel.querySelector('.mr-dateline').textContent=stamp;
-  for(const row of rows){
-    const action=row.querySelector('button[data-action],a.mr-source');
-    const [icon,label]=topic(action.matches('a')?{action:action.dataset.topic}:action.dataset);
-    row.insertAdjacentHTML('afterbegin','<span class="mr-topic">'+glyph(icon)+label+'</span>');
-    if(!action.matches('a'))action.insertAdjacentHTML('beforeend',glyph('arrow'));
-  }
+  labelStories(list,{arrows:true});
   const limit=3;
   const setExpanded=expanded=>{
     for(const row of rows.slice(limit))row.hidden=!expanded;
@@ -136,6 +139,7 @@ function playBriefing(root,stamp){
   const panel=root.querySelector('.mr-player');
   const list=panel?.querySelector?.('.mr-lines');
   if(!list||!list.children.length)return;
+  labelStories(list);
   const life=new AbortController();
   const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal:life.signal});
   const get=s=>panel.querySelector(s);
@@ -148,8 +152,12 @@ function playBriefing(root,stamp){
   get('.mr-dateline').textContent=stamp;
   controls.hidden=false;
   list.setAttribute('aria-label','Briefing updates');
-  const announce=()=>{get('.mr-announce').textContent=expanded?'All '+total+' updates':
-    'Update '+(current+1)+' of '+total+'. '+list.firstElementChild.querySelector('strong,summary').textContent;};
+  const announce=()=>{
+    const first=list.firstElementChild;
+    get('.mr-announce').textContent=expanded?'All '+total+' updates':
+      'Update '+(current+1)+' of '+total+'. '+first.querySelector('.mr-topic').textContent+'. '+
+      first.querySelector('strong,summary').textContent;
+  };
 
   function schedule(){
     clearTimeout(timer);

@@ -1,12 +1,39 @@
 import {escapeHtml as esc} from './core.mjs';
-import {normCompany} from './social-capital.mjs';
+import {normCompany,possibleTeamLead} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 import {classifyTitle} from './discovery-functions.mjs';
 
-const direct = /^https:\/\/(?:www\.)?linkedin\.com\/in\/[\w%-]{1,130}\/?$/i;
+const direct = /^https:\/\/(?:(?:www|[a-z]{2})\.)?linkedin\.com\/in\/((?:[\w-]|%[\da-f]{2}){1,130})\/?$/i;
+// Only expose direct LinkedIn person links. Directory source pages and search
+// links identify the evidence, not a particular LinkedIn account.
+export function contactProfile(person){
+  const url=person.linkedin?.url||(person.directory?'':person.url||person.sourceUrl);
+  const match=typeof url==='string'&&direct.exec(url);
+  if(!match)return '';
+  try{return /^[\p{L}\p{M}\p{N}_-]+$/u.test(decodeURIComponent(match[1]))?url:'';}catch{return '';}
+}
+
+// Prioritise the first source for the same profile. Different profile URLs
+// may belong to namesakes. Never copy a private field into a directory record.
+export function uniqueContacts(people){
+  const tidy=value=>String(value||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const seen=new Set(),identified=new Set(),rows=[];
+  for(const person of people){
+    if(!tidy(person?.name))continue;
+    const company=normCompany(person.company);
+    const key=JSON.stringify([company,tidy(person.name),tidy(person.title)]);
+    const url=contactProfile(person);
+    const identity=url?JSON.stringify([company,url.toLowerCase().split('/in/')[1].replace(/\/$/,'')]):key;
+    if(url)identified.add(key);
+    if(seen.has(identity))continue;
+    seen.add(identity);
+    rows.push({person,key,url});
+  }
+  return rows.filter(row=>row.url||!identified.has(row.key)).map(row=>row.person);
+}
 const stop = new Set('senior junior manager specialist lead entry associate director team staff principal level'.split(' '));
 const terms = t=>String(t||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2&&!stop.has(w));
-const roles=['Recent graduate','Person in the role','School connection','Recruiter','Manager at the employer','Senior leader'];
+const roles=['Recent graduate','Person in the role','School connection','Recruiter','Possible team lead','Senior leader'];
 const dateStamp = day=>/^\d{4}-\d{2}-\d{2}$/.test(day||'') ? day : 'date unknown';
 
 // Use a school record, never an employer name, to identify a school connection.
@@ -15,9 +42,8 @@ export function conversationOptions(job,profile,people){
   const employer=normCompany(job.company);
   if(!employer||!job.title)return [];
   const target=classifyTitle(job.title).functions;
-  const words=terms(job.title),seen=new Set(),results=[];
-  for(const person of people){
-    if(!person?.name||normCompany(person.company)!==employer)continue;
+  const words=terms(job.title),results=[];
+  for(const person of uniqueContacts(people.filter(p=>normCompany(p?.company)===employer))){
     const title=person.title||'Role unconfirmed';
     const {functions,level}=classifyTitle(title);
     const common=functions.filter(f=>target.includes(f));
@@ -25,7 +51,7 @@ export function conversationOptions(job,profile,people){
     const school=profile.university&&[person.school,...(person.education?.schools||[])].find(s=>typeof s==='string'&&mentionsSchool(s,profile.university));
     const leader=level==='Leaders'||/\b(head|vp|chief|president|director|ceo|cto|cfo|founder)\b/i.test(title);
     const recruitment=/recruit|talent acquisition|campus hiring/i.test(title);
-    const manager=level==='Managers'||/\b(manager|lead)\b/i.test(title);
+    const manager=possibleTeamLead(title);
     const graduate=/\b(new grad(?:uate)?|recent graduate|graduate trainee|graduate analyst)\b/i.test(title);
     // A source must actually state a graduate role. Never infer age or graduation.
     const relevant=common.length||specific.length;
@@ -42,14 +68,11 @@ export function conversationOptions(job,profile,people){
       'Do you know which team at '+job.company+' works most closely with the '+job.title+' role?'
     ][rank];
     const label=rank===2&&common.length?'School connection in a related field':rank===1&&!exact?'Related role':roles[rank]||'Employer contact';
-    const url=person.linkedin?.url||person.url||'';
+    const url=contactProfile(person);
     const why=[school&&'School in common · '+school,person.imported&&'In your LinkedIn export',person.own&&'In your contacts',
       common.length&&'Shared field · '+common.join(', '),specific.length&&!common.length&&'Shared role term · '+specific[0]].filter(Boolean);
-    const key=person.name.trim().toLowerCase()+'|'+title.toLowerCase();
-    if(seen.has(key))continue;
-    seen.add(key);
     results.push({person,rank,label,question,why:why.join(' · ')||'Listed at the same employer. No other overlap confirmed.',
-      direct:direct.test(url)?url:'',order:rank*100-(person.imported?30:0)-(school?20:0)-(common.length?10:0)-(specific.length?4:0)-(direct.test(url)?2:0)});
+      direct:url,order:rank*100-(person.imported?30:0)-(school?20:0)-(common.length?10:0)-(specific.length?4:0)-(url?2:0)});
   }
   return results.sort((a,b)=>a.order-b.order||a.person.name.localeCompare(b.person.name));
 }
@@ -60,7 +83,7 @@ export function conversationStep(job,profile,people){
   const action=(question,name='')=>'<button type="button" class="text-button" data-action="question-task" data-id="'+esc(key)+'" data-title="'+title+'" data-company="'+company+'" data-question="'+esc(question)+'" data-person="'+esc(name)+'">Plan a follow-up</button>';
   const candidates=picks.slice(0,3).map(({person,label,why,question,direct})=>{
     const search='https://www.linkedin.com/search/results/people/?'+new URLSearchParams({keywords:person.name+' '+job.company});
-    const info=person.imported?'Imported connection':person.own?'Personal contact':'Source checked · '+dateStamp(person.lastChecked);
+    const info=person.imported?'Imported connection':person.own?'Personal contact':(person.selfReported?'Self-reported · checked ':'Source checked · ')+dateStamp(person.lastChecked);
     return '<article><small>'+esc(label)+' · '+esc(info)+'</small><strong>'+esc(person.name)+' · '+esc(person.title||'Role unconfirmed')+'</strong>'+
       '<p>'+esc(why)+'</p><p>“'+esc(question)+'”</p><div class="sj-actions">'+
       '<a class="text-button" href="'+esc(direct||search)+'" rel="noopener noreferrer" target="_blank">'+(direct?'LinkedIn profile':'Search LinkedIn')+' ↗</a>'+
@@ -73,5 +96,5 @@ export function conversationStep(job,profile,people){
     '<small>Check their current role before reaching out. Involvement in this vacancy is unconfirmed.</small>':
     '<p>No contact confirmed here yet. Start with a graduate or someone in a similar role at '+company+'.</p><p>“'+esc(question)+'”</p><div class="sj-actions">'+
     '<a class="text-button" href="https://www.linkedin.com/search/results/people/?'+esc(String(new URLSearchParams({keywords:job.company+' '+job.title})))+'" target="_blank" rel="noopener noreferrer">Search LinkedIn ↗</a>'+action(question)+'</div>')+
-    '<button type="button" class="text-button" data-action="radar-people" data-company="'+company+'">Browse contacts at '+company+'</button></section>';
+    '<button type="button" class="text-button" data-action="radar-people" data-role="'+title+'" data-company="'+company+'">Browse contacts at '+company+'</button></section>';
 }

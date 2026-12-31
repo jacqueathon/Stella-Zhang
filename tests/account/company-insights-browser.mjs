@@ -9,11 +9,12 @@ const setup=`
     calls.push(employer);
     if(employer===null)return ['Studio B','Acme & Co.','Example','Pending','Unavailable'].map(employer=>({employer}));
     if(employer==='Pending')await new Promise(resolve=>window.release=resolve);
-    if(employer==='Unavailable')return null;
+    if(employer==='Unavailable')return window.held?[]:null;
     const at=new Date(Date.now()-60000).toISOString();
+    window.snapshotDay=at.slice(0,10);
     const empty=employer==='Example';
     return [{employer,hiring_at:at,openings:empty?0:4,departments:empty?{}:{sales:3,unknown:1},
-      edition:{employer,as_of:at,lead:'Company update',reading:'Hiring analysis',work:'Research',question:'What comes next?',
+      edition:{employer,as_of:'2025-03-12T00:12:34.000Z',lead:'Company update',reading:'Hiring analysis',work:'Research',question:'What comes next?',
         facts:[{date:'2025-01-01',title:'Quarterly report',fact:'Project update',url:'https://example.test/report'}],
         hypotheses:[],chart:null}}];
   };
@@ -27,6 +28,17 @@ try{
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:844},hasTouch:width<600,
       reducedMotion:width===390?'reduce':'no-preference'});
     await serveDashboard(context, origin, setup, {'/role-history.json': {}});
+    await context.route(url=>url.origin===origin&&url.pathname==='/rest/v1/rpc/hissy_company_reports',async route=>{
+      assert.equal(route.request().headers().authorization,undefined);
+      const {p_employer:employer}=route.request().postDataJSON();
+      if(employer===null)return route.fulfill({json:[
+        {employer:'Studio B',report:true,outlook:true,featured:true},
+        {employer:'Acme & Co.',report:true,featured:true},
+        {employer:'Forecast Ltd',report:false,outlook:true}
+      ]});
+      assert.ok(['Studio B','Forecast Ltd'].includes(employer));
+      return route.fulfill({json:[{employer,forecast:{year:2027,as_of:new Date(Date.now()-1000).toISOString(),probabilities:[.12,.35,.47,.68]}}]});
+    });
     const page=await context.newPage(),errors=[];
     const directoryFiles=[];
     page.on('request',request=>{
@@ -40,8 +52,8 @@ try{
     });
     const openDirectory=async suffix=>{
       await page.goto(origin+'/account/index.html'+suffix);
-      await page.locator('[data-action=nav][data-view=jobs]:visible').first().click();
-      await page.locator('.z-jobs [data-tab=companies]:visible').first().click();
+      await page.locator('.h-nav [data-menu=jobs]').click();
+      await page.locator('.h-nav [data-action=atlas]').click();
     };
     const host=page.locator('hydra-intel-directory');
     const input=host.getByRole('searchbox');
@@ -69,6 +81,20 @@ try{
       }
       assert.equal(await actions.locator('[data-action=question-task]').getAttribute('data-question'),'What comes next?');
     };
+    const checkDates=async()=>{
+      const meta=host.locator('.result summary .hint');
+      await meta.waitFor();
+      assert.match(await meta.textContent(),/Report date 12 Mar 2025 UTC/);
+      assert.match(await meta.textContent(),/Listings checked /);
+      const dates=meta.locator('time');
+      assert.equal(await dates.count(),2);
+      assert.equal(await dates.first().getAttribute('datetime'),'2025-03-12');
+      assert.equal(await dates.last().getAttribute('datetime'),await page.evaluate(()=>window.snapshotDay));
+      assert.ok(await dates.evaluateAll(elements=>elements.every(el=>{
+        const box=el.getBoundingClientRect(),parent=el.closest('summary').getBoundingClientRect();
+        return box.width>0&&box.height>0&&box.left>=parent.left&&box.right<=parent.right+1;
+      })));
+    };
     const checkHissy=async employer=>{
       await host.locator('select').waitFor();
       await host.locator('.result details').waitFor();
@@ -76,17 +102,43 @@ try{
       assert.equal(await host.locator('.search,.shortcuts,.names,.sections,.pin,.company-name,link[href="/company-insights.css"]').count(),0);
       assert.equal(await host.getAttribute('enhanced'),null);
       await host.locator('.result .persona').first().waitFor();
+      await checkDates();
       await checkActions(employer);
       assert.equal(await follow.isVisible(),true);
     };
+    const header=()=>page.locator('.atlas-mast').evaluate(el=>{
+      const nav=el.querySelector('.h-nav');
+      return [getComputedStyle(nav).position,
+        ...[el,nav,el.querySelector('.brand'),el.querySelector('.avatar')].map(t=>Math.round(t.getBoundingClientRect().height))];
+    });
     await openDirectory('?illustrated');
     await checkHissy('Studio B');
+    const picker=host.locator('select');
+    assert.equal(await picker.locator('optgroup').count(),4);
+    assert.equal(await picker.locator('optgroup').first().getAttribute('label'),'Quarterly forecast + revenue chart (1)');
+    assert.equal(await host.locator('.odds-grid b').count(),4);
+    await host.locator('.whisper').waitFor();
+    if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/company'+width+'.png',fullPage:true});
+    await picker.selectOption('Forecast Ltd');
+    await host.getByText('Forecast only',{exact:true}).waitFor();
+    assert.equal(await actions.locator('button').count(),0);
+    await picker.selectOption('Studio B');
+    await checkHissy('Studio B');
     assert.deepEqual(directoryFiles,[],'Hissy must not request the Standard search, styles or history');
+    const hissyNav=await header();
+    const mastColour=()=>page.locator('.atlas-mast').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(await mastColour(),'rgb(255, 255, 255)');
     await theme('standard');
     await host.locator('.company-name strong').waitFor();
+    if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/standard-company'+width+'.png'});
+    assert.equal(await mastColour(),'rgb(52, 57, 67)');
+    assert.equal(await page.locator('.atlas-mast .brand').innerText(),'hydrastack');
+    assert.deepEqual(await header(),hissyNav,'Both dashboards use the same masthead and mobile navigation layout');
+    assert.equal(await page.locator('.motion-deck').isVisible(),false);
     assert.equal(await host.locator('.company-name strong').textContent(),'Studio B');
     assert.deepEqual(await page.evaluate(()=>calls),[null,'Studio B']);
     await checkActions('Studio B');
+    await checkDates();
     await button('Save Studio B to My employers').waitFor();
     assert.equal(await follow.isVisible(),false,'Show one employer bookmark control');
     assert.equal(await host.locator('.tags i').first().evaluate(el=>el.style.getPropertyValue('--share')),'75%');
@@ -94,6 +146,7 @@ try{
     assert.equal(await host.getByRole('link').getAttribute('href'),'https://example.test/report');
     await button('Interview prep').click();
     await host.getByText('What comes next?').waitFor();
+    await checkDates();
     assert.equal(await browse.getAttribute('aria-expanded'),'false');
     assert.equal(await rest.locator('button').count(),0);
     await toggleBrowse();
@@ -150,8 +203,20 @@ try{
     await button('Try again').waitFor();
     assert.equal(await host.locator('.result details').count(),0);
     assert.equal(await actions.locator('button').count(),0,'Unavailable briefs have no employer actions');
+    await host.getByText('We couldn’t load this report. Please try again.').waitFor();
+    await page.evaluate(()=>window.held=true);
+    await button('Try again').click();
+    const held=host.getByText('No verified report is available right now. Please check back later.');
+    await held.waitFor();
+    await theme('hissy');
+    await held.waitFor();
+    assert.equal(await host.locator('.result time').count(),0);
+    assert.equal(await actions.locator('button').count(),0);
+    await theme('standard');
+    await held.waitFor();
     await choice('Studio B');
     await title('Studio B').waitFor();
+    await checkDates();
     await choice('Example');
     await button('Save Example to My employers').click();
     await button('Remove Example from My employers').waitFor();
@@ -163,7 +228,8 @@ try{
     await checkHissy('Studio B');
     assert.deepEqual(directoryFiles,[],'An existing bookmark must not personalise the Hissy picker');
     // A specific Progress link must take priority over the first directory row.
-    await page.locator('[data-action=nav][data-view=progress]:visible').first().click();
+    await page.locator('.h-nav [data-menu=tasks]').click();
+    await page.locator('.h-nav [data-view=progress]').click();
     const saved=page.locator('[data-saved-id="company:Example"]');
     await saved.locator('[data-action=progress-manage]').click();
     await saved.locator('[data-action=company]').click();

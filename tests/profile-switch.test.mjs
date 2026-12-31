@@ -110,7 +110,7 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const settle = async () => { for(let i = 0; i < 20; i++)await new Promise(resolve => setImmediate(resolve)); };
   const click = async (action, data = {}) => {
     const button = {...control(), dataset: {action, ...data}};
-    for(const listener of handlers.get('click'))await listener({target: {closest: () => button}});
+    for(const listener of handlers.get('click'))await listener({composedPath: () => [button], target: {closest: () => button}});
     await settle();
     return button;
   };

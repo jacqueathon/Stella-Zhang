@@ -1,6 +1,8 @@
+import {employerFacts,factsCard,dutiesCard,storyCard,watchStory} from './vacancy.mjs';
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
 import {escapeHtml as esc,safeUrl} from '../core.mjs';
+import {menu,installMenus,brain,dish} from './navigation.mjs';
 import {hydraIntel} from '../hydra-intel.mjs';
 import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
@@ -17,11 +19,16 @@ const strings=list=>[...new Set((list||[]).filter(v=>typeof v==='string'&&v.trim
 const text=node=>node?.textContent?.trim()||'';
 const section=(name,content)=>`<section class="h-card ${name}">${content}</section>`;
 
-export function navigation(view,icon){
-  return `<nav class="h-nav" aria-label="Workspace">${[
-    ['home','home','Home'],['jobs','jobs','Jobs'],['radar','spark','Hiring Radar'],['network','people','Network'],
-    ['tasks','calendar','Tasks'],['progress','progress','Progress']
-  ].map(([to,glyph,label])=>`<button type="button" data-action="nav" data-view="${to}" ${to==='jobs'?'data-tab="feed"':''} ${view===to?'aria-current="page"':''}>${icon(glyph)}${label}</button>`).join('')}</nav>`;
+export function navigation(view,icon,networkTab){
+  const current=view==='network'&&networkTab==='events'?'events':view;
+  const item=(to,glyph,label,tab='')=>`<button type="button" data-action="nav" data-view="${to==='events'?'network':to}" ${tab?'data-tab="'+tab+'"':''} ${current===to?'aria-current="page"':''}>${to==='radar'?dish:icon(glyph)}${label}</button>`;
+  return `<nav class="h-nav" aria-label="Workspace">
+    ${item('home','home','Home')}
+    ${menu('jobs','Jobs',icon('jobs'),item('jobs','jobs','Explore Jobs','feed')+`<button type="button" data-action="atlas">${brain}Company Insights</button>`+item('radar',null,'Hiring Radar'))}
+    ${item('network','people','Network','people')}
+    ${item('events','calendar','Events','events')}
+    ${menu('tasks','Tasks',icon('check'),item('tasks','check','My tasks')+item('progress','progress','Progress'))}
+  </nav>`;
 }
 
 export function welcome(profile,customer,taskCount){
@@ -85,6 +92,8 @@ function layout(job,icon){
       <div class="h-chips">${[job.salary,job.workMode,job.employment].map(s=>chip(s)).join('')}<span data-h-meta></span>
         ${button('visa','H-1B history','h-chip amber')}${button('fit','My fit','h-chip green')}${button('timeline','Timeline','h-chip green')}</div></div>
     <div class="h-grid"><div class="h-left">
+      <div data-h-reading aria-live="polite" hidden></div>
+      <div data-h-employer hidden></div>
       <div data-h-summary></div>
       ${section('h-story',`<div class="h-split"><div><div class="h-kicker">${icon('spark')} Z2.0ai <span data-h-version></span></div>
         <h2 data-h-title></h2><div data-h-state class="role-read-status" role="status"></div><p data-h-lead></p><div class="h-row">${button('evidence',icon('search')+' View evidence','h-btn')}${button('story',icon('spark')+' Read story','h-btn')}</div></div>
@@ -135,6 +144,7 @@ export function detailsDisclosure(scope,footer,shortcut){
 }
 
 export function workspace({icon,getState,openModal,task,search}){
+  installMenus(document);
   let close,activePanel;
   function present(job,source,host,origin){
     if(close)close(false);
@@ -167,7 +177,37 @@ export function workspace({icon,getState,openModal,task,search}){
       page.append(source);
     }
     const details=detailsDisclosure(scope,find('.h-footer [data-hs="details"]'),control('details'));
-    let info,prompt=false;
+    let info,prompt=false,lookup,loaded,publication,postedPay;
+    function syncPublication(story){
+      const catalogue=story?.catalogue;
+      if(!live||!catalogue||!story.description||catalogue===loaded)return;
+      loaded=catalogue;
+      lookup?.abort();
+      lookup=new AbortController();
+      const f=employerFacts(story.description,job.title,catalogue.held);
+      postedPay=f.pay.length===1&&f.pay[0].length<=52?f.pay[0]:'';
+      const cards=factsCard(f)+dutiesCard(f);
+      slot('employer').innerHTML=cards;
+      slot('employer').hidden=!cards;
+      const paint=value=>{
+        if(value&&value.state===publication?.state)return;
+        publication=value;
+        slot('reading').innerHTML=storyCard(f,job.company,value);
+        const actions=document.createElement('div');
+        actions.className='h-row';
+        actions.innerHTML=button('source',icon('search')+' View evidence','h-btn')+
+          (value?.state==='ready'?button('read-v13',icon('spark')+' Read story','h-btn'):'');
+        slot('reading').querySelector('.hs-copy').append(actions);
+        slot('reading').hidden=false;
+        find('.h-story').hidden=true;
+      };
+      paint(null);
+      watchStory(catalogue.url,story.description,lookup.signal,value=>{
+        if(!page.isConnected||!source.isConnected||!source.open)return;
+        paint(value);
+        update();
+      });
+    }
     function fit(){
       slot('fit').textContent=prompt?info.tips.ask:info.tips.fit;
       control('profile').setAttribute('aria-pressed',String(!prompt));
@@ -175,6 +215,8 @@ export function workspace({icon,getState,openModal,task,search}){
     }
     function update(){
       const story=native('z-job-context');
+      syncPublication(story);
+      const published=publication?.state==='ready'?publication:null;
       info=readFit(job,getState().profile,story);
       const {matched,missing,total,copy,tips,approach}=info;
       const lead=text(story?.querySelector(':scope > p'));
@@ -189,6 +231,10 @@ export function workspace({icon,getState,openModal,task,search}){
         const target=slot(name);
         if(target.innerHTML!==(html||''))target.innerHTML=html||'';
       }
+      // Keep the original member overview available when there is no public V13.
+      const preferNative=(!!checked||source.dataset.roleState==='failed')&&!published;
+      slot('reading').hidden=!loaded||preferNative;
+      find('.h-story').hidden=!!loaded&&!preferNative;
       const title=job.archive?'What stands out at '+job.company+'?':checked?'Inside this opening at '+job.company:
         'What does '+job.company+' need?';
       slot('title').textContent=title;
@@ -197,7 +243,7 @@ export function workspace({icon,getState,openModal,task,search}){
       control('story').disabled=!!waiting;
       const repost=/\brepost(ed|ing)?\b/i.test(checked||lead);
       const pose=repost?'Sus':matched.length?'Fire':'Hissy-Research';
-      const image=find('.h-art img');
+      const image=find('.h-story .h-art img');
       if(image.dataset.pose!==pose){
         image.dataset.pose=pose;
         image.src='/hissy/'+pose+'.svg';
@@ -206,19 +252,26 @@ export function workspace({icon,getState,openModal,task,search}){
       fit();
       const plan=document.createElement('template');
       plan.innerHTML=strategy(copy,matched,missing,approach);
-      slot('approach').textContent=text(plan.content.querySelector('p'))||approach;
+      slot('approach').textContent=published?.strategy||text(plan.content.querySelector('p'))||approach;
       const columns=plan.content.querySelector('.z9-plan');
       slot('plan').replaceChildren(...(columns?[columns]:[]));
+      if(published){
+        const ask=document.createElement('div');
+        ask.className='hs-question';
+        ask.innerHTML='<strong>Ask the team</strong><p>'+esc(published.question)+'</p>';
+        slot('plan').prepend(ask);
+      }
       slot('step').textContent=matched.length?'Show how you used '+matched[0]+' and what improved.':'Match one achievement to a requirement in the posting.';
       const loading=live&&!source.dataset.loaded&&source.dataset.loading;
       const listingTags=strings(story?.uncomparedSkills);
       const tags=listingTags.length?listingTags:missing;
-      slot('skills').innerHTML=`<p>${listingTags.length?'Skills in this posting. Add your skills to compare.':total?matched.length+' of '+total+' skills in your profile':loading?'Checking skills…':'No confirmed skill comparison yet.'}</p>
+      slot('skills').innerHTML=`<p>${listingTags.length?'Skills in this posting. Add your skills to compare.':total?matched.length+' of '+total+(total===1?' skill':' skills')+' in your profile':loading?'Checking skills…':'No confirmed skill comparison yet.'}</p>
         <div class="h-chips">${matched.map(x=>chip('✓ '+x,'green')).join('')}${tags.slice(0,5).map(s=>chip(s)).join('')}</div>
         ${tags.length>5?'<details><summary>Show '+(tags.length-5)+' more</summary><div class="h-chips">'+tags.slice(5).map(s=>chip(s)).join('')+'</div></details>':''}
         <p>${esc(job.requirements||tips.ask)}</p>`;
       const fields=Array.from(source.querySelectorAll('.job-insight > section')).filter(el=>/^(Pay mentions|Work arrangement)$/.test(text(el.querySelector('h4'))))
         .map(el=>text(el.querySelector('p'))).filter(t=>t&&t.length<52&&!/no verified|under review|no pay/i.test(t));
+      if(postedPay&&!fields.some(x=>/[$£€]/.test(x)))fields.unshift(postedPay);
       slot('meta').innerHTML=fields.map(s=>chip(s)).join('');
       control('visa').hidden=!host.querySelector('atlas-h1b')&&!job.sponsorship&&!native('.job-insight');
       if(!host.querySelector('atlas-h1b'))control('visa').textContent='Sponsorship';
@@ -246,6 +299,7 @@ export function workspace({icon,getState,openModal,task,search}){
     lifetime.observe(main.parentElement,{childList:true});
     if(live)lifetime.observe(main,{childList:true,subtree:true});
     function closeView(restore=true){
+      lookup?.abort();
       observer.disconnect();lifetime.disconnect();
       if(close!==closeView)return;
       activePanel=null;close=null;
@@ -271,7 +325,7 @@ export function workspace({icon,getState,openModal,task,search}){
       const {tips,matched,missing,approach}=info;
       const story=native('z-job-context');
       const show=(title,body)=>openModal(title,'<div class="h-popup">'+body+'</div>','HYDRASTACK');
-      const promptText=text(native('[data-question]'))||tips.ask;
+      const promptText=publication?.question||text(native('[data-question]'))||tips.ask;
       if(action==='back')return closeView();
       if(action==='profile'||action==='prompt'){prompt=action==='prompt';fit();return;}
       if(action==='fit'){find('.h-fit').scrollIntoView({block:'center'});control('profile').focus({preventScroll:true});return;}
@@ -279,6 +333,8 @@ export function workspace({icon,getState,openModal,task,search}){
       if(action==='details')return details.toggle();
       if(action==='timeline')return reveal('[data-job-timeline]');
       if(action==='forecast')return reveal('[data-wave-slot]');
+      if(action==='source')return reveal('[data-role-body]');
+      if(action==='read-v13'&&publication?.state==='ready')return show(job.company+' · V13','<p>'+esc(publication.context)+'</p><h3>How to approach this role</h3><p>'+esc(publication.strategy)+'</p><h3>Ask the team</h3><p>'+esc(publication.question)+'</p>');
       if(action==='evidence')return reveal('z-job-context');
       if(action==='report')return reveal('.z12-request');
       if(action==='contacts')return native('[data-action="job-network"]')?.click();

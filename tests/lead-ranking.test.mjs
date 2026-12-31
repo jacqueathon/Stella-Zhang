@@ -37,7 +37,7 @@ test('every lead is ranked and equal points share a rank', () => {
   const ranked = rankLeads([lead('D', 0), lead('B', 22), lead('A', 50), lead('C', 22)]);
   assert.deepEqual(ranked.map(p => [p.name, p.rank.position, p.rank.tied, p.rank.level]),
     [['A', 1, false, 'Strong match'], ['B', 2, true, 'Good match'], ['C', 2, true, 'Good match'], ['D', 4, false, 'No match yet']]);
-  const own = contactFrom({name: 'Sam Lee', company: 'Local Shop'}, 'my-contact-1', '2026-12-20T00:00:00Z');
+  const own = contactFrom({name: 'Sam Lee', company: 'Local Shop', relationship: 'Colleague or former colleague'}, 'my-contact-1', '2026-12-20T00:00:00Z');
   const list = rankLeads(prioritise([...people, own], {focus: 'Finance & business', skills: []}, [], [], now));
   assert.equal(list.length, 7);
   assert.equal(list.find(p => p.own).priority.reasons[0], 'You already know them');

@@ -1,5 +1,6 @@
 import {configureHydraIntel} from './hydra-intel.mjs';
 import * as hissy from './hissy/workspace.mjs';
+import {contactBatch,contactTools,showContactBatch} from './hissy/network.mjs';
 import {requestReport,reportBody} from './job-demand.mjs';
 import {firstStep,jobPath,configureJobContext} from './job-path.mjs';
 import {jobsNav} from './jobs-nav.mjs';
@@ -21,7 +22,7 @@ import {installDetails} from './job-detail.mjs';
 import {configureRoleJourney,archiveSummary} from './job-journey.mjs';
 import {market,configureMarket} from './market-radar.mjs';
 import {startHere,goalPrompt} from './student-start.mjs';
-import {conversationStep} from './conversation-step.mjs';
+import {conversationStep,uniqueContacts} from './conversation-step.mjs';
 import {mountFeed,savedListing} from './job-feed.mjs';
 import {installBriefs} from './standard-brief.mjs';
 import {enhanceExplore} from './jobs-browse.mjs';
@@ -55,6 +56,7 @@ import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {createCompanyPackages} from './company-app.mjs';
 import {customerProfile} from './account/profile.mjs';
+import {reviewedContacts} from './reviewed-people.mjs';
 import {prioritise,savedRoles,directoryPeople} from './priority-directory.mjs';
 import {rankLeads,rankLine,industryPanel} from './lead-ranking.mjs';
 import {researchPanel,searchBoards,monthLabel,recommend} from './career-research.mjs';
@@ -66,9 +68,9 @@ import {styleIntro,aboutForm,questionStep,resultsView,styleCard,ensureStyleStyle
 import {linkStyleToEvents,eventPicks,eventPicksSection} from './style-events.mjs';
 // Dossiers judge events with the profile plus what the career style questionnaire adds.
 linkStyleToEvents(()=>styleState());
-import {readConnections,buildNetwork,demoConnections} from './social-capital.mjs';
+import {readConnections,buildNetwork,demoConnections,normCompany} from './social-capital.mjs';
 import {renderCapital} from './social-capital-view.mjs';
-import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,detailKey} from './network-lenses.mjs';
+import {buildLens,normalizeDetails,applyDetails,parseDetailLines,mergeConnections,addContactRows,detailKey} from './network-lenses.mjs';
 import {lensSection,lensBody,detailsForm,pasteDetailsForm,ensureLensStyles} from './network-lenses-view.mjs';
 import {readAny} from './zip.mjs';
 import {escapeHtml as esc,safeUrl,storageKey,initialState,updateLead,rankJobs,eligibility,connectionDraft,followupDraft,selectEvidence,storageNotice} from './core.mjs';
@@ -85,6 +87,7 @@ import {showPlan,closePlan,networkAIEnabled} from './network-plan.mjs';
 let planRequest;
 ensureDossierStyles();
 let contactsSavedOnly=false;
+let discoveryShortcut;
 // Contacts the student added. freshContact is highlighted once after it is saved;
 // contactSignature lets another tab's change redraw this one only when something differs.
 let freshContact=null,contactSignature='';
@@ -158,7 +161,7 @@ function progressSummary(){
 }
 let searchPeople, readFeed, stopFeed, feedSearch;
 let directory=people, directoryStatus='', directoryGeneration=0;
-let discovery, readPastProgrammes;
+let discovery, readPastProgrammes, appearances=[];
 async function openDiscovery(node){
   const owner=customer, generation=directoryGeneration;
   if(!owner || !node)return;
@@ -172,34 +175,40 @@ async function openDiscovery(node){
       link.href=new URL('./network-discovery.css',import.meta.url).href;
       document.head.append(link);
     }
-    discovery??=createDiscovery(()=>readPastProgrammes());
-    discovery.mount(node,directory);
+    discovery??=createDiscovery(()=>readPastProgrammes(),()=>appearances);
+    discovery.mount(node,directory,discoveryShortcut);
+    discoveryShortcut=undefined;
   }catch{
     if(node.isConnected)node.textContent='Discovery is temporarily unavailable. Try Priority contacts.';
   }
 }
 function resetDirectory(){
   discovery?.dispose();
-  discovery=readPastProgrammes=undefined;
+  discovery=readPastProgrammes=discoveryShortcut=undefined;
+  appearances=[];
   directoryGeneration++;
   for(const person of directory)if(person.directory)recordsById.delete(person.id);
   directory=people;
   directoryStatus='';
 }
-export async function loadDirectory(read, readArchive){
+export async function loadDirectory(read, readArchive, readReviewed){
   readPastProgrammes=readArchive;
   const owner=customer, generation=++directoryGeneration;
   if(!owner)return;
+  const [primary,extra]=await Promise.allSettled([
+    Promise.resolve().then(read),Promise.resolve().then(readReviewed)
+  ]);
+  if(customer!==owner||generation!==directoryGeneration)return;
+  let base=people;
   try{
-    const rows=await read();
-    if(customer!==owner||generation!==directoryGeneration)return;
-    directory=directoryPeople(people,rows);
-    for(const person of directory)if(person.directory)recordsById.set(person.id,person);
-    directoryStatus=directory.length===people.length?'Showing the recruiter snapshot only.':'';
-  }catch{
-    if(customer!==owner||generation!==directoryGeneration)return;
-    directoryStatus='Directory unavailable. Showing the recruiter snapshot only.';
-  }
+    if(Array.isArray(primary.value))base=directoryPeople(people,primary.value);
+  }catch{/* Keep the snapshot if the publisher sends a malformed batch. */}
+  for(const p of directory)if(p.directory)recordsById.delete(p.id);
+  ({directory,appearances}=reviewedContacts(base,extra.value));
+  for(const person of directory)if(person.directory)recordsById.set(person.id,person);
+  directoryStatus=directory.length===people.length
+    ?(primary.status==='rejected'?'Directory unavailable. ':'')+'Showing the recruiter snapshot only.'
+    :primary.status==='rejected'?'Some directory sources are unavailable.':'';
   discovery?.update(directory);
   // A posting can be open before the optional directory finishes loading.
   // Refresh only the suggestions. Keep the analysis, inputs and scroll position.
@@ -216,6 +225,7 @@ export async function loadDirectory(read, readArchive){
 }
 let careerIndex, activeSearch, readMatchHistory;
 export function clearResearch() {
+  clearCapital();
   hissyPages.reset();
   closePlan(); planRequest=undefined;
   cloud?.stop();cloud=undefined;accountHistory=undefined;
@@ -383,6 +393,7 @@ for(const root of [app,modal]){
   for(const ev of ['focusin','pointerover','click'])root?.addEventListener?.(ev,e=>{const tag=e.target?.closest?.('button[data-skill]');if(tag)sampleSkill(tag);});
 }
 function landing(){
+  clearCapital();
   hissyPages.reset();
   profileDraftBaseline=null;pendingProfileSwitch=null;clearTimeout(eventDayTimer);uiVersion++;current=null;state=null;
   const route=i=>{const p=profiles[i],j=rankJobs(jobs,p)[0];return `<div class="plate-id">FIG. 0${i+1} / ${esc(p.name)}</div>${skillTerrain(j,p)}`};
@@ -400,6 +411,7 @@ installBriefs(app,{
 });
 // Switch match presentation using the current results, without refreshing boards.
 document.addEventListener('hs-appearance',()=>{
+  if(customer&&view==='network'&&networkTab==='people'&&$('#contactResults'))renderPage();
   const panel=document.getElementById('live-careers');
   if(!panel||!customer)return;
   const opened=new Set([...panel.querySelectorAll('.research-card:has(.z-match[open])')].map(card=>card.dataset.matchId));
@@ -422,14 +434,14 @@ const hissyPages=hissy.workspace({
 });
 const navs=[['home','home','Home'],['jobs','jobs','Jobs'],['radar','target','Hiring Radar'],['network','people','Network'],['tasks','check','Tasks'],['progress','progress','Progress']];
 function accountMenu(p) {
-  return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
+  return `<details class="customer-menu"><summary aria-label="Account menu for ${esc(p.name)}">${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
     <a href="/account/?view=workspace">My workspace</a>${newsroomEnabled ? '<a href="/account/?view=newsroom">Newsroom</a>' : ''}<a href="/account/?view=settings">Account settings</a>
     <button type="button" data-action="account-logout">Sign out</button></div></details>`;
 }
 function shell(place){
   hissyPages.reset();
- if(capital.owner && capital.owner!==current)capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};
- if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career workspace</span>${hissy.navigation(view,icon)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><a class="sj-signup" href="/account/?view=signup">Start my workspace</a><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
+ if(capital.owner && capital.owner!==current)clearCapital();
+ if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career workspace</span>${hissy.navigation(view,icon,networkTab)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><a class="sj-signup" href="/account/?view=signup">Start my workspace</a><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
 function render(place){if(!current)return landing();shell(place);}
 // ---- Career style questionnaire -------------------------------------------------
 function styleState(){return normalizeStyle(state?.style);}
@@ -493,6 +505,19 @@ function renderPage(place){const main=$('#main');if(!main)return;
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=goalPrompt(place?.intent,!!customer)+({home:home,radar:()=>marketPage('radar',place?.employer),jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  if(view==='jobs'){
+    for(const button of document.querySelectorAll('.h-nav #hs-jobs-links button')){
+      const active=jobTab==='companies'?button.dataset.action==='atlas':button.dataset.view==='jobs';
+      if(active)button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+  }
+  if(view==='network'){
+    for(const button of document.querySelectorAll('.h-nav [data-view="network"]')){
+      if(button.dataset.tab===(networkTab==='events'?'events':'people'))button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+  }
   if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
   if(view!=='progress'){stopColumns?.();stopColumns=undefined;}
   stopFeed?.();
@@ -517,13 +542,25 @@ function installRoleReader(tab){
   const root=$(tab==='live'?'#live-careers':'#job-feed');
   return root?installDetails(root,readFeed):undefined;
 }
+let importGeneration=0;
+function clearCapital(){
+  importGeneration++;
+  capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};
+  lensUi={lens:'company',group:'',query:'',hiring:false,recent:false};
+  lensCache={net:null,sig:'',out:null};
+}
+function linkedPeople(){
+  // capitalNet appends manually entered contacts after the imported rows.
+  // Use corrected titles and employers without copying imports into account state.
+  if(!capital.owner||capital.owner!==current||capital.ui.demo||!capital.raw)return [];
+  return detailedNet().people.slice(0,capital.raw.length).map(p=>({...p,imported:true}));
+}
 function journeyPeople(){
-  const linked=capital.owner===current&&!capital.ui.demo ? detailedNet()?.people||[] : [];
-  return [...myContacts(),...directory,...linked.map(p=>({...p,imported:true}))];
+  return uniqueContacts([...myContacts(),...linkedPeople(),...directory]);
 }
 function marketPage(mode,employer,event){
-  const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1><button type="button" class="btn outline" data-action="atlas">Company Insights</button></div>':'';
-  return heading+market({state,customer,atlas,employer,event,directory:[...directory,...myContacts()],
+  const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1></div>':'';
+  return heading+market({state,customer,atlas,employer,event,directory:journeyPeople(),
     matches:liveRoles(),demoJobs:rankJobs(jobs,state.profile).slice(0,3)},mode);
 }
 function savedJobsPage(){
@@ -638,7 +675,7 @@ function jobCard(j){return `<article class="card"><div class="card-top">${compan
 const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
   resumeVaultPanel:()=>resumeVault?.panel()||'',
   syncResume:()=>resumeVault?.schedule(),
-  known:()=>[state.contacts||[],capital.owner===current&&!capital.ui.demo?capital.net?.people||[]:[]],
+  known:()=>[state.contacts||[],linkedPeople()],
   open:()=>{jobTab='package';navigate('jobs');},
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
@@ -667,6 +704,10 @@ function companyResearch(){
 function liveRoles(){
   return customer&&careerIndex?recommend(careerIndex,customer).map(result=>result.job):[];
 }
+function networkTargets(){
+  if(!customer||capital.ui.demo)return rankJobs(jobs,state.profile);
+  return [...savedRoles(state.leads,record),...liveRoles()];
+}
 function suggestPeople(){
   if(customer)return prioritise(directory,customer,savedRoles(state.leads,record),liveRoles());
   const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
@@ -682,7 +723,9 @@ function networkEvidence(){
     <p>Choose a role to find people at that company. Only submitting a search uses your search allowance.</p>
     ${targets.map(j=>`<div class="section-heading"><span><strong>${esc(j.company)}</strong> · ${esc(j.title)}</span>${networkButton(j)}</div>`).join('')}</details>`:''}`;
 }
-function networkPage(){return heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`)+`<div class="tabs network-tabs">${[['people','Priority contacts'],...(customer?[['discover','Discover people']]:[]),['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='discover'&&customer?'<section class="nd" id="discoverPeople" aria-label="Discover people">Loading contacts…</section>':networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:rankJobs(jobs,state.profile)}):mentorList()}`;}
+function networkPage(){
+ const events=networkTab==='events';
+ return (events?heading('Events','Find workshops, meetups and opportunities to connect.'):heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`))+`<div class="tabs network-tabs">${[['people','Priority contacts'],...(customer?[['discover','Discover people']]:[]),['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='discover'&&customer?'<section class="nd" id="discoverPeople" aria-label="Discover people">Loading contacts…</section>':networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:networkTargets()}):mentorList()}`;}
 // The imported network with any company or job title the student added laid over it.
 function detailedNet(){
   const net=capital.net;
@@ -695,7 +738,7 @@ function detailedNet(){
 function refreshLenses(focus){
   const section=$('#networkLenses'),net=detailedNet();
   if(!section||!net){renderPage();return;}
-  section.outerHTML=lensSection(net,lensUi,rankJobs(jobs,state.profile));
+  section.outerHTML=lensSection(net,lensUi,networkTargets());
   if(focus)$(focus)?.focus({preventScroll:true});
 }
 function directoryContactLinks(person){
@@ -730,10 +773,10 @@ function contactCard(person){
     ${person.rank?rankLine(person,esc):''}<div class="tags">${pill(person.focus,'muted')}</div>
     <div class="match-reason">${icon('people')}<span>${person.priority ? (person.priority.points?'<strong>Why this person</strong><br>'+person.priority.reasons.map(esc).join('<br>'):'Directory contact · No direct match yet') : esc(person.relationship)+' · Hiring link unconfirmed'}</span></div>
     ${person.directory?directoryContactLinks(person):`<div class="contact-links">${linkedin}</div>`}
-    <div class="card-footer"><small>${person.priority?.stale?'Recheck role':'Source checked'} · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
+    <div class="card-footer"><small>${person.selfReported?'Self-reported · checked':person.priority?.stale?'Recheck role':'Source checked'} · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Plan a conversation ${icon('arrow')}</button></div>
   </article>`;
 }
-// Every lead in one ranked list. Contacts the student added score extra because they already know them.
+// Keep unconfirmed online leads searchable without treating them as warm connections.
 function myContacts(){return normalizeContacts(state?.contacts);}
 function contactList(){
   return rankLeads(prioritise([...myContacts(),...(customer?directory:people)],customer||state.profile,savedRoles(state.leads,record),liveRoles()));
@@ -747,7 +790,7 @@ function syncOwnRecords(){
   for(const person of mine)recordsById.set(person.id,person);
 }
 // Social Capital counts added contacts alongside the imported or sample connections.
-function capitalNet(raw){return buildNetwork([...raw,...connectionRows(state?.contacts)]);}
+function capitalNet(raw){return buildNetwork(addContactRows(raw,connectionRows(state?.contacts)));}
 function contactsChanged(id){
   if(capital.raw)capital={...capital,net:capitalNet(capital.raw)};
   syncOwnRecords();
@@ -758,6 +801,7 @@ function contactsChanged(id){
   if(!id||view!=='network'||networkTab!=='people')return;
   const node=$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`),card=$(`#contactResults [data-contact="${CSS.escape(id)}"]`);
   const target=contactView==='map'?node:card;
+  freshContact=null;
   target?.classList.add('is-fresh');
   target?.scrollIntoView({block:'nearest',behavior:'smooth'});
   if(contactView!=='map')card?.querySelector('[data-action="person"]')?.focus({preventScroll:true});
@@ -775,20 +819,24 @@ async function refreshSharedContacts(){
 }
 function priorityContacts(){
   contactSignature=JSON.stringify(myContacts());
-  return `${customer?'<div class="coach-actions">'+coachButton('contacts')+'</div>':''}<div class="filter-bar">
-    <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="Search people, companies or locations" aria-label="Search people"></label>
+  const compact=customer&&hissy.enabled();
+  const list=contactList();
+  const industries=leadIndustries(filterContacts(list,state.leads,query,contactsSavedOnly).visible);
+  const layouts=`<div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>`;
+  return `${customer&&!compact?'<div class="coach-actions">'+coachButton('contacts')+'</div>':''}<div class="filter-bar">
+    <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="${compact?'Name, job title, field or company':'Search people, companies or locations'}" aria-label="Search people"></label>
     <button type="button" id="contactSavedOnly" class="btn outline" data-action="contact-saved-only" aria-pressed="false" aria-controls="contactResults" aria-describedby="contactResultStatus">${icon('bookmark')} Saved only <span aria-hidden="true"></span></button>
     <button type="button" class="btn" data-action="contact-add">${icon('plus')} Add a contact</button>
   </div>
-  <div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>
-  ${leadIndustries(filterContacts(contactList(),state.leads,query,contactsSavedOnly).visible)}
-  ${customer?networkEvidence():`<div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>`}
-  <p id="contactResultStatus" class="visually-hidden" role="status"></p>
+  ${compact?contactTools(coachButton('contacts'),networkEvidence(),industries,icon,layouts):layouts+industries}
+  ${compact?'':customer?networkEvidence():`<div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>`}
+  <p id="contactResultStatus" class="${compact?'hs-contact-count':'visually-hidden'}" role="status"></p>
   ${contactView==='map'?networkMap():''}
   <div class="grid-3 people-grid" id="contactResults"${contactView==='map'?' hidden':''}>
-    ${contactList().map(contactCard).join('')}
+    ${compact?'':list.map(contactCard).join('')}
     <div class="empty result-none" id="contactEmpty" hidden></div>
-  </div>`;
+  </div>
+  ${compact?'<button type="button" id="moreContacts" class="btn outline" data-action="more-contacts" aria-controls="contactResults" hidden>Show more contacts</button>':''}`;
 }
 
 function networkMap(){
@@ -819,10 +867,21 @@ function refreshNetworkMap(){
     ($(selector)||$(`#contactMap .netmap-person[data-id="${CSS.escape(key.id||'')}"]`))?.focus({preventScroll:true});
   }
 }
-function updatePriorityContacts(){
+function updatePriorityContacts(expand=false){
   const grid = $('#contactResults');
   if (!grid) return;
   const {savedCount, visible} = filterContacts(contactList(), state.leads, query, contactsSavedOnly);
+  const more=$('#moreContacts');
+  if(more){
+    const key=JSON.stringify([query,contactsSavedOnly]);
+    let limit=grid.dataset.filter===key?Number(grid.dataset.limit):contactBatch;
+    if(expand)limit+=contactBatch;
+    const fresh=freshContact?visible.findIndex(person=>person.id===freshContact):-1;
+    if(fresh>=limit)limit=contactBatch*Math.ceil((fresh+1)/contactBatch);
+    grid.dataset.filter=key;
+    grid.dataset.limit=String(limit);
+    showContactBatch(grid,visible,contactCard,limit,contactView==='map',more,$('#contactResultStatus'));
+  }
   const visibleIds = new Set(visible.map(person => person.id));
   const toggle = $('#contactSavedOnly');
   toggle.classList.toggle('outline', !contactsSavedOnly);
@@ -848,6 +907,7 @@ function updatePriorityContacts(){
     else if (!savedCount) empty.textContent = 'No saved contacts yet. Turn off Saved only to find contacts to save.';
     else empty.textContent = 'No saved contacts match this search. Try another search or turn off Saved only.';
   }
+  if(more)return;
   const status = $('#contactResultStatus');
   const message = `${visible.length} ${visible.length === 1 ? 'contact' : 'contacts'} shown. ${savedCount} saved.`;
   if (status.textContent !== message) status.textContent = message;
@@ -1010,9 +1070,7 @@ function openConnectedRole(id,pane){
   if(pane==='offer')return details('Review offer',offerReview(job),job.company);
   if(pane==='similar')return details('Find similar roles',similarRoles(role,state.leads,record,icon),job.company);
   if(pane==='people'){
-    const imported=capital.owner===current&&!capital.ui.demo?capital.net?.people:null;
-    showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,
-      [...myContacts(),...(imported||[]),...directory],null,false,true);
+    showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,journeyPeople(),null,false,true);
     return;
   }
   if(pane==='company'){
@@ -1592,6 +1650,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return navigate('jobs');
  }
  if(a==='radar-people'){
+   const employer=b.dataset.company||'', key=normCompany(employer);
+   // Imports have no public directory ID. A local dialogue preserves the
+   // originating job or Radar comparison and never submits a people search.
+   if(customer&&key&&linkedPeople().some(p=>normCompany(p.company)===key)){
+     return showNetwork(modal,openModal,{employer,role:b.dataset.role||''},state.profile,journeyPeople(),null,view==='jobs',true);
+   }
    if(id&&findPerson(id))return personDetail(id);
    networkTab='people';contactView='cards';contactsSavedOnly=false;
    return navigate('network',undefined,false,{homeSearch:b.dataset.company||''});
@@ -1677,9 +1741,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='nav'){
    if(b.dataset.view==='jobs'){
      if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : hissy.enabled() && b.closest('.motion-deck')?'feed':'live';
-     else if(b.dataset.tab==='jobs'||(b.dataset.tab==='feed'&&hissy.enabled()))jobTab='jobs';
+     else if(['jobs','feed'].includes(b.dataset.tab))jobTab='jobs';
    }
    if(b.dataset.view==='network' && b.dataset.tab==='people') networkTab='people';
+   if(b.dataset.view==='network' && b.dataset.tab==='events'){
+     networkTab='events';dossierId=null;eventFilter='all';
+   }
    navigate(b.dataset.view);
  }
  if(a==='close'&&!modal.querySelector('#leadTaskForm[data-saving]')&&!leadRemoval?.committing){uiVersion++;modal.close();}
@@ -1739,8 +1806,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    }
  }
  if(a==='job-network' && state){
-   const imported=capital.owner===current && !capital.ui.demo ? capital.net?.people : null;
-   showNetwork(modal,openModal,b.dataset,state.profile,[...(imported||[]),...people],customer ? searchPeople : null,view==='jobs');
+   showNetwork(modal,openModal,b.dataset,state.profile,customer?journeyPeople():people,customer ? searchPeople : null,view==='jobs');
    return;
  }
  if(a==='job')jobDetail(id);
@@ -1833,9 +1899,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
  if(a==='map-branch'){const industry=b.dataset.industry,opening=b.getAttribute('aria-expanded')!=='true';if(opening){mapOpened.add(industry);mapClosed.delete(industry);}else{mapOpened.delete(industry);mapClosed.add(industry);if(mapExpanded&&industryOf(findPerson(mapExpanded)||{})===industry)mapExpanded=null;}refreshNetworkMap();if(opening)mapMotion.open?.(industry);return;}
- if(a==='networktab'){networkTab=b.dataset.tab;query='';renderPage();recordRoute();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
- if(a==='capital-demo'){const raw=demoConnections();capital={raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
- if(a==='capital-clear'){capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};renderPage();}
+ if(a==='networktab'){discoveryShortcut=undefined;networkTab=b.dataset.tab;query='';renderPage();recordRoute();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}
+ if(a==='capital-demo'){clearCapital();const raw=demoConnections();capital={owner:current,raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:true}};renderPage();}
+ if(a==='capital-clear'){clearCapital();renderPage();}
  if(a==='capital-industry'){capital.ui={...capital.ui,industry:b.dataset.name,company:''};renderPage();}
  if(a==='lens'){lensUi={...lensUi,lens:b.dataset.lens,group:''};refreshLenses(`[data-action="lens"][data-lens="${CSS.escape(b.dataset.lens)}"]`);return;}
  if(a==='lens-group'){
@@ -1851,6 +1917,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return;
  }
  if(a==='lens-paste'&&state&&capital.net){openModal('Paste a list of details',pasteDetailsForm(),'NETWORK MAPS');$('#lensPasteText')?.focus();return;}
+ if(a==='discover-shortcut'&&customer&&hissy.enabled()){
+   discoveryShortcut=b.dataset.filter==='peer'?'peer':'direct';
+   networkTab='discover';query='';renderPage();recordRoute();
+   $('.network-tabs [data-tab="discover"]')?.focus();return;
+ }
+ if(a==='more-contacts'){
+   const before=$('#contactResults').querySelectorAll('.contact-card').length;
+   updatePriorityContacts(true);
+   const first=$('#contactResults').querySelectorAll('.contact-card')[before];
+   if(first){first.tabIndex=-1;first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});}
+   return;
+ }
  if(a==='contact-saved-only'){contactsSavedOnly=!contactsSavedOnly;updatePriorityContacts();}
  if((a==='contact-add'||a==='contact-edit')&&state){
    const editing=a==='contact-edit'?myContacts().find(person=>person.id===id):null;
@@ -2324,7 +2402,7 @@ if (!$('#account-panel')) {
 document.addEventListener('keydown',e=>{if(!e.target.matches('[data-action="intel-tab"]')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=intelTabs.indexOf(intelTab);intelTab=e.key==='Home'?intelTabs[0]:e.key==='End'?intelTabs.at(-1):intelTabs[(i+(e.key==='ArrowRight'?1:-1)+intelTabs.length)%intelTabs.length];renderPage();document.querySelector('.regional-more')?.setAttribute('open','');document.getElementById('intel-tab-'+intelTab)?.focus({preventScroll:true});});
 document.addEventListener('change',async e=>{
  if(e.target.id!=='capitalFile'||!e.target.files.length)return;
- const owner=current;
+ const owner=current, ticket=++importGeneration;
  try{
   const files=await Promise.all([...e.target.files].map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())})));
   const read=await readAny(files);
@@ -2333,10 +2411,10 @@ document.addEventListener('change',async e=>{
   // has company and job title can fill in a newer one that does not.
   for(const f of read.files){try{raw=mergeConnections(raw||[],readConnections(f.text));}catch(err){lastError=err;}}
   if(!raw)throw lastError||new Error('No Connections.csv found in those files.');
-  if(current!==owner)return;
+  if(current!==owner||ticket!==importGeneration)return;
   capital={owner,raw,net:capitalNet(raw),error:'',ui:{industry:'',company:'',demo:false}};
   renderPage();toast(`${raw.length} connections read on this device`);
- }catch(err){if(owner!==current)return;capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
+ }catch(err){if(owner!==current||ticket!==importGeneration)return;capital={...capital,error:err.message||'Could not read that file.'};renderPage();}
 });
 // Mind map startup sequence, drag-to-pan and its corner controls.
 const mapMotion=installNetworkMapMotion({document,window:globalThis.window,rerender:()=>{

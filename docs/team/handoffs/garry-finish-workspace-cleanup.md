@@ -1,19 +1,19 @@
 # Progress search and dashboard test cleanup
 
-Garry (@garrychilton) · `garry/finish-workspace-cleanup` · Garry Version 28 · based on main `c8c03f7dc0020b151dde92c8eb2ef84ac6f0f2d8`. Local checkpoint at writing. See the PR or session handoff for the commit and publication status.
+Garry (@garrychilton) · `garry/finish-workspace-cleanup` · Garry Version 29 · based on main `abf92b589e508cac4453e5cd7194e1ecd9736645`. See the PR or session message for the commit and publication status.
 
 ## Changes
-- Count results once per Progress update. Keep the full redraw for empty results and deferred columns, and retain matching cards on narrower searches.
-- Remove repeated Jobs selectors. Reuse `launchBrowser` and `serveDashboard` for Company Insights with local GET requests and a role history stub. Wait for the correct screen in Jobs and demo tests.
-- Application +13 / −23 (net −10), tests +10 / −25 (net −15), documentation +19 / −0 (net +19). No other files, binaries, new dependencies or services.
-- Built app JavaScript and Jobs CSS total 169,537 → 169,455 bytes when gzipped separately. The account bundle is unchanged.
+- Count Progress results once per update. Keep matching cards when narrowing a search and redraw for empty results and partially loaded columns.
+- Remove repeated Jobs styles. Reuse `launchBrowser` and `serveDashboard` with GET-only local files, a role history stub and a separate anonymous Hissy report mock. Wait for the requested screen in the Jobs and demo tests.
+- Application +13 / −23 (net −10), tests +20 / −35 (net −15), documentation +19 / −0 (net +19). No other files, binaries, new dependencies or services.
+- Built app JavaScript and Jobs CSS total 174,822 → 174,731 bytes gzipped separately. The account bundle is unchanged.
 
-## Checks
-- `node --test --test-concurrency=4 tests/*.test.mjs` passed 635 tests. The PDF, account and web builds passed via `node scripts/build-{pdf,account,web}.mjs` run individually.
-- Ran the job-journey, journey-demo, progress-board, company-insights, connected-role, planner and synthetic browser scripts in `tests/account` with offline Chrome. All passed. The two navigation races reproduced on main and both revised checks passed against that same app.
-- All 108 screenshot pairs matched across both themes and six widths. Across 240 simulated search inputs per version and width, median script plus layout time was 1.3 → 1.2 ms at 390 px and 1.6 → 1.4 ms at 1440 px. Local timings vary.
+## Verification
+- `node --test --test-concurrency=4 tests/*.test.mjs` passed 672 tests. Ran `node scripts/build-pdf.mjs`, `node scripts/build-account.mjs` and `node scripts/build-web.mjs`. Use the fixture origin `https://insights.test` for the account build or keep the default relative configuration when testing Company Insights.
+- Ran the company-insights, progress-board, job-journey, journey-demo, connected-role, planner, hissy-release, network-journey and synthetic browser scripts in `tests/account` with offline Chrome before building the web bundles. Both original navigation races reproduced on main.
+- All 108 screenshot pairs matched across both themes at six widths. Focus, counts and board heights matched during repeated searches at 390 and 1440 px. Local timings vary.
 
 ## Integration and next steps
-- Builds on #236 including #228, #229, #232, #233, #234 and #237–239. Keeps saved jobs, matching, search, task links and theme behavior. Tested with #173 `1ac38eb`, #221 `47fad12` and #240 `f9c32e5` together, including the shared demo test.
-- #172 `4ae5a6b`, its child #174 `c780dc8` and #222 `26f8ba3` already conflict with main. Conflict hunks were identical with this change. Retest those branches after their owners reconcile them.
-- Ready for review against main. No migration or local-only files required. Tests used fixtures, with no production accounts or physical phones.
+- Builds on #236 and #240–243, #245–248. Retains the newer report data, forecast assertions and shared navigation. Tested with #173 `1ac38eb` and #221 `47fad12` together in both orders.
+- #172 `4ae5a6b`, its child #174 `c780dc8`, #222 `26f8ba3` and #244 `887fe74` already conflict with main. Conflict sections matched with and without this change. The demo wait also passed on an isolated copy of #244.
+- Retest blocked branches when their owners reconcile them. No migration or local-only files required. Checks used synthetic accounts and emulated viewports.

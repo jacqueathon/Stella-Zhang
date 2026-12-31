@@ -29,29 +29,47 @@ export function dailyArticle(article,now){
   if(typeof article?.title!=='string'||typeof article.date!=='string'||typeof article.url!=='string')return null;
   const title=article.title.trim(),time=Date.parse(article.date);
   if(title.length<12||title.length>200||title.split(/\s+/).length>25||/[<>\x00-\x1f]/.test(title))return null;
-  if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==article.date||time>now||now-time>=7*day)return null;
+  if(!/^20\d\d-\d\d-\d\d$/.test(article.date)||!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==article.date||time>now||now-time>=7*day)return null;
   const url=article.url;
+  if(article.title==='Unemployment Insurance Weekly Claims Report'&&
+    url==='https://www.dol.gov/newsroom/releases/eta/eta'+article.date.replaceAll('-','')){
+    return {issued:article.date,source:'US Department of Labor',title,detail:'Weekly unemployment claims',url};
+  }
   if(!/^https:\/\/www\.bls\.gov\/opub\/ted\/20\d\d\/[a-z0-9-]+\.htm$/.test(url)||!url.includes('/ted/'+article.date.slice(0,4)+'/'))return null;
   return {issued:article.date,source:'US Bureau of Labor Statistics',title,detail:'The Economics Daily',url};
 }
 
-let cached;
+// Keep only validated public fields in memory. Retry on a later visit, never on a timer.
+let cached=null,until=0,pending;
+async function refresh(now){
+  let story;
+  try{
+    const r=await fetch('/api/labour-news',{credentials:'omit',referrerPolicy:'no-referrer',
+      redirect:'error',signal:AbortSignal.timeout(4800)});
+    if(r.ok&&r.headers.get('content-type')?.includes('application/json')){
+      story=dailyArticle((await r.json())?.item,now);
+    }
+  }catch{ /* Keep the last valid report through brief outages. */ }
+  if(story&&(!cached||story.issued>=cached.date)){
+    cached=Object.freeze({date:story.issued,title:story.title,url:story.url});
+    until=now+15*60000;
+  }else until=now+60000;
+  return cached;
+}
+
 export function fetchDailyArticle(now=Date.now()){
-  // Shared public news only. No profiles, cookies, searches or referrers.
-  if(cached&&now<cached.until)return cached.value;
-  const value=fetch('/api/labour-news',{credentials:'omit',referrerPolicy:'no-referrer',
-    redirect:'error',signal:AbortSignal.timeout(2800)})
-    .then(r=>r.ok&&r.headers.get('content-type')?.includes('application/json')?r.json():null)
-    .then(data=>data?.item||null).catch(()=>null);
-  cached={until:now+3600000,value};
-  return value;
+  if(cached&&!dailyArticle(cached,now)){cached=null;until=0;}
+  if(now<until)return Promise.resolve(cached);
+  if(!pending)pending=refresh(now).finally(()=>{pending=null;});
+  return pending;
 }
 
 export function labourItems(now,article){
   const recent=reports.filter(r=>Date.parse(r.issued)<=now&&now-Date.parse(r.issued)<(r.survey?28:14)*day);
   const daily=dailyArticle(article,now);
-  if(daily)recent.push(daily);
-  return recent.sort((a,b)=>Date.parse(b.issued)-Date.parse(a.issued)).map(r=>{
+  // The daily publication has no clock time. Prefer it on a same-day tie.
+  if(daily)recent.unshift(daily);
+  return recent.sort((a,b)=>b.issued.slice(0,10).localeCompare(a.issued.slice(0,10))).map(r=>{
     const description=r.source+' · '+stamp.format(Date.parse(r.issued))+' · '+r.detail;
     return '<li><div><strong>'+esc(r.title)+'</strong><small>'+esc(description)+'</small></div>'+
       '<a class="mr-source" data-topic="'+(r.survey?'survey':'source')+'" href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Read '+esc(r.source)+' report, opens in a new tab">'+

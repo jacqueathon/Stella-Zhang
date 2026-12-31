@@ -1,3 +1,6 @@
+@import url('./vacancy.css');
+@import url('./navigation.css');
+@import url('./network.css');
 /* The chooser is available in both modes. All theme rules are opt-in. */
 @font-face{font-family:HSNunito;src:url(nunito-400.woff) format('woff');font-weight:400;font-display:swap}
 @font-face{font-family:HSNunito;src:url(nunito-700.woff) format('woff');font-weight:600 900;font-display:swap}
@@ -118,8 +121,8 @@ html[data-hs-theme=hissy] :is(.atlas-entry footer,.index-note,.index-note p,.ind
 /* Workspace, jobs, networking and account surfaces. */
 html[data-hs-theme=hissy] .shell .main{background:var(--bg);padding-top:25px}
 html[data-hs-theme=hissy] .atlas-mast{background:white;border-bottom:1px solid var(--line);min-height:66px}
-html[data-hs-theme=hissy] .atlas-mast :is(.brand,.brand span,.mast-title,.customer-menu summary,.profile-switch,.icon-button,.demo-badge){color:var(--ink);font-family:var(--hs-face);background:none;border-color:var(--line)}
-html[data-hs-theme=hissy] .atlas-mast .fruit-logos{display:none}
+html .shell .atlas-mast :is(.brand,.brand span,.mast-title,.customer-menu summary,.profile-switch,.icon-button,.demo-badge){color:var(--ink);font-family:var(--hs-face);background:none;border-color:var(--line)}
+html .shell .atlas-mast .fruit-logos{display:none}
 html[data-hs-theme=hissy] .motion-deck{background:white;border-color:var(--line);padding-block:9px;box-shadow:0 2px #eaf1fb}
 html[data-hs-theme=hissy] .motion-deck .deck-stop{border-radius:15px;min-height:57px;padding:8px 12px;color:#506381}
 html[data-hs-theme=hissy] .motion-deck .station-label{color:inherit;font:700 16px/1.2 var(--hs-face)}
@@ -265,26 +268,32 @@ html[data-hs-theme=hissy]{
 }
 html[data-hs-theme=hissy] .shell{min-height:100vh;background:var(--bg);font:16px/1.48 var(--hs-face);color:var(--ink)}
 html[data-hs-theme=hissy] .shell .main{padding:26px 0 100px;margin:0 auto;width:var(--hs-size);max-width:none}
-html[data-hs-theme=hissy] .shell .atlas-mast{
+/* The account and demo shells share one navigation layout in both themes. */
+html .shell header.atlas-mast{
+ --hs-face:HSNunito,Arial,sans-serif;--hs-width:1160px;--ink:#132950;--line:#dce4ef;
+ font-family:var(--hs-face);color:var(--ink);color-scheme:light;
  position:sticky;top:0;min-height:64px;height:64px;border-bottom:1px solid var(--line);
  padding:0 max(3.5%,calc((100% - var(--hs-width))/2));gap:12px;background:#fff;
 }
-html[data-hs-theme=hissy] .atlas-mast .brand{display:flex;font:800 25px/1 var(--hs-face);letter-spacing:-1.2px;align-items:center;gap:8px;-webkit-text-stroke:.65px}
-html[data-hs-theme=hissy] .atlas-mast .brand span{text-transform:capitalize;display:inline-block}
-html[data-hs-theme=hissy] .atlas-mast :is(.mast-title,.demo-badge,.mobile-profile,.profile-switch>span:not(.avatar),.customer-menu summary>span:not(.avatar)){display:none}
-html[data-hs-theme=hissy] .atlas-mast .avatar{display:grid;background:#edeaff;color:#5546b0;border:0;width:38px;height:38px;font:700 14px var(--hs-face);place-items:center}
-html[data-hs-theme=hissy] .atlas-mast :is(.profile-switch,.customer-menu summary){background:none;padding:0 2px;gap:6px;border:0}
-html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:12px}
-html[data-hs-theme=hissy] .atlas-mast .icon-button{border:0;box-shadow:none;width:30px;padding:0}
-html[data-hs-theme=hissy] .atlas-mast .h-news{display:inline-flex;align-items:center;color:var(--ink)}
-html[data-hs-theme=hissy] .shell .motion-deck{display:none}
-html[data-hs-theme=hissy] .h-nav{display:flex;align-items:center;gap:4px}
-html[data-hs-theme=hissy] .h-nav button,.h-launch button,.h-reader button{
+html[data-hs-theme=hissy] .shell .atlas-mast .brand img{content:url(logo.svg)}
+html .shell .atlas-mast .brand img{width:44px;height:33px;object-fit:contain}
+html[data-hs-theme=hissy] .shell .atlas-mast .brand div::first-letter{text-transform:uppercase}
+html .shell .atlas-mast .brand{display:flex;font:800 25px/1 var(--hs-face);letter-spacing:-1.2px;align-items:center;gap:8px;-webkit-text-stroke:.65px}
+html[data-hs-theme=hissy] .shell .atlas-mast .brand span{text-transform:capitalize;display:inline-block}
+html .shell .atlas-mast :is(.mast-title,.demo-badge,.mobile-profile,.profile-switch>span:not(.avatar),.customer-menu summary>span:not(.avatar)){display:none}
+html .shell .atlas-mast .avatar{display:grid;background:#edeaff;color:#5546b0;border:0;width:38px;height:38px;font:700 14px var(--hs-face);place-items:center}
+html .shell .atlas-mast :is(.profile-switch,.customer-menu summary){background:none;padding:0 2px;gap:6px;border:0}
+html .shell .atlas-mast .top-actions{gap:12px}
+html .shell .atlas-mast .icon-button{border:0;box-shadow:none;width:30px;padding:0}
+html .shell .atlas-mast .h-news{display:inline-flex;align-items:center;color:var(--ink)}
+html .shell nav.motion-deck{display:none}
+html .shell .h-nav{display:flex;align-items:center;gap:4px}
+html .shell .h-nav button,.h-launch button,.h-reader button{
  font:700 16px/1.3 var(--hs-face);display:inline-flex;gap:8px;align-items:center;justify-content:center;
  color:#425672;background:none;border:0;text-decoration:none;padding:11px 13px;border-radius:13px;cursor:pointer
 }
-html[data-hs-theme=hissy] .h-nav :is(button[aria-current],button:hover){color:#2155db;background:#eaf1ff}
-html[data-hs-theme=hissy] :is(.h-nav,.h-news) .icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.85}
+html .shell .h-nav :is(button[aria-current],button:hover){color:#2155db;background:#eaf1ff}
+html .shell :is(.h-nav,.h-news) .icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.85}
 html[data-hs-theme=hissy] .h-welcome{display:block;background:#e4f3ff url(sky.svg) right bottom/50% auto no-repeat;border:1px solid #c9e2fb;border-radius:24px;padding:46px 51% 42px 34px;min-height:255px;box-shadow:0 3px #d7eafb}
 html[data-hs-theme=hissy] .h-welcome h1,html[data-hs-theme=hissy] .h-job-heading h1{font:800 clamp(30px,3vw,40px)/1.18 var(--hs-face);color:var(--ink);letter-spacing:-1.5px;margin:0;-webkit-text-stroke:.65px}
 .h-welcome span{color:var(--blue)}
@@ -410,7 +419,7 @@ html[data-hs-theme=hissy] .shell .page-heading :is(.eyebrow){display:none}
 html[data-hs-theme=hissy] .shell .page-heading>div:first-child{flex:1}
 html[data-hs-theme=hissy] .shell .page-heading h1{color:var(--ink)}
 
-html[data-hs-theme=hissy] .shell .atlas-mast .brand{margin:0}
+html .shell .atlas-mast .brand{margin:0}
 html[data-hs-theme=hissy] .shell #main.main{border:0;box-shadow:none}
 :is(.h-reader,.h-nav,.h-launch,.h-welcome) button{margin:0;min-height:0}
 html[data-hs-theme=hissy] #main .tabs.job-tabs::before,html[data-hs-theme=hissy] #main .tabs.job-tabs::after{display:none}
@@ -516,19 +525,20 @@ html[data-hs-theme=hissy] #main.h-source :is(#job-feed>ul>li,#live-careers .rese
 html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
 
 @media(max-width:1050px){
- html[data-hs-theme=hissy] .shell .atlas-mast{padding:0 2%;gap:7px}
- html[data-hs-theme=hissy] .atlas-mast .brand{font-size:21px;gap:4px}
- html[data-hs-theme=hissy] .h-nav button{padding:11px 8px;gap:5px;font-size:14px}
- html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:7px}
+ html .shell header.atlas-mast{padding:0 2%;gap:7px}
+ html .shell .atlas-mast .brand{font-size:21px;gap:4px}
+ html .shell .h-nav button{padding:11px 8px;gap:5px;font-size:14px}
+ html .shell .atlas-mast .top-actions{gap:7px}
  .h-grid .h-card{padding:20px}.h-grid{grid-template-columns:minmax(0,1.67fr) minmax(0,1fr);gap:16px}
  .h-launch button{font-size:15px;padding:11px 6px;gap:4px}
  .h-launch img{width:56px;height:44px}
  .h-reader .h-actions :is(.h-btn,.h-primary){padding:11px 14px;font-size:15px;min-width:0}
 }
 @media(max-width:900px){
- html[data-hs-theme=hissy] .h-nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:white;z-index:20;padding:6px 5px calc(6px + env(safe-area-inset-bottom));gap:2px;justify-content:space-evenly}
- html[data-hs-theme=hissy] .h-nav button{flex-direction:column;gap:4px;flex:1;font-size:12px;padding:6px 2px}
- html[data-hs-theme=hissy] .shell .atlas-mast{padding:0 3.5%}
+ html:not([data-hs-theme=hissy]) .shell .main{padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+ html .shell .h-nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:white;z-index:20;padding:6px 5px calc(6px + env(safe-area-inset-bottom));gap:2px;justify-content:space-evenly}
+ html .shell .h-nav button{flex-direction:column;gap:4px;flex:1;font-size:12px;padding:6px 2px}
+ html .shell header.atlas-mast{padding:0 3.5%}
  html[data-hs-theme=hissy] .h-launch{grid-template-columns:1fr 1fr;gap:11px}
  html[data-hs-theme=hissy] .h-welcome{padding:26px 47% 24px 22px;min-height:210px}
  html[data-hs-theme=hissy] #main[data-section=jobs] .grid-3:has([data-action="job"],.research-card),html[data-hs-theme=hissy] #job-feed>ul{grid-template-columns:minmax(0,1fr)}
@@ -545,11 +555,12 @@ html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
 }
 @media(max-width:680px){
  html[data-hs-theme=hissy] .h-welcome{padding:24px 18px 41vw;background-size:100% auto}
- html[data-hs-theme=hissy] .shell .atlas-mast{height:58px;min-height:58px}
- html[data-hs-theme=hissy] .shell .atlas-mast .brand{font-size:18px}
+ html .shell header.atlas-mast{height:58px;min-height:58px}
+ html .shell header.atlas-mast .brand{font-size:18px}
  html[data-hs-theme=hissy] .h-launch button{font-size:14px;flex-direction:column}
- html[data-hs-theme=hissy] .atlas-mast .top-actions{gap:4px}
- html[data-hs-theme=hissy] .atlas-mast .avatar{width:30px;height:30px}
+ html .shell .atlas-mast .top-actions{gap:4px}
+ html .shell .atlas-mast .avatar{width:30px;height:30px}
+ html .shell .atlas-mast .brand img{width:33px;height:27px}
  .h-welcome form button{padding:9px 13px;font-size:14px}
  .h-welcome form input{font-size:15px;padding:10px}
  .h-job-heading img{width:75px;height:65px}
@@ -579,4 +590,9 @@ html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) h3{font-size:18px}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card .company-line{font-size:13px;flex-wrap:wrap}
  html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button{font-size:14px;padding:8px}
+}
+
+html[data-hs-theme=hissy] [data-section=network]:has(.network-tabs [data-tab=events].active){--page-art:url(event-calendar.svg)}
+@media(max-width:680px){
+ html[data-hs-theme=hissy] [data-section=network] .page-heading{flex-direction:column;align-items:stretch;gap:12px}
 }

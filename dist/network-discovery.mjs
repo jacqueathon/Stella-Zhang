@@ -33,13 +33,13 @@ function archiveEntry(row, today, floor){
     profile:row.linkedin_url,industry:employerIndustry(row.company)||'Not classified',past:true};
 }
 
-// Only prepared public directory entries and reviewed programme rows can enter this list.
+// Only prepared directory entries, dated interviews and reviewed programme rows can enter this list.
 // A current record wins over historical roles. Never move a link to a different source.
-export function discoverPeople(directory, archive, today=iso(new Date())){
+export function discoverPeople(directory, archive, today=iso(new Date()), appearances=[]){
   const people=new Map(), profiles=new Map(), owners=new Map();
   function accept(person){
     if(!person || ![person.name,person.title,person.company,person.topic].every(x=>typeof x==='string' && x.trim() && x.length<=180))return;
-    if(typeof person.source!=='string'||!/^https:\/\/[a-z0-9.-]+\/[^\s?#\\]+$/i.test(person.source))return;
+    if(typeof person.source!=='string'||!/^https:\/\/[a-z0-9.-]+\/[^\s?#\\]*$/i.test(person.source))return;
     const key=normal(person.name)+'|'+normal(person.company);
     if(typeof person.profile==='string' && profile.test(person.profile)){
       const url=person.profile.toLowerCase();
@@ -54,10 +54,11 @@ export function discoverPeople(directory, archive, today=iso(new Date())){
   for(const p of directory){
     if(!p?.directory || p.own || !validDate(p.lastChecked) || p.lastChecked>today)continue;
     accept({directoryId:p.id,name:p.name,title:p.title,company:p.company,day:p.lastChecked,topic:p.focus,
-      source:p.sourceUrl,profile:p.linkedin?.url,industry:p.industry,past:false});
+      selfReported:p.selfReported,source:p.sourceUrl,profile:p.linkedin?.url,industry:p.industry,past:false});
   }
   const floor=since(today);
   for(const row of archive)if(row)accept(archiveEntry(row,today,floor));
+  for(const p of appearances)if(p?.past&&p.interview&&validDate(p.day)&&p.day>=floor&&p.day<today)accept({...p});
   const result=[];
   for(const [key,p] of people){
     if(p.profile && (profiles.get(key).size!==1 || owners.get(p.profile.toLowerCase()).size!==1))p.profile=null;
@@ -138,7 +139,8 @@ function discoveryLogo(company){
 const external=(url,label,style='')=>'<a class="'+style+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
 export function discoveryCard(p){
   const search='https://www.linkedin.com/search/results/people/?'+new URLSearchParams({keywords:p.name+' '+p.company});
-  const source=p.past ? 'Role at event · '+dateLabel(p.day) : 'Source checked '+dateLabel(p.day);
+  const source=(p.interview?'Role at interview · ':p.past?'Role at event · ':
+    p.selfReported?'Self-reported · checked ':'Source checked ')+dateLabel(p.day);
   const direct=typeof p.profile==='string' && profile.test(p.profile);
   return '<article class="card nd-card">'+
     '<div class="nd-caption">'+esc(source)+'</div><h3>'+esc(p.name)+'</h3>'+
@@ -172,13 +174,13 @@ function controls(){
 }
 
 // One session, one additional read on the first visit. No jobs, imported contacts or AI calls.
-export function createDiscovery(readArchive){
+export function createDiscovery(readArchive,readInterviews=()=>[]){
   let root, directory=[], archive=[], state='idle', people=[], limit=PAGE;
   let filters={fields:[]};
   function render(){
     if(!root?.isConnected)return;
     const matches=filterDiscovery(people,filters);
-    const notes={loading:'Loading past programmes…',unavailable:'Past programmes are unavailable. Showing directory results only.',
+    const notes={loading:'Loading past programmes…',unavailable:'University programmes are unavailable. Other sources are still shown.',
       ready:'Past programmes show roles at the time of the event. Check current roles before reaching out.'};
     root.querySelector('.nd-note').textContent=notes[state]||'';
     root.querySelector('.nd-count').textContent=matches.length+(matches.length===1?' person':' people')+
@@ -191,14 +193,18 @@ export function createDiscovery(readArchive){
   function update(entries){
     directory=entries;
     if(!root?.isConnected)return;
-    people=discoverPeople(directory,archive);
+    people=discoverPeople(directory,archive,undefined,readInterviews());
     const industries=[...new Set(people.map(p=>p.industry).filter(Boolean))].sort();
     const picker=root.querySelector('[name=industry]');
     picker.innerHTML='<option value="">All industries</option>'+industries.map(v=>'<option>'+esc(v)+'</option>').join('');
     picker.value=filters.industry||'';
     render();
   }
-  function mount(node,entries){
+  function mount(node,entries,shortcut){
+    if(shortcut==='peer'||shortcut==='direct'){
+      filters=shortcut==='peer'?{fields:[],level:'Practitioners'}:{fields:[],direct:true};
+      limit=PAGE;
+    }
     root=node;
     root.innerHTML=controls();
     const form=root.querySelector('form');

@@ -1,0 +1,30 @@
+.hs-reading,.hs-facts,.hs-duties,.hs-prep,.guest-fit{
+ color:#142946;border-radius:20px;padding:23px 25px;border:1px solid #dae3ef;box-shadow:0 3px #e9edf6;
+ background:white;min-width:0;overflow-wrap:anywhere
+}
+.hs-reading{display:grid;grid-template-columns:minmax(0,1fr) 30%;gap:15px;align-items:center;background:#e5f3ff;border-color:#c8e1fa;box-shadow:0 3px #d9eafa}
+.hs-reading img{display:block;width:100%;max-width:192px;justify-self:center}
+.hs-stamp{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:#2250be;font-weight:800;margin-bottom:12px}
+.hs-stamp span{font-size:13px;background:#ffffffcf;padding:4px 9px;border-radius:9px}
+.hs-reading small{display:block;font-size:14px;margin-top:13px;color:#365986}
+:is(.hs-reading,.hs-facts,.hs-duties,.hs-prep,.guest-fit) h2{font-size:22px;line-height:1.23;margin:0 0 10px}
+:is(.role-page,.h-reader) .hs-reading h2{font-size:clamp(23px,2.1vw,28px)}
+.hs-prep{background:#fff5e0;border-color:#f2e4bb;box-shadow:0 3px #f5edd6}
+.hs-prep strong,.hs-question{display:block;margin-top:15px;padding-top:14px;border-top:1px solid #e5d6ac}
+.hs-facts{background:#e8faef;border-color:#ccebd8;box-shadow:0 3px #dff1e6}
+.hs-facts>div{padding-top:10px}
+.hs-facts>div+div{border-top:1px solid #cfe8dc;margin-top:12px}
+:is(.role-page,.h-reader) .hs-facts p{margin:3px 0 0}
+:is(.role-page,.h-reader) :is(.hs-facts,.hs-duties) :is(p,li){font-size:15px;line-height:1.52;color:#324e65}
+:is(.hs-facts,.hs-duties) ul{padding:0 0 0 20px;margin:8px 0 0}
+:is(.hs-facts,.hs-duties) li+li{margin-top:11px}
+.hs-duties li::marker{color:#4772cf}
+:is(.h-reader,#results .role-page) :is(.hs-duties,.hs-facts) details{padding:0;border:0;background:none;box-shadow:none;margin:12px 0 0}
+:is(.h-reader,#results .role-page) :is(.hs-duties,.hs-facts) summary{cursor:pointer;font-size:15px;color:#2250be;font-weight:700;padding:5px 0;background:none}
+.h-reader [data-h-employer]>div+div{margin-top:20px}
+.h-reader :is(.h-story,[data-h-reading],[data-h-employer])[hidden]{display:none!important}
+@media(max-width:680px){
+ .hs-reading,.hs-facts,.hs-duties,.hs-prep,.guest-fit{padding:18px}
+ .hs-reading{display:block}
+ .hs-reading img{max-width:158px;margin:12px auto 0}
+}
