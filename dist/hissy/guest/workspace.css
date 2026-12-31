@@ -1,3 +1,5 @@
+@import url('../vacancy.css');
+@import url('../navigation.css');
 @import url('/market-radar.css');
 :host{display:block;background:#f7f9fe;color:#142946;--blue:#2854ce;--line:#dce4ed;--shadow:0 3px #e9edf6;font:16px/1.48 HSNunito,system-ui,sans-serif}
 :host([hidden]),[hidden]{display:none!important}
@@ -104,7 +106,7 @@ dialog p{margin:16px 0 22px}
  #guide{display:none}
  .top{position:fixed;bottom:0;left:0;width:100%;background:white;border-top:1px solid var(--line);padding:5px 2px calc(5px + env(safe-area-inset-bottom));gap:0}
  .top button,.top a{flex-direction:column;gap:4px;font-size:clamp(10px,2.8vw,13px);padding:6px 1px;flex:1;text-align:center;line-height:1.2}
- .top a:nth-child(3){flex:1.5}
+ .top>[data-private=network]{flex:1.2}
  .welcome{padding:24px 18px 0}
  .welcome img{position:static;display:block;width:calc(100% + 36px);margin:6px -18px 0}
  .welcome form{margin-top:16px}
@@ -213,4 +215,59 @@ hs-market button{box-shadow:none}
 @media(max-width:980px){
  .insights-guide{display:grid;grid-template-columns:minmax(56px,12%) 1fr;gap:10px 15px}
  .insights-guide>a{grid-column:2;margin-left:0;justify-self:start}
+}
+
+/* Single guest role, with the same disclosures as My matches. */
+#results:has([data-list]){max-width:1160px;margin:0 auto}
+.role-page{overflow-wrap:anywhere}
+.role-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px}
+.role-head h1{font-size:clamp(1.55rem,3vw,2.15rem);letter-spacing:-.035em}
+.role-head h1:focus{outline:none}
+.role-head .primary{min-height:46px}
+.role-page details{border-radius:18px;border:1px solid var(--line);box-shadow:var(--shadow);background:#fff;margin-top:18px}
+.role-page summary{cursor:pointer;font-weight:700;color:var(--blue);padding:18px 20px}
+#results .role-page .job-text{box-shadow:none;border:0;border-radius:0;padding:0 20px;background:none}
+.role-page .job-text h4{display:none}
+.role-page .job-text>:nth-child(2){margin-top:0}
+.role-page .job-text :is(h5,h6){margin:18px 0 6px;font-size:1rem}
+.role-page .job-text ul{padding-left:22px}
+.role-page details[open]{padding-bottom:20px}
+.role-page details>p{margin:18px 20px 0;font-size:.9rem}
+@media(max-width:720px){
+ .role-head{grid-template-columns:auto minmax(0,1fr);gap:12px}
+
+ .role-page summary{padding:15px}
+}
+
+.guest-events{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.guest-events article{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.guest-events h3,.guest-events p{margin:0}
+.guest-events a{margin-top:auto;padding-top:10px}
+
+.role-layout{display:grid;margin-top:24px;gap:20px 24px;grid-template-columns:minmax(0,1.84fr) minmax(0,1fr);align-items:start}
+.role-layout>aside{grid-column:2;grid-row:1/span 4;display:grid;gap:20px;min-width:0}
+.role-layout>div{grid-column:1;min-width:0}
+.role-layout .job-insight details:first-child{margin-top:0}
+.role-actions{display:flex;gap:12px;align-items:center}
+.role-actions button{min-height:46px}
+.role-head .company-mark{width:70px;height:70px;border-radius:17px}
+.role-head .company-mark-image{inset:12px}
+.role-head small{display:block;margin-top:6px}
+.guest-fit img{float:right;width:86px;margin:0 0 8px 8px}
+.guest-fit a{margin-top:14px}
+.role-page [data-intel]:has(hydra-intel:not([hidden])){display:block;margin:0 auto 18px}
+@media(max-width:920px){
+ .role-actions{flex-direction:column-reverse;align-items:stretch;gap:8px}
+ .role-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+}
+@media(max-width:760px){
+ .role-layout{display:flex;flex-direction:column;align-items:stretch}
+ .role-layout>aside{display:contents}
+ .guest-fit{order:5}
+ .role-head{grid-template-columns:auto minmax(0,1fr);gap:12px}
+ .role-head .company-mark{width:48px;height:48px}
+ .role-head .company-mark-image{inset:6px}
+ .role-actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+ .role-actions button{flex:1 1 auto}
+ .role-actions .primary{flex:1 1 auto}
 }

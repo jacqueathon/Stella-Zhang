@@ -203,7 +203,11 @@ export function installDetails(root,read,prepareJob) {
       const overlap=held?[]:matched.map(label);
       const additional=held?[]:other.map(label);
       // A listing tag can be shown without treating it as a skill gap.
-      if(story)story.uncomparedSkills=saved.size?[]:additional;
+      if(story){
+        story.uncomparedSkills=saved.size?[]:additional;
+        // Only after an exact catalogue read, including matches and saved jobs.
+        story.catalogue={url:row.url,held:pending};
+      }
       story?.setRole?.(data.description,overlap,saved.size?additional:[]);
       if(summary)summary.innerHTML=roleSummary({title:job.title,description:pending.includes('qualifications')?'':data.description,
         matched:overlap,other:additional,held,job,actions:!!session,profile:session?.profile,

@@ -9,8 +9,18 @@ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECU
 try {
  for(const theme of ['hissy','standard'])for(const width of [1280,390,320]){
   const context=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block',reducedMotion:'reduce'});
+  let storyReads=0,released=false;
   await context.route('**/*',async r=>{
     const u=new URL(r.request().url());
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_story'){
+      const payload=r.request().postDataJSON();
+      assert.deepEqual(Object.keys(payload).sort(),['p_digest','p_url']);
+      assert.match(payload.p_digest,/^[a-f0-9]{64}$/);
+      assert.equal(payload.p_url,'https://jobs.lever.co/example/start');
+      storyReads++;
+      return r.fulfill({json:!released?{state:'pending'}:
+        {state:'ready',version:13,context:'Published vacancy context',strategy:'Bring an example of a pricing test.',question:'How do you check conversion rates?'}});
+    }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_company_reports'){
       assert.equal(r.request().method(),'POST');
       const {p_employer:employer}=r.request().postDataJSON();
@@ -18,6 +28,7 @@ try {
         {employer:'SpaceX',report:true,outlook:true},{employer:'Figma',report:true,outlook:false,featured:true},
         {employer:'Disney',report:false,outlook:true},{employer:'Anduril Industries',report:true,outlook:false}
       ]});
+      if(employer==='Test employer')return r.fulfill({json:[]});
       assert.ok(['SpaceX','Figma','Disney','Anduril Industries'].includes(employer));
       const hiring_at=new Date(Date.now()-60000).toISOString();
       const forecast={as_of:hiring_at,year:2027,probabilities:[0.25,0.5,0.8,0.6]};
@@ -26,6 +37,14 @@ try {
           question:'What does the team need?',hypotheses:[],chart:null,
           facts:[{date:hiring_at.slice(0,10),title:'Release',fact:'New project',url:'https://example.org/report'}]}};
       return r.fulfill({json:[{employer,report:employer==='Disney'?null:report,forecast:['SpaceX','Disney'].includes(employer)?forecast:null}]});
+    }
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_job'){
+      assert.equal(r.request().method(),'POST');
+      const {p_url:url}=r.request().postDataJSON();
+      if(url.endsWith('/expired'))return r.fulfill({json:null});
+      assert.equal(url,'https://jobs.lever.co/example/start');
+      return r.fulfill({json:{url,title:'Analyst',employer:'Test employer',location:'Irvine',
+        discovered:'2026-12-30',observed:'2026-12-31',description:'About the role\nAnalyse campaigns.\nResponsibilities\nMeasure acquisition costs.\nQualifications:\n• SQL experience\n• 2 years of marketing experience.\nSalary: $70,000 to $90,000 per year\nBenefits:\nAnnual leave.'}});
     }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
       const {company,keywords,page_number}=r.request().postDataJSON();
@@ -61,7 +80,14 @@ try {
     if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
     await p.waitForSelector('.sj-chat:visible');
   };
-  const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
+  const nav=async where=>{
+    if(theme==='hissy'){
+      const group={jobs:'jobs',radar:'jobs',tasks:'tasks',progress:'tasks'}[where];
+      if(group)await click('.h-nav [data-menu="'+group+'"]');
+      if(where==='network'||where==='events')return click('.h-nav [data-tab="'+(where==='events'?'events':'people')+'"]');
+    }
+    return click('nav [data-action="nav"][data-view="'+where+'"]:visible');
+  };
   await p.goto('https://workspace.test/');
   if(theme==='hissy'){
     const guest=p.locator('hs-guest');
@@ -104,11 +130,18 @@ try {
     assert.doesNotMatch(await guest.locator('main').innerText(),/Alex Rivera|Sample data|Archived matches/);
     await click('hs-guest [data-page="1"]');
     await guest.getByText('Page 2 of 2').waitFor();
+    await click('hs-guest .jobs h3 a');
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    assert.match(p.url(),/#jobs\/job\//);
+    await p.goBack();
+    await guest.getByText('Page 2 of 2').waitFor();
     await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero input').fill('Analyst');
     await click('hs-guest #hero button');
     await guest.getByText('1 job · 1 employer').waitFor();
     await click('hs-guest [type=reset]');
+    await click('hs-guest [data-menu=jobs]');
+    await check('guest-jobs-menu');
     await click('hs-guest nav a[href="#radar"]');
     await guest.locator('.rank').first().waitFor();
     await guest.locator('#range').selectOption('14');
@@ -116,8 +149,66 @@ try {
     await check('guest-radar');
     await click('hs-guest .rank');
     await guest.getByText('1 job · 1 employer').waitFor();
+    const viewJob=guest.getByRole('link',{name:/View job · Analyst/});
+    assert.equal(await viewJob.getAttribute('target'),null);
+    await p.clock.install();
+    await viewJob.click();
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    assert.match(p.url(),/^https:\/\/workspace\.test\/#radar\/job\//);
+    assert.equal(context.pages().length,1);
+    await guest.getByAltText('Hold on. I’m doing my homework.').waitFor();
+    await guest.locator('.hs-facts').getByText(/70,000/).waitFor();
+    await guest.locator('.hs-duties').getByText('Measure acquisition costs.').waitFor();
+    await check('guest-pending');
+    await guest.locator('summary').filter({hasText:'Experience and qualifications'}).click();
+    await guest.locator('details[open]').getByText('SQL experience',{exact:true}).waitFor();
+    await guest.locator('summary').filter({hasText:'Read full job description'}).click();
+    await guest.getByText('Annual leave.',{exact:true}).waitFor();
+    const apply=guest.getByRole('link',{name:/Apply on employer site/});
+    assert.equal(await apply.getAttribute('href'),'https://jobs.lever.co/example/start');
+    assert.equal(await apply.getAttribute('target'),'_blank');
+    const beforeRelease=storyReads;
+    released=true;
+    await p.clock.fastForward(61000);
+    await guest.getByText('Published vacancy context').waitFor();
+    await guest.getByText('Bring an example of a pricing test.').waitFor();
+    await guest.getByText('How do you check conversion rates?').waitFor();
+    assert.equal(await guest.locator('details[open]').count(),2);
+    await p.clock.fastForward(62000);
+    assert.equal(storyReads,beforeRelease+1);
+    await check('guest-role');
+    await p.reload();
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    await guest.getByRole('link',{name:/Back to Hiring Radar/}).click();
+    await guest.getByText('1 job · 1 employer').waitFor();
+    assert.equal(await guest.locator('#range').inputValue(),'14');
+    assert.equal(await guest.locator('select[name=company]').inputValue(),'Test employer');
     await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero').waitFor();
+    await guest.locator('.mr-source[data-topic="jobs"]').first().waitFor({state:'attached'});
+    assert.match(await guest.locator('.mr-source[data-topic="jobs"]').first().getAttribute('href'),/^#home\/job\//);
+    await click('hs-guest #latest a');
+    await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
+    await guest.getByRole('link',{name:'‹ Back to Home'}).click();
+    await guest.locator('#hero').waitFor();
+    await p.goto('https://workspace.test/#radar/job/'+encodeURIComponent('https://jobs.lever.co/example/expired'));
+    await guest.getByText(/This listing is no longer available/).waitFor();
+    assert.equal(await guest.locator('.role-page').count(),0);
+    await click('hs-guest nav a[href="#home"]');
+    await guest.locator('#hero').waitFor();
+    await click('hs-guest nav a[href="#events"]');
+    await guest.getByRole('heading',{name:'Events',exact:true}).waitFor();
+    await guest.locator('.guest-events article').first().waitFor();
+    await check('guest-events');
+    await click('hs-guest [data-menu=tasks]');
+    await check('guest-tasks-menu');
+    await p.keyboard.press('Escape');
+    assert.equal(await guest.locator('[data-menu=tasks]').getAttribute('aria-expanded'),'false');
+    await click('hs-guest [data-menu=tasks]');
+    await click('hs-guest nav [data-private=progress]');
+    await guest.getByRole('dialog',{name:'Progress'}).waitFor();
+    await p.keyboard.press('Escape');
+    await click('hs-guest nav a[href="#home"]');
     await click('hs-guest [data-private="profile"]');
     await guest.getByRole('dialog',{name:'My profile'}).waitFor();
     await p.keyboard.press('Escape');
@@ -289,6 +380,17 @@ try {
   await nav('jobs');
   await p.waitForSelector('[data-action="job"]');
   await check('jobs');
+  if(theme==='hissy'){
+    await nav('events');
+    await p.getByRole('heading',{name:'Events',level:1,exact:true}).waitFor();
+    await p.waitForSelector('#eventResults');
+    await check('events');
+    await nav('progress');
+    await p.waitForSelector('[data-section="progress"]');
+    await check('progress');
+    await nav('tasks');
+    await p.waitForSelector('[data-section="tasks"]');
+  }
   await nav('network');
   await p.waitForSelector('.network-tabs');
   await check('network');

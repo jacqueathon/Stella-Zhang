@@ -1,3 +1,5 @@
+@import url('./vacancy.css');
+@import url('./navigation.css');
 /* The chooser is available in both modes. All theme rules are opt-in. */
 @font-face{font-family:HSNunito;src:url(nunito-400.woff) format('woff');font-weight:400;font-display:swap}
 @font-face{font-family:HSNunito;src:url(nunito-700.woff) format('woff');font-weight:600 900;font-display:swap}
@@ -579,4 +581,9 @@ html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card:has([data-action="job"]) h3{font-size:18px}
  html[data-hs-theme=hissy] #main[data-section=jobs] .card .company-line{font-size:13px;flex-wrap:wrap}
  html[data-hs-theme=hissy] #main :is(.job-tabs,.tabs) button{font-size:14px;padding:8px}
+}
+
+html[data-hs-theme=hissy] [data-section=network]:has(.network-tabs [data-tab=events].active){--page-art:url(event-calendar.svg)}
+@media(max-width:680px){
+ html[data-hs-theme=hissy] [data-section=network] .page-heading{flex-direction:column;align-items:stretch;gap:12px}
 }
