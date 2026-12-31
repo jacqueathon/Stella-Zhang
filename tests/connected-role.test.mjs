@@ -26,6 +26,21 @@ test('large boards keep every job reachable and only build the active editor',()
   assert.match(board,/data-action="lead-to-task" data-id="job-95"/);
 });
 
+test('long columns render in order, count every match and keep the active job reachable',()=>{
+  const jobs=Array.from({length:100},(_,i)=>({id:'job-'+i,item:record(id),title,lead}));
+  const pages=new Map();
+  const render=keep=>boardContent(new Map([['Waiting',jobs]]),{customer:true,icon:()=>'',progressCard:x=>x,pages,keep});
+  const first=render();
+  assert.match(first,/Waiting <span>100<\/span>/);
+  assert.equal(first.match(/data-saved-id=/g).length,6);
+  const page=pages.get('Waiting');
+  assert.equal(page.remaining.length,94);
+  assert.match(page.render(page.remaining[0]),/data-saved-id="job-6"/);
+  const again=render(key=>key==='job-42');
+  assert.match(again,/data-saved-id="job-42"/);
+  assert.equal(pages.get('Waiting').remaining[0].id,'job-43');
+});
+
 test('job cards surface the first unfinished To-do in the same order and keep details under Manage',()=>{
   const card={id,lead,title,item:record(id),expanded:true};
   const render=tasks=>boardContent(new Map([['Waiting',[card]]]),{customer:true,icon:()=>'',progressCard:x=>x,tasks});

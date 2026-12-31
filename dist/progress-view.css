@@ -216,6 +216,11 @@
 #myProgress .pg-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr)); gap: 0 8px; }
 #myProgress .pg-links :is(button,a) { font-size: .9rem; color: var(--pg-blue); justify-content: start; }
 #myProgress .pg-links [data-action=remove-lead] { grid-column: 1/-1; color: #963c3c; }
+#myProgress .pg-more {
+  width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--pg-line);
+  background: transparent; color: var(--pg-blue); font-size: .875rem; font-weight: 600;
+}
+#myProgress .pg-more:hover { background: var(--pg-ice); }
 #myProgress .pg-none { padding: 24px 18px; color: var(--pg-muted); font-size: .9rem; }
 #myProgress .pg-empty { grid-column: 1/-1; padding: 44px 20px; text-align: center; }
 #myProgress .pg-empty h2 { font-size: 1.2rem; }

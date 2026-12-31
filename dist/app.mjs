@@ -31,7 +31,7 @@ import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
-import {ensureProgressStyles,progressHeader,boardContent,progressNote,progressHistory,progressEditor,followUpCounts,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
+import {ensureProgressStyles,progressHeader,boardContent,watchColumns,progressNote,progressHistory,progressEditor,followUpCounts,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
 ensureProgressStyles();
 import {dashboardHistory} from './dashboard-history.mjs';
 import {applicationStages} from './workspace-backup.mjs';
@@ -179,6 +179,7 @@ export function clearResearch() {
   configureWaves(null);
   configureJobContext(null);
   configureHydraIntel(null);
+  stopColumns?.(); stopColumns=undefined;
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -418,6 +419,7 @@ function renderPage(place){const main=$('#main');if(!main)return;
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
+  if(view!=='progress'){stopColumns?.();stopColumns=undefined;}
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
     ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined) : undefined;
@@ -825,7 +827,7 @@ function refreshConnectedRole(source,taskOnly=false){
     if(modal.open)openConnectedRole(source);
     return;
   }
-  renderProgressBoard();
+  renderProgressBoard(source);
   const focusTitle=()=>savedCard(source)?.querySelector('.cr-open')?.focus({preventScroll:true});
   if(!modal.open){focusTitle();return;}
   modal.addEventListener('close',()=>{
@@ -837,7 +839,9 @@ function progressPage(){
   return `<div id="myProgress">${progressHeader(customer,icon,progressFilters,query)}
     ${meetingPlans()}</div>`;
 }
-function renderProgressBoard(){
+let stopColumns;
+function renderProgressBoard(keepId){
+  stopColumns?.();
   const board=$('#progressBoard');
   const groups=filterBoard(groupProgress(state.leads,record,query),progressFilters,selectedLead);
   const {kind,status,stage,layout}=progressFilters;
@@ -845,7 +849,11 @@ function renderProgressBoard(){
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
   renderedProgress.set(board,state);
   board.className=stage?'pg-list':'pg-'+layout;
-  board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks});
+  const pages=new Map();
+  const keep=id=>id===keepId||openLeads.has(id);
+  board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks,keep,
+    pages:typeof IntersectionObserver==='function'?pages:null});
+  stopColumns=watchColumns(board,pages);
   const stats=$('#progressStats');
   if(stats && customer){
     stats.hidden=filtering;
@@ -888,7 +896,7 @@ function returnToPosting(place){
   if(rect.top<90 || rect.bottom>window.innerHeight-90)button.scrollIntoView({block:'center',behavior:'instant'});
 }
 function refreshLead(id,field){
-  renderProgressBoard();
+  renderProgressBoard(id);
   const target=savedCard(id)?.querySelector(field);
   if(target)target.focus();
   else {
@@ -1228,8 +1236,8 @@ async function removeLead(button){
   if(modal.open && modal.contains(button)) modal.close();
   if(!result.ownsView) return;
   if(view==='progress' && $('#progressBoard')){
-    renderProgressBoard();
     const {stage=stageName,neighbor}=outcome;
+    renderProgressBoard(neighbor);
     const target=neighbor && savedCard(neighbor);
     (target?.querySelector('h3') || $(`[data-progress-stage="${CSS.escape(stage)}"]`) || $('#progressSearch'))?.focus();
   }

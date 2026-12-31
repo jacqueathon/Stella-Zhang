@@ -161,19 +161,39 @@ try{
     await manage.press('Enter');
     assert.equal(await card(0).locator('[data-stage]').count(),0);
     if(width===320){
-      assert.equal(await page.locator('[data-saved-id]').count(),100);
+      const search=page.locator('#progressSearch');
+      const total=page.locator('#progressCount');
+      assert.equal(await total.textContent(),'100 items saved');
       const last=card(99);
+      await search.fill('Sample job 99');
+      assert.equal(await last.count(),1,'Search must find a job before scrolling to it');
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+      await search.fill('');
+      const saved=page.locator('[data-board-stage="Saved"]');
+      const more=saved.locator('.pg-more');
+      const visible=saved.locator('[data-saved-id]');
+      assert.equal(await visible.count(),6);
+      await more.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+      await visible.nth(6).waitFor({state:'attached'});
+      assert.equal(await visible.count(),12);
+      await more.press('Enter');
+      assert.equal(await visible.nth(12).locator('h3').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await page.locator('[data-saved-id]').count(),100);
+      const status=last.locator('[data-application]');
+      await status.selectOption('Applied');
+      await last.locator('.pg-status[data-status=Applied]').waitFor();
+      assert.ok(await status.evaluate(el=>el===document.activeElement));
       await last.locator('[data-action=progress-manage]').click();
       assert.equal(await last.locator('[data-stage]').inputValue(),'Saved');
       await last.locator('[data-action=connected-role]').click();
       assert.equal(await dialog.locator('h2').innerText(),'Sample job 99');
       await page.keyboard.press('Escape');
-      const search=page.locator('#progressSearch');
       await search.fill('Sample job 99');
       assert.equal(await page.locator('[data-saved-id]').count(),1);
       assert.ok(await last.locator('[data-stage]').isVisible());
       await search.fill('');
-      assert.equal(await page.locator('[data-saved-id]').count(),100);
+      assert.equal(await total.textContent(),'100 items saved');
+      assert.ok(await last.locator('[data-stage]').isVisible(),'Expanded jobs stay available after filtering');
     }
     if(width===1440){
       // A second tab can change a different job while the role is still open.

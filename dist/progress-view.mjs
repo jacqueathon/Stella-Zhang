@@ -175,7 +175,51 @@ function renderCard(card,customer,icon,tasks) {
   </article>`;
 }
 
-export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=[]}) {
+const batchSize=6;
+function columnCards(stage,items,render,pages,keep) {
+  if(!items.length)return '<div class="pg-none">No items</div>';
+  if(!pages||items.length<=batchSize)return items.map(render).join('');
+  const end=Math.max(batchSize,keep?items.findLastIndex(entry=>keep(entry.id))+1:0);
+  if(end===items.length)return items.map(render).join('');
+  const remaining=items.slice(end);
+  pages.set(stage,{remaining,render});
+  return items.slice(0,end).map(render).join('')+
+    `<button type="button" class="pg-more" data-more-stage="${esc(stage)}">Show ${remaining.length} more</button>`;
+}
+
+// Append near the bottom of a stage. Never move a focused control or push down
+// a later stage when someone follows a direct link to it.
+export function watchColumns(board,pages) {
+  if(!pages.size)return;
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting,boundingClientRect} of entries){
+      if(!target.isConnected){observer.unobserve(target);continue;}
+      if(isIntersecting && boundingClientRect.top>=window.innerHeight/2 && target!==document.activeElement)append(target,false);
+    }
+  },{rootMargin:'0px 0px 360px'});
+  function append(button,all){
+    const page=pages.get(button.dataset.moreStage);
+    if(!page)return;
+    const {remaining,render}=page;
+    const previous=button.previousElementSibling;
+    const next=remaining.splice(0,all?remaining.length:batchSize);
+    button.insertAdjacentHTML('beforebegin',next.map(render).join(''));
+    if(remaining.length)button.textContent=`Show ${remaining.length} more`;
+    else{
+      observer.unobserve(button);
+      pages.delete(button.dataset.moreStage);
+      button.remove();
+    }
+    if(all)previous.nextElementSibling.querySelector('h3').focus();
+  }
+  for(const button of board.querySelectorAll('[data-more-stage]')){
+    button.addEventListener('click',()=>append(button,true));
+    observer.observe(button);
+  }
+  return ()=>observer.disconnect();
+}
+
+export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=[],pages,keep}) {
   const followUps=followUpCounts(tasks);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
   if(!count)return `<section class="pg-empty">
@@ -186,6 +230,6 @@ export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=
   </section>`;
   return [...groups].map(([stage,items])=>`<section class="pg-column" data-board-stage="${esc(stage)}" data-empty="${!items.length}">
     <h2 data-progress-stage="${stage}" tabindex="-1">${stage} <span>${items.length}</span></h2>
-    ${items.map(entry=>renderCard(progressCard(entry),customer,icon,followUps.get(entry.id))).join('')||'<div class="pg-none">No items</div>'}
+    ${columnCards(stage,items,entry=>renderCard(progressCard(entry),customer,icon,followUps.get(entry.id)),pages,keep)}
   </section>`).join('');
 }
