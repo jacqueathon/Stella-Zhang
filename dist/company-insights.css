@@ -122,7 +122,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
   letter-spacing: -.035em; color: white;
 }
 .result summary .hint { color: #e4f2ff; }
-.result summary .hint span::before { content: ' · '; }
 .result .body { padding-bottom: 26px; }
 .result .lead {
   background: transparent; font-size: 17px;
@@ -206,10 +205,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
   .sections button { font-size: 14px; }
   .result .tags { gap: 8px; margin: 14px 0; }
   .result .tags > span { grid-template-columns: minmax(100px,34%) 1fr minmax(24px,auto); gap: 8px; font-size: 14px; }
-}
-@container (max-width: 530px) {
-  .result summary .hint span { display: block; }
-  .result summary .hint span::before { content: none; }
 }
 @container (max-width: 375px) {
   .result .bars { grid-template-columns: repeat(3,minmax(0,1fr)); }

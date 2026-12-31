@@ -17,11 +17,12 @@ const entry=`
     calls.push(employer);
     if(employer===null)return ['Studio B','Acme & Co.','Example','Pending','Unavailable'].map(employer=>({employer}));
     if(employer==='Pending')await new Promise(resolve=>window.release=resolve);
-    if(employer==='Unavailable')return null;
+    if(employer==='Unavailable')return window.held?[]:null;
     const at=new Date(Date.now()-60000).toISOString();
+    window.snapshotDay=at.slice(0,10);
     const empty=employer==='Example';
     return [{employer,hiring_at:at,openings:empty?0:4,departments:empty?{}:{sales:3,unknown:1},
-      edition:{employer,as_of:at,lead:'Company update',reading:'Hiring analysis',work:'Research',question:'What comes next?',
+      edition:{employer,as_of:'2025-03-12T00:12:34.000Z',lead:'Company update',reading:'Hiring analysis',work:'Research',question:'What comes next?',
         facts:[{date:'2025-01-01',title:'Quarterly report',fact:'Project update',url:'https://example.test/report'}],
         hypotheses:[],chart:null}}];
   };
@@ -87,6 +88,20 @@ try{
       }
       assert.equal(await actions.locator('[data-action=question-task]').getAttribute('data-question'),'What comes next?');
     };
+    const checkDates=async()=>{
+      const meta=host.locator('.result summary .hint');
+      await meta.waitFor();
+      assert.match(await meta.textContent(),/Report date 12 Mar 2025 UTC/);
+      assert.match(await meta.textContent(),/Listings checked /);
+      const dates=meta.locator('time');
+      assert.equal(await dates.count(),2);
+      assert.equal(await dates.first().getAttribute('datetime'),'2025-03-12');
+      assert.equal(await dates.last().getAttribute('datetime'),await page.evaluate(()=>window.snapshotDay));
+      assert.ok(await dates.evaluateAll(elements=>elements.every(el=>{
+        const box=el.getBoundingClientRect(),parent=el.closest('summary').getBoundingClientRect();
+        return box.width>0&&box.height>0&&box.left>=parent.left&&box.right<=parent.right+1;
+      })));
+    };
     const checkHissy=async employer=>{
       await host.locator('select').waitFor();
       await host.locator('.result details').waitFor();
@@ -94,6 +109,7 @@ try{
       assert.equal(await host.locator('.search,.shortcuts,.names,.sections,.pin,.company-name,link[href="/company-insights.css"]').count(),0);
       assert.equal(await host.getAttribute('enhanced'),null);
       await host.locator('.result .persona').first().waitFor();
+      await checkDates();
       await checkActions(employer);
       assert.equal(await follow.isVisible(),true);
     };
@@ -105,6 +121,7 @@ try{
     assert.equal(await host.locator('.company-name strong').textContent(),'Studio B');
     assert.deepEqual(await page.evaluate(()=>calls),[null,'Studio B']);
     await checkActions('Studio B');
+    await checkDates();
     await button('Save Studio B to My employers').waitFor();
     assert.equal(await follow.isVisible(),false,'Show one employer bookmark control');
     assert.equal(await host.locator('.tags i').first().evaluate(el=>el.style.getPropertyValue('--share')),'75%');
@@ -112,6 +129,7 @@ try{
     assert.equal(await host.getByRole('link').getAttribute('href'),'https://example.test/report');
     await button('Interview prep').click();
     await host.getByText('What comes next?').waitFor();
+    await checkDates();
     assert.equal(await browse.getAttribute('aria-expanded'),'false');
     assert.equal(await rest.locator('button').count(),0);
     await toggleBrowse();
@@ -168,8 +186,20 @@ try{
     await button('Try again').waitFor();
     assert.equal(await host.locator('.result details').count(),0);
     assert.equal(await actions.locator('button').count(),0,'Unavailable briefs have no employer actions');
+    await host.getByText('We couldn’t load this report. Please try again.').waitFor();
+    await page.evaluate(()=>window.held=true);
+    await button('Try again').click();
+    const held=host.getByText('No verified report is available right now. Please check back later.');
+    await held.waitFor();
+    await theme('hissy');
+    await held.waitFor();
+    assert.equal(await host.locator('.result time').count(),0);
+    assert.equal(await actions.locator('button').count(),0);
+    await theme('standard');
+    await held.waitFor();
     await choice('Studio B');
     await title('Studio B').waitFor();
+    await checkDates();
     await choice('Example');
     await button('Save Example to My employers').click();
     await button('Remove Example from My employers').waitFor();

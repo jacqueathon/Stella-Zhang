@@ -21,6 +21,7 @@ const count=new Intl.NumberFormat('en-GB');
 const text=v=>typeof v==='string'&&v.trim().length>0;
 const number=v=>Number.isSafeInteger(v)&&v>=0&&v<10000000;
 const maxAge=36*3600000;
+const dated=ms=>`<time datetime="${new Date(ms).toISOString().slice(0,10)}">${day.format(ms)} UTC</time>`;
 
 const external='target="_blank" rel="noopener noreferrer"';
 const safe=url=>text(url)&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'\\]+$/i.test(url);
@@ -133,7 +134,7 @@ function buildBrief(row,employer,now=Date.now()){
     <section><h4>${icon(employer,'work')}What the work could involve</h4><p>${esc(e.work)}</p></section>
     <section class="ask"><h4>${icon(employer,'ask')}A question for the team</h4><p>${esc(e.question)}</p></section>
   </div></details>`;
-  return {html,tags};
+  return {html,tags,total,asOf,at};
 }
 
 // The job card and its nested disclosure have independent styles and handlers.
@@ -219,6 +220,8 @@ const css=`<style>
   .chooser [role=status]{font-weight:400;color:#465c79;font-size:14px}
   .chooser [role=status]:empty{display:none}
   .result:not(:empty){margin:0 auto;padding:0 var(--pad) var(--pad);max-width:860px}
+  .result summary .hint{display:grid;gap:2px;margin-top:4px;text-wrap:wrap}
+  .result summary .hint time{display:inline-block;color:inherit;font:inherit;font-weight:600;margin:0}
   @container (max-width:440px){
     summary{flex-wrap:wrap;row-gap:5px}
     summary>span:has(.hint),.chooser-title{flex:1 0 calc(100% - 64px)}
@@ -257,9 +260,9 @@ function request(ctx,key){
     if(ctx.cache.get(key)===entry)ctx.cache.delete(key);
   };
   entry.pending=Promise.resolve().then(()=>signal.aborted?null:ctx.read(signal,key)).then(rows=>{
-    if(signal.aborted||!Array.isArray(rows)||!rows.length)throw Error('Intel unavailable');
+    if(signal.aborted||!Array.isArray(rows))throw Error('Intel unavailable');
     return rows;
-  }).catch(()=>{if(key===null)entry.release();return [];});
+  }).catch(()=>{if(key===null)entry.release();return null;});
   ctx.cache.set(key,entry);
   entry.timer=setTimeout(entry.release,120000);
   return entry;
@@ -269,18 +272,19 @@ async function lookup(ctx,employer){
   const entry=request(ctx,employer);
   const rows=await entry.pending;
   if(ctx!==session||Date.now()>=entry.expires)return null;
-  const brief=rows.length===1&&buildBrief(rows[0],employer);
+  const brief=rows?.length===1&&buildBrief(rows[0],employer);
   // Both views can mount in successive tasks. Share a miss briefly so an
   // immediate failure does not issue a second call for the same open job.
   if(!brief){
     if(!entry.failed){
       clearTimeout(entry.timer);
       entry.failed=true;
-      entry.pending=Promise.resolve([]);
+      // Keep a valid empty response distinct from a failed read, even on a cache hit.
+      entry.pending=Promise.resolve(rows?.length===0?[]:null);
       entry.expires=Date.now()+1000;
       entry.timer=setTimeout(entry.release,1000);
     }
-    return null;
+    return rows?.length===0?{empty:true}:null;
   }
   return {...brief,expires:entry.expires,cutoff:Date.parse(rows[0].hiring_at)+maxAge};
 }
@@ -326,7 +330,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       if(!session||!this.isConnected||(this.panel&&!this.panel.open)||!validName(employer))return;
       const ticket=this.ticket={};
       const brief=await lookup(session,employer);
-      if(!brief||ticket!==this.ticket||!this.isConnected||this.getAttribute('employer')!==employer)return;
+      if(!brief?.html||ticket!==this.ticket||!this.isConnected||this.getAttribute('employer')!==employer)return;
       this.display(brief.html);
       if(expand){
         this.shadowRoot.querySelector('details').open=true;
@@ -383,6 +387,9 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       const draw=(open=true)=>{
         result.innerHTML=brief.html;
         const details=result.querySelector('details');
+        // The approved report and the listing snapshot can have different dates.
+        details.querySelector('summary .hint').innerHTML=`<span>Report date ${dated(brief.asOf)}</span>
+          <span>Listings checked ${dated(brief.at)}</span><span>${brief.total} tracked</span>`;
         search?.enhance(details,brief.tags);
         details.open=open;
         this.dispatchEvent?.(new CustomEvent('company-brief',{bubbles:true,
@@ -445,7 +452,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         status.textContent='Loading employer brief…';
         const response=await lookup(ctx,employer);
         if(!current(ticket))return;
-        if(!response)return notice('This employer’s brief is currently unavailable.');
+        if(!response)return notice('We couldn’t load this report. Please try again.');
+        if(response.empty)return notice('No verified report is available right now. Please check back later.','Check again');
         brief=response;
         draw();
         status.textContent='Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
