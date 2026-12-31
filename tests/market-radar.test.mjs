@@ -162,3 +162,12 @@ test('Remembered links which differ only by Greenhouse domain are not reposts',(
   const row={...recent,url:'https://job-boards.greenhouse.io/company/jobs/1234?src=test'};
   assert.deepEqual(briefingSignals({now,profile,leads:{lead:{...saved,posting}},rows:[row]}).repeated,[]);
 });
+
+test('Radar draws only comparable weekly observations, keeping counts and missing quarters distinct',()=>{
+  const draw=obs=>comparisonCard(context,employer,now,obs,null);
+  assert.match(draw(activity),/mr-week.*22 Dec 2026 <b>102.*29 Dec 2026 <b>103/);
+  assert.doesNotMatch(draw({...activity,days:activity.days.slice(1)}),/mr-week/);
+  assert.doesNotMatch(draw({...activity,employer:'Other'}),/mr-week/);
+  const data={employer,calculated:'2026-12-30',seasonal:{year:2027,quarters:{1:{kind:'sample',periods:[[2026,4,2,1]]}}}};
+  assert.match(seasonal(data,employer,now),/mr-quarter.*Q4 2025 <b>—.*Q1 2026 <b>4/);
+});

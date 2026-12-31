@@ -9,6 +9,7 @@ import {timing,timelineListings} from './role-outlook.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 import {fetchDailyArticle,labourItems} from './labour-briefing.mjs';
 import {extraBriefs} from './briefing-items.mjs';
+import {companyLogo,installLogoFallback} from './company-logos.mjs';
 import {mountBriefing,snapshotLabel} from './briefing-player.mjs';
 
 const sampleCompanies=regionalAtlas({}).companies;
@@ -232,17 +233,28 @@ async function home(root,ctx){
 }
 
 
+// Each comparison uses its own verified series. Never fill missing observations
+// with zero, join across gaps, or infer a trend from unrelated employers.
+function bars(label,values,type){
+  const peak=Math.max(1,...values.map(([,n])=>n||0));
+  return '<div class="mr-bars '+type+'" role="group" aria-label="'+esc(label)+'">'+values.map(([key,n])=>
+    '<span>'+esc(key)+' <b>'+(n||'—')+'</b><i aria-hidden="true" style="--share:'+
+    (n?100*n/peak:0)+'%"></i></span>').join('')+'</div>';
+}
 function trend(o){
   if(!o)return '<p>No recent local count to verify.</p>';
   const description=o.delta===undefined?'A second comparable date is needed.':
     (o.delta===0?'Unchanged':(o.delta>0?'+':'')+o.delta)+' from '+o.previous+' on '+date(o.first);
-  return '<p><b>'+o.count.toLocaleString('en-GB')+'</b> on '+date(o.last)+'</p><small>'+description+'</small>';
+  const graph=o.delta===undefined?'':bars('Local adverts one week apart',[
+    [date(o.first),o.previous],[date(o.last),o.count]
+  ],'mr-week');
+  return '<p><b>'+o.count.toLocaleString('en-GB')+'</b> on '+date(o.last)+'</p><small>'+description+'</small>'+graph;
 }
 function departments(row){
   if(!row)return '<p>No verified department breakdown.</p>';
   const byTeam=Object.entries(row.departments).filter(([,count])=>count>0).sort((a,b)=>b[1]-a[1]);
-  return '<p>'+noun(row.openings,'tracked advert')+' · '+date(row.hiring_at)+'</p><div class="mr-chips">'+
-    byTeam.map(([name,count])=>'<span>'+esc(name==='unknown'?'Unclassified':name)+' <b>'+count+'</b></span>').join('')+'</div>';
+  return '<p>'+noun(row.openings,'tracked advert')+' · '+date(row.hiring_at)+'</p>'+
+    bars('Tracked adverts by department',byTeam.map(([k,n])=>[k==='unknown'?'Unclassified':k,n]),'mr-team');
 }
 function source(ctx,name,row,now){
   const note=companyNote(name,'',now);
@@ -266,9 +278,9 @@ export function seasonal(activity,name,now=Date.now()){
   if(activity?.employer!==name||!(age>=0&&age<2*day)||activity.seasonal?.year!==2027)return '';
   const mix=timing(activity.seasonal.quarters);
   if(!mix.total)return '';
-  return '<p>Sample of past adverts · '+date(activity.calculated)+'</p><div class="mr-chips">'+
-    [3,0,1,2].map(i=>'<span>Q'+(i+1)+' '+(i===3?'2025':'2026')+' <b>'+(mix.counts[i]||'—')+'</b></span>').join('')+
-    '</div><small>Partial archive. A dash means the sample is missing.</small>';
+  return '<p>Sample of past adverts · '+date(activity.calculated)+'</p>'+
+    bars('Historical adverts by quarter',[3,0,1,2].map(i=>['Q'+(i+1)+' '+(i===3?'2025':'2026'),mix.counts[i]]),'mr-quarter')+
+    '<small>Partial archive. A dash means the sample is missing.</small>';
 }
 
 export function comparisonCard(ctx,name,now,observation,brief){
@@ -320,6 +332,7 @@ async function radar(root,ctx){
       '<small>'+esc(name)+' · Outside this directory</small>').join(''):'<p>Follow a company below to include it in your daily briefing.</p>')+'</div></details>'+
     '<div class="mr-compare">'+selected.map((_,i)=>'<article><label>Employer '+(i+1)+'<select>'+options+'</select></label><div class="mr-report"></div></article>').join('')+'</div>'+
     '<p>News can inform your interview questions. It cannot establish the reason for a vacancy. Experimental forecasts describe advertising activity across teams, not your chance of getting hired.</p>';
+  installLogoFallback(root);
   const selects=[...root.querySelectorAll('select')];
   function sync(){
     selects.forEach((s,i)=>{
@@ -335,7 +348,8 @@ async function radar(root,ctx){
       observation(owner,name),query(owner,'intel:'+name,signal=>owner.readIntel(signal,name))
     ]);
     if(!report.isConnected||owner?.cancel.signal.aborted||selected[i]!==name)return;
-    report.innerHTML=comparisonCard(ctx,name,Date.now(),obs,brief);
+    report.innerHTML='<div class="mr-company">'+companyLogo(name)+'<strong>'+esc(name)+'</strong></div>'+
+      comparisonCard(ctx,name,Date.now(),obs,brief);
     if(!demo){
       const titles=await timelineListings(name);
       if(!report.isConnected||owner?.cancel.signal.aborted||selected[i]!==name)return;

@@ -1,0 +1,264 @@
+import {dashboard,guestBriefing} from './dashboard.mjs'
+import { projectUrl, publicKey } from '../../account/config.mjs'
+import { escapeHtml as esc } from '../../core.mjs'
+import { companyLogo, installLogoFallback } from '../../company-logos.mjs'
+
+const paths={
+ Home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+ Jobs:'M3 7h18v13H3ZM8 7V4h8v3M3 11q9 5 18 0M12 12v3',
+ 'Hiring Radar':'M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6',
+ Network:'M9 12a4 4 0 1 0-.1 0M2 20v-1q0-5 7-5t7 6M16 4a4 4 0 0 1 0 8M18 15q4 0 4 5',
+ Tasks:'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 14l3 3 5-6',
+ Progress:'M3 14h4v7H3ZM10 9h4v12H10ZM17 3h4v18h-4Z',
+ Guide:'M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15'
+}
+const icon=name=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
+const art=name=>`<img src="/hissy/${name}.svg" alt="">`
+const num=n=>n.toLocaleString('en-GB')
+const date=d=>d&&Number.isFinite(Date.parse(d))?new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'Unavailable'
+const size=20
+const tabs={home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'}
+const personal={profile:'My profile',network:'Network',tasks:'My tasks',progress:'Progress'}
+Object.assign(personal,{live:'My matches',saved:'Saved jobs',jobs:'Archive',paths:'Explore career paths',events:'Upcoming Events',styles:'Career Styles'})
+const view=()=>['#jobs','#radar','#insights'].includes(location.hash)?location.hash.slice(1):'home'
+function employerLink(job){
+ let url
+ try{url=new URL(job.url)}catch{return ''}
+ if(url.protocol!=='https:'||url.username||url.password||url.port||
+   !/^(?:boards\.greenhouse\.io|job-boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|jobs\.smartrecruiters\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com)$/.test(url.hostname))return ''
+ return url.href
+}
+function listing(job){
+ const url=employerLink(job)
+ if(!url)return ''
+ return `<article>${companyLogo(job.employer,job.domain)}
+   <div><small>${esc(job.employer)}</small><h3><a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(job.title)}</a></h3>
+   <span>${esc(job.location||'Location not listed')}</span></div>
+   <div class="meta"><small>First seen ${date(job.discovered)}</small>
+   <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(job.title)} at ${esc(job.employer)} on employer site">View job ↗</a></div></article>`
+}
+
+function charts(data,range){
+ const top=data.employers.slice(0,7)
+ const peak=top[0]?.[1]||1
+ const days=new Map(data.days)
+ const end=Date.parse(data.updated)
+ const series=Array.from({length:range},(_,i)=>{
+   const day=new Date(end-(range-1-i)*86400000).toISOString().slice(0,10)
+   return [day,days.get(day)||0]
+ })
+ const max=Math.max(1,...series.map(([,count])=>count))
+ const total=series.reduce((sum,[,n])=>sum+n,0)
+ return `<div class="charts">
+   <section><h2>Most open roles</h2><p>Select an employer to see its jobs.</p>
+   ${top.map(([name,n])=>`<button class="rank" data-employer="${esc(name)}"><span>${esc(name)}</span><i><b style="width:${100*n/peak}%"></b></i>${num(n)}</button>`).join('')}</section>
+   <section><div class="row"><h2>When jobs first appeared</h2><select id="range" aria-label="Chart period">${[7,14].map(n=>`<option value="${n}" ${range===n?'selected':''}>${n} days</option>`).join('')}</select></div>
+   <p>${num(total)} current listings first seen in this period</p>
+   <div class="days">${series.map(([d,n])=>`<div title="${date(d)} · ${num(n)}"><strong>${num(n)}</strong><i style="height:${n?Math.max(2,124*n/max):0}px"></i>${d.slice(-2)}</div>`).join('')}</div>
+   <small>${date(series[0][0])} to ${date(series.at(-1)[0])} · UTC</small>
+   <p>These are discovery dates, not posting dates or hires. New sources can cause spikes. The last day may be incomplete.</p></section>
+ </div>`
+}
+
+export async function mount(){
+ const host=document.createElement('hs-guest')
+ host.hidden=true
+ const picker=document.createElement('hs-theme')
+ picker.slot='theme'
+ host.append(picker)
+ const root=host.attachShadow({mode:'open'})
+ const $=s=>root.querySelector(s)
+ root.innerHTML=`<a class="skip" href="#main">Skip to content</a>
+  <header class="mast"><div class="bar">
+   <a class="brand" href="#home">${art('logo')}HydraStack</a>
+   <nav class="top">${Object.entries(tabs).map(([key,label])=>Object.hasOwn(personal,key)&&key!=='jobs'?`<button data-private="${key}">${icon(label)}${label}</button>`:`<a href="#${key}">${icon(label)}${label}</a>`).join('')}</nav>
+   <div class="user"><button id="guide" aria-label="Hissy’s guide">${icon('Guide')}</button><slot name="theme"></slot><a href="/account/">Sign in</a></div>
+  </div></header>
+  <main tabindex="-1" id="main">
+   <section class="welcome">
+    <h1>Welcome to <span>HydraStack!</span></h1>
+    <p>I’ll show you who’s hiring, why they’re hiring and how to get hired.</p>
+    <form id="hero" role="search"><input name="term" maxlength="100" type="search" aria-label="Search jobs or companies" placeholder="Search jobs or companies"><button class="primary">Find jobs</button></form>
+    <img src="/hissy/guest/welcome.svg" alt="Hissy here. Let me help you land that job.">
+   </section>
+   <div class="shortcuts"><a href="#insights">${art('city')}Company insights</a>
+    ${[['profile','credentials'],['network','coffee'],['tasks','checklist']].map(([key,img])=>`<button data-private="${key}">${art(img)}${personal[key]}</button>`).join('')}</div>
+   ${dashboard}
+   <div id="research" hidden></div>
+   <div class="row intro"><div><h1></h1><p></p></div>${art('growth')}</div>
+   <form id="filters" role="search" aria-label="Filter openings">
+    <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
+    <label>Location<input name="place" type="search" maxlength="80" placeholder="Orange County & Los Angeles"></label>
+    <label>Employer<select name="company"><option value="">All employers</option></select></label>
+    <button class="primary">Search</button><button type="reset">Clear</button>
+   </form>
+   <div id="results" tabindex="-1"></div>
+  </main>
+  <footer><a href="/account/?view=signup">Create account</a><a href="/demo/">More demos</a></footer>
+  <dialog aria-labelledby="title"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="title"></h2><p></p>
+    <div class="row"><a class="primary" href="/account/">Sign in</a><a href="/account/?view=signup">Create account</a></div></dialog>`
+ const css=document.createElement('link')
+ css.rel='stylesheet'
+ css.href='/hissy/guest/workspace.css'
+ const ready=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject})
+ root.prepend(css)
+ document.body.append(host)
+ try{await ready}catch(error){host.remove();throw error}
+ installLogoFallback(root)
+ let player,closeDirectory,routeTicket=0
+ const research=$('#research')
+ function stop(){
+   routeTicket++
+   controller?.abort()
+   player?.destroy()
+   player=null
+   research.replaceChildren()
+   closeDirectory?.()
+   closeDirectory=null
+ }
+ async function showTabs(insights){
+   const ticket=routeTicket
+   try{
+     const {jobsNav}=await import('../../jobs-nav.mjs')
+     if(ticket!==routeTicket)return
+     if(insights){
+       const {openDirectory}=await import('./insights.mjs')
+       if(ticket!==routeTicket)return
+       closeDirectory=openDirectory()
+     }
+     research.innerHTML=jobsNav(insights?'companies':'feed',{saved:true})
+   }catch{
+     if(ticket===routeTicket)research.innerHTML='<p role="alert">Company insights couldn’t load. <button data-retry>Try again</button></p>'
+   }
+ }
+ const results=$('#results'),form=$('#filters'),fields=form.elements,hero=$('#hero input')
+ let page=1,range=7,controller,params={keywords:'',place:'',company:''},directory=[],last
+ function paint(data){
+   const radar=view()==='radar'
+   const pages=Math.max(1,Math.ceil(data.total/size))
+   const summary=`<div class="row summary"><div><h2>${num(data.total)} ${data.total===1?'job':'jobs'} · ${num(data.employers.length)} ${data.employers.length===1?'employer':'employers'}</h2>
+    <small>Orange County &amp; Los Angeles · Updated ${date(data.updated)} UTC</small></div>
+    <button data-reload>Refresh</button></div>`
+   results.innerHTML=summary+(data.total?
+     (radar&&data.updated?charts(data,range):'')+
+     `<div class="jobs">${data.rows.map(listing).join('')}</div>
+      <div class="pager"><button data-page="-1" ${page<=1?'disabled':''}>Previous</button>
+      <span>Page ${num(page)} of ${num(pages)}</span><button data-page="1" ${page>=pages?'disabled':''}>Next</button></div>`:
+     '<section>No openings found. Try another title or location. <button data-reset>Clear filters</button></section>')
+ }
+ function showHome(data){
+   const postings=(data?.rows||[]).map(job=>({job,url:employerLink(job)})).filter(entry=>entry.url)
+   player.show(data,postings,date)
+   $('#latest').innerHTML=data?`<small>${num(data.total)} jobs · ${num(data.employers.length)} employers</small>`+
+     postings.slice(0,4).map(({job,url})=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${companyLogo(job.employer,job.domain)}<span>${esc(job.title)}<small>${esc(job.employer)} · ${esc(job.location||'Location not listed')}</small></span>↗</a>`).join('')+
+     '<a href="#jobs">View all jobs →</a>':'<p role="alert">Listings are unavailable. <button data-retry>Try again</button></p>'
+ }
+ async function load(){
+   controller?.abort()
+   const {signal}=controller=new AbortController()
+   last=null
+   results.innerHTML='<p role="status">Checking openings…</p>'
+   try{
+     if(!projectUrl||!publicKey)throw Error()
+     const response=await fetch(projectUrl+'/rest/v1/rpc/hissy_openings',{
+       method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal,
+       headers:{apikey:publicKey,'Content-Type':'application/json'},
+       body:JSON.stringify({...params,page_number:page})
+     })
+     if(!response.ok)throw Error()
+     const data=await response.json()
+     if(signal.aborted)return
+     if(!Array.isArray(data.rows)||!Array.isArray(data.employers)||!Array.isArray(data.days)||!Number.isSafeInteger(data.total))throw Error()
+     if(page>1&&!data.rows.length){page=Math.max(1,Math.ceil(data.total/size));return load()}
+     if(!params.keywords&&!params.place&&!params.company||!directory.length){
+       directory=data.employers.map(([name])=>name).sort((a,b)=>a.localeCompare(b))
+       fields.company.replaceChildren(new Option('All employers',''),...directory.map(name=>new Option(name,name)))
+       fields.company.value=params.company
+     }
+     if(view()==='home')return showHome(data)
+     last=data
+     paint(data)
+   }catch{
+     if(!signal.aborted&&view()==='home')return showHome(null)
+     if(!signal.aborted)results.innerHTML='<section role="alert">We couldn’t load the listings. <button data-reload>Try again</button></section>'
+   }
+ }
+ function render(){
+   stop()
+   const route=view(),home=route==='home',radar=route==='radar',insights=route==='insights'
+   for(const el of root.querySelectorAll('.welcome,.shortcuts,.dashboard'))el.hidden=!home
+   research.hidden=home||radar
+   form.hidden=results.hidden=home||insights
+   results.replaceChildren()
+   $('.intro').hidden=!radar
+   $('.intro h1').textContent='Hiring Radar'
+   $('.intro p').textContent='Compare employers and see when openings first appeared.'
+   document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',radar:'Hiring Radar'})[route]+' · HydraStack'
+   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(insights?'jobs':route)?'page':'false')
+   if(!research.hidden)showTabs(insights)
+   if(insights)return
+   if(home){
+     params={keywords:'',place:'',company:''}
+     page=1
+     $('#latest').textContent='Checking openings…'
+     $('.mr-home').hidden=false
+     player=guestBriefing($('.mr-home'))
+   }
+   hero.value=fields.keywords.value=params.keywords
+   fields.place.value=params.place
+   fields.company.value=params.company
+   load()
+ }
+ function search(clear=false){
+   page=1
+   params=clear?{keywords:'',place:'',company:''}:{keywords:(view()==='home'?hero:fields.keywords).value.trim(),place:fields.place.value.trim(),company:fields.company.value}
+   if(view()==='home'){
+     params.place=params.company=''
+     location.hash='jobs'
+     return
+   }
+   render()
+   form.scrollIntoView({block:'start'})
+ }
+ for(const el of [form,$('#hero')])el.onsubmit=e=>{e.preventDefault();search()}
+ form.onreset=e=>{e.preventDefault();search(true)}
+ results.onchange=e=>{if(e.target.id==='range'&&last){range=Number(e.target.value);paint(last);$('#range').focus({preventScroll:true})}}
+ root.addEventListener('click',e=>{
+   const el=e.target.closest('button,a')
+   if(!el)return
+   const d=el.dataset
+   if(el.matches('.skip')){e.preventDefault();$('main').focus();return}
+   if('retry' in d)return render()
+   if(d.tab==='companies'||d.tab==='feed'){
+     location.hash=d.tab==='companies'?'insights':'jobs'
+     return
+   }
+   const key=d.private||d.tab
+   if(el.id==='guide'||Object.hasOwn(personal,key)){
+     $('#title').textContent=personal[key]||'Hissy’s guide'
+     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check Hiring Radar to compare employers, then open a job to read the original listing.'
+     $('dialog').showModal()
+   }else if(d.employer){
+     fields.company.value=d.employer
+     search()
+   }else if(d.page){
+     page+=Number(d.page)
+     load()
+     results.focus({preventScroll:true})
+     results.scrollIntoView()
+   }else if('reload' in d)load()
+   else if('reset' in d)search(true)
+ })
+ window.addEventListener('hashchange',()=>{
+   if(host.hidden)return
+   page=1
+   $('dialog').close()
+   render()
+   window.scrollTo(0,0)
+ })
+ return {picker,show(enabled){
+   host.hidden=!enabled
+   if(enabled)render()
+   else{stop();$('dialog').close()}
+ }}
+}
