@@ -63,6 +63,21 @@ test('resumes and interview prep are locked in the page; company research is not
   assert.match(homeCard(company, met), /tailor your first resume/);
 });
 
+test('the Standard introduction plan uses the current contacts and the actual To-do steps', () => {
+  const tasks = nextSteps(company, '2026-12-30');
+  const start = companyPage(company, empty, ui({tasks}));
+  for (const task of tasks) assert.ok(start.includes(task.title));
+  assert.equal(start.match(/data-action="company-person"/g).length, 1);
+  assert.match(start, /Find your first contact/);
+  const ready = companyPage(company, met, ui({tasks}));
+  assert.match(ready, /Dana Fields will introduce you to the production team/);
+  assert.match(ready, /data-step="resumes">Tailor a résumé/);
+  assert.doesNotMatch(start, /Tailor a résumé/);
+  const original = companyPage(company, empty, ui({hissy: true}));
+  assert.match(original, /START HERE/);
+  assert.doesNotMatch(original, /company-plan/);
+});
+
 test('each posting gets its own order, and tailoring never adds or drops a word', () => {
   const one = tailorResume(resume, analyst), two = tailorResume(resume, production);
   assert.ok(one.moved > 0);
