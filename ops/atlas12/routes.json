@@ -167,6 +167,34 @@
     [
       "industry",
       "https://news.uci.edu/feed/"
+    ],
+    [
+      "industry",
+      "https://rebusinessonline.com/category/western/california/feed/"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/29-Partnerships/feedTitle/GlobeNewswire%20-%20Partnerships"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/7-Business%20Contracts/feedTitle/GlobeNewswire%20-%20Business%20Contracts"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/27-Mergers%20and%20Acquisitions/feedTitle/GlobeNewswire%20-%20Mergers%20and%20Acquisitions"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/9-Company%20Announcement/feedTitle/GlobeNewswire%20-%20Company%20Announcement"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/13-Earnings%20Releases%20and%20Operating%20Results/feedTitle/GlobeNewswire%20-%20Earnings%20Releases%20and%20Operating%20Results"
+    ],
+    [
+      "industry",
+      "https://www.globenewswire.com/RssFeed/subjectcode/86-Management%20Changes/feedTitle/GlobeNewswire%20-%20Management%20Changes"
     ]
   ]
 }

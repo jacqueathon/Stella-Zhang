@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 def call(payload):
@@ -30,6 +31,24 @@ def call(payload):
         time.sleep(2**i)
     raise SystemExit('Activity temporarily unavailable')
 
+def report(checks,result):
+    good={'matched','no_match'}
+    readable=[c for c in checks if c['state'] in good]
+    hosts={c['host'] for c in readable}
+    failures=Counter(c['state'] for c in checks if c['state'] not in good)
+    state='failed' if not readable else 'partial' if failures else 'complete'
+    summary=[f"Atlas metadata {state}. Read {len(readable)} of {len(checks)} routes across {len(hosts)} accessible hosts."]
+    if failures:
+        summary.append('Unavailable routes: '+', '.join(f'{k} {v}' for k,v in sorted(failures.items())))
+    for key in ('checked','new_records','employers_with_additions'):
+        summary.append(f"- {key} {int(result[key])}")
+    with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+        print(*summary,sep='\n',file=out)
+    print(('::warning::' if failures else '::notice::')+summary[0])
+    if len(readable)<18:
+        raise SystemExit('Source degradation. Successful records kept.')
+
+
 if __name__=='__main__':
     path=Path('private.json')
     if path.is_symlink() or path.stat().st_size>950000:
@@ -37,10 +56,4 @@ if __name__=='__main__':
     payload=json.loads(path.read_text())
     payload['run']=os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
     result=call(payload)
-    count=sum(c['state'] in ('matched','no_match') for c in payload['checks'])
-    with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-        out.write(f"Sources read {count} of {len(payload['checks'])}\n")
-        for key in ('checked','new_records','employers_with_additions'):
-            out.write(f"- {key} {int(result[key])}\n")
-    if count<18:
-        raise SystemExit('Source degradation. Successful records kept.')
+    report(payload['checks'],result)

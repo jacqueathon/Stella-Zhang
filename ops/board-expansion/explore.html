@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>HydraStack | Southern California jobs</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#172f43;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1080px;margin:auto;padding:24px}header{color:#f6faff;background:#102e44;border-top:4px solid #45d7aa}
+.brand{display:flex;align-items:center;gap:10px;letter-spacing:-.5px;font-size:21px}
+.brand b{background:#47dbb1;color:#0f3042;display:inline-grid;place-items:center;width:33px;height:33px;border-radius:9px;font-size:18px}
+header small{font-size:14px;letter-spacing:0;color:#c6dce8;margin-left:auto}
+h1{margin:22px 0 10px;letter-spacing:-.04em;font-size:clamp(26px,4vw,40px);line-height:1.15}
+header p{color:#d1e2eb;margin:5px 0 12px;font-size:15px}
+.metrics{display:flex;gap:clamp(14px,5vw,54px);margin:19px 0 3px;font-size:14px;color:#cfdee9}
+.metrics strong{display:block;font-size:clamp(22px,3.2vw,31px);font-weight:620;letter-spacing:-.04em;color:#fff;font-variant-numeric:tabular-nums}
+section{background:white;padding:20px;border-radius:14px;box-shadow:0 2px 8px #1429430a;border:1px solid #d9e3ed}
+form,.pills,nav,.bar,.tags{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{min-width:0;flex:1 1 165px;font-weight:600;font-size:14px}label:first-child{flex:1.3 1 210px}
+input,select,button{font:inherit;font-weight:450;border-radius:8px;background:white;color:inherit;padding:11px;border:1px solid #b2c6d5}
+select,input{display:block;margin-top:5px;width:100%;height:46px;line-height:normal;padding:10px}button,summary{cursor:pointer}button:hover,button:focus-visible{border-color:#0f6474;color:#09535e}
+select{appearance:none;font-family:Arial,sans-serif;line-height:30px;padding-right:32px;background:linear-gradient(45deg,transparent 50%,#395970 50%) right 17px center/6px 6px no-repeat,linear-gradient(135deg,#395970 50%,transparent 50%) right 11px center/6px 6px no-repeat}
+.pills{margin-top:17px;gap:7px;font-size:14px}.pills button{padding:8px 12px;border-radius:30px}
+button[aria-pressed=true]{background:#0e5a5f;color:white;border-color:#0e5a5f}#reset{border:none;text-decoration:underline;color:#296380}
+details{margin:12px 0 0;font-size:14px;color:#476175}details p{margin:8px 0} .bar{justify-content:space-between;margin:21px 0 10px}
+#total{font-size:17px} .quiet{color:#4d6475;font-size:14px}ol{list-style:none;margin:0;padding:0;border-radius:12px;background:white;overflow:hidden}
+li{padding:19px 21px;border-bottom:1px solid #dce6ee;overflow-wrap:anywhere}li:last-child{border:0}
+a{color:#125e8d;text-underline-offset:3px;text-decoration-color:#8fb3ca;font-weight:650}a:hover{text-decoration-color:currentColor}
+li>a{font-size:18px}li p{margin:6px 0;font-size:15px}li p span{color:#496577}li details a{display:inline-block;margin:4px 12px 1px 0}
+.tags{gap:6px;margin-top:10px}.tags span{font-size:12.5px;border-radius:5px;font-weight:540;padding:3px 8px;background:#eef4fb;color:#244e70}
+.tags .flag{background:#ddf5ed;color:#125848}.tags .origin{background:#f2f3f6;color:#476077}
+nav{justify-content:center;margin:22px 0;font-size:14px}button:disabled{opacity:.45;cursor:default}
+#gap{color:#ffdd98}footer{color:#4f6475;font-size:14px;text-align:center}
+@media(max-width:600px){main,header>div{padding:18px 14px}section,li{padding:14px}.brand{flex-wrap:wrap}.brand small{font-size:12px}
+label,label:first-child{flex-basis:100%}input,select{font-size:16px}.metrics{font-size:12px;justify-content:space-between}
+.pills button{font-size:13px}li>a{font-size:17px}#total{font-size:16px}.bar{gap:3px}}
+input#q{all:revert;box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:12px 10px;font:16px Arial,sans-serif;color:#172f43;border:1px solid #b2c6d5;border-radius:8px;background:white}
+</style></head><body><header><div>
+<div class="brand"><b>H</b><strong>HydraStack</strong><small id="date"></small></div>
+<h1>Orange County &amp; Los Angeles jobs</h1>
+<p id="intro"></p><div class="metrics" id="metrics"></div><p id="gap" hidden></p>
+</div></header><main><section aria-label="Filter jobs">
+<form id="form"><label>Search<input id="q" type="text" autocomplete="off" inputmode="search" placeholder="Job title, company or city"></label>
+<label>Employer<select id="company"><option value="">All employers</option></select></label>
+<label>County<select id="area"><option value="">Both counties</option><option>Orange County</option><option>Los Angeles County</option></select></label>
+<label id="sourceLabel">Source<select id="source"><option value="">All postings</option><option value="new">New boards</option><option value="live">HydraStack feed</option></select></label>
+</form>
+<div class="pills" role="group" aria-label="Combine filters">
+<button data-i="7" aria-pressed="false">Analytics</button><button data-i="8" aria-pressed="false">Early career</button>
+<button data-i="5" aria-pressed="false">UCI Merage history</button><button data-i="6" aria-pressed="false">H-1B history</button>
+<button id="reset">Reset</button></div>
+<details><summary>How to read these results</summary>
+<p>Each row groups postings with the same employer, title and location. Expand a row with several links to see other posting IDs. Employers may have filled or removed roles since collection. Confirm the role and work location on the employer’s site.</p>
+<p>Analytics and early career use title keywords. The first matching local county is shown for multi-location roles. Different listings can describe the same opportunity.</p>
+<p>UCI Merage history means the employer name appeared in a school employment report. H-1B history means a matching employer name had a new-employment approval in regional records for fiscal years 2024–26, reviewed on 30 December 2026. Both use normalised name matches. Neither proves that a specific job offers sponsorship or that a hiring manager is an alumnus. An absent label means no match in the reviewed data.</p>
+</details></section>
+<div class="bar" id="bar" tabindex="-1"><strong id="total" role="status"></strong><span class="quiet" id="showing"></span></div>
+<ol id="results"></ol>
+<nav aria-label="Search results"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav>
+<footer>Offline snapshot · Open a job title to check availability on the employer’s site.</footer>
+<noscript>Enable JavaScript in your browser to search this offline page.</noscript></main>
+<script type="application/json" id="payload">@@PAYLOAD@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),data=JSON.parse(el('payload').textContent);
+const rows=data.rows, number=n=>n.toLocaleString('en-US'), unique=xs=>new Set(xs.map(x=>x[0]));
+const size=40, count=xs=>xs.reduce((n,x)=>n+x[9].length,0);
+const flags=Array.from(document.querySelectorAll('[data-i]'));
+function add(parent,tag,text,cls=''){
+  const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node;
+}
+function link(parent,title,href){
+  const a=add(parent,'a',title);a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+}
+const live=count(rows.filter(x=>x[4])), fresh=count(rows)-live;
+el('date').textContent=data.date+' · Pacific';
+el('sourceLabel').hidden=!live;
+el('intro').textContent=live?number(live)+' links from the HydraStack feed plus '+number(fresh)+' from new boards. New boards are available in this preview only.':'A separate preview of public employer boards. These results do not update the live feed.';
+if(data.failed){el('gap').hidden=false;el('gap').textContent=data.failed+' boards unavailable. Coverage is incomplete.'}
+for(const [value,text] of [[count(rows),'Posting links'],[rows.length,'Role groups'],[unique(rows).size,'Employers']]){
+ const x=add(el('metrics'),'div','');add(x,'strong',number(value));add(x,'span',text);
+}
+for(const name of [...unique(rows)].sort((a,b)=>a.localeCompare(b)))add(el('company'),'option',name).value=name;
+const entries=rows.map(x=>[x,x.slice(0,3).join(' ').toLowerCase()]);
+let matches=[],page=0;
+function draw(){
+ const n=count(matches),pages=Math.max(1,Math.ceil(matches.length/size));
+ el('total').textContent=n?number(n)+(n===1?' link · ':' links · ')+number(matches.length)+(matches.length===1?' role group':' role groups'):'No results. Try another filter or reset.';
+ el('showing').textContent=n?number(unique(matches).size)+(unique(matches).size===1?' employer':' employers'):'';
+ el('results').replaceChildren();
+ for(const row of matches.slice(page*size,(page+1)*size)){
+   const [company,title,location,county,existing,merage,history,analytics,early,urls]=row;
+   const item=add(el('results'),'li','');link(item,title,urls[0]);
+   const meta=add(item,'p','');add(meta,'strong',company);add(meta,'span',' · '+location);
+   const tags=add(item,'div','','tags');
+   add(tags,'span',existing?'HydraStack feed':'New board','origin');add(tags,'span',county);
+   if(analytics)add(tags,'span','Analytics','flag');
+   if(early)add(tags,'span','Early career','flag');
+   if(merage)add(tags,'span','UCI Merage · '+merage,'flag');
+   if(history)add(tags,'span','H-1B history','flag');
+   if(urls.length>1){
+     const more=add(item,'details','');add(more,'summary',urls.length+' posting links for this role');
+     urls.forEach((url,i)=>link(more,'Posting '+(i+1),url));
+   }
+ }
+ el('page').textContent=n?'Page '+(page+1)+' of '+pages:'';
+ el('prev').disabled=page===0;el('next').disabled=page>=pages-1;
+}
+function update(){
+ const terms=el('q').value.toLowerCase().trim().split(/\s+/);
+ const org=el('company').value, area=el('area').value, origin=el('source').value;
+ const active=flags.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>Number(b.dataset.i));
+ matches=entries.filter(([x,search])=>(!org||org===x[0])&&(!area||area===x[3])&&
+   (!origin||(origin==='live')===x[4])&&active.every(i=>x[i])&&terms.every(t=>search.includes(t))).map(a=>a[0]);
+ page=0;draw();
+}
+el('form').oninput=update;el('form').onchange=update;el('form').onsubmit=e=>e.preventDefault();
+for(const b of flags)b.onclick=()=>{b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));update()};
+el('reset').onclick=()=>{el('form').reset();flags.forEach(b=>b.setAttribute('aria-pressed','false'));update()};
+for(const id of ['prev','next'])el(id).onclick=()=>{page+=id==='next'?1:-1;draw();el('bar').focus();el('bar').scrollIntoView()};
+update();
+</script></body></html>
