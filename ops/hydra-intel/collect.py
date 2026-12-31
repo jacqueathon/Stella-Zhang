@@ -1,6 +1,9 @@
 """Hydra Intel 2.0. No database credentials in this process."""
 import datetime as dt
+from email.utils import parsedate_to_datetime
+from http.client import IncompleteRead
 import json
+import math
 import os
 import re
 import time
@@ -58,34 +61,85 @@ def quarters(data, cik):
     return result
 
 
+def retry_after(value):
+    """Parse either RFC 9110 form. Invalid hints stop this run conservatively."""
+    if value is None:
+        return 0
+    try:
+        value = value.strip()
+        if re.fullmatch(r'[0-9]{1,10}', value):
+            return int(value)
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        return max(0, math.ceil(when.timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError, OSError, AttributeError):
+        return None
+
+
 def collect():
     opener = urllib.request.build_opener(NoRedirect())
     contact = os.environ['SEC_CONTACT']
     if not re.fullmatch(r'[\w.+-]+@[\w.-]+', contact):
         raise ValueError('Invalid SEC contact')
+    if contact.lower().endswith('@users.noreply.github.com'):
+        print('::warning::Configure SEC_CONTACT with a monitored organisational email.')
     payload = {}
     stopped = False
+    retries = 0
+    # Leave time in the existing nine-minute job for the publisher and checks.
+    deadline = time.monotonic() + 330
     for name, cik in ISSUERS.items():
         item = payload[name] = dict(cik=cik, status='deferred')
         if stopped:
             continue
-        time.sleep(1.1)
         req = urllib.request.Request(f'https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json',
                                      headers={'User-Agent': f'HydraStack Hydra Intel/2.0 {contact}'})
-        try:
-            with opener.open(req, timeout=22) as response:
-                raw = response.read(32_000_001)
-            if len(raw) > 32_000_000:
-                raise ValueError('response limit')
-            rows = quarters(json.loads(raw), cik)
-            item.update(status='ok' if rows else 'no_quarters', quarters=rows)
-        except urllib.error.HTTPError as exc:
-            stopped = exc.code in (403, 429)
-            item['status'] = 'blocked' if stopped else ('absent' if exc.code == 404 else 'error')
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
-            item['status'] = 'error'
+        delay = 1.1
+        for attempt in range(2):
+            if time.monotonic() + delay + 22 > deadline:
+                stopped = True
+                print('::warning::SEC collection time budget reached. Remaining issuers deferred.')
+                break
+            time.sleep(delay)
+            retry = False
+            wait = 0
+            try:
+                with opener.open(req, timeout=22) as response:
+                    raw = response.read(32_000_001)
+                if len(raw) > 32_000_000:
+                    raise ValueError('response limit')
+                rows = quarters(json.loads(raw), cik)
+                item.update(status='ok' if rows else 'no_quarters', quarters=rows)
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                wait = retry_after((exc.headers or {}).get('Retry-After'))
+                blocked = exc.code in (403, 429)
+                item['status'] = 'blocked' if blocked else ('absent' if exc.code == 404 else 'error')
+                retry = exc.code in (408, 500, 502, 503, 504)
+                print(f'::warning::SEC HTTP {exc.code} for CIK {cik}.')
+                # Stop for the entire origin on access restrictions or long holds.
+                stopped = blocked or wait is None or wait > 30
+                if wait:
+                    print(f'::warning::SEC requested a minimum pause of {wait}s. Respect this before another run.')
+            except (OSError, IncompleteRead) as exc:
+                item['status'] = 'error'
+                retry = isinstance(getattr(exc, 'reason', exc),
+                                   (TimeoutError, ConnectionError, IncompleteRead))
+            except (ValueError, TypeError, KeyError, AttributeError):
+                item['status'] = 'error'
+            if stopped or not retry or attempt or retries >= 3:
+                # No other issuer can be requested during an outstanding hold.
+                stopped = stopped or bool(wait)
+                break
+            delay = max(4, wait)
+            retries += 1
         print(name, item['status'], len(item.get('quarters', [])))
     Path('packet.json').write_text(json.dumps(payload, allow_nan=False))
+    fresh = sum(item['status'] == 'ok' for item in payload.values())
+    if fresh < len(payload):
+        state = 'partial coverage' if fresh else 'no fresh quarterly data'
+        print(f'::warning::SEC {state}, {fresh}/{len(payload)} issuers refreshed, {retries} retries scheduled.')
 
 
 if __name__ == '__main__':
