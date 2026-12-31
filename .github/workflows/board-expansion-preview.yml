@@ -38,6 +38,7 @@ jobs:
           package-manager-cache: false
       - name: Test the preview without external requests
         run: |
+          npm ci --prefix ../../collectors/hydrastack/v52 --ignore-scripts --no-audit --no-fund
           node --test *.test.cjs
           python3 -m unittest test_render
       - name: Check public boards without database credentials
