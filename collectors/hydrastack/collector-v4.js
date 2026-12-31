@@ -19,6 +19,8 @@
 require('dotenv').config();
 
 const crypto = require('node:crypto');
+const expansion = require('./expansion.cjs');
+const {createBoardRun} = require('./board-reads.cjs');
 const { createClient } = require('@supabase/supabase-js');
 
 const SAVE = process.argv.includes('--save');
@@ -204,26 +206,11 @@ function hashJob(job) {
     .digest('hex');
 }
 
-async function getJSON(url) {
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json'
-    },
-    signal: AbortSignal.timeout(30000)
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
-
 // =============================================
 // 4. GREENHOUSE ADAPTER
 // =============================================
 
-async function fetchGreenhouse(board, audit) {
+async function fetchGreenhouse(board, audit, getJSON) {
   const token = encodeURIComponent(board);
 
   const data = await getJSON(
@@ -237,6 +224,7 @@ async function fetchGreenhouse(board, audit) {
   audit.complete = !data.next && !data.more &&
     (data.meta?.total == null || data.meta.total === data.jobs.length);
 
+  expansion.validateExpansion(audit, data.jobs);
   return data.jobs.map(job => ({
     provider: 'greenhouse',
     external_id: String(job.id),
@@ -252,7 +240,7 @@ async function fetchGreenhouse(board, audit) {
 // 5. LEVER ADAPTER
 // =============================================
 
-async function fetchLever(board, audit) {
+async function fetchLever(board, audit, getJSON) {
   const token = encodeURIComponent(board);
   const all = [];
 
@@ -282,6 +270,7 @@ async function fetchLever(board, audit) {
   }
 
   audit.complete = true;
+  expansion.validateExpansion(audit, all);
   return all.map(job => ({
     provider: 'lever',
     external_id: String(job.id),
@@ -300,7 +289,7 @@ async function fetchLever(board, audit) {
 // 6. ASHBY ADAPTER
 // =============================================
 
-async function fetchAshby(board, audit) {
+async function fetchAshby(board, audit, getJSON) {
   const token = encodeURIComponent(board);
 
   const data = await getJSON(
@@ -313,6 +302,7 @@ async function fetchAshby(board, audit) {
 
   audit.complete = !data.next && !data.more &&
     (data.meta?.total == null || data.meta.total === data.jobs.length);
+  expansion.validateExpansion(audit, data.jobs);
   return data.jobs
     .filter(job => job.isListed !== false)
     .map(job => ({
@@ -330,20 +320,24 @@ async function fetchAshby(board, audit) {
 // 7. AUTOMATIC ADAPTER SELECTION
 // =============================================
 
-async function fetchFromProvider(source, audit) {
+async function fetchFromProvider(source, audit, read) {
   switch (source.provider) {
     case 'workday':
-    case 'smartrecruiters':
       return require('./extended.cjs')(source, isLocal);
+    case 'smartrecruiters':
+      return require('./extended.cjs')(source, isLocal, async url => {
+        await sleep(REQUEST_DELAY_MS);
+        return read(url);
+      });
 
     case 'greenhouse':
-      return fetchGreenhouse(source.board_token, audit);
+      return fetchGreenhouse(source.board_token, audit, read);
 
     case 'lever':
-      return fetchLever(source.board_token, audit);
+      return fetchLever(source.board_token, audit, read);
 
     case 'ashby':
-      return fetchAshby(source.board_token, audit);
+      return fetchAshby(source.board_token, audit, read);
 
     default:
       throw new Error(
@@ -630,7 +624,7 @@ async function main() {
   let totalJobs = 0;
   let localJobs = 0;
   let savedJobs = 0;
-  let failed = 0;
+  const boards = createBoardRun();
   const zeroSelections = [];
 
   for (const source of sources) {
@@ -638,9 +632,13 @@ async function main() {
     console.log('Employer:', source.employer_name);
     console.log('Provider:', source.provider);
 
+    let stage = 'board';
     try {
-      const audit = {};
-      const all = await fetchFromProvider(source, audit);
+      const audit = {
+        expansion: !ALL_REGIONS && expansion.forSource(source),
+        cap: source.max_jobs || 5000
+      };
+      const all = await fetchFromProvider(source, audit, boards.reader());
 
       // Reject malformed records
       const valid = all.filter(job =>
@@ -649,11 +647,14 @@ async function main() {
         job.external_id
       );
 
-      const selected = valid.filter(job =>
-        ALL_REGIONS ||
-        source.region_filter === 'all' ||
-        isLocal(job.location)
-      );
+      const selected = audit.eligible
+        ? valid.filter(job => audit.eligible.has(job.external_id))
+            .map(job => ({...job, source_url: audit.eligible.get(job.external_id)}))
+        : valid.filter(job => ALL_REGIONS || source.region_filter === 'all' || isLocal(job.location));
+      if (audit.eligible && (selected.length !== audit.eligible.size ||
+          selected.some(job => !job.description?.trim()))) {
+        throw Error('Incomplete regional expansion response');
+      }
 
       totalJobs += valid.length;
       localJobs += selected.length;
@@ -693,6 +694,7 @@ async function main() {
       }
 
       if (SAVE && selected.length > 0) {
+        stage = 'save';
         const written = await saveJobs(
           source,
           selected,
@@ -705,7 +707,7 @@ async function main() {
       }
 
     } catch (error) {
-      failed++;
+      boards.failed(source, stage, error);
       console.error(
         'Collection failed:',
         error.message
@@ -737,13 +739,14 @@ async function main() {
   console.log('Valid job postings:', totalJobs);
   console.log('Selected jobs:', localJobs);
   console.log('Saved/updated:', savedJobs);
+  const failed = boards.report('Regional', sources.length);
   console.log('Failed sources:', failed);
 
   if (!SAVE) {
     console.log('Preview completed. No data written.');
   }
 
-  if (failed > 0) {
+  if (failed > 0 || !sources.length) {
     process.exitCode = 1;
   }
 }

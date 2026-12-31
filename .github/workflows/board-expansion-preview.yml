@@ -1,0 +1,55 @@
+name: Regional board coverage preview
+on:
+  schedule:
+    - cron: '11 19 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/board-expansion-preview.yml'
+      - 'ops/board-expansion/**'
+      - 'collectors/hydrastack/board-reads.cjs'
+      - 'collectors/hydrastack/daily-discovery.cjs'
+      - 'collectors/hydrastack/expansion.cjs'
+      - 'collectors/hydrastack/expansion-boards.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hs-board-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && vars.HS_BOARD_PREVIEW_PAUSED != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ops/board-expansion
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test the preview without external requests
+        run: node --test preview.test.cjs
+      - name: Check public boards without database credentials
+        id: collect
+        if: github.event_name != 'pull_request'
+        run: node preview.cjs
+      - name: Build the searchable list even on partial coverage
+        id: render
+        if: "!cancelled() && (steps.collect.outcome == 'success' || steps.collect.outcome == 'failure') && hashFiles('ops/board-expansion/regional-preview.json') != ''"
+        run: python3 render.py
+      - name: Save only public posting links and labels
+        if: "!cancelled() && steps.render.outcome == 'success'"
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regional-jobs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ops/board-expansion/HydraStack-Regional-Jobs.html
+          if-no-files-found: error
+          retention-days: 3

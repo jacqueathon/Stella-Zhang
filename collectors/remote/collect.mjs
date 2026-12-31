@@ -1,6 +1,7 @@
 import {pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import descriptions from '../hydrastack/descriptions.cjs';
+import reads from '../hydrastack/board-reads.cjs';
 
 const boards = {
   lever:'https://api.lever.co/v0/postings/',
@@ -107,19 +108,22 @@ async function run(){
   if(key.startsWith('ey'))headers.Authorization='Bearer '+key;
   const sources=await json(new URL('collector_sources?select=id,provider,board_token,max_jobs&enabled=eq.true&validation_status=eq.verified&provider=in.(lever,greenhouse,ashby,smartrecruiters)&order=id',api),{headers});
   check(sources.length>0&&sources.length<1000);
-  let selected=0,failed=0;
+  let selected=0;
+  const scan=reads.createBoardRun();
   for(const board of sources){
+    let stage='board';
     try{
       const observed_at=new Date().toISOString();
-      const batch=await collect(board);
+      const batch=await collect(board,scan.reader());
+      stage='save';
       if(save)await json(new URL('rpc/hs_remote_save',api),{headers,method:'POST',body:JSON.stringify({board:board.id,observed_at,...batch})});
       selected+=batch.items.length;
     }catch(e){
-      failed++;
-      console.warn('::warning::Board '+board.id+' skipped '+(/^HTTP \d+$/.test(e.message)?e.message:'validation or transport error'));
+      scan.failed(board,stage,e);
     }
     await wait(500);
   }
+  const failed=scan.report('US remote',sources.length);
   console.log({save,boards:sources.length,selected,failed});
   if(save){
     const alerts=await json(new URL('rpc/hs_remote_alerts',api),{headers,method:'POST',body:'{}'});
