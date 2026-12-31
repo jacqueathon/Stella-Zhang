@@ -8,11 +8,18 @@ The starting point is the seven-page Student Journey Review shared on 30 Decembe
 | --- | --- |
 | First visit | Both themes lead with “Get ahead of the hiring cycle.” A dated DoorDash example explains the change in adverts, an experience gap and one action. “See how it works” takes visitors straight to the dated vacancy example. |
 | Demo and account | Choose a sample profile without creating an account. Select a portfolio project, review the task and find it in Tasks. The signup page goes straight to credentials. Personal profiles can skip the questionnaire, résumé and extra fields. |
-| Home | Choose any of eight starting points or skip. Return for dated changes, followed companies, school connections and a practice skill when there is evidence. |
+| Home | The Daily briefing lines up with the surrounding cards. Hissy presents three updates at a time on desktop and one on phones. Check both arrows, pause, play and View all. |
+| Hissy’s guide | Open the bottom-right Hissy bubble. Pick any of eight starting points, minimise the panel, press Escape or skip. On first use in an empty workspace, the full guide can open automatically on large screens. On smaller screens the launcher leaves room for the dashboard and mobile navigation. |
 | Jobs | My matches keeps its own ranking. Explore jobs, My matches, Saved jobs and Company Insights use the same job detail and published overview for a verified listing. |
 | Fit | Compare a quoted experience requirement with saved skills and any relevant résumé text. Check that an unknown skill, unavailable field or school affiliation is never presented as a proven gap, confirmed degree or guarantee of success. |
 | Hiring Radar | Compare up to two employers. Separate local activity from broader counts. Check dates, department activity, seasonal evidence, news, sponsorship history and experimental forecasts. Follow a company, open its brief, review a question and filter its jobs. |
 | Network and Tasks | Look for an approachable person with evidence of a relevant role or school. Direct profiles and searches are distinct. Review the suggested question, make a task and confirm its link to the job in Progress. No message is sent. |
+
+## Daily briefing
+
+The news desk advances by one update every eight seconds. Hovering over the list, focusing an item, expanding all updates or leaving the page pauses it. Reduced motion starts with a still frame and manual controls. The displayed date comes from the listing snapshot. Rotation never refreshes a feed, starts an AI job or changes the source timestamp.
+
+Five additional updates cover the mix of roles, employer coverage, applications or saved jobs, task deadlines and an upcoming event. When evidence is missing the briefing offers a next step, such as preparing an interview question. The archived demo is labelled as sample data.
 
 ## Reproduce the original discrepancy
 
@@ -34,7 +41,7 @@ Use one synthetic account and the same saved skills throughout. The regression f
 
 ## Checks run in isolation
 
-All 574 tests passed with Node 24. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
+All 581 tests passed with Node 24. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
 
 ```sh
 mkdir -p .test-tmp
@@ -45,7 +52,7 @@ node tests/account/journey-demo-browser.mjs
 node tests/account/job-journey-browser.mjs
 ```
 
-The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. The job test covers all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
+The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. It checks the briefing edges, reduced motion, automatic advance, wrapping, pause, expanded list and pop-up navigation. The job test covers all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
 
 ## Five-minute student pilot
 

@@ -34,6 +34,10 @@ try {
     assert.deepEqual(errors,[]);
   }
   const click=selector=>p.locator(selector).first().click();
+  const openGuide=async()=>{
+    if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
+    await p.waitForSelector('.sj-chat:visible');
+  };
   const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
   await p.goto('https://workspace.test/');
   await p.waitForSelector('#how-it-works');
@@ -57,10 +61,53 @@ try {
   assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
   assert.deepEqual(await p.locator('[data-action="choose"]').evaluateAll(buttons=>buttons.map(b=>b.dataset.id)),['maya','jordan']);
   await check('picker');
+  const automatic=theme==='hissy'&&width===1280;
+  if(automatic)await p.emulateMedia({reducedMotion:'no-preference'});
   await click('[data-action="choose"][data-id="maya"]');
-  await p.waitForSelector('hs-market h2');
+  await p.mouse.move(1,1);
+  await p.waitForSelector('.mr-home .mr-controls:visible');
+  await p.evaluate(()=>document.fonts.ready);
   await check('home');
+  const edges=await p.locator('.h-launch:visible,hs-market.mr-home,.fy').evaluateAll(nodes=>
+    nodes.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right)]}));
+  assert.equal(edges.length,theme==='hissy'?3:2);
+  for(const pair of edges)assert.deepEqual(pair,edges[0]);
+  const rows=p.locator('.mr-lines > li'),visible=p.locator('.mr-lines > li[aria-hidden=false]');
+  const total=await rows.count(),number=p.locator('.mr-counter');
+  assert.ok(total>=8);
+  assert.equal(await visible.count(),width<=760?1:3);
+  assert.equal(await rows.evaluateAll(items=>items.every(row=>row.inert===(row.getAttribute('aria-hidden')==='true'))),true);
+  const first=await rows.first().innerText();
+  const playing=()=>p.locator('.mr-home').evaluate(el=>el.classList.contains('mr-playing'));
+  if(automatic)await p.waitForSelector('.mr-playing');
+  assert.equal(await playing(),automatic);
+  if(automatic){
+    await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
+    assert.notEqual(await rows.first().innerText(),first);
+    assert.equal(await p.locator('.sj-teaser').isVisible(),false);
+    assert.equal(await p.locator('.sj-launcher').isVisible(),true);
+    await p.locator('.mr-lines').hover();
+    assert.equal(await playing(),false);
+    await p.mouse.move(1,1);
+    await p.waitForSelector('.mr-playing');
+    await click('[data-news=rotate]');
+    assert.equal(await playing(),false);
+    await click('[data-news=previous]');
+  }
+  assert.equal(await number.textContent(),'1 / '+total);
+  await click('[data-news=previous]');
+  assert.equal(await number.textContent(),total+' / '+total);
+  await click('[data-news=next]');
+  assert.equal(await rows.first().innerText(),first);
+  await click('[data-news=all]');
+  assert.equal(await visible.count(),total);
+  assert.equal(await playing(),false);
+  await check('all');
+  await click('[data-news=all]');
+  assert.equal(await visible.count(),width<=760?1:3);
+  await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   assert.equal(await p.locator('[data-intent]').count(),8);
+  await openGuide();
   await click('[data-intent="practice"]');
   await click('#leadTaskForm button[type=submit]');
   await p.waitForSelector('[data-section="tasks"]');
@@ -76,12 +123,15 @@ try {
   await click('#modal [data-action=close]');
   assert.equal(await p.locator('.mr-compare [aria-pressed=true]').count(),1);
   await nav('home');
-  await click('.sj-start summary');
-  await p.waitForSelector('.sj-start[open]');
+  await openGuide();
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.sj-launcher:visible');
+  await openGuide();
   await check('start');
   await click('[data-intent="practice"]');
   await p.waitForSelector('#leadTaskForm');
   await click('#modal [data-action=close]');
+  await openGuide();
   await click('[data-intent="graduate"]');
   await p.waitForSelector('.sj-goal');
   await click('[data-action=plan-week]');

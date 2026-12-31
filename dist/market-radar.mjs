@@ -7,6 +7,8 @@ import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {recent,companyNote} from './job-intelligence.mjs';
 import {timing,timelineListings} from './role-outlook.mjs';
 import {mentionsSchool} from './account/schools.mjs';
+import {extraBriefs} from './briefing-items.mjs';
+import {briefingFrame,playBriefing,snapshotLabel} from './briefing-player.mjs';
 
 const sampleCompanies=regionalAtlas({}).companies;
 const day=86400000;
@@ -135,6 +137,7 @@ export function daily(ctx,rows,observations,now){
     lines.push(item(skill+' appears in '+n+' of '+matches.length+(demo?' sample roles':' matches'),
       'Prepare a short example of how you used it and what changed.',action('practise','Practise '+skill,'','data-skill="'+esc(skill)+'"')));
   }
+  lines.push(...extraBriefs(ctx,rows,observations,now));
   return '<ul class="mr-lines">'+lines.join('')+'</ul>';
 }
 
@@ -164,12 +167,12 @@ function observation(owner,name){
   return query(owner,'local:'+name,signal=>owner.readActivity({p_employer:name},signal));
 }
 
-export function market({state,customer,atlas,employer,directory=[],matches=[],demoJobs=[]},mode){
+export function market({state,customer,atlas,employer,event,directory=[],matches=[],demoJobs=[]},mode){
   const id=String(++nextRender);
   const demo=!customer;
   const following=Object.keys(state.leads||{}).filter(k=>k.startsWith('company:')&&state.leads[k]?.type==='company').map(k=>k.slice(8)).filter(valid);
   const snapshot=regionalAtlas(atlas||{});
-  const ctx={owner:demo?null:session,profile:state.profile,leads:state.leads,following,employer,mode,demo,snapshot,directory,
+  const ctx={owner:demo?null:session,profile:state.profile,leads:state.leads,tasks:state.tasks,event,following,employer,mode,demo,snapshot,directory,
     matches:demo?demoJobs:matches};
   pending.set(id,ctx);
   queueMicrotask(()=>pending.delete(id));
@@ -186,7 +189,7 @@ async function home(root,ctx){
     }
     ctx.previous=owner.visit.previous;
   }
-  root.innerHTML='<div class="mr-head"><h2>Daily briefing</h2><span>'+(demo?'Sample data':date(Date.now())+' UTC')+'</span></div><div class="mr-body">'+daily(ctx,[],[],Date.now())+'</div>';
+  root.innerHTML=briefingFrame();
   root.addEventListener('click',event=>{
     const company=event.target.closest('[data-action="radar-open"]')?.dataset.company;
     if(owner&&valid(company))owner.selected=[company,...owner.selected.filter(n=>n!==company)].slice(0,2);
@@ -212,10 +215,9 @@ async function home(root,ctx){
   }
   const observations=shortlist.map((name,i)=>[name,localChange(counts[i],name,now,demo)]);
   const content=root.querySelector('.mr-body');
-  const focused=content.contains(document.activeElement)&&document.activeElement.dataset.action;
   content.innerHTML=daily(ctx,rows,observations,now)+
     (!demo&&(!feed||feed.error)?'<small>Local listings could not be checked. Try Explore jobs for an update.</small>':'');
-  if(focused)Array.from(content.querySelectorAll('button')).find(el=>el.dataset.action===focused)?.focus({preventScroll:true});
+  root.stopPlayer=playBriefing(root,snapshotLabel(demo,feed?.error?null:feed?.data?.updated,now));
 }
 
 
@@ -344,6 +346,7 @@ async function radar(root,ctx){
 
 if(typeof customElements!=='undefined'&&!customElements.get('hs-market')){
   customElements.define('hs-market',class extends HTMLElement{
+    disconnectedCallback(){this.stopPlayer?.();this.stopPlayer=null;}
     connectedCallback(){
       const ctx=pending.get(this.dataset.render);
       if(!ctx)return;

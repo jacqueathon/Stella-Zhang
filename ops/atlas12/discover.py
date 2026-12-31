@@ -51,12 +51,25 @@ def matches(name,title):
 
 def records(url,body,kind):
     if kind in ('rss','industry'):
-        for item in fromstring(body,forbid_dtd=True).iter():
-            if item.tag.split('}')[-1]!='item':
+        feed=fromstring(body,forbid_dtd=True)
+        # An HTML challenge or empty response must not count as a usable feed.
+        if feed.tag.split('}')[-1] not in ('rss','RDF','feed'):
+            raise ValueError('unavailable')
+        found=False
+        for item in feed.iter():
+            if item.tag.split('}')[-1] not in ('item','entry'):
                 continue
-            title,link=item.findtext('title'),item.findtext('link')
+            fields={child.tag.split('}')[-1]:child.get('href') or child.text for child in item
+                    if child.get('rel','alternate')=='alternate'}
+            title,link=fields.get('title'),fields.get('link')
             if link and title:
-                yield link,title,item.findtext('pubDate')
+                found=True
+                stamp=fields.get('pubDate') or fields.get('published') or fields.get('date')
+                if stamp and re.match(r'^\d{4}-\d\d-\d\dT',stamp):
+                    stamp=stamp[:10]
+                yield link,title,stamp
+        if not found:
+            raise ValueError('unavailable')
         return
     page=BeautifulSoup(body,'html.parser')
     if any(re.search('noarchive|noindex|none',m.get('content',''),re.I) for m in page.select('meta[name=robots]')):
@@ -138,6 +151,8 @@ def run(routes=ROUTES):
         for items,status in workers.map(visit,groups):
             rows.extend(items)
             stats.extend(status)
+    # Subject feeds often repeat the general feed. Match the server's record key.
+    rows=list({(r['employer'],r['title'],r['url'],r['kind'],r['day']):r for r in rows}.values())
     return dict(panel=sorted(PANEL),fallback=sorted(set(routes)-{'*'}),rows=rows,checks=stats)
 
 

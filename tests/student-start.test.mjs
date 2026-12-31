@@ -40,8 +40,12 @@ test('Start here is optional and all eight goals have distinct destinations', ()
   assert.match(full,/What brings you here today\?/);
   assert.match(full,/Skip/);
   assert.match(full,/Past sponsorship/);
-  assert.match(full,/<details[^>]* open/);
-  assert.doesNotMatch(startHere({expanded:false}),/<details[^>]* open/);
+  assert.match(full,/<hs-start class="sj-start"/);
+  assert.match(full,/aria-controls="sj-chat" aria-expanded="false"/);
+  assert.match(full,/id="sj-chat" role="dialog" aria-labelledby="sj-question" hidden/);
+  assert.match(full,/class="sj-minimise" aria-label=/);
+  assert.match(full,/src="\/hissy\/logo\.svg"/);
+  assert.doesNotMatch(startHere({expanded:false,owner:'private-account-01'}),/private-account-01/);
   assert.deepEqual([...full.matchAll(/data-action="journey-start" data-intent="([^"]+)"/g)].map(m=>m[1]),
     ['explore','practice','internship','graduate','sponsorship','switch','applications','interview']);
   assert.doesNotMatch(full,/\bonclick\b|<input|<form|<script/);

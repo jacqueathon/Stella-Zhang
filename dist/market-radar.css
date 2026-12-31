@@ -21,20 +21,6 @@ hs-market.mr-home,hs-market .mr-compare article{
 }
 html[data-hs-theme=hissy] hs-market.mr-home,
 html[data-hs-theme=hissy] hs-market .mr-compare article{box-shadow:var(--hs-shadow)}
-hs-market.mr-home .mr-head{margin-bottom:9px}
-html[data-hs-theme=hissy] hs-market.mr-home h2{
-  display:flex;gap:10px;align-items:center
-}
-html[data-hs-theme=hissy] hs-market.mr-home h2::before{
-  content:"";width:52px;height:46px;background:url('/hissy/Hissy-Research.svg') center/contain no-repeat
-}
-hs-market .mr-lines{list-style:none;padding:0;margin:0}
-hs-market .mr-lines li{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto);
-  column-gap:12px;align-items:center;padding-block:11px;border-top:1px solid var(--mr-line)
-}
-hs-market .mr-lines li:last-child{padding-bottom:0}
-hs-market .mr-lines li>button{justify-self:end;max-width:197px}
 hs-market button,hs-market select{
   color:var(--mr-action);background:var(--mr-pale);border:1px solid transparent;
   padding:8px 12px;min-height:42px;border-radius:10px;
@@ -65,8 +51,106 @@ hs-market .mr-report .wave-grid>div{padding:9px;background:var(--mr-pale);border
 hs-market .mr-report .wave-grid strong,hs-market .mr-report .wave-grid span{display:block}
 @media(max-width:720px){
   hs-market .mr-compare{grid-template-columns:minmax(0,1fr)}
-  hs-market .mr-lines li{grid-template-columns:minmax(0,1fr);gap:6px}
-  hs-market .mr-lines li>button{justify-self:start;max-width:100%}
   hs-market button{min-height:44px}
   hs-market .mr-head{gap:5px}
+}
+
+/* Align both edges with the surrounding welcome, launch and progress cards. */
+html[data-hs-theme=hissy] hs-market.mr-home{width:100%}
+hs-market.mr-home{padding:16px 22px 20px;margin-block:20px 22px}
+.mr-player{display:grid;grid-template-columns:clamp(196px,22vw,266px) minmax(0,1fr);grid-template-areas:"banner banner" "anchor news";gap:12px 24px}
+.mr-player [hidden]{display:none!important}
+.mr-player .mr-banner{grid-area:banner;display:flex;align-items:center;justify-content:space-between;gap:9px 15px;flex-wrap:wrap;text-align:left;padding:0;margin:0}
+.mr-mast,.mr-controls,.mr-transport,.mr-mast h2{display:flex;align-items:center}
+.mr-mast{gap:8px 18px;flex-wrap:wrap}
+.mr-player h2{font-family:inherit;font-size:clamp(21px,2vw,25px);font-weight:800;gap:10px;color:var(--mr-ink);letter-spacing:-.04em;line-height:1.2;margin:0}
+.mr-wave{display:flex;align-items:center;justify-content:center;height:30px;gap:3px;color:var(--mr-action)}
+.mr-wave i{width:3px;height:9px;border-radius:5px;background:currentColor}
+.mr-wave i:nth-child(2){height:19px;animation-delay:-.2s}
+.mr-wave i:nth-child(3){height:26px;animation-delay:-.6s}
+.mr-wave i:nth-child(4){height:15px;animation-delay:-.45s}
+.mr-wave i:last-child{animation-delay:-.35s}
+.mr-dateline,.mr-counter{font-size:.84rem;line-height:1.35;color:var(--mr-sub);font-weight:600;font-variant-numeric:tabular-nums}
+.mr-dateline:not(:empty){border-left:1px solid var(--mr-line);padding-left:17px}
+.mr-controls{gap:10px}
+.mr-transport{gap:4px}
+.mr-counter{min-width:48px;text-align:center;white-space:nowrap;margin-right:6px}
+hs-market .mr-controls button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:38px;height:38px;padding:0;border-radius:50%;background:transparent;color:var(--mr-action);box-shadow:none}
+hs-market .mr-controls [data-news=all]{border-radius:10px;padding-inline:9px;font-size:.9rem}
+hs-market .mr-controls [data-news=rotate]{background:var(--mr-pale)}
+hs-market .mr-controls button:hover{background:var(--mr-pale);border-color:#aec6eb}
+.mr-studio{grid-area:anchor;display:grid;align-items:end;position:relative;overflow:hidden;isolation:isolate;border-radius:15px;border:1px solid #c8dff2;background:#e2f2ff}
+.mr-studio svg.mr-anchor{display:block;position:absolute;bottom:0;width:100%;height:auto;max-height:100%;left:0}
+.mr-body{grid-area:news;min-width:0}
+.mr-wait{display:grid;min-height:225px;align-items:center}
+.mr-lines{--visible:3;list-style:none;padding:0;margin:0}
+.mr-player:not(.mr-expanded) .mr-lines{display:grid;grid-template-rows:repeat(var(--visible),1fr);overflow:hidden;overflow:clip;isolation:isolate}
+.mr-player:not(.mr-expanded) .mr-lines>li{grid-area:1/1;transform:translateY(calc(var(--slot) * 100%));min-height:76px}
+.mr-lines li[aria-hidden=true]{visibility:hidden;pointer-events:none}
+.mr-player .mr-lines>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(114px,auto);align-items:center;gap:8px 16px;box-sizing:border-box;padding:9px 2px;margin:0;border-top:1px solid var(--mr-line)}
+.mr-lines li:first-child{border-top-color:transparent}
+.mr-lines li strong,.mr-lines li summary{font-size:1rem;font-weight:750;line-height:1.35;display:block;color:var(--mr-ink)}
+.mr-lines li small{font-size:.875rem;line-height:1.42;margin-top:3px;color:var(--mr-sub)}
+.mr-lines li details summary{display:list-item}
+.mr-lines li>button{justify-self:end;max-width:174px;line-height:1.35;font-size:.88rem}
+.mr-lines :is(button,a,summary):focus-visible{outline-offset:-3px}
+.mr-player:not(.mr-expanded) .mr-lines li :is(small,strong){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mr-announce{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
+.mr-expanded .mr-studio{align-self:start;aspect-ratio:6/5;width:100%}
+.mr-expanded .mr-lines li{padding-block:14px}
+
+@media(prefers-reduced-motion:no-preference){
+  .mr-wave i{animation:mr-voice .9s ease-in-out infinite alternate}
+  .mr-talk{transform-box:fill-box;transform-origin:50% 8%;animation:mr-speak 2.6s ease-in-out infinite}
+  .mr-blink{transform-box:fill-box;transform-origin:center;animation:mr-blink 5.35s infinite}
+  .mr-nod{transform-box:fill-box;transform-origin:50% 98%;animation:mr-nod 5s ease-in-out infinite}
+  .mr-paper{animation:mr-paper 5s ease-in-out infinite}
+  .mr-signal{animation:mr-voice 1.4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+  .mr-home:not(.mr-playing) :is(.mr-wave i,.mr-anchor g,.mr-talk){animation-play-state:paused}
+}
+@keyframes mr-speak {
+  0%,15%,32%,52%,73%,88%,100%{transform:scaleY(.28)}
+  6%,21%,38%,57%,79%{transform:scaleY(.92)}
+  11%,26%,35%,45%,62%,68%,83%{transform:scaleY(.54)}
+  49%,65%,76%{transform:scaleY(1)}
+}
+@keyframes mr-voice{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+@keyframes mr-blink{0%,41%,45%,100%{transform:scaleY(1)}43%{transform:scaleY(.08)}}
+@keyframes mr-nod{0%,48%,100%{transform:rotate(-1deg)}25%,82%{transform:rotate(1.2deg)}65%{transform:translateY(3px) rotate(2deg)}}
+@keyframes mr-paper{0%,45%,100%{transform:translateY(0)}65%{transform:translateY(-3px)}}
+@media(max-width:960px){
+  .mr-player{gap:10px 16px;grid-template-columns:188px minmax(0,1fr)}
+  .mr-mast{display:grid;gap:2px}
+  .mr-dateline:not(:empty){border:0;padding:0}
+  .mr-player .mr-lines>li{gap:8px}
+  .mr-lines li>button{max-width:146px}
+}
+@media(max-width:760px){
+  hs-market.mr-home{padding:14px 16px 10px}
+  .mr-player{grid-template-columns:88px minmax(0,1fr);grid-template-areas:"anchor banner" "news news" "controls controls";gap:10px 15px}
+  .mr-player .mr-banner{display:contents}
+  .mr-mast{grid-area:banner;align-self:center;gap:5px}
+  .mr-player h2{font-size:21px;gap:7px}
+  .mr-wave{height:20px;gap:2px}
+  .mr-wave i:nth-child(3){height:20px}
+  .mr-player .mr-studio{width:100%;aspect-ratio:6/5;align-self:center;border-radius:12px}
+  .mr-controls{grid-area:controls;justify-content:space-between;border-top:1px solid var(--mr-line);padding-top:6px}
+  hs-market .mr-controls button{min-height:44px;min-width:44px}
+  .mr-transport{gap:1px}
+  .mr-counter{margin:0}
+  .mr-dateline{font-size:12px}
+  .mr-lines{--visible:1}
+  .mr-wait{min-height:158px}
+  .mr-player .mr-lines>li{grid-template-columns:minmax(0,1fr);align-content:center;gap:9px;padding:12px 2px 4px}
+  .mr-lines li:first-child{border-color:var(--mr-line)}
+  .mr-player .mr-lines li>button{justify-self:start;max-width:100%;min-height:42px}
+  .mr-player:not(.mr-expanded) .mr-lines li small{-webkit-line-clamp:3}
+  .mr-player:not(.mr-expanded) .mr-lines>li{min-height:154px}
+}
+@media(max-width:375px){
+  .mr-player{grid-template-columns:73px minmax(0,1fr);column-gap:10px}
+  .mr-player h2{font-size:19px}
+  .mr-wave{display:none}
+  .mr-controls{gap:0}
+  hs-market .mr-controls [data-news=all]{padding-inline:3px}
 }

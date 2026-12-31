@@ -11,16 +11,122 @@ const choices = [
   ['interview','I have an interview coming up.','Use company news to prepare a question.']
 ];
 
-export function startHere({expanded=true}={}) {
-  return `<details class="sj-start"${expanded?' open':''}>
-    <summary><span><small>Start here</small>What brings you here today?</span>
-      <span class="sj-toggle"><span>Skip for now</span><span>Choose a goal</span></span>
-    </summary>
-    <p>Choose a starting point. You can come back and change it at any time.</p>
-    <div class="sj-choices">${choices.map(([key,goal,hint])=>
-    `<button type="button" data-action="journey-start" data-intent="${key}">
-      <strong>${goal}</strong><span>${hint}</span></button>`).join('')}</div>
-  </details>`;
+// Only a per-tab dismissal flag survives a reload. The private workspace key
+// never appears in the document or in a link.
+let sequence=0;
+const pending=new Map(), seen=new Set();
+let active;
+const question='What brings you here today?';
+const avatar='<img src="/hissy/logo.svg" alt="" width="42" height="31">';
+
+export function startHere({expanded=true,owner='guest'}={}) {
+  const ticket=String(++sequence);
+  const key='hs-start-seen:'+owner;
+  // Capture the old panel while it is still attached. After a synchronous
+  // Home refresh the detached scroll container no longer has a scrollTop.
+  const restore=active?.key===key?active.snapshot():null;
+  pending.set(ticket,{key,expanded,restore});
+  queueMicrotask(()=>pending.delete(ticket));
+  return `<hs-start class="sj-start" data-ticket="${ticket}">
+    <button type="button" class="sj-launcher" aria-controls="sj-chat" aria-expanded="false"
+      aria-label="Ask Hissy · ${question}" aria-haspopup="dialog">
+      <span class="sj-teaser">${question}</span>
+      <span class="sj-avatar">${avatar}</span>
+    </button>
+    <section class="sj-chat" id="sj-chat" role="dialog" aria-labelledby="sj-question" hidden>
+      <div class="sj-head">
+        <span class="sj-avatar">${avatar}</span>
+        <div><strong>Hissy</strong><span>Career guide · ${choices.length} starting points</span></div>
+        <button type="button" class="sj-minimise" aria-label="Minimise Hissy’s guide" title="Minimise">
+          <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M4 10H16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="sj-conversation">
+        <p id="sj-question">${question}</p>
+        <div class="sj-choices">${choices.map(([key,goal,hint])=>
+        `<button type="button" data-action="journey-start" data-intent="${key}">
+          <strong>${goal}</strong><span>${hint}</span></button>`).join('')}</div>
+      </div>
+      <button type="button" class="sj-skip">Skip for now</button>
+    </section>
+  </hs-start>`;
+}
+
+if(typeof customElements!=='undefined'&&!customElements.get('hs-start')){
+  customElements.define('hs-start',class extends HTMLElement{
+    connectedCallback(){
+      const config=pending.get(this.dataset.ticket);
+      if(!config)return;
+      const {key,expanded,restore}=config;
+      const launch=this.querySelector('.sj-launcher'),panel=this.querySelector('.sj-chat');
+      const minimise=this.querySelector('.sj-minimise'),scroll=this.querySelector('.sj-conversation');
+      const lifetime=this.lifetime=new AbortController();
+      const options={signal:lifetime.signal};
+      const large=matchMedia('(min-width: 1366px) and (min-height: 900px)');
+      let opened=seen.has(key);
+      try{opened=opened||sessionStorage.getItem(key)==='1';}catch{}
+      const compact=()=>this.toggleAttribute('data-compact',opened||window.scrollY>48);
+      compact();
+      // Leave the avatar available while clearing the prompt off dashboard actions.
+      if(!opened){
+        const timer=setTimeout(()=>this.setAttribute('data-quiet',''),6000);
+        lifetime.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+      }
+      const toggle=(show,focus=false)=>{
+        if(show===!panel.hidden)return;
+        if(show){
+          opened=true;
+          seen.add(key);
+          compact();
+          try{sessionStorage.setItem(key,'1');}catch{}
+        }
+        launch.setAttribute('aria-expanded',String(show));
+        launch.hidden=show;
+        panel.hidden=!show;
+        if(focus)(show?minimise:launch).focus({preventScroll:true});
+      };
+      launch.addEventListener('click',()=>{
+        this.manual=true;
+        toggle(true,true);
+      },options);
+      panel.addEventListener('click',event=>{
+        if(event.target.closest('button'))toggle(false,true);
+      },options);
+      const outside=event=>{if(!this.contains(event.target))toggle(false);};
+      document.addEventListener('pointerdown',outside,options);
+      document.addEventListener('focusin',outside,options);
+      document.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&!event.defaultPrevented&&!panel.hidden){
+          event.preventDefault();
+          toggle(false,this.contains(document.activeElement));
+        }
+      },options);
+      // Keep a chosen conversation open while they scroll the page. A
+      // first-visit hint can step aside as soon as they start browsing.
+      const tidy=()=>{
+        compact();
+        if(!this.manual&&!this.contains(document.activeElement)&&(!large.matches||window.scrollY>48))toggle(false);
+      };
+      window.addEventListener('scroll',tidy,{...options,passive:true});
+      large.addEventListener('change',tidy,options);
+      active={host:this,key,snapshot:()=>panel.hidden?null:{
+        scrollTop:scroll.scrollTop,manual:this.manual,
+        focused:[...panel.querySelectorAll('button')].indexOf(document.activeElement)
+      }};
+      if(restore){
+        this.manual=restore.manual;
+        toggle(true);
+        scroll.scrollTop=restore.scrollTop;
+        panel.querySelectorAll('button')[restore.focused]?.focus({preventScroll:true});
+      }else if(expanded&&large.matches&&!opened&&window.scrollY<=48){
+        toggle(true);
+      }
+    }
+    disconnectedCallback(){
+      this.lifetime?.abort();
+      if(active?.host===this)active=null;
+    }
+  });
 }
 
 // Only fixed copy and controls. Intent names and profile values are never inserted.

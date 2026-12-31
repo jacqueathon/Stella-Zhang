@@ -454,9 +454,9 @@ function journeyPeople(){
   const linked=capital.owner===current&&!capital.ui.demo ? detailedNet()?.people||[] : [];
   return [...myContacts(),...directory,...linked.map(p=>({...p,imported:true}))];
 }
-function marketPage(mode,employer){
+function marketPage(mode,employer,event){
   const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1><button type="button" class="btn outline" data-action="atlas">Company Insights</button></div>':'';
-  return heading+market({state,customer,atlas,employer,directory:[...directory,...myContacts()],
+  return heading+market({state,customer,atlas,employer,event,directory:[...directory,...myContacts()],
     matches:liveRoles(),demoJobs:rankJobs(jobs,state.profile).slice(0,3)},mode);
 }
 function savedJobsPage(){
@@ -557,14 +557,14 @@ function home(){
     .map(([id])=>record(id)).find(Boolean);
   const first=!Object.keys(state.leads).length&&!state.tasks.length;
   const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
-  const greeting=startHere({expanded:first});
-  return welcome+(first?greeting:'')+marketPage('home')+(first?'':greeting)+forYou({
+  const dossier=nextEventDossier();
+  return welcome+marketPage('home',undefined,dossier?.event)+forYou({
     profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
-    style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
+    style:styleCard(styleState(),p), event:eventTeaser(dossier),
     archive:ranked.slice(0,3),
     icon, avatar
-  });
+  })+startHere({expanded:first,owner:p.id});
 }
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div>${archivedSkills(j,state.profile)}<div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${view==='jobs'?'Job brief':dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
 // Company packages: network first, then research, resumes and interview prep for one employer.
