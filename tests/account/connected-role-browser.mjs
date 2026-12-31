@@ -80,7 +80,8 @@ try{
     const checkWidth=async()=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width<=innerWidth));
     const action=name=>dialog.locator('[data-pane="'+name+'"]').click();
     await page.goto(origin+'/account/index.html'+(width===320?'?large':''));
-    await page.locator('[data-action=style-skip]').click();
+    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await card(0).waitFor();
     assert.equal(await role.count(),1,'Each saved job needs an entry into the exact saved role');

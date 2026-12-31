@@ -1,18 +1,20 @@
 # Connected opportunities, phase 1
 
-Garry Chilton · `garry/connected-opportunities` · local preview on main `f248eea` including #230. The published version number is unassigned. Awaiting approval. No push or deployment.
+Garry Chilton · `garry/connected-opportunities` · Garry Version 22 · base `main` at `6336600` including #235. The PR records the exact publication commit and final checks. Leave the merge to a teammate.
 
 Select Open role on a saved job in Progress to see the original posting, note, application status and its follow-ups. Reuse the existing actions for creating, checking off and editing tasks. Practice suggestions require review before saving. For you and Up next can return to the existing saved card. No automatic stage changes, applications or messages.
 
 ## Data and cost
 
-The role is a view over the existing saved lead and exact task source keys. No schema, backup, ranking, résumé, tracking, API, package or infrastructure change. Viewing the role adds no service requests. People and research use contacts and evidence already available. Practice uses the current matching job or a bounded in-memory cache of descriptions opened in the current session. Without fresh details it uses the saved title and optional pasted text. Editing tasks uses the normal workspace write and existing sync behavior. The local preview and tests use synthetic data, existing tools and no paid service. Recheck costs before publication.
+The role is a view over the existing saved lead and exact task source keys. No schema, backup, ranking, résumé, tracking, API, package or infrastructure change. Viewing the role adds no service requests. People and research use contacts and evidence already available. Practice uses the current matching job or a bounded in-memory cache of descriptions opened in the current session. Without fresh details it uses the saved title and optional pasted text. Editing tasks uses the normal workspace write and existing sync behavior. The local checks use synthetic data, existing tools and no paid service. No new service, package, scheduled work or schema change.
 
 ## Integration review
 
-Preserve #186 and #187 task links, exact-card navigation, backup and restore, the current For you layout and the existing application controls. Verify the Jobs redesign (#228), résumé intake (#222) and matching (#229) together and individually. Test shared styles (#232), follow-up cleanup (#233), Company Insights (#234), #221 and #173 in the combined build. Repeat the integration checks on the exact heads before publication. Check #172 and its child #174 separately against their bases and current main because their older job-reading changes were superseded by #175. Do not merge or change other branches.
+Keep the #186 and #187 task links, exact saved keys, backups, status edits, For you and #227 keyboard focus. Retain the shared #169 preview filter. The dashboard and planner use the same current saved leads for task links. The feed observes the existing successful listing read, skips cancelled reads and leaves the shared detail renderer unchanged. The editor still builds on demand, keeping the report and #236 brief actions together when combined.
 
-Run the full suite with `npm test` and build an account with fixture configuration. Run `node tests/account/connected-role-browser.mjs` with local Playwright and Chromium, optionally setting PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_CHANNEL. Check exact job identity, keyboard return, narrow layouts, save and reload, local interview practice, people, research, follow-ups, and reuse of an opened job description. Refresh the PR inventory, review the exact tested commits and record final results before publishing.
+Check both merge orders and run affected tests with #173, #221, #222, #228, #229, #232, #233, #234 and #236. Where other branches conflict with one another, compare against the same baseline and test distinct compatible groups. #172 and its child #174 already conflict with main after #175. Keep them separate. No other task branch is required for this feature. Refresh the inventory before merge.
+
+Run `npm test` and `npm run build:account` using fixture configuration. With local Playwright, run `node tests/account/connected-role-browser.mjs` and `node tests/account/progress-board-browser.mjs`. Cover signed-in saved roles, persistence, local preparation, linked tasks, focus and narrow screens on their own and with the other changes. The PR lists the tested heads, results and limits.
 
 ## Card and role panel
 
@@ -36,4 +38,6 @@ In a separate diagnostic with a saved title, opening Practice built 12 elements 
 
 Against b2b0c37, offline Chrome with the same 100 jobs and 250 tasks at 6× recorded median times of 109 to 102 ms when returning through Progress and 88 to 51 ms when trying again immediately (six repeated rounds per build). First Practice took 510 to 348 ms (four first rounds). Some control timings moved in both directions. Initial Progress took 854 to 1,093 ms and repeated follow-up completion took 253 to 365 ms. The Progress renderer and task update code are unchanged. Compare paired tests before attributing differences to code.
 
-Against main, application code adds 586 lines and removes 81 (net +505). Tests add 494 and remove 1 (net +493). Documentation adds 39 lines and removes 0 (net +39). No other changes or binaries.
+In a separate 100-job comparison, the two builds alternated each action, changing the order each round. The median return through Progress took 85 to 46 ms and immediate retry took 76 to 44 ms across eight repeated rounds. Both improved in all eight pairs. This measured the feature at 8aa1b11 before compatibility edits. Timing outside Practice varied across sessions. Check real devices separately.
+
+Against main, application code adds 585 lines and removes 70 (net +515). Tests add 495 and remove 1 (net +494). Documentation adds 43 lines and removes 0 (net +43). No other changes or binaries.

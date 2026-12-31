@@ -28,7 +28,7 @@ import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossie
 import {localDay,saveTask,setTaskCompleted,deleteTask,followUpTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
 import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
-import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
+import {taskPage,taskWidget as renderTaskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
 import {ensureProgressStyles,progressHeader,boardContent,watchColumns,progressNote,progressHistory,progressEditor,followUpCounts,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
@@ -97,9 +97,8 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
-// Both the dashboard and planner refresh this widget. Always resolve the live workspace.
-import {configureTaskWidget} from './tasks-view.mjs';
-configureTaskWidget(()=>customer&&state?.leads);
+// The dashboard and planner both refresh the widget from the current workspace.
+const taskWidget=tasks=>renderTaskWidget(tasks,customer&&state.leads);
 let cloud,resumeVault,accountHistory;
 const recordRoute=(replace=false)=>{if(customer)accountHistory?.write({view,jobTab,networkTab,dossierId},replace);};
 function savePosting(b){
