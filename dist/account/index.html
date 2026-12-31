@@ -48,13 +48,12 @@
       <div class="profile-grid">
         <label class="wide">University or college (optional)<input name="university" maxlength="120" placeholder="Enter your school for alumni searches"></label>
         <details class="wide" id="school-tools">
-          <summary>Review education and projects from a résumé</summary>
-          <p class="field-help">Your file stays on this device. Review suggestions before adding them to your draft. Existing entries are kept.</p>
-          <label>Résumé (.txt up to 100 KB or .docx up to 5 MB)<input type="file" accept=".txt,.docx" id="school-file"></label>
-          <label>Or paste your education section to find your school<textarea id="school-source" rows="3" maxlength="12000" autocomplete="off"></textarea></label>
+          <summary>Find my school in a résumé</summary>
+          <p class="field-help">Choose a suggested school, then save your workspace. Your résumé stays on this device.</p>
+          <label>Text résumé (.txt, up to 100 KB)<input type="file" accept=".txt" id="school-file"></label>
+          <label>Or paste your education section<textarea id="school-source" rows="3" maxlength="12000" autocomplete="off"></textarea></label>
           <div id="school-options" aria-live="polite"></div>
         </details>
-        <div id="review-result" class="wide field-help" role="status"></div>
         <label data-expanded>Degree or field of study<input name="degree" maxlength="120" placeholder="BS in Computer Science"></label>
         <label>Graduation month (optional)<input name="graduation_month" type="month" placeholder="YYYY-MM, for example 2027-06" autocomplete="off"></label>
       </div>

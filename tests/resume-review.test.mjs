@@ -75,9 +75,14 @@ test('inline skills, contact lines and other sections do not become projects',as
 
 test('reset or a replacement file discards pending suggestions',async()=>{
   const {installSchoolPicker}=await import('../dist/account/schools.mjs');
-  const file={}, out={textContent:'', replaceChildren(){this.textContent=''}};
-  const controls={'school-file':file,'school-options':out,'school-tools':{},'school-source':{},'review-result':{}};
-  const reset=installSchoolPicker({querySelector:s=>controls[s.slice(1)]});
+  const file={labels:[{replaceChildren(text,node){assert.equal(node,file);assert.match(text,/docx/)}}]}, out={textContent:'', replaceChildren(){this.textContent=''}};
+  const summary={},help={},result={setAttribute(){}};
+  const tools={querySelector:s=>s==='summary'?summary:help,after:p=>assert.equal(p,result)};
+  const controls={'school-file':file,'school-options':out,'school-tools':tools,'school-source':{}};
+  const reset=installSchoolPicker({querySelector:s=>controls[s.slice(1)],ownerDocument:{createElement:()=>result}});
+  assert.equal(file.accept,'.txt,.docx');
+  assert.match(summary.textContent,/education and projects/);
+  assert.match(help.textContent,/stays on this device/);
   let done;
   file.files=[{name:'old.txt',size:10,text:()=>new Promise(resolve=>{done=resolve})}];
   const pending=file.onchange();

@@ -29,13 +29,24 @@ export function suggestSchools(source){
 export function installSchoolPicker(form){
   const el=id=>form.querySelector('#'+id);
   const file=el('school-file'),source=el('school-source'),out=el('school-options');
+  // Enhance the existing picker in both compact and expanded account layouts.
+  const tools=el('school-tools'), summary=tools.querySelector('summary');
+  summary.textContent='Review education and projects from a résumé';
+  tools.querySelector('.field-help').textContent='Your file stays on this device. Only details you add to the draft are saved with your workspace.';
+  file.accept='.txt,.docx';
+  file.labels[0].replaceChildren('Résumé (.txt up to 100 KB or .docx up to 5 MB)',file);
+  const result=form.ownerDocument.createElement('p');
+  result.id='review-result';
+  result.className='wide field-help';
+  result.setAttribute('role','status');
+  tools.after(result);
   let revision=0;
   function reset(){
     revision++;
     file.value=source.value='';
     out.replaceChildren();
-    el('school-tools').open=false;
-    el('review-result').textContent='';
+    tools.open=false;
+    result.textContent='';
   }
   function suggest(value){
     out.replaceChildren();
@@ -53,23 +64,23 @@ export function installSchoolPicker(form){
     }
     if(!out.children.length)out.textContent='Enter your university or college above.';
   }
-  source.oninput=()=>{revision++;el('review-result').textContent='';file.value='';suggest(source.value);};
+  source.oninput=()=>{revision++;result.textContent='';file.value='';suggest(source.value);};
   function finish(field) {
     reset();
     if (field) {
-      el('review-result').textContent='Added to your draft. Save your workspace to keep changes.';
+      result.textContent='Added to your draft. Save your workspace to keep changes.';
       form.elements[field].focus();
-    } else el('school-tools').querySelector('summary').focus();
+    } else summary.focus();
   }
   function render(module,sections) {
     module.showReview(form,out,module.reviewOptions(sections),finish);
-    el('school-tools').open=true;
+    tools.open=true;
   }
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
     source.value='';
     out.replaceChildren();
-    el('review-result').textContent='';
+    result.textContent='';
     if(!f)return;
     const word=/\.docx$/i.test(f.name);
     if(word ? f.size>5*1024*1024 : !/\.txt$/i.test(f.name) || f.size>100000){
