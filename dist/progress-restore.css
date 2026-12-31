@@ -1,6 +1,5 @@
 /* Shared Export and Restore dialogs. Review controls are specific to Restore. */
-#modal:has(.progress-export),
-#modal:has(.progress-restore) {
+#modal:has(.progress-export, .progress-restore) {
   --progress-inset: 24px;
   --progress-rule: #e3e7ed;
   inset: 0;
@@ -15,22 +14,16 @@
   box-shadow: 0 16px 64px #0e203733, 0 2px 8px #0e203710;
   animation: none;
 }
-#modal:has(.progress-export) .modal-header,
-#modal:has(.progress-restore) .modal-header {
+#modal:has(.progress-export, .progress-restore) .modal-header {
   align-items: center;
   padding: 14px calc(var(--progress-inset) - 12px) 14px var(--progress-inset);
   border-color: var(--progress-rule);
 }
-#modal:has(.progress-export) .eyebrow,
-#modal:has(.progress-restore) .eyebrow { display: none; }
-#modal:has(.progress-export) h2,
-#modal:has(.progress-restore) h2 { font-size: 1.375rem; letter-spacing: -.03em; }
-#modal:has(.progress-export) .icon-button,
-#modal:has(.progress-restore) .icon-button { border: 0; border-radius: 50%; color: #586577; }
-#modal:has(.progress-export) .icon-button:hover,
-#modal:has(.progress-restore) .icon-button:hover { background: #eff2f6; }
-#modal:has(.progress-export) .modal-body,
-#modal:has(.progress-restore) .modal-body { padding: 0; }
+#modal:has(.progress-export, .progress-restore) .eyebrow { display: none; }
+#modal:has(.progress-export, .progress-restore) h2 { font-size: 1.375rem; letter-spacing: -.03em; }
+#modal:has(.progress-export, .progress-restore) .icon-button { border: 0; border-radius: 50%; color: #586577; }
+#modal:has(.progress-export, .progress-restore) .icon-button:hover { background: #eff2f6; }
+#modal:has(.progress-export, .progress-restore) .modal-body { padding: 0; }
 
 .progress-export button,
 .progress-restore .restore-option {
@@ -55,18 +48,15 @@
   inset: 0 var(--progress-inset) auto;
   border-top: 1px solid var(--progress-rule);
 }
-.progress-export strong,
-.progress-restore strong { display: block; font-size: 1rem; font-weight: 650; line-height: 1.35; }
-.progress-export strong + span,
-.progress-restore strong + span {
+:is(.progress-export, .progress-restore) strong { display: block; font-size: 1rem; font-weight: 650; line-height: 1.35; }
+:is(.progress-export, .progress-restore) strong + span {
   display: block;
   margin-top: 4px;
   color: #586577;
   font-size: .875rem;
   line-height: 1.45;
 }
-.progress-export svg,
-.progress-restore svg {
+:is(.progress-export, .progress-restore) svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.65;
@@ -99,12 +89,9 @@
   .progress-restore .restore-option, #modal:has(.progress-restore) .icon-button { transition: background-color .15s ease; }
 }
 @media (max-width: 480px) {
-  #modal:has(.progress-export),
-  #modal:has(.progress-restore) { --progress-inset: 18px; }
-  #modal:has(.progress-export) .modal-header,
-  #modal:has(.progress-restore) .modal-header { padding-block: 10px; }
-  #modal:has(.progress-export) h2,
-  #modal:has(.progress-restore) h2 { font-size: 1.25rem; }
+  #modal:has(.progress-export, .progress-restore) { --progress-inset: 18px; }
+  #modal:has(.progress-export, .progress-restore) .modal-header { padding-block: 10px; }
+  #modal:has(.progress-export, .progress-restore) h2 { font-size: 1.25rem; }
   .progress-export button,
   .progress-restore .restore-option { gap: 12px; padding-block: 18px; }
   .progress-export .export-file,

@@ -61,12 +61,6 @@ input[type=checkbox],progress { accent-color: var(--primary); }
 .section-heading { gap: 16px; margin-bottom: 20px; }
 .section-heading h2 { font-size: 1.375rem; letter-spacing: -.035em; font-weight: 600; }
 .section-heading .subtitle { margin-top: 7px; }
-.hero { display: flex; min-height: 340px; padding: 34px; background: var(--primary); border-radius: 16px; margin: 0; isolation: isolate; }
-.hero .eyebrow { font-size: .6875rem; color: #d2dff7; letter-spacing: .13em; }
-.hero h2 { font-size: clamp(2rem,3.1vw,3rem); line-height: 1.08; letter-spacing: -.045em; font-weight: 500; margin: 22px 0 16px; }
-.hero p { font-size: .875rem; color: #d2dff7; max-width: 360px; }
-.hero .btn { margin-top: 20px; }
-.hero:after { display: none; }
 .stats { gap: 16px; margin: 0 0 36px; }
 .stat { border: 1px solid var(--line); border-radius: 12px; padding: 20px; background: white; gap: 15px; }
 .stat strong { font: 500 1.875rem/1.1 'DM Sans',sans-serif; color: var(--ink); }
@@ -179,7 +173,6 @@ dialog::backdrop { background: #17274466; backdrop-filter: blur(3px); }
   .main { padding: 30px 26px 44px; }
   .topbar { padding: 0 26px; }
   .page-heading { flex-wrap: wrap; }
-  .hero { padding: 28px; }
   .grid-3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .home-jobs .card:last-child { grid-column: 1/-1; }
   .pipeline { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -191,7 +184,6 @@ dialog::backdrop { background: #17274466; backdrop-filter: blur(3px); }
   .profile-layout .full { grid-column: 1; }
 }
 @media (max-width: 900px) {
-  .hero { min-height: 310px; }
   .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stat-icon { display: flex; }
   .profile-layout { grid-template-columns: 1fr; }
@@ -242,9 +234,6 @@ dialog::backdrop { background: #17274466; backdrop-filter: blur(3px); }
   .section-heading h2 { font-size: 1.25rem; }
   .grid-3 { grid-template-columns: 1fr; }
   .home-jobs .card:last-child { grid-column: auto; }
-  .hero { padding: 28px 24px; min-height: 330px; }
-  .hero h2 { font-size: 2.25rem; }
-  .hero p { max-width: 290px; }
   .overview-grid .task-widget,.panel,.card { padding: 22px; }
   .stat { padding: 17px 14px; }
   .stat-icon { display: none; }
