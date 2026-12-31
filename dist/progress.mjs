@@ -1,5 +1,12 @@
 export const progressStages = ['Saved', 'In progress', 'Waiting', 'Completed'];
 
+// A planner suggestion must also match the original saved posting.
+export function isOpenJob(lead,id) {
+  return lead?.type==='job' && lead.stage!=='Completed' &&
+    !['Rejected','Withdrawn','Declined'].includes(lead.application) &&
+    (id===undefined || !lead.posting || id==='posting:'+lead.posting.url);
+}
+
 // The dashboard, navigation and Progress must include both the live feed and the archive.
 export function jobCounts(leads) {
   const jobs = Object.values(leads).filter(item => item.type === 'job');
