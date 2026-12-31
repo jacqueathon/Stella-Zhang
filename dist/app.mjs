@@ -26,7 +26,8 @@ import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './e
 import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
 import {localDay,saveTask,setTaskCompleted,deleteTask,followUpTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
-import {ensureTodoStyles,savedTaskSources,narrowTodo,taskResults} from './todo-list.mjs';
+import {narrowTodo,taskResults} from './todo-list.mjs';
+import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
