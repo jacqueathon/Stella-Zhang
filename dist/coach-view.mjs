@@ -66,52 +66,92 @@ function renderConversation(model,{profile,person}) {
     ${draft('coach-follow','Follow-up after acceptance',follow)}`;
 }
 
-function roleComparison(root,model,{profile,job,pane,notes}) {
-  const practice=pane==='practice';
-  const posting=job && [job.title, job.requirements, job.excerpt, ...(job.tags||[])].filter(Boolean).join(' ');
+const postingText=job=>job && [job.title,job.requirements,job.excerpt,...(job.tags||[])].filter(Boolean).join(' ');
+function comparisonFields({job,pane}) {
   const provenance=job?.savedOnly ? 'Using the saved title. Add the job description for a closer comparison.'
     : job?.collected ? 'Collected listing · Last seen '+job.observedLabel+'. Confirm availability with the employer.'
     : job?.lastChecked ? 'Archived role · '+job.lastChecked : job ? 'Board checked '+job.checked.slice(0,10) : '';
-  const fields=`<form autocomplete="off">
+  return `<form autocomplete="off">
     ${job?`${pane?'':`<h3>${e(job.title)} · ${e(job.company)}</h3>`}${source(job.url,'Employer posting')}
       ${note(provenance)}
       ${job.savedOnly?'<label>Job description (optional)<textarea name="posting" maxlength="18000" rows="3"></textarea></label>':''}`
       :'<label>Job description<textarea required name="posting" maxlength="18000" rows="6" placeholder="Paste a title and the responsibilities or requirements"></textarea></label>'}
     <label>Résumé or project examples (optional)<textarea name="resume" maxlength="12000" rows="3" placeholder="Add examples without contact details"></textarea></label>
     ${note('Uses your profile and this text in the current tab. Pasted text is discarded on close.')}
-    <button class="btn">${practice?'Update question':job?'Update comparison':'Compare with my profile'}</button></form>`;
-  const output='<div class="coach-results" aria-live="polite"></div>';
-  root.innerHTML=practice?`${output}
+    <button class="btn">${pane==='practice'?'Update question':job?'Update comparison':'Compare with my profile'}</button></form>`;
+}
+
+// Only the most recent automatic question belongs here. The form and any text
+// pasted into it belong to a single dialog, never to the next visit.
+const lastPractice=new WeakMap();
+function preparePractice({job,profile}) {
+  const posting=postingText(job);
+  const key=JSON.stringify([job.url,job.title,job.company,posting,profile.skills,profile.experience]);
+  const last=lastPractice.get(profile);
+  return {posting,key,question:last?.key===key?last.question:null};
+}
+
+function practiceResult(job,question) {
+  return `<h3>Practice question</h3><p class="cr-question">${e(question)}</p>
+    <p>Talk through the situation, what you did and what changed. Aim for about a minute.</p>
+    ${reviewExample(job.title,'Plan a practice task')}`;
+}
+
+function practiceContent({job,notes},question) {
+  return `<div class="coach-results" aria-live="polite">${practiceResult(job,question)}</div>
     ${notes?.trim()?`<section class="cr-hint"><h3>My note</h3><p>${e(notes)}</p></section>`:''}
-    <details><summary>Tailor the question</summary>${fields}</details>`:fields+output;
-  const form=root.querySelector('form'),results=root.querySelector('.coach-results');
-  const run=()=>{
-    const text=[posting,form.elements.posting?.value.trim()].filter(Boolean).join(' ');
-    if(!text) { results.innerHTML=note('Enter a job description.'); return; }
-    const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value,job?.title,job?.company);
-    const review=task('Prepare an interview example for '+(job?.title||known[0]||gaps[0]||'this role').slice(0,115),practice?'Plan a practice task':'Review task');
-    if(practice){
-      results.innerHTML=`<h3>Practice question</h3><p class="cr-question">${e(question)}</p>
-        <p>Talk through the situation, what you did and what changed. Aim for about a minute.</p>${review}`;
-      return;
+    <details><summary>Tailor the question</summary></details>`;
+}
+
+const reviewExample=(title,label)=>task('Prepare an interview example for '+title.slice(0,115),label);
+
+function roleComparison(root,model,context,practice) {
+  const {profile,job}=context, posting=practice?.posting??postingText(job);
+  if(practice){
+    if(!practice.question){
+      const {question}=compareRole(model,profile,posting,'',job.title,job.company);
+      lastPractice.set(profile,{key:practice.key,question});
+      root.innerHTML=practiceContent(context,question);
     }
-    results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}
-      <h3>Topics to check</h3>${gaps.length?tags(gaps):note('No additional terms recognized.')}
-      ${note('These are terms in the text. Check the original requirements before treating a term as a skill gap.')}
-      <h3>Examples you could discuss</h3>
-      ${proof.length?proof.map(s=>card(e(s))).join(''):note('Add a project describing what you did and the result.')}
-      <h3>Practice question</h3><p>${e(question)}</p>
-      ${review}`;
-  };
-  form.onsubmit=event=>{
-    event.preventDefault();run();
-    if(practice){
-      form.closest('details').open=false;
-      results.tabIndex=-1;
-      results.focus();
-    }
-  };
-  if(job) run();
+    const details=root.querySelector('details');
+    details.querySelector('summary').addEventListener('click',()=>{
+      details.insertAdjacentHTML('beforeend',comparisonFields(context));
+      bindForm();
+    },{once:true});
+  }else{
+    root.innerHTML=comparisonFields(context)+'<div class="coach-results" aria-live="polite"></div>';
+    bindForm();
+  }
+
+  function bindForm(){
+    const form=root.querySelector('form'),results=root.querySelector('.coach-results');
+    const run=()=>{
+      const text=[posting,form.elements.posting?.value.trim()].filter(Boolean).join(' ');
+      if(!text) { results.innerHTML=note('Enter a job description.'); return; }
+      const {known,gaps,proof,question}=compareRole(model,profile,text,form.elements.resume.value,job?.title,job?.company);
+      if(practice){
+        results.innerHTML=practiceResult(job,question);
+        return;
+      }
+      const review=reviewExample(job?.title||known[0]||gaps[0]||'this role','Review task');
+      results.innerHTML=`<h3>Skills in common</h3>${known.length?tags(known):note('No direct skill overlap found.')}
+        <h3>Topics to check</h3>${gaps.length?tags(gaps):note('No additional terms recognized.')}
+        ${note('These are terms in the text. Check the original requirements before treating a term as a skill gap.')}
+        <h3>Examples you could discuss</h3>
+        ${proof.length?proof.map(s=>card(e(s))).join(''):note('Add a project describing what you did and the result.')}
+        <h3>Practice question</h3><p>${e(question)}</p>
+        ${review}`;
+    };
+    form.onsubmit=event=>{
+      event.preventDefault();run();
+      if(practice){
+        form.closest('details').open=false;
+        results.tabIndex=-1;
+        results.focus();
+      }
+    };
+    if(job&&!practice)run();
+  }
 }
 
 function companySearch(root,model,{profile,atlas,company}) {
@@ -142,7 +182,9 @@ function companySearch(root,model,{profile,atlas,company}) {
 export async function openCoach(tool,context,openModal,modal) {
   if(!Object.hasOwn(labels,tool))return;
   const heading=context.pane==='practice'?'Practice interview':context.pane==='fit'?'Review job fit':labels[tool];
-  openModal(heading,'<div class="coach"><div class="coach-content">Loading the matching model…</div>'+
+  const practice=tool==='role'&&context.pane==='practice'&&context.job&&preparePractice(context);
+  const body=practice?.question?practiceContent(context,practice.question):'Loading the matching model…';
+  openModal(heading,'<div class="coach"><div class="coach-content">'+body+'</div>'+
     note(context.pane==='practice'?'Practice stays in this tab. Only tasks you save are added to To-do.':'Ranked locally with a model trained on job postings. Review suggestions against the original sources.')+'</div>',
     context.pane?context.job.title+' · '+context.job.company:'HYDRASTACK / LOCAL AI');
   const root=modal.querySelector('.coach-content');
@@ -155,7 +197,7 @@ export async function openCoach(tool,context,openModal,modal) {
       case 'contacts': root.innerHTML=renderContacts(model,context);break;
       case 'conversation': root.innerHTML=renderConversation(model,context);break;
       case 'companies': companySearch(root,model,context);break;
-      case 'role': case 'compare': roleComparison(root,model,context);break;
+      case 'role': case 'compare': roleComparison(root,model,context,practice);break;
     }
   } catch {
     if (root.isConnected) root.textContent='This tool could not load. Close it and try again. Your work is unchanged.';

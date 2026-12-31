@@ -133,11 +133,35 @@ try{
     await checkWidth();
     assert.ok(await dialog.locator('.cr-question').evaluate(el=>el.getBoundingClientRect().top<innerHeight));
     assert.equal(await dialog.locator('[name=posting]').isVisible(),false);
+    const initialQuestion=await dialog.locator('.cr-question').innerText();
+    assert.equal(await dialog.locator('textarea').count(),0,'Tailoring fields should wait for expansion');
     await capture('practice-');
     await dialog.locator('summary').click();
     assert.doesNotMatch(await dialog.innerText(),/Board checked/);
     await dialog.locator('[name=posting]').fill('Assess credit risk using SQL');
+    await dialog.locator('[name=resume]').fill('A private example from an old project.');
     await dialog.locator('.coach-content form button').click();
+    assert.match(await dialog.locator('.cr-question').innerText(),/SQL/i);
+    await action('overview');
+    await dialog.evaluate(el=>{
+      window.practiceLoading=false;
+      const observer=new MutationObserver(records=>{
+        for(const record of records)for(const node of record.addedNodes){
+          if(node.textContent.includes('Loading the matching model'))window.practiceLoading=true;
+        }
+      });
+      observer.observe(el,{childList:true,subtree:true});
+      window.practiceObserver=observer;
+    });
+    await action('practice');
+    await dialog.locator('.cr-question').waitFor();
+    assert.equal(await dialog.evaluate(()=>{window.practiceObserver.disconnect();return window.practiceLoading;}),false);
+    assert.equal(await dialog.locator('.cr-question').innerText(),initialQuestion);
+    assert.equal(await dialog.locator('textarea').count(),0);
+    assert.ok(await dialog.locator('.cr-back').evaluate(node=>node===document.activeElement));
+    await dialog.locator('summary').press('Enter');
+    assert.equal(await dialog.locator('[name=posting]').inputValue(),'');
+    assert.equal(await dialog.locator('[name=resume]').inputValue(),'');
     await dialog.locator('[data-action=coach-task]').click();
     const form=dialog.locator('#leadTaskForm');
     assert.equal(await form.getAttribute('data-source-lead-id'),'posting:https://jobs.lever.co/sample/0');
@@ -266,6 +290,36 @@ try{
       await open.click();
       assert.match(await dialog.innerText(),/Check the revenue forecast/);
       assert.doesNotMatch(await dialog.innerText(),/Rehearse a SQL example/);
+
+      // Only the same profile and unchanged matching inputs may skip the model step.
+      const visits=await page.evaluate(async()=>{
+        const {openCoach}=await import('/coach-view.mjs');
+        const box=document.body.appendChild(document.createElement('dialog'));
+        box.open=true;
+        const profile={skills:['SQL'],experience:''};
+        const job={title:'Analyst',company:'Example',url:'https://example.org/a',excerpt:'SQL'};
+        async function open(owner=profile,notes=''){
+          let loading;
+          await openCoach('role',{profile:owner,job,pane:'practice',notes},(_,body)=>{
+            loading=body.includes('Loading the matching model');
+            box.innerHTML=body;
+          },box);
+          return [loading,box.querySelector('.cr-question').textContent,box.querySelector('.cr-hint p')?.textContent];
+        }
+        const result=[await open(),await open(profile,'Updated <note>'),await open({...profile})];
+        profile.skills=[];
+        result.push(await open());
+        profile.experience='Managed SQL reports';
+        result.push(await open());
+        job.excerpt='Excel';
+        result.push(await open());
+        box.remove();
+        return result;
+      });
+      assert.deepEqual(visits.map(v=>v[0]),[true,false,true,true,true,true]);
+      assert.equal(visits[0][1],visits[1][1]);
+      assert.equal(visits[1][2],'Updated <note>');
+      assert.match(visits.at(-1)[1],/Excel/i);
     }
     assert.deepEqual(errors,[]);
     await context.close();

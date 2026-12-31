@@ -26,6 +26,17 @@ test('large boards keep every job reachable and only build the active editor',()
   assert.match(board,/data-action="lead-to-task" data-id="job-95"/);
 });
 
+test('opening Practice does not collect linked tasks until the overview needs them',async()=>{
+  const {connectedRole}=await import('../dist/connected-role.mjs');
+  let reads=0;
+  const lazy={...task,get sourceLeadId(){reads++;return id;}};
+  const role=connectedRole(id,{...context,tasks:[lazy]});
+  assert.equal(role.job.title,title);
+  assert.equal(reads,0);
+  assert.deepEqual(role.tasks.map(entry=>entry.id),[task.id]);
+  assert.ok(reads>0);
+});
+
 test('long columns render in order, count every match and keep the active job reachable',()=>{
   const jobs=Array.from({length:100},(_,i)=>({id:'job-'+i,item:record(id),title,lead}));
   const pages=new Map();

@@ -33,7 +33,8 @@ export function connectedRole(id,{leads,tasks,record,jobs=[],feed,now=Date.now()
       cached.job.title===title && cached.job.company===company;
     job=fresh.length===1?fresh[0]:!fresh.length&&usable?cached.job:{title,company,url,savedOnly:true};
   }
-  return {id,lead,job,url,tasks:selectTasks(tasks.filter(t=>t.sourceLeadId===id),'all'),
+  return {id,lead,job,url,
+    get tasks(){return selectTasks(tasks.filter(t=>t.sourceLeadId===id),'all');},
     get related(){
       const related=[];
       for(const [key,other] of Object.entries(leads)){

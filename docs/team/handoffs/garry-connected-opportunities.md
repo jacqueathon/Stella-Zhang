@@ -28,4 +28,12 @@ Compared with def1912, offline Chrome at 360 × 740, 6× CPU slowdown, 100 jobs 
 
 Median click-to-frame times on the same synthetic data went from 2,090 to 1,147 ms on first open (four samples per build) and from 741 to 452 ms when reopening (six). Repeated follow-up completion took 357 to 353 ms. Repeat Practice rose from 91 to 204 ms. Results varied with host load. Check physical devices separately. No package, database or service change.
 
-Against main, application code adds 529 lines and removes 67 (net +462). Tests add 429 and remove 1 (net +428). Documentation adds 31 and removes 0 (net +31). No other changes or binaries.
+## Repeat interview practice
+
+Reopen the last automatic question directly when the profile, role and posting inputs still match. The weak map holds at most one result per profile object in memory. It never stores pasted examples, edits made in the tailoring form or job notes. Notes come from the current lead on every visit. Expand Tailor the question to build the form. Keyboard and pointer activation use the same native summary element. Linked tasks are filtered and ordered when a view asks for them.
+
+In a separate diagnostic with a saved title, opening Practice built 12 elements instead of 21. Reopening skipped the matching calculation and the temporary loading message. The browser test covers repeat visits, clearing private fields, changed matching inputs, current notes, keyboard focus and task creation. The first visit still needs the local career model. Reuse compareRole, loadCareerModel and selectTasks. This removes eager form construction and repeated comparisons. The existing CSS serves the same controls. Across the two changed modules, gzip size increases by 496 bytes when compressed separately. No extra request or dependency.
+
+Against b2b0c37, offline Chrome with the same 100 jobs and 250 tasks at 6× recorded median times of 109 to 102 ms when returning through Progress and 88 to 51 ms when trying again immediately (six repeated rounds per build). First Practice took 510 to 348 ms (four first rounds). Some control timings moved in both directions. Initial Progress took 854 to 1,093 ms and repeated follow-up completion took 253 to 365 ms. The Progress renderer and task update code are unchanged. Compare paired tests before attributing differences to code.
+
+Against main, application code adds 586 lines and removes 81 (net +505). Tests add 494 and remove 1 (net +493). Documentation adds 39 lines and removes 0 (net +39). No other changes or binaries.
