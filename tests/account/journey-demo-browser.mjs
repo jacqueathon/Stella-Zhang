@@ -40,20 +40,54 @@ try {
   };
   const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
   await p.goto('https://workspace.test/');
-  await p.waitForSelector('#how-it-works');
-  assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
+  if(theme==='hissy'){
+    const guest=p.locator('hs-guest');
+    await guest.waitFor({state:'visible'});
+    await check('guest-home');
+    assert.match(await guest.locator('main').innerText(),/who’s hiring, why they’re hiring and how to get hired/);
+    await guest.getByRole('img',{name:/Hissy here. Let me help you land that job/}).waitFor();
+    assert.equal(await guest.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/account/');
+    await click('hs-guest [data-do="start"]');
+    await guest.getByRole('dialog',{name:/What brings/}).waitFor();
+    await click('hs-guest [data-do="close"]');
+    await click('hs-guest [data-do="demo:0"]');
+    for(let i=1;i<5;i++)await click('hs-guest [data-do="demo:'+i+'"]');
+    await click('hs-guest [data-do="demoEnd"]');
+    await guest.getByRole('heading',{name:'My tasks'}).waitFor();
+    await check('guest-tasks');
+    await click('hs-guest [data-do="go:jobs"]');
+    await click('hs-guest [data-do="go:job/3"]');
+    await guest.getByRole('heading',{name:'Stretch opportunity'}).waitFor();
+    await check('guest-job');
+    await click('hs-guest hs-theme .toggle');
+    await click('hs-guest hs-theme [data-id=standard]');
+    await p.waitForSelector('#how-it-works');
+    await click('header.wrap hs-theme .toggle');
+    await click('header.wrap hs-theme [data-id=hissy]');
+    await guest.waitFor({state:'visible'});
+    await p.reload();
+    await guest.waitFor({state:'visible'});
+  }else{
+    await p.waitForSelector('#how-it-works');
+    assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
+    assert.equal(await p.locator('hs-guest').count(),0);
+  }
   await check('landing');
-  await click('.cover a[href="/account/?view=signup"]');
+  await click(theme==='hissy'?'hs-guest a[href="/account/?view=signup"]':'.cover a[href="/account/?view=signup"]');
   await p.waitForSelector('#credentials input[name=email]');
   assert.equal(await p.locator('#credentials input[name=password]').getAttribute('autocomplete'),'new-password');
   assert.equal(await p.locator('#account-panel a[href*="/demo/"]').count(),0);
   assert.doesNotMatch(await p.locator('#account-panel').innerText(),/sample job walkthrough|Alex Rivera/i);
   await check('signup');
   await p.goto('https://workspace.test/');
+  if(theme==='hissy'){
+    await click('hs-guest a[href="/demo/"]');
+  }else{
   await click('[href="#how-it-works"]');
   await p.waitForURL('**/#how-it-works');
   await click('.faq-list summary');
   await click('.faq-list a[href="/demo/"]');
+  }
   await p.waitForSelector('.route-index');
   assert.equal(await p.locator('[data-action="choose"]').count(),2);
   await p.goto('https://workspace.test/demo/?guide=alex');
