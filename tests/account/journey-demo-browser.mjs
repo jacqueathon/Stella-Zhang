@@ -11,6 +11,15 @@ try {
   const context=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block',reducedMotion:'reduce'});
   await context.route('**/*',async r=>{
     const u=new URL(r.request().url());
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_spacex_report'){
+      assert.equal(r.request().method(),'POST');
+      assert.deepEqual(r.request().postDataJSON(),{});
+      const hiring_at=new Date(Date.now()-60000).toISOString();
+      return r.fulfill({json:[{employer:'SpaceX',hiring_at,openings:2,departments:{engineering:2},
+        edition:{employer:'SpaceX',as_of:hiring_at,lead:'Company update',reading:'Hiring mix',work:'Work',
+          question:'What does the team need?',hypotheses:[],chart:null,
+          facts:[{date:hiring_at.slice(0,10),title:'Release',fact:'New project',url:'https://example.org/report'}]}}]});
+    }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
       const {company,keywords,page_number}=r.request().postDataJSON();
       const one=company||keywords;
@@ -54,11 +63,22 @@ try {
     assert.match(await guest.locator('main').innerText(),/who’s hiring, why they’re hiring and how to get hired/);
     await guest.getByRole('img',{name:/Hissy here. Let me help you land that job/}).waitFor();
     assert.equal(await guest.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/account/');
+    await guest.locator('.mr-home .mr-lines').waitFor();
+    await guest.locator('#latest a').first().waitFor();
+    await guest.getByRole('heading',{name:'Career tools'}).waitFor();
+    await check('guest-dashboard');
+    await guest.getByRole('link',{name:'Company insights'}).click();
+    await guest.getByText('Hiring across the company',{exact:true}).waitFor();
+    assert.equal(await guest.locator('hydra-intel-directory select').inputValue(),'SpaceX');
+    assert.equal(await guest.locator('hydra-intel-directory option:not([value=""])').count(),1);
+    await check('guest-company');
+    await guest.getByRole('button',{name:'Explore jobs'}).click();
     await guest.locator('.jobs article').first().waitFor();
     assert.equal(await guest.locator('.jobs article').count(),20);
     assert.doesNotMatch(await guest.locator('main').innerText(),/Alex Rivera|Sample data|Archived matches/);
     await click('hs-guest [data-page="1"]');
     await guest.getByText('Page 2 of 2').waitFor();
+    await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero input').fill('Analyst');
     await click('hs-guest #hero button');
     await guest.getByText('1 job · 1 employer').waitFor();

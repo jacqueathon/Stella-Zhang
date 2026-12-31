@@ -1,3 +1,4 @@
+@import url('/market-radar.css');
 :host{display:block;background:#f7f9fe;color:#142946;--blue:#2854ce;--line:#dce4ed;--shadow:0 3px #e9edf6;font:16px/1.48 HSNunito,system-ui,sans-serif}
 :host([hidden]),[hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -23,15 +24,15 @@ button:disabled{opacity:.5;cursor:default}
 .skip{position:fixed;top:-100px;z-index:20;background:white;padding:10px}
 .skip:focus{top:10px}
 .bar,main,footer{width:min(1160px,96%);margin:auto}
-header{position:sticky;top:0;z-index:10;background:white;border-bottom:1px solid var(--line)}
-.bar,.user,nav,.row,.pager,footer,.welcome form{display:flex;align-items:center;gap:10px}
+.mast{position:sticky;top:0;z-index:10;background:white;border-bottom:1px solid var(--line)}
+.bar,.user,.top,.row,.pager,footer,.welcome form{display:flex;align-items:center;gap:10px}
 .bar,.row{justify-content:space-between}
 .bar{min-height:58px}
 .brand{font-size:1.5rem;letter-spacing:-1px;color:inherit;-webkit-text-stroke:.8px}
 .brand img{width:42px}
-nav{gap:3px}
-nav a,header button{min-height:40px;padding:8px 10px;font-size:.95rem;color:#435671;box-shadow:none;border:none;border-radius:12px}
-nav a[aria-current=page],nav a:hover{color:var(--blue);background:#eaf1ff;text-decoration:none}
+.top{gap:3px}
+.top a,.mast button{min-height:40px;padding:8px 10px;font-size:.95rem;color:#435671;box-shadow:none;border:none;border-radius:12px}
+.top a[aria-current=page],.top a:hover{color:var(--blue);background:#eaf1ff;text-decoration:none}
 .user{gap:14px}
 main{min-height:85vh;padding:24px 0}
 main>*+*,#results>*+*{margin-top:22px}
@@ -79,7 +80,7 @@ dialog p{margin:16px 0 22px}
 .days strong{color:#165c50}
 .days+small{display:block;text-align:center;margin:8px auto}
 @media(max-width:1190px){
- nav button,nav a{padding:7px;font-size:.9rem}
+ .top button,.top a{padding:7px;font-size:.9rem}
  .shortcuts>*{padding:11px 6px;font-size:15px}
  .shortcuts img{width:56px;height:44px}
  .welcome{padding:28px 50% 30px 22px;min-height:210px}
@@ -87,7 +88,7 @@ dialog p{margin:16px 0 22px}
 }
 @media(max-width:990px){
  .bar{flex-wrap:wrap;gap:5px;padding:7px 0}
- nav{order:3;width:100%;justify-content:space-between}
+ .top{order:3;width:100%;justify-content:space-between}
  #filters,#results{scroll-margin-top:120px}
  .shortcuts{grid-template-columns:1fr 1fr;gap:11px}
  #filters{grid-template-columns:repeat(2,minmax(0,1fr)) auto auto}
@@ -101,9 +102,9 @@ dialog p{margin:16px 0 22px}
  .brand img{width:34px}
  .user{gap:9px;font-size:.92rem}
  #guide{display:none}
- nav{position:fixed;bottom:0;left:0;width:100%;background:white;border-top:1px solid var(--line);padding:5px 2px calc(5px + env(safe-area-inset-bottom));gap:0}
- nav button,nav a{flex-direction:column;gap:4px;font-size:clamp(10px,2.8vw,13px);padding:6px 1px;flex:1;text-align:center;line-height:1.2}
- nav a:nth-child(3){flex:1.5}
+ .top{position:fixed;bottom:0;left:0;width:100%;background:white;border-top:1px solid var(--line);padding:5px 2px calc(5px + env(safe-area-inset-bottom));gap:0}
+ .top button,.top a{flex-direction:column;gap:4px;font-size:clamp(10px,2.8vw,13px);padding:6px 1px;flex:1;text-align:center;line-height:1.2}
+ .top a:nth-child(3){flex:1.5}
  .welcome{padding:24px 18px 0}
  .welcome img{position:static;display:block;width:calc(100% + 36px);margin:6px -18px 0}
  .welcome form{margin-top:16px}
@@ -124,4 +125,92 @@ dialog p{margin:16px 0 22px}
  .days:has(div:nth-child(14)) strong{writing-mode:vertical-rl;transform:rotate(180deg)}
  .rank{grid-template-columns:minmax(0,1fr) 29% 36px;font-size:.84rem}
  .charts h2{font-size:1.1rem}
+}
+
+.insights-guide{margin:0 0 16px;color:var(--muted)}
+.insights-mascot,.insights-copy strong{display:none}
+.insights-copy{margin:0;font-size:15px;line-height:1.5;text-wrap:pretty}
+.insights-guide{display:flex;align-items:center;gap:18px}
+.insights-mascot{display:block;flex:0 0 clamp(64px,10vw,100px);transform:scaleX(-1)}
+.insights-mascot svg{display:block;width:100%;height:auto}
+.insights-copy{
+  position:relative;max-width:65ch;min-width:0;padding:13px 20px;background:#fff;
+  border:1px solid #cedef1;border-radius:19px;box-shadow:var(--shadow);color:#405574;font-size:16px
+}
+.insights-copy::before{
+  content:"";position:absolute;left:-8px;top:50%;width:14px;height:14px;
+  background:#fff;border:solid #cedef1;border-width:0 0 1px 1px;transform:translateY(-50%) rotate(45deg)
+}
+.insights-copy strong{
+  display:block;color:#142946;font-size:19px;letter-spacing:-.035em;line-height:1.25;margin-bottom:4px
+}
+@media(max-width:520px){
+  .insights-guide{gap:13px}
+  .insights-copy{padding:11px 13px;font-size:14px;line-height:1.4}
+  .insights-copy strong{font-size:16px}
+}
+
+/* Dashboard layout and the shared news player live inside the guest shadow root. */
+hs-market.mr-home{width:100%;--mr-action:#254fc8;--mr-pale:#e9f3ff;--mr-radius:20px;box-shadow:var(--shadow)}
+hs-market .mr-banner{border:0;background:none;position:static}
+hs-market button{box-shadow:none}
+.mr-lines small,.tools small,.latest small{display:block}
+.dashboard>*+*,.tools+.tools{margin-top:20px}
+.dashboard .primary{padding:10px 18px}
+.overview,.panels{display:grid;gap:20px;grid-template-columns:1.15fr 1fr}
+.panels{grid-template-columns:.86fr 1fr;align-items:start}
+.overview,.tools,.latest{background:white;border:1px solid var(--line);border-radius:19px;padding:21px 23px;box-shadow:var(--shadow);min-width:0}
+.next{display:flex;align-items:center;justify-content:space-between}
+.next>div{align-self:stretch;display:flex;align-items:start;flex-direction:column}
+.next h2{margin-top:12px;font-size:1.55rem}
+.next p{margin-bottom:18px}
+.next img{width:38%;max-height:168px}
+.next button,.stats button,.tools button,.job-tabs button{border:0;box-shadow:none;padding:0;background:transparent}
+.next button{margin-top:auto}
+.stats{border-radius:16px;background:#efedff;padding:16px 20px;min-width:0}
+.stats b{display:block;font-size:1.9rem}
+.stats img{width:80px;height:64px}
+.stats .row{font-size:.92rem;margin-top:5px}
+.tools button,.latest a:not(.row a){width:100%;display:flex;gap:13px;align-items:center;color:inherit;text-align:left;padding:16px 0;font-weight:400;font-size:1rem}
+.tools button+button{border-top:1px solid var(--line)}
+.tools button:last-child{padding-bottom:3px}
+.tools img{width:47px;height:42px}
+.tools button span,.latest a>span:last-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+.latest .row a{font-size:.92rem}
+.latest>div>small{margin:9px 0}
+#latest a:not(:last-child){border:1px solid var(--line);border-radius:17px;margin-top:9px;padding:13px;box-shadow:0 2px #edf1f7}
+#latest a:last-child{color:var(--blue);font-weight:700;padding-bottom:0}
+.tools button:hover,.next button:hover,.stats button:hover{color:var(--blue);text-decoration:underline}
+.z-mobile{display:none}
+.z-jobs h1{font-size:clamp(26px,3vw,32px);margin:6px 0 19px}
+.job-tabs,.job-tabs>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.job-tabs{justify-content:space-between;margin-bottom:29px}
+.job-tabs button{border-radius:13px;color:#435b77;padding:10px 14px}
+.job-tabs button:is(.active,:hover){background:#e4eeff;color:#204ecb}
+.job-tabs>div:last-child button{text-decoration:underline;text-underline-offset:4px}
+#research{--hs-shadow:var(--shadow);--hs-face:HSNunito,system-ui,sans-serif}
+@media(max-width:820px){
+ .overview,.panels{grid-template-columns:minmax(0,1fr)}
+ .overview,.tools,.latest{padding:16px}
+ .next img{max-height:130px}
+ .stats{padding:12px}
+ .stats .row{font-size:.82rem}
+ .stats img{width:60px}
+ .job-tabs{margin-bottom:15px}
+ .job-tabs>div{gap:2px}
+ .job-tabs button{font-size:.84rem;padding:8px 6px}
+ .panels{gap:15px}
+ .panels .latest{order:-1}
+}
+@media(max-width:390px){
+ .job-tabs button{font-size:12px;padding-inline:4px}
+ .latest .row{flex-wrap:wrap}
+ .stats .row{font-size:.75rem}
+ .stats button{font-size:.85rem}
+ .next h2{font-size:1.2rem}
+}
+.insights-guide>a{font-size:.9rem;margin-left:auto}
+@media(max-width:980px){
+ .insights-guide{display:grid;grid-template-columns:minmax(56px,12%) 1fr;gap:10px 15px}
+ .insights-guide>a{grid-column:2;margin-left:0;justify-self:start}
 }
