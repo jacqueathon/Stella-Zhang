@@ -1,9 +1,55 @@
+import contextlib
+import io
 import unittest
+import tempfile
+import save
 from unittest.mock import patch
 from discover import *
 
 
 class Checks(unittest.TestCase):
+    def test_added_feeds_stay_on_approved_routes(self):
+        sql=(ROOT/'install.sql').read_text().split('insert into atlas12.routes values',1)[1].split(';',1)[0]
+        approved=set(re.findall(r"\('([^']+)','([^']+)','([^']+)'\)",sql))
+        requested={(name,k,urlsplit(u).hostname) for name,pairs in ROUTES.items() for k,u in pairs}
+        self.assertEqual(requested,approved)
+        self.assertEqual(len(ROUTES['*']),len(set(u for _,u in ROUTES['*'])))
+        self.assertGreaterEqual(len(ROUTES['*']),13)
+        self.assertLessEqual(sum(map(len,ROUTES.values())),80)
+
+    def test_nonfeeds_are_not_usable_coverage(self):
+        u='https://example.com/feed'
+        for data in ('<html><title>Verify</title></html>','<rss/>'):
+            with self.assertRaisesRegex(ValueError,'unavailable'):
+                list(records(u,data,'industry'))
+
+    def test_alternate_feeds_deduplicate_and_keep_publication_date(self):
+        xml=('<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+             '<title>Experian launches new service</title><published>2024-11-11T22:00:00Z</published>'
+             '<link href="https://www.globenewswire.com/story"/>'
+             '<link rel="self" href="https://www.globenewswire.com/metadata"/></entry></feed>')
+        def public(_,site):
+            if urlsplit(site).hostname=='www.globenewswire.com':
+                return site,xml
+            raise ValueError('restricted')
+        with patch.dict(os.environ,{},clear=True),patch.object(Reader,'page',public):
+            payload=run()
+        self.assertEqual(len(payload['rows']),1)
+        self.assertEqual(payload['rows'][0],dict(title='Experian launches new service',employer='Experian',
+                         url='https://www.globenewswire.com/story',day='2024-11-11',kind='industry'))
+        self.assertTrue(any(x['state']=='restricted' for x in payload['checks']))
+
+    def test_coverage_floor_and_partial_summary(self):
+        checks=[dict(state='no_match',host='site')]*17+[dict(state='paused',host='other')]
+        result=dict(checked=95,new_records=0,employers_with_additions=0)
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'summary'
+            with contextlib.redirect_stdout(io.StringIO()), patch.dict(os.environ,{'GITHUB_STEP_SUMMARY':str(path)}):
+                with self.assertRaises(SystemExit):
+                    save.report(checks,result)
+                save.report(checks+[dict(state='matched',host='site2')],result)
+            self.assertIn('partial. Read 18 of 19 routes across 2 accessible hosts',path.read_text())
+
     def test_panel(self):
         self.assertEqual(len(PANEL),95)
         self.assertEqual(len(set(ROUTES)-{'*'}),18)
