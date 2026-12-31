@@ -52,10 +52,11 @@ export function sourcePicker(sources,selected=''){
   </select></label>`;
 }
 
+const dueFormat=[undefined,'numeric'].map(year=>new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year}));
+
 function taskRow(task,source,today){
   const {id,title,due,completed,priority,sourceLeadId}=task;
-  const date=due && new Date(due+'T12:00:00').toLocaleDateString('en-US',
-    {month:'short',day:'numeric',year:due.slice(0,4)===today.slice(0,4)?undefined:'numeric'});
+  const date=due && dueFormat[+(due.slice(0,4)!==today.slice(0,4))].format(new Date(due+'T12:00:00'));
   const late=isOverdue(task,today);
   return `<li class="td-row${completed?' td-done':''}">
     <label class="td-check"><input type="checkbox" data-task-toggle="${esc(id)}" ${completed?'checked':''}
@@ -94,21 +95,66 @@ function quickAdd(sources,expanded){
   </form>`;
 }
 
-export function todoList(tasks,filter,query,persistent=true,today=localDay(),options={}){
-  const {sources=new Map(),customer=false,expanded=false}=options;
-  const counts=taskCounts(tasks,today);
+const shownCount=n=>n+' '+(n===1?'task':'tasks')+' shown';
+
+function visibleTasks(tasks,filter,query,today,sources){
   const search=query.trim().toLowerCase();
-  const visible=selectTasks(tasks,filter,'',today).filter(task=>
+  return selectTasks(tasks,filter,'',today).filter(task=>
     task.title.toLowerCase().includes(search) || sources.get(task.sourceLeadId)?.toLowerCase().includes(search));
+}
+
+// A narrower search or a completion can leave a subsequence of the same rows.
+// Never reuse a row with changed content, a different order or a new date group.
+export function narrowTodo(todo,previous,tasks,filter,query,sources,today){
+  const visible=visibleTasks(tasks,filter,query,today,sources);
+  const rows=todo.querySelectorAll('.td-row');
+  if(!visible.length||visible.length>rows.length)return false;
+  const before=new Map(previous.map(t=>[t.id,t]));
+  const remove=[];
+  let i=0;
+  for(const row of rows){
+    const input=row.querySelector('[data-task-toggle]');
+    const id=input.dataset.taskToggle;
+    if(id!==visible[i]?.id){remove.push(row);continue;}
+    const task=visible[i++];
+    if(input.checked!==task.completed)return false;
+    if(task!==before.get(id)&&JSON.stringify(task)!==JSON.stringify(before.get(id)))return false;
+  }
+  if(i!==visible.length)return false;
+  for(const row of remove){
+    const group=row.closest('.td-group');
+    row.remove();
+    if(!group.querySelector('.td-row'))group.remove();
+  }
+  const counts={...taskCounts(tasks,today),all:tasks.length};
+  for(const tab of todo.querySelectorAll('.task-filters [data-filter]')){
+    tab.querySelector('span').textContent=counts[tab.dataset.filter];
+  }
+  todo.querySelector('span.td-sr[role=status]').textContent=shownCount(i);
+  return true;
+}
+
+export function taskResults(tasks,filter,query,sources,today){
+  const visible=visibleTasks(tasks,filter,query,today,sources);
   const groups=new Map();
   for(const task of visible){
     const name=task.completed?'Completed':!task.due?'No due date':isOverdue(task,today)?'Overdue':task.due===today?'Today':'Upcoming';
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(task);
   }
-  const empty=search?'No tasks match your search.':filter==='completed'?'Your completed tasks will appear here.':
+  const empty=query.trim()?'No tasks match your search.':filter==='completed'?'Your completed tasks will appear here.':
     filter==='overdue'?'No overdue tasks.':filter==='today'?'Nothing due today.':
     tasks.length?'All tasks complete.':'Add your first task above.';
+  return `<span role="status" class="td-sr">${shownCount(visible.length)}</span>
+    ${[...groups].map(([name,items])=>`<section class="td-group">
+      <h2 class="${name==='Overdue'?'td-late':''}">${name}</h2>
+      <ul>${items.map(task=>taskRow(task,sources.get(task.sourceLeadId),today)).join('')}</ul>
+    </section>`).join('') || `<p class="td-empty">${empty}</p>`}`;
+}
+
+export function todoList(tasks,filter,query,persistent=true,today=localDay(),options={}){
+  const {sources=new Map(),customer=false,expanded=false}=options;
+  const counts=taskCounts(tasks,today);
   const tabs=[['open','Open',counts.open],['today','Today',counts.today],['overdue','Overdue',counts.overdue],
     ['completed','Completed',counts.completed],['all','All',tasks.length]];
   return `<section id="todo" aria-labelledby="todo-heading">
@@ -127,10 +173,6 @@ export function todoList(tasks,filter,query,persistent=true,today=localDay(),opt
       <label class="td-search">${glyph('search')}<input type="search" data-search="tasks" aria-label="Search tasks and saved items" placeholder="Search tasks" value="${esc(query)}"></label>
     </div>
     ${quickAdd(sources,expanded)}
-    <span role="status" class="td-sr">${visible.length} ${visible.length===1?'task':'tasks'} shown</span>
-    ${[...groups].map(([name,items])=>`<section class="td-group">
-      <h2 class="${name==='Overdue'?'td-late':''}">${name}</h2>
-      <ul>${items.map(task=>taskRow(task,sources.get(task.sourceLeadId),today)).join('')}</ul>
-    </section>`).join('') || `<p class="td-empty">${empty}</p>`}
+    ${taskResults(tasks,filter,query,sources,today)}
   </section>`;
 }

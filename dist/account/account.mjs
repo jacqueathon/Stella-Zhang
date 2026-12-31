@@ -316,6 +316,16 @@ function rejectSession() {
 async function loadWorkspace() {
   const ticket = ++generation;
   const { access_token: token, user } = session;
+  // Fetch only public code while awaiting the profile. Mounting still requires
+  // the current session, a successful read and the matching generation.
+  const hint=document.querySelector('link[data-dashboard-entry]');
+  if(hint?.dataset?.dashboardEntry && !['workspace','settings','newsroom','signup'].includes(requestedView)){
+    const link=document.createElement('link');
+    link.rel='modulepreload';
+    link.href=hint.dataset.dashboardEntry;
+    document.head.append(link);
+    delete hint.dataset.dashboardEntry;
+  }
   // Replace a loaded draft and its revision only after the read succeeds.
   workspaceBusy(true);
   byId('reload').hidden = true;

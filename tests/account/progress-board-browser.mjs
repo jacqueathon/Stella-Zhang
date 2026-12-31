@@ -95,7 +95,9 @@ try{
     assert.ok(!await filter('stage').isVisible());
     assert.equal(await filters.getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('.pg-item').count(),2);
+    const kept=await page.locator('.pg-item').filter({hasText:'Fender'}).elementHandle();
     await page.locator('#progressSearch').fill('Fender');
+    assert.ok(await kept.evaluate(node=>node.isConnected),'search should keep matching cards');
     assert.equal(await page.locator('.pg-item').count(),1);
     await page.locator('#clearProgress').click();
     await page.locator('#progressSearch').fill('no such company');

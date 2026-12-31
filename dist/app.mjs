@@ -26,7 +26,7 @@ import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './e
 import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
 import {localDay,saveTask,setTaskCompleted,deleteTask,followUpTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
-import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
+import {ensureTodoStyles,savedTaskSources,narrowTodo,taskResults} from './todo-list.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
@@ -412,6 +412,7 @@ function prepareCollectedJob(job) {
   return openCoach('role',{profile:customer,job},openModal,modal);
 }
 function renderPage(place){const main=$('#main');if(!main)return;
+  if(view==='tasks'&&!place&&renderedTaskState!==state&&refreshTaskRows()){syncDeck();return;}
   const mast=document.querySelector('.atlas-mast .mast-title');
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
@@ -764,10 +765,31 @@ const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents]
 function record(id){
  if(id.startsWith('posting:')&&state.leads[id]?.posting)return {...state.leads[id].posting,id,type:'job'};
  if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'Hydra Intel · Company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
+let taskContext;
+// Track the exact sources shown by this form. A cross-tab write can replace
+// both the task list and the saved items during a completion.
+function refreshTaskRows(search=false){
+  const todo=$('#todo'), previous=taskContext;
+  if(!todo||!renderedTaskState||!previous||previous.day!==localDay()||previous.filter!==taskFilter||
+     previous.session!==workspace.isSessionOnly(current)||previous.owner!==current)return false;
+  const sources=savedTaskSources(Object.keys(state.leads),record);
+  if(sources.size!==previous.sources.size||[...sources].some(([id,label])=>previous.sources.get(id)!==label))return false;
+  const args=[state.tasks,taskFilter,query,sources,previous.day];
+  if(!narrowTodo(todo,renderedTaskState.tasks,...args)){
+    if(!search||renderedTaskState!==state)return false;
+    todo.querySelectorAll('.td-group,.td-empty').forEach(node=>node.remove());
+    todo.querySelector('span.td-sr[role=status]').outerHTML=taskResults(...args);
+  }
+  renderedTaskState=state;
+  return true;
+}
 function tasksPage(){
   ensureTodoStyles();
-  return taskPage(state.tasks,taskFilter,query,!workspace.isSessionOnly(current),localDay(),{
-    customer:!!customer,sources:savedTaskSources(Object.keys(state.leads),record),
+  const sources=savedTaskSources(Object.keys(state.leads),record);
+  const day=localDay(),session=workspace.isSessionOnly(current);
+  taskContext={sources,day,session,filter:taskFilter,owner:current};
+  return taskPage(state.tasks,taskFilter,query,!session,day,{
+    customer:!!customer,sources,
     expanded:!!$('#taskForm .td-details[open]')
   });
 }
@@ -784,21 +806,22 @@ function progressPage(){
 function renderProgressBoard(){
   const board=$('#progressBoard');
   const groups=filterBoard(groupProgress(state.leads,record,query),progressFilters,selectedLead);
+  const previous=progressSource.get(board);
   const {kind,status,stage,layout}=progressFilters;
+  // Opening or closing the filter panel doesn't change the result set.
+  const key=JSON.stringify([kind,status,stage,layout,selectedLead]);
+  progressSource.set(board,{state,directory,key,query});
+  if(previous?.state===state && previous.directory===directory && previous.key===key &&
+     previous.query!==query && narrowBoard(board,groups))return;
   const filtering=Boolean(query.trim()||kind||status||stage);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
   board.className=stage?'pg-list':'pg-'+layout;
   board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks});
   const stats=$('#progressStats');
-  if(stats && customer){
-    stats.hidden=filtering;
-    stats.innerHTML=filtering?'':progressSummary();
-  }
+  progressCount(count,filtering,stats);
   const button=$('[data-action="progress-filters"] span');
   const filters=[kind,status,stage].filter(Boolean).length;
   if(button)button.textContent=filters?`Filters (${filters})`:'Filters';
-  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
-  $('#clearProgress').hidden=!filtering;
   document.querySelectorAll?.('[data-progress-filter]').forEach(el=>{el.value=progressFilters[el.dataset.progressFilter];});
   document.querySelectorAll?.('[data-action="progress-layout"]').forEach(el=>{
     el.setAttribute('aria-pressed',String(el.dataset.layout===(stage?'list':layout)));
@@ -806,6 +829,51 @@ function renderProgressBoard(){
 }
 function savedCard(id){
   return $(`#progressBoard [data-saved-id="${CSS.escape(id)}"]`);
+}
+// Search never changes ordering or card content within a mounted board.
+// Retain the matching cards and their controls when the result only shrinks.
+const progressSource=new WeakMap();
+function narrowBoard(board,groups){
+  const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
+  if(!count)return false;
+  const columns=board.querySelectorAll('[data-board-stage]');
+  if(columns.length!==groups.size)return false;
+  const remove=[];
+  for(const column of columns){
+    const matches=groups.get(column.dataset.boardStage);
+    if(!matches)return false;
+    const cards=column.querySelectorAll('[data-saved-id]');
+    // Let the regular renderer handle partially loaded columns.
+    if(cards.length!==Number(column.querySelector('h2 span').textContent))return false;
+    let i=0;
+    for(const card of cards){
+      if(card.dataset.savedId===matches[i]?.id)i++;
+      else remove.push(card);
+    }
+    if(i!==matches.length)return false;
+  }
+  for(const card of remove)card.remove();
+  for(const column of columns){
+    const n=groups.get(column.dataset.boardStage).length;
+    const count=column.querySelector('h2 span');
+    if(count.textContent===String(n))continue;
+    count.textContent=n;
+    if(!n){
+      column.dataset.empty='true';
+      column.insertAdjacentHTML('beforeend','<div class="pg-none">No items</div>');
+    }
+  }
+  const {kind,status,stage}=progressFilters;
+  progressCount(count,Boolean(query.trim()||kind||status||stage));
+  return true;
+}
+function progressCount(count,filtering,stats=$('#progressStats')){
+  if(stats && customer){
+    stats.hidden=filtering;
+    stats.innerHTML=filtering?'':progressSummary();
+  }
+  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
+  $('#clearProgress').hidden=!filtering;
 }
 function revealSaved(id){
   const target=savedCard(id);
@@ -1649,6 +1717,10 @@ document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e
    query=e.target.value;
    updatePriorityContacts();
    return;
+ }
+ if(e.target.dataset.search==='tasks'){
+   query=e.target.value;
+   if(refreshTaskRows(true))return;
  }
  if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;const value=e.target.value;void writeWorkspace(next=>{next.drafts[id]={...next.drafts[id],[kind]:value};});if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
 document.addEventListener('change',async e=>{
