@@ -33,8 +33,8 @@ function networkStep(company, pack, {known = [], hissy, tasks = []}, open) {
         <progress value="${progress}" max="${introTarget}"></progress>
       </label>
       <p>${open ? `${goal}. Résumés and interview prep are now available.`
-        : people ? 'Ask for an introduction. If they agree, choose Update and record who they’ll introduce you to.'
-        : 'No contacts yet. Résumés and interview prep unlock when someone agrees to introduce you.'}</p>
+        : people ? 'Ask for an introduction to a colleague. If your contact agrees, choose Update and enter the colleague’s name or team.'
+        : 'Ask an employee for an introduction to a teammate. If they agree, record who you’ll meet to unlock résumés and interview prep.'}</p>
       ${open ? button('company-step', 'Tailor a résumé', 'data-step="resumes"', 'btn') : ''}
       ${people}${add}${suggested}
       <details class="company-tasks"><summary>Outreach plan <small>${tasks.length} tasks</small></summary>
@@ -140,7 +140,7 @@ export function companyPage(company, pack, ui) {
         <p>${step === 'resumes' ? 'You will get a separate resume for each posting, with what it asks for matched to your own lines.' : 'You will get four parts: informational, behavioral, technical, and team and culture fit. Each ends with three questions to ask.'}</p>
         <p class="facts">If a posting is about to close, apply on the employer's site now. This lock only affects this page.</p>${button('company-step', 'Work on my network', 'data-step="network"', 'btn')}</section>`
     : step === 'company' ? companyStep(company) : step === 'resumes' ? resumesStep(company, pack, ui) : step === 'interview' ? interviewStep(company, pack, ui) : networkStep(company, pack, ui, open);
-  return `<div class="company-package"><header class="company-head" data-employer="${esc(company.id)}">${companyHeading(company, ui.hissy)}</header>
+  return `<div class="company-package" data-employer="${esc(company.id)}"><header class="company-head">${companyHeading(company, ui.hissy)}</header>
     <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) && !open ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
     <div class="company-body">${ui.vaultPanel && step==='resumes' ? '<section class="panel" data-resume-vault-panel>'+ui.vaultPanel+'</section>' : ''}${body}</div>
     <p class="facts">Facts were read on ${esc(day(company.checked))} and go out of date. Open the source before you rely on one. No AI service is used, and nothing you enter here is sent to the company.</p></div>`;

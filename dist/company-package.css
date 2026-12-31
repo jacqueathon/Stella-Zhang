@@ -101,22 +101,23 @@ html:not([data-hs-theme=hissy]) #main:has(> .company-package) {
   }
   :is(.job-tabs,.company-steps) button:is(:hover,[aria-current]) { color:var(--primary); }
   .company-package {
-    display:block; border-radius:12px; color:var(--ink); background:white;
+    --brand:var(--ink);
+    display:block; border-radius:12px; color:var(--ink); background:color-mix(in srgb,var(--brand) 1%,white);
     box-shadow:inset 0 0 0 1px var(--line); overflow-wrap:anywhere;
   }
+  .company-package[data-employer="anduril"] { --brand:#1f1f1f; --mark:url('/anduril-mark.svg'); }
   .company-head {
-    background:linear-gradient(104deg,#eff4f9,#dae6f1); position:relative;
-    border:1px solid var(--line);
-    border-radius:12px 12px 0 0; padding:20px var(--pad) 22px;
+    background:var(--brand); position:relative;
+    border-radius:12px 12px 0 0; padding:21px var(--pad) 23px;
   }
-  .company-head[data-employer="anduril"]::after {
+  .company-head::after {
     content:''; position:absolute; inset:10% 6% 10% auto; width:24%;
-    background:url('/anduril-mark.svg') right center / contain no-repeat; opacity:.18;
+    background:var(--mark,none) right center / contain no-repeat; opacity:.2;
   }
   .company-head > div { max-width:70%; }
-  .company-head .eyebrow { color:var(--primary); letter-spacing:.14em; font:600 .75rem/1.5 Consolas,monospace; text-transform:uppercase; }
-  .company-head h2 { font-size:clamp(1.9rem,4vw,3.15rem); color:var(--ink); }
-  .company-head .subtitle { color:#41596f; font-size:.94rem; line-height:1.5; }
+  .company-head .eyebrow { color:#ffffffbf; letter-spacing:.14em; font:600 .75rem/1.5 Consolas,monospace; text-transform:uppercase; }
+  .company-head h2 { font-size:clamp(1.9rem,4vw,3.15rem); color:white; }
+  .company-head .subtitle { color:#ffffffd9; font-size:.94rem; line-height:1.5; }
   .company-steps { margin-inline:var(--pad); border-bottom:1px solid var(--line); }
   .company-steps button { display:flex; align-items:center; gap:7px; }
   .company-steps [aria-current] { box-shadow:inset 0 -3px; font-weight:700; }
@@ -178,9 +179,11 @@ html:not([data-hs-theme=hissy]) #main:has(> .company-package) {
     .company-plan p { font-size:.94rem; }
   }
   @media (max-width:380px) {
-    .company-head[data-employer="anduril"]::after { width:21%; inset-inline-end:4%; }
-    .company-steps button { flex:1 0 44%; justify-content:center; }
+    .company-head::after { width:21%; inset-inline-end:4%; }
+    .company-goal { margin:8px 0; }
+    .company-plan .btn { margin-top:8px; }
     .job-tabs { gap:10px; }
-    .job-tabs button { font-size:.77rem; }
+    :is(.job-tabs,.company-steps) button { font-size:.78rem; }
   }
+  @media (max-width:359px) { .company-steps button { flex:1 0 44%; justify-content:center; } }
 }
