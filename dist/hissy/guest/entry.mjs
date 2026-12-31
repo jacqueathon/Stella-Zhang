@@ -1,34 +1,23 @@
-// Only this public document opts in. Account pages, the existing demo and
-// Standard visitors never import the guest application.
-const root = document.documentElement;
+// Both public themes use the same guest navigation. Keep the static header
+// and links usable if the workspace script or its stylesheet fails to load.
 const standardTitle = document.title;
-const standard = [...document.querySelectorAll('body > :is(.wrap,.skip-link)')];
-let pending;
-let guest;
-let revision = 0;
-async function sync() {
-  const current = ++revision;
-  const enabled = root.dataset.hsTheme === 'hissy';
-  if (!enabled && !guest) return;
-  if (enabled && !guest) {
-    try {
-      pending ??= import('./workspace.mjs').then(m => m.mount());
-      guest = await pending;
-    } catch (error) {
-      pending = null;
-      console.warn('Guest workspace unavailable. Keeping the public landing page.', error);
-      return;
-    }
-  }
-  if (revision !== current) return;
-  // Keep the public fallback available until the guest view renders.
-  guest.show(enabled);
-  for (const element of standard) element.hidden = enabled;
-  if (!enabled) document.title = standardTitle;
-  if (current > 1) {
+const landing = document.querySelector('main.wrap');
+const footer = document.querySelector('footer.wrap');
+
+async function start() {
+  const {mount} = await import('./workspace.mjs');
+  const guest = await mount(landing, show => {
+    landing.hidden = footer.hidden = !show;
+    if (show) document.title = standardTitle;
+  });
+  guest.show();
+  document.querySelector('header.wrap').hidden = true;
+  document.querySelector('body > .skip-link').hidden = true;
+  document.addEventListener('hs-appearance', () => {
+    guest.show();
     window.scrollTo({top:0, behavior:'instant'});
-    (enabled ? guest.picker : document.querySelector('header.wrap hs-theme'))?.shadowRoot?.querySelector('.toggle')?.focus({preventScroll:true});
-  }
+    guest.picker.shadowRoot?.querySelector('.toggle')?.focus({preventScroll:true});
+  });
 }
-document.addEventListener('hs-appearance', sync);
-sync();
+
+start().catch(error => console.warn('Guest workspace unavailable. Keeping the public landing page.', error));

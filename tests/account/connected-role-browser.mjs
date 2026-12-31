@@ -1,4 +1,5 @@
 // Run from the repo root with the Playwright settings used for progress-board-browser.mjs.
+import {openView} from './workspace-nav.mjs';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
@@ -58,14 +59,14 @@ try{
       await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{})));});
       await page.screenshot({path:resolve(process.env.ROLE_CAPTURES,name+width+'.png'),animations:'disabled'});
     };
-    const nav=view=>page.locator('.deck-stop[data-view="'+view+'"]').click();
+    const nav=view=>openView(page,view);
     const card=n=>page.locator('[data-saved-id$="/'+n+'"]');
     const dialog=page.locator('#modal[open]');
     const role=card(0).locator('[data-action=connected-role]');
     const checkWidth=async()=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width<=innerWidth));
     const action=name=>dialog.locator('[data-pane="'+name+'"]').click();
     await page.goto(origin+'/account/index.html'+(width===320?'?large':''));
-    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    await page.locator('.h-nav [data-menu=tasks]').waitFor();
     if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await card(0).waitFor();
@@ -155,7 +156,7 @@ try{
     await form.locator('button[type=submit]').click();
     await page.getByText('Rehearse a SQL example',{exact:true}).first().waitFor();
     await page.reload();
-    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    await page.locator('.h-nav [data-menu=tasks]').waitFor();
     if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await role.click();
@@ -211,9 +212,9 @@ try{
       const other=await context.newPage();
       other.setDefaultTimeout(5000);
       await other.goto(origin+'/account/index.html');
-      await other.locator('.deck-stop[data-view=progress]').waitFor();
+      await other.locator('.h-nav [data-menu=tasks]').waitFor();
       if(await other.locator('[data-action=style-skip]').isVisible())await other.locator('[data-action=style-skip]').click();
-      await other.locator('.deck-stop[data-view=progress]').click();
+      await openView(other,'progress');
       const otherJob=other.locator('[data-saved-id$="/1"]');
       await otherJob.locator('[data-application]').selectOption('Applied');
       await otherJob.locator('.pg-status[data-status=Applied]').waitFor();

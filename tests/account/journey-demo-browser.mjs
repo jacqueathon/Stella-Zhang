@@ -1,4 +1,5 @@
 // Run against isolated static assets only. Every external request is blocked.
+import {openView} from './workspace-nav.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -89,15 +90,15 @@ try {
     if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
     await p.waitForSelector('.sj-chat:visible');
   };
-  const nav=async where=>{
-    if(theme==='hissy'){
-      const group={jobs:'jobs',radar:'jobs',tasks:'tasks',progress:'tasks'}[where];
-      if(group)await click('.h-nav [data-menu="'+group+'"]');
-      if(where==='network'||where==='events')return click('.h-nav [data-tab="'+(where==='events'?'events':'people')+'"]');
-    }
-    return click('nav [data-action="nav"][data-view="'+where+'"]:visible');
-  };
+  const nav=where=>openView(p,where);
   await p.goto('https://workspace.test/');
+  const checkBrand=async hissy=>{
+    const mast=p.locator('hs-guest .mast');
+    await mast.waitFor();
+    assert.equal(await mast.locator('.brand img').getAttribute('src'),hissy?'/hissy/logo.svg':'/logo.svg');
+    assert.equal(await mast.evaluate(el=>getComputedStyle(el).backgroundColor),hissy?'rgb(255, 255, 255)':'rgb(52, 57, 67)');
+  };
+  await checkBrand(theme==='hissy');
   if(theme==='hissy'){
     const guest=p.locator('hs-guest');
     await guest.waitFor({state:'visible'});
@@ -121,6 +122,7 @@ try {
     assert.equal(await directory.locator('.odds-grid b').count(),4);
     await check('guest-company');
     assert.equal(await companies.locator('optgroup').count(),4);
+    assert.match(await companies.locator('optgroup').first().getAttribute('label'),/Quarterly forecast/);
     assert.doesNotMatch(await companies.textContent(),/Register|Account required/);
     await companies.selectOption('Anduril Industries');
     await directory.getByText('Anduril Industries update').waitFor();
@@ -243,15 +245,51 @@ try {
     await click('hs-guest hs-theme .toggle');
     await click('hs-guest hs-theme [data-id=standard]');
     await p.waitForSelector('#how-it-works');
-    await click('header.wrap hs-theme .toggle');
-    await click('header.wrap hs-theme [data-id=hissy]');
-    await guest.waitFor({state:'visible'});
+    await checkBrand(false);
+    await click('hs-guest hs-theme .toggle');
+    await click('hs-guest hs-theme [data-id=hissy]');
+    await guest.locator('.welcome').waitFor();
+    await checkBrand(true);
     await p.reload();
     await guest.waitFor({state:'visible'});
   }else{
     await p.waitForSelector('#how-it-works');
     assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
-    assert.equal(await p.locator('hs-guest').count(),0);
+    const guest=p.locator('hs-guest');
+    const top=guest.locator('nav.top');
+    await top.waitFor();
+    assert.equal(await p.locator('header.wrap').isVisible(),false);
+    assert.equal(await p.locator('main:visible').count(),1);
+    assert.equal(await guest.locator('hs-theme .toggle').getAttribute('aria-label'),'Choose theme, Standard Theme');
+    assert.deepEqual(await top.locator(':scope > a,:scope > button,:scope > .hs-group > button').allTextContents(),['Home','Jobs','Network','Events','Tasks']);
+    await check('public-home');
+    await top.locator('[data-menu=jobs]').click();
+    await check('public-menu');
+    await top.locator('[href="#jobs"]').click();
+    await guest.locator('.jobs h3 a').first().waitFor();
+    await top.locator('[data-menu=jobs]').click();
+    await top.locator('[href="#insights"]').click();
+    await guest.locator('hydra-intel-directory select').waitFor();
+    await guest.locator('hydra-intel-directory .odds-grid').waitFor();
+    await check('public-insights');
+    await top.locator('[data-menu=jobs]').click();
+    await top.locator('[href="#radar"]').click();
+    await guest.locator('.mr-odds').waitFor();
+    await top.locator('[href="#events"]').click();
+    await guest.getByRole('heading',{name:'Events',exact:true}).waitFor();
+    await top.locator('[data-private=network]').click();
+    await guest.getByRole('dialog',{name:'Network'}).waitFor();
+    await p.keyboard.press('Escape');
+    await top.locator('[data-menu=tasks]').click();
+    await top.locator('[data-private=progress]').click();
+    await guest.getByRole('dialog',{name:'Progress'}).waitFor();
+    await p.keyboard.press('Escape');
+    await top.locator('[href="#home"]').click();
+    await p.waitForSelector('#how-it-works');
+    assert.equal(await p.locator('main:visible').count(),1);
+    await p.reload();
+    await top.waitFor();
+    await p.waitForSelector('#how-it-works');
   }
   await check('landing');
   await click(theme==='hissy'?'hs-guest a[href="/account/?view=signup"]':'.cover a[href="/account/?view=signup"]');
@@ -379,7 +417,8 @@ try {
   await p.waitForSelector('[data-section="tasks"]');
   assert.match(await p.locator('#main').innerText(),/Build a project using Python/);
   await check('tasks');
-  if(theme==='hissy'){
+  {
+    assert.equal(await p.locator('.motion-deck').isVisible(),false);
     await click('.h-nav [data-menu=jobs]');
     const links=p.locator('.h-nav #hs-jobs-links button');
     assert.deepEqual((await links.allTextContents()).map(t=>t.trim()),['Explore Jobs','Company Insights','Hiring Radar']);
@@ -418,7 +457,7 @@ try {
   await nav('jobs');
   await p.waitForSelector('[data-action="job"]');
   await check('jobs');
-  if(theme==='hissy'){
+  {
     await nav('events');
     await p.getByRole('heading',{name:'Events',level:1,exact:true}).waitFor();
     await p.waitForSelector('#eventResults');
