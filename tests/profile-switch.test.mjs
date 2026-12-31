@@ -114,7 +114,11 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
     await settle();
     return button;
   };
-  const choose = id => click('choose', {id});
+  const choose = async id => {
+    await click('choose', {id});
+    assert.equal(form, null, 'demo starts at recommendations without a profile gate');
+    await click('nav', {view:'profile'});
+  };
   const values = () => Object.fromEntries(new FormData(form));
   const escape = () => {
     let prevented = false;
@@ -173,7 +177,9 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const submittedForm = form;
   for(const listener of handlers.get('submit'))await listener({target: submittedForm, preventDefault() {}});
   await settle();
-  // A newly saved profile is invited to the career style questionnaire once.
+  // The optional questionnaire is available on demand after the first result.
+  assert.equal(modal.open, false);
+  await click('style-open');
   assert.equal(modal.open, true);
   await click('style-skip');
   assert.equal(modal.open, false);

@@ -82,6 +82,7 @@ test('legacy account controller loads and saves basic fields without submitting 
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(element('workspace').hidden, false);
     assert.equal(element('matching-fields').hidden, true);
+    assert.equal(element('profile-options').open, existing);
     assert.equal(element('matching-notice').hidden, false);
     const controls = element('workspace').elements;
     for (const name of matchingColumns) assert.equal(controls[name].disabled, true);
@@ -104,6 +105,7 @@ test('homepage signup link opens signup mode and submits to signup, not sign-in'
   assert.equal(element('account-title').textContent, 'Create your account');
   assert.equal(login.elements.password.autocomplete, 'new-password');
   assert.equal(login.elements.password.minLength, 8);
+  assert.equal(element('password-help').hidden, false);
   login.elements.email.value = 'synthetic@example.test';
   login.elements.password.value = 'synthetic-password';
   login.onsubmit({preventDefault() {}});
@@ -125,6 +127,7 @@ test('sign-in entry and signup mode switch retain the right password behavior', 
   element('mode').onclick();
   assert.equal(element('account-title').textContent, 'Welcome back');
   assert.equal(login.elements.password.minLength, 1);
+  assert.equal(element('password-help').hidden, true);
   assert.equal(login.elements.password.value, '');
 });
 
@@ -140,10 +143,37 @@ test('email links take precedence over signup and invalid links never expose cre
   assert.equal(element('credentials').hidden, true);
 });
 
-test('unconfigured account service offers the demo without exposing an unusable form', async () => {
+test('unconfigured account service offers the public example without exposing an unusable form', async () => {
   const {element, calls} = await openEntry('?view=signup', '', false);
   assert.equal(element('account-fallback').hidden, false);
   assert.equal(element('credentials').hidden, true);
   assert.equal(element('account-title').textContent, 'Accounts are unavailable here');
   assert.equal(calls.length, 0);
+});
+
+test('new profiles see the essentials ahead of optional fields and local résumé tools', async () => {
+  const html = await readFile(new URL('../dist/account/index.html', import.meta.url), 'utf8');
+  const form = html.split('<form id="workspace"')[1].split('</form>')[0];
+  const [required,optional] = form.split('<details id="profile-options">');
+  assert.deepEqual([...required.matchAll(/name="(\w+)"[^>]* required/g)].map(m=>m[1]),
+    ['display_name','career_goal','career_focus','skills']);
+  for (const name of ['next_step','university','graduation_month','preferred_location',...preferenceColumns])
+    assert.ok(optional.includes('name="'+name+'"'),name);
+  for (const id of ['school-source','school-file','skill-source']) {
+    const control=optional.match(new RegExp('<[^>]+id="'+id+'"[^>]*>'));
+    assert.ok(control,id);
+    assert.doesNotMatch(control[0],/name=/);
+  }
+  assert.match(html,/aria-describedby="password-help"/);
+  assert.match(html,/at least 8 characters/i);
+  assert.match(html,/résumé text and questionnaire answers sync/i);
+  assert.match(form,/questionnaire is optional/);
+  assert.match(required,/<button type="button" id="resume-start"[^>]*aria-controls="school-tools"/);
+  assert.match(required,/Add your résumé \(strongly recommended\)/);
+  assert.match(required,/skip this and upload later in My workspace/);
+  assert.equal((form.match(/type="file"/g)||[]).length,1);
+  assert.match(optional,/Review education and projects from a résumé/);
+  assert.match(optional,/Your file stays on this device/);
+  assert.match(optional,/<input type="file" accept="\.pdf,\.docx,\.txt" id="school-file"/);
+  assert.doesNotMatch(form,/<input[^>]*type="file"[^>]*\brequired\b/);
 });

@@ -1,6 +1,7 @@
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
 
+import {rememberBrief} from './connected-role.mjs';
 import {installDetails} from './job-detail.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
@@ -22,6 +23,16 @@ function listingUrl(job) {
   return url.href;
 }
 
+function savedBoardUrl(value){
+  try{
+    const u=new URL(value);
+    if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)return '';
+    if(['sofi.com','www.sofi.com'].includes(u.host)&&/^\/careers\/job\/\d+\/?$/.test(u.pathname))return u.href;
+    if(u.host==='careers.airbnb.com'&&/^\/positions\/\d+\/?$/.test(u.pathname))return u.href;
+  }catch{}
+  return '';
+}
+
 // Both job sources share the same card, but keep their own dates and brief controls.
 export function listingHeader(job,bookmark,stamp='Last seen '+when(job.observed)){
   return `${companyLogo(job.employer, job.domain)}
@@ -37,17 +48,25 @@ export function listingHeader(job,bookmark,stamp='Last seen '+when(job.observed)
     </div>`;
 }
 
-export function listing(job, bookmark) {
-  const url=listingUrl(job);
+// Saved records carry a URL and title, never a trusted catalogue ID.
+export function savedListing(job,bookmark) {
+  const employer=job.employer||job.company;
+  return listing({...job,id:null,employer},bookmark,true);
+}
+
+export function listing(job, bookmark, saved=false) {
+  const url=listingUrl(job)||(saved?savedBoardUrl(job.url):'');
   if (!url) return '';
-  return `<li>${listingHeader(job,bookmark)}
-    <details data-posting="${esc(job.url)}" ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
+  return `<li>${listingHeader(job,bookmark,saved?'Saved job · recheck availability':undefined)}
+    <details data-posting="${esc(job.url)}" ${saved?'data-saved-role':''} ${job.id?'data-job="'+esc(job.id)+'"':'class="feed-no-id"'}>
       <summary>Job brief</summary>
       <section class="atlas-job-pair">
+        <section class="role-read-status" data-role-state role="status"></section>
+        <section data-role-summary></section>
         ${firstStep}
-        <div>${job.id?'':job.remoteText?'<details><summary>Employer description</summary>'+esc(job.remoteText).replaceAll('\n','<br>')+'</details>':esc(job.title)+' · '+esc(job.location||'Location not listed')}</div>
+        <div data-role-body>${job.id?'':job.remoteText?'<details><summary>Employer description</summary>'+esc(job.remoteText).replaceAll('\n','<br>')+'</details>':esc(job.title)+' · '+esc(job.location||'Location not listed')}</div>
         ${jobPath(job,`<a class="feed-view" href="${esc(url)}" target="_blank" rel="noopener noreferrer"
-          aria-label="Apply now for ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">Apply now ↗</a>`,'',job.id && typeof bookmark==='function')}
+          aria-label="${saved?'Check posting':'Apply now'} for ${esc(job.title)} at ${esc(job.employer)} (opens in new tab)">${saved?'Check posting':'Apply now'} ↗</a>`,'',job.id && typeof bookmark==='function')}
       </section>
     </details>
   </li>`;
@@ -57,6 +76,7 @@ export function listing(job, bookmark) {
 // Only submitted filters and pagination survive navigation between tabs.
 export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, onFirstResults) {
   root.innerHTML = `
+    <p class="subtitle">Browse collected jobs by location and employer, newest first. For a personalised shortlist, try My matches.</p>
     <form role="search" aria-label="Search collected jobs">
       <label>Role or company<input name="keywords" type="search" maxlength="100" placeholder="e.g. Analyst"></label>
       <label>Area<select name="scope">
@@ -147,15 +167,26 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
       const focused=document.activeElement?.closest('#job-feed details[data-job]')?.dataset.job;
       stopDetails?.();
       results.innerHTML = rows.map(row=>listing(row,bookmark)).join('');
-      stopDetails=installDetails(results,read,prepareJob && ((id,description)=>{
+      const withListing=use=>(id,description)=>{
         // Only rendered listings have passed the employer link allowlist.
         const row=rows.find(job=>String(job?.id)===id);
         const url=listingUrl(row);
-        if (!disposed && url) prepareJob({
+        if (!disposed && url) use({
           title:row.title,company:row.employer,url,excerpt:description,
           collected:true,observedLabel:when(row.observed)
         });
-      }));
+      };
+      const remember=withListing(job=>rememberBrief(searchState,job));
+      // Reuse the detail read for this listing only, never a later overview or a cancelled search.
+      const readDetails=async(params,signal)=>{
+        const result=await read(params,signal);
+        const description=result?.data?.description;
+        if(params.listing_id&&!signal.aborted&&!result?.error&&typeof description==='string'&&description.trim()){
+          remember(String(params.listing_id),description);
+        }
+        return result;
+      };
+      stopDetails=installDetails(results,readDetails,prepareJob&&withListing(prepareJob));
       for (const panel of results.querySelectorAll('details[data-job]')) {
         if (expanded.has(panel.dataset.job)) panel.open=true;
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});

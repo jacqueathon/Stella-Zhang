@@ -2,10 +2,13 @@ import {postingText} from './match-description.mjs';
 import {matchDetails} from './job-detail.mjs';
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
+import {historyBonus} from './career-history.mjs';
 
 // Display only. Keep the original document out of ranking, saved jobs and
 // downstream tools. The entry expires with its in-memory search result.
 const descriptions=new WeakMap();
+// Keep optional résumé signals private to this search and this profile instance.
+const histories=new WeakMap();
 
 // Query a public Python-trained index locally. No profile or identity is sent to employers.
 const words = value => String(value || '').toLowerCase().match(/[a-z][a-z0-9]+/g) || [];
@@ -69,7 +72,7 @@ function listing(board, company, row, checked) {
   return valid(job,Date.parse(checked)) ? job : null;
 }
 
-export async function searchBoards(model,profile,get=fetch,signal) {
+export async function searchBoards(model,profile,get=fetch,signal,history) {
   const read=async (board,id='')=>{
     signal?.throwIfAborted();
     const timeout=AbortSignal.timeout(12000);
@@ -112,6 +115,8 @@ export async function searchBoards(model,profile,get=fetch,signal) {
   signal?.throwIfAborted();
   catalog.jobs=confirmed.filter(Boolean);
   catalog.unconfirmed=shortlist.length-catalog.jobs.length;
+  const bonus=historyBonus(history,model,encode);
+  if(bonus) histories.set(catalog,{profile,bonus});
   return catalog;
 }
 function valid(job, now) {
@@ -201,8 +206,13 @@ function postingSignals(job,body='') {
   return [...signals];
 }
 
+export {valid as validLiveJob};
 export function recommend(index, profile, now=Date.now(), limit=6) {
   return selectMatches(index,profile,now,limit,false);
+}
+
+function mentionsSkill(job,title,skill) {
+  return job.skills.includes(skill) || (words(skill).length && words(skill).every(w=>title.has(w)));
 }
 
 function selectMatches(index,profile,now,limit,checkingDetails) {
@@ -227,6 +237,7 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   }
   const norm = Math.hypot(...vector);
   const preferred = preferredAreas(profile.location||'');
+  const history = histories.get(index);
   const candidates = [];
   for (const job of index.jobs) {
     if (!valid(job, now)) continue;
@@ -236,7 +247,7 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     const matched = tokens=>[...new Set(tokens.map(w=>forms.get(titleTerm(w))).filter(Boolean))];
     const target = matched(targets);
     const overlap = matched(interests).filter(w=>!target.includes(w));
-    const shared = skills.filter(s=>job.skills.includes(s) || (words(s).length && words(s).every(w=>title.has(w))));
+    const shared = skills.filter(s=>mentionsSkill(job,title,s));
     const location=' '+words(job.location).join(' ')+' ';
     const local = preferred.some(area=>matchesArea(area,location,job.location));
     const signals=job.signals || postingSignals(job,job.excerpt);
@@ -270,9 +281,17 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
     const titleHits = fullTarget || exact ? target.length : target.filter(w=>!starter.test(w)).length;
     const relevance = similarity*5 + (exact?3.5:0) + titleBonus + 3.5*titleHits*(specific?1:0.3) + 2.2*overlap.length
       + (related.length?3+0.9*related.length:0) + Math.min(shared.length,4)*1.15;
-    const score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
+    let score = tooSenior || wrongStage ? relevance*0.25 : relevance + preferences*(aligned?1:0.25)
       - (experienced && !wantsSenior?(wantsEarly?4:1.5):0);
     if (!(score>0)) continue;
+    // Preserve the title-first shortlist and existing eligibility and stage checks.
+    if (history?.profile===profile && aligned && !tooSenior && !wrongStage && (!experienced || wantsSenior)) {
+      // A full-time internship can match the schedule but still be the wrong stage.
+      const placement = signals.includes('Internship') || signals.includes('Co-op');
+      if (!placement || !profile.opportunity || ['Internship','Co-op'].includes(profile.opportunity)) {
+        score += history.bonus(job);
+      }
+    }
     const reasons = [];
     if (exact) reasons.push('Target title: '+job.title);
     else if (target.length) reasons.push('Target title terms: '+target.join(', '));
@@ -326,36 +345,52 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
   return selected;
 }
 
-export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader) {
+function matchEvidence(job,profile,reason) {
+  const title=new Set(words(job.title));
+  const skills=(profile.skills||[]).filter(s=>s.trim() && mentionsSkill(job,title,s.toLowerCase().trim()));
+  const evidence=skills.length
+    ? '<span>Skills mentioned</span>'+escapeText(skills.slice(0,3).join(' · '))+(skills.length>3?' +'+(skills.length-3):'')
+    : '<span>Why it fits</span>'+escapeText(reason);
+  return '<p class="match-evidence">'+evidence+'</p>';
+}
+
+export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader,{compact=false,checked=''}={}) {
   const e=escapeText;
-  if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
+  const browse='<button type="button" class="text-button" data-action="jobtab" data-tab="feed">Browse Explore jobs</button>';
+  if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>'+browse;
   const results=recommend(index,profile,now);
   const fresh=index.sources.filter(s=>s.checked && now-Date.parse(s.checked)>=0 && now-Date.parse(s.checked)<86400000);
   const missing=index.sources.length-fresh.filter(s=>!s.error).length;
   const empty = !fresh.length ? 'The last check has expired. Search again for current openings.'
     : index.unconfirmed && !index.jobs.length ? 'Could not verify any shortlisted postings. Please try again.'
-    : 'No relevant openings found. Try a more specific goal or add skills.';
+    : 'No relevant openings on the boards checked. Try a different goal or browse the wider catalogue in Explore jobs.';
   const cards=results.map(({job,reasons,cautions})=>{
     const stamp=(job.published?'Published '+job.published+' · ':'')+(job.cached?'Cached · ':'')+'Board checked '+date(job.checked);
     const header=matchHeader?.(job,bookmark,stamp);
     const source=descriptions.get(job);
     return `<article class="panel research-card" data-match-id="${e(job.id)}">
     ${header||`<p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>`}
-    <details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
+    ${compact?matchEvidence(job,profile,reasons[0]):''}<details class="z-match" data-match-url="${e(job.url)}"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
+    <section class="role-read-status" data-role-state role="status"></section>
+    <section data-role-summary></section>
     ${firstStep}
     ${header?'':historyBadge(job.company)}
-    <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
+    <p><strong>Why it fits the shortlist</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     ${header?'':'<small>'+e(stamp)+'</small>'}
-    ${source?matchDetails(postingText(source)):''}
+    <div data-role-body>${source?matchDetails(postingText(source)):''}</div>
     ${jobPath(job,`<a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}`)}
     </details>
     ${header?'':bookmark?.(job)||''}</article>`;
   }).join('');
+  const heading=compact ? (results.length===1?'1 match':results.length+' matches') : 'Roles to consider';
+  const compare=compact
+    ? '<button class="btn outline coach-button" data-action="coach" data-tool="patterns" aria-label="Compare skills across matches">Compare skills<span> across matches</span></button>'
+    : '<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>';
   return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
-  <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
-  ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
-  ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'}
+  <h2>${heading}</h2><p class="subtitle">${compact&&checked?'Last checked '+e(checked)+' · ':''}${fresh.length} boards checked within 24 hours${compact?'. ':' · '}${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
+  ${withCoach && results.length>1?compare:''}
+  ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'+browse}
   <details><summary>Sources and coverage</summary><ul>${index.sources.map(s=>`<li>${e(s.company)} · ${s.checked?e(date(s.checked))+' · '+e(s.count)+' listed':'no data'}${s.error?' · refresh failed':''}</li>`).join('')}</ul>
   <p>Ranked by similarity to posting text, title and skill matches, location and career stage. Coverage is limited to these boards. A listing is evidence of publication, not a guarantee of eligibility or hiring.</p></details></section>`;
 }

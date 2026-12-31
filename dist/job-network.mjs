@@ -117,7 +117,7 @@ function lookupButton(kind,label,brand){
   </button>`;
 }
 
-export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,inJobs=false){
+export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,inJobs=false,localOnly=false){
   const brand=inJobs?'Z2.0ai':'HydraStack';
   const {employer:company,role,back}=job;
   const team=teamFor(role);
@@ -141,7 +141,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
         <div data-group="${kind}">${kind==='alumni'?`<div><strong>Alumni</strong>
           <label>University or college<input data-school maxlength="120" value="${esc(school)}" placeholder="Enter your school to search"></label>
           <small>Search for alumni at this company. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label,brand)}</div>`).join('')}</div>
-      <div data-matches hidden></div>`:`<a href="/account/">Sign in to search ${brand}</a>`}
+      <div data-matches hidden></div>`:localOnly?'<small>Using contacts available on this device.</small>':`<a href="/account/">Sign in to search ${brand}</a>`}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}${p.url?evidenceBadge(p,company,school):''}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}

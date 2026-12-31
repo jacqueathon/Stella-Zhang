@@ -1,0 +1,180 @@
+// Run against isolated static assets only. Every external request is blocked.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {resolve,extname,sep} from 'node:path';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL?pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href:'playwright');
+const root=fileURLToPath(new URL('../../dist/',import.meta.url));
+const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH,headless:true});
+try {
+ for(const theme of ['hissy','standard'])for(const width of [1280,390,320]){
+  const context=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.route('**/*',async r=>{
+    const u=new URL(r.request().url());
+    if(u.origin!=='https://workspace.test'||r.request().method()!=='GET')return r.abort();
+    if(u.pathname==='/account/config.mjs')return r.fulfill({contentType:'text/javascript',
+      body:"export const projectUrl='https://workspace.test';export const publicKey='sb_publishable_fixture';"});
+    if(u.pathname==='/account/supabase.js')return r.fulfill({contentType:'text/javascript',
+      body:"window.supabase={createClient:()=>({auth:{onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null))}}})}"});
+    const path=resolve(root,'.'+u.pathname+(u.pathname.endsWith('/')?'index.html':''));
+    if(!path.startsWith(root))return r.abort();
+    const contentType={'.mjs':'application/javascript','.js':'application/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(path)];
+    try{await r.fulfill({body:await readFile(path),contentType})}
+    catch{await r.fulfill({status:404,body:''})}
+  });
+  await context.addInitScript(t=>localStorage.setItem('hydrastack.appearance.v1',t),theme);
+  const p=await context.newPage();
+  const errors=[];
+  p.on('pageerror',e=>{errors.push(e.message); console.error(e.stack)});
+  p.setDefaultTimeout(4000);
+  async function check(s){
+    if(process.env.JOURNEY_SHOTS)await p.screenshot({path:process.env.JOURNEY_SHOTS+'/'+theme+width+s+'.png'});
+    const size=await p.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
+    assert.ok(size[0]<=size[1]+1,theme+' '+s+' overflows '+size);
+    assert.deepEqual(errors,[]);
+  }
+  const click=selector=>p.locator(selector).first().click();
+  const openGuide=async()=>{
+    if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
+    await p.waitForSelector('.sj-chat:visible');
+  };
+  const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
+  await p.goto('https://workspace.test/');
+  await p.waitForSelector('#how-it-works');
+  assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
+  await check('landing');
+  await click('.cover a[href="/account/?view=signup"]');
+  await p.waitForSelector('#credentials input[name=email]');
+  assert.equal(await p.locator('#credentials input[name=password]').getAttribute('autocomplete'),'new-password');
+  assert.equal(await p.locator('#account-panel a[href*="/demo/"]').count(),0);
+  assert.doesNotMatch(await p.locator('#account-panel').innerText(),/sample job walkthrough|Alex Rivera/i);
+  await check('signup');
+  await p.goto('https://workspace.test/');
+  await click('[href="#how-it-works"]');
+  await p.waitForURL('**/#how-it-works');
+  await click('.faq-list summary');
+  await click('.faq-list a[href="/demo/"]');
+  await p.waitForSelector('.route-index');
+  assert.equal(await p.locator('[data-action="choose"]').count(),2);
+  await p.goto('https://workspace.test/demo/?guide=alex');
+  await p.waitForSelector('.route-index');
+  assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
+  assert.deepEqual(await p.locator('[data-action="choose"]').evaluateAll(buttons=>buttons.map(b=>b.dataset.id)),['maya','jordan']);
+  await check('picker');
+  const automatic=theme==='hissy'&&width===1280;
+  if(automatic)await p.emulateMedia({reducedMotion:'no-preference'});
+  await click('[data-action="choose"][data-id="maya"]');
+  await p.mouse.move(1,1);
+  await p.waitForSelector('.mr-home .mr-lines > li:visible');
+  await p.evaluate(()=>document.fonts.ready);
+  await check('home');
+  const edges=await p.locator('.h-launch:visible,hs-market.mr-home,.fy').evaluateAll(nodes=>
+    nodes.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right)]}));
+  assert.equal(edges.length,theme==='hissy'?3:2);
+  for(const pair of edges)assert.deepEqual(pair,edges[0]);
+  const rows=p.locator('.mr-lines > li'),visible=p.locator('.mr-lines > li:visible');
+  const total=await rows.count(),number=p.locator('.mr-counter');
+  const playing=()=>p.locator('.mr-home').evaluate(el=>el.classList.contains('mr-playing'));
+  const headlines=()=>p.locator('.mr-lines strong').allTextContents();
+  const original=await headlines();
+  const switchTo=async id=>{
+    await p.locator('hs-theme:visible .toggle').first().click();
+    await p.locator('hs-theme:visible [data-id='+id+']:visible').first().click();
+  };
+  const standard=async()=>{
+    assert.equal(await p.locator('.mr-home .mr-player,.mr-home .mr-studio,.mr-home [data-news]').count(),0);
+    assert.equal(await p.locator('.mr-home .mr-topic').count(),total);
+    assert.equal(await visible.count(),3);
+    assert.equal(await playing(),false);
+    assert.deepEqual(await headlines(),original);
+    assert.equal(await p.locator('.mr-home').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+  };
+  assert.ok(total>=8);
+  const first=await rows.first().innerText();
+  if(theme==='standard'){
+    await standard();
+    await switchTo('hissy');
+    await p.waitForSelector('.mr-anchor');
+    assert.deepEqual(await headlines(),original);
+    await switchTo('standard');
+    await standard();
+  }else{
+    assert.equal(await p.locator('.mr-anchor').count(),1);
+    assert.equal(await visible.count(),width<=760?1:3);
+    assert.equal(await rows.evaluateAll(items=>items.every(row=>row.inert===(row.getAttribute('aria-hidden')==='true'))),true);
+    if(automatic)await p.waitForSelector('.mr-playing');
+    assert.equal(await playing(),automatic);
+    if(automatic){
+      await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
+      assert.notEqual(await rows.first().innerText(),first);
+      assert.equal(await p.locator('.sj-teaser').isVisible(),false);
+      assert.equal(await p.locator('.sj-launcher').isVisible(),true);
+      await p.locator('.mr-lines').hover();
+      assert.equal(await playing(),false);
+      await p.mouse.move(1,1);
+      await p.waitForSelector('.mr-playing');
+      await click('[data-news=rotate]');
+      assert.equal(await playing(),false);
+      await click('[data-news=previous]');
+    }
+    assert.equal(await number.textContent(),'1 / '+total);
+    await click('[data-news=previous]');
+    assert.equal(await number.textContent(),total+' / '+total);
+    await click('[data-news=next]');
+    assert.equal(await rows.first().innerText(),first);
+    await switchTo('standard');
+    await standard();
+    await switchTo('hissy');
+    await p.waitForSelector('.mr-anchor');
+  }
+  const all=theme==='hissy'?'[data-news=all]':'.mr-more';
+  await click(all);
+  assert.equal(await visible.count(),total);
+  assert.equal(await playing(),false);
+  await check('all');
+  await click(all);
+  assert.equal(await visible.count(),theme==='hissy'&&width<=760?1:3);
+  await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  assert.equal(await p.locator('[data-intent]').count(),8);
+  await openGuide();
+  await click('[data-intent="practice"]');
+  await click('#leadTaskForm button[type=submit]');
+  await p.waitForSelector('[data-section="tasks"]');
+  assert.match(await p.locator('#main').innerText(),/Build a project using Python/);
+  await check('tasks');
+  await nav('radar');
+  await p.waitForSelector('.mr-compare select');
+  await check('radar');
+  await click('.mr-compare [data-action="save"]');
+  await p.waitForSelector('.mr-compare [data-action="save"][aria-pressed=true]');
+  await click('.mr-compare [data-action="save"][aria-pressed=true]');
+  await p.waitForSelector('#leadRemovalDescription');
+  await click('#modal [data-action=close]');
+  assert.equal(await p.locator('.mr-compare [aria-pressed=true]').count(),1);
+  await nav('home');
+  await openGuide();
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.sj-launcher:visible');
+  await openGuide();
+  await check('start');
+  await click('[data-intent="practice"]');
+  await p.waitForSelector('#leadTaskForm');
+  await click('#modal [data-action=close]');
+  await openGuide();
+  await click('[data-intent="graduate"]');
+  await p.waitForSelector('.sj-goal');
+  await click('[data-action=plan-week]');
+  assert.match(await p.locator('#leadTaskForm input[name=title]').inputValue(),/Shortlist two roles/);
+  await click('#modal [data-action=close]');
+  await click('[data-action=dismiss-goal]');
+  assert.equal(await p.locator('.sj-goal').count(),0);
+  await nav('jobs');
+  await p.waitForSelector('[data-action="job"]');
+  await check('jobs');
+  await nav('network');
+  await p.waitForSelector('.network-tabs');
+  await check('network');
+  await context.close();
+  console.log(theme,width,'demo passed');
+ }
+}finally{await browser.close()}

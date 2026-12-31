@@ -7,6 +7,7 @@ import { publicSettings } from './settings.mjs';
 import { linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName } from './linkedin.mjs';
 import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
 import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
+import {careerHistoryReader} from '../career-history.mjs';
 
 const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
@@ -107,7 +108,8 @@ async function openDashboard(values, ticket) {
       if(!current())return null;
       const {data,error}=await client.rpc('hydra_intel_brief_v30',{p_employer:employer}).abortSignal(signal);
       return !error&&current()?data:null;
-    });
+    }, careerHistoryReader(client, dashboardOwner,
+      () => ticket === generation && session?.user?.id === dashboardOwner));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -238,6 +240,7 @@ function clearPrivate() {
   resetSchool();
   byId('skill-results').textContent = '';
   byId('skill-tools').open = false;
+  byId('profile-options').open = false;
   workspace.hidden = true;
   byId('reload').hidden = true;
   byId('identity').textContent = '';
@@ -316,6 +319,16 @@ function rejectSession() {
 async function loadWorkspace() {
   const ticket = ++generation;
   const { access_token: token, user } = session;
+  // Fetch only public code while awaiting the profile. Mounting still requires
+  // the current session, a successful read and the matching generation.
+  const hint=document.querySelector('link[data-dashboard-entry]');
+  if(hint?.dataset?.dashboardEntry && !['workspace','settings','newsroom','signup'].includes(requestedView)){
+    const link=document.createElement('link');
+    link.rel='modulepreload';
+    link.href=hint.dataset.dashboardEntry;
+    document.head.append(link);
+    delete hint.dataset.dashboardEntry;
+  }
   // Replace a loaded draft and its revision only after the read succeeds.
   workspaceBusy(true);
   byId('reload').hidden = true;
@@ -335,6 +348,10 @@ async function loadWorkspace() {
     matchingAvailable = available;
     expanded = detailed;
     byId('matching-details').hidden = !available;
+    byId('profile-options').open = Boolean(data);
+    byId('options-label').textContent = available
+      ? 'Add preferences, experience or a reminder (optional)'
+      : 'Add a reminder (optional)';
     byId('profile-error').hidden = true;
     byId('matching-fields').hidden = !available;
     byId('matching-notice').hidden = available;
@@ -363,9 +380,9 @@ async function loadWorkspace() {
     }
     byId('account-title').textContent = data ? 'Your career profile' : 'Set up your workspace';
     workspace.hidden = false;
-    status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (expanded ?
-      'Start with your name, goal, focus and skills. Everything else is optional.' :
-      available ? 'Additional preferences will be available after the workspace update.' : 'Add your name and career goal.'));
+    status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (available
+      ? 'Start with your name, goal, focus and skills. Everything else is optional.'
+      : 'Add your name and career goal.'));
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
@@ -413,6 +430,13 @@ byId('skill-scan').onclick = async () => {
   }
 };
 
+// If a user collapses a partially edited custom location, keep the invalid
+// field reachable for native validation. Collapsing never clears a preference.
+workspace.addEventListener?.('invalid', event => {
+  const options = byId('profile-options');
+  if (options.contains(event.target)) options.open = true;
+}, true);
+
 workspace.onsubmit = async event => {
   event.preventDefault();
   if (!session || revision === undefined || workspace.hidden) return;
@@ -430,6 +454,7 @@ workspace.onsubmit = async event => {
     values = {...basicWorkspace(values), ...(matchingAvailable ? matchingFields(values, expanded) : {})};
   }
   catch (error) {
+    byId('profile-options').open = true;
     byId('profile-error').textContent = error.message;
     byId('profile-error').hidden = false;
     return;
@@ -488,6 +513,8 @@ function credentialMode() {
   byId('mode').textContent = creating ? 'Use existing account' : 'Create an account';
   login.elements.password.autocomplete = creating ? 'new-password' : 'current-password';
   login.elements.password.minLength = creating ? 8 : 1;
+  byId('password-help').hidden = !creating;
+  byId('password-help').textContent = creating ? 'Use at least 8 characters.' : '';
 }
 byId('mode').onclick = () => {
   creating = !creating;
@@ -511,7 +538,7 @@ async function credentialsAction(action) {
     } else if (action === 'signup') {
       const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: callbackUrl } });
       if (error) throw error;
-      if (ticket === generation) status('Check your email to confirm your account, then sign in.');
+      if (ticket === generation) status('Check your email to confirm your account. If prompted, sign in after confirming.');
     } else {
       const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;

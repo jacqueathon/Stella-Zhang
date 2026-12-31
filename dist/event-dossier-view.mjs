@@ -1,16 +1,11 @@
 // Markup for the event dossier. app.mjs owns state and click handling; this module only
 // turns a dossier (see event-dossier.mjs) into HTML. Every value is escaped here.
-import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {addStylesheet, escapeHtml as esc, safeUrl} from './core.mjs';
 import {agendaToText, speakersToText} from './event-dossier.mjs';
 
 // The stylesheet is added on first use so both entry pages pick it up without editing them.
 export function ensureDossierStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('event-dossier-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'event-dossier-style';
-  link.rel = 'stylesheet';
-  link.href = '/event-dossier.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'event-dossier-style', '/event-dossier.css');
 }
 
 const day = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) : 'Date not set';

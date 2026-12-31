@@ -39,7 +39,7 @@ test('follow-ups count exact links only and preserve notes and escaped titles',(
   const tasks=[{sourceLeadId:'a',completed:true},{sourceLeadId:'a',completed:false},
     {sourceLeadId:'b',completed:false},{title:'Analyst',practiceRole:'Accountant'}];
   assert.deepEqual([...followUpCounts(tasks)],[['a',{completed:1,open:1}],['b',{completed:0,open:1}]]);
-  const entry={id:'a',title:'Analyst <i>',item:{type:'job',company:'Data & Co'},lead:{notes:'Email <name>',stage:'Waiting'}};
+  const entry={id:'a',expanded:true,title:'Analyst <i>',item:{type:'job',company:'Data & Co'},lead:{notes:'Email <name>',stage:'Waiting'}};
   const html=boardContent(new Map([['Waiting',[entry]]]),{customer:true,icon:()=>'',progressCard:v=>v,tasks});
   assert.match(html,/Follow-ups · 1 open · 1 completed/);
   assert.match(html,/Email &lt;name&gt;/);

@@ -19,7 +19,7 @@ const entry=`
   },false,async()=>({rows:[],total:0}));
 `;
 const origin='https://planner.test';
-const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL});
+const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL,executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH});
 try{
   for(const [width,height] of [[1440,900],[390,844],[320,640]]){
     const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,reducedMotion:width===390?'reduce':'no-preference'});
@@ -46,7 +46,8 @@ try{
       assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     };
     await page.goto(origin+'/account/index.html');
-    await page.locator('[data-action=style-skip]').click();
+    await page.locator('.deck-stop[data-view=progress]').waitFor();
+    if(await page.locator('[data-action=style-skip]').isVisible())await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await open();
     await button('Find a role').waitFor();
@@ -148,6 +149,22 @@ try{
     await close();
     await page.locator('#main').getByText('Updated from planner',{exact:true}).waitFor();
     assert.equal(await page.locator('#taskForm [name=title]').inputValue(),'Unsaved draft');
+    const field=page.locator('[data-search=tasks]');
+    const form=await page.locator('#taskForm').elementHandle();
+    await field.fill('practice');
+    assert.equal(await page.locator('.td-row').count(),2);
+    await field.fill('');
+    await page.locator('.td-row').nth(3).waitFor();
+    assert.ok(await form.evaluate(node=>node.isConnected),'search should keep the draft form');
+    const remaining=await page.locator('.td-row').last().elementHandle();
+    const first=page.locator('[data-task-toggle]').first();
+    await first.click();
+    await page.locator('.td-row').nth(3).waitFor({state:'detached'});
+    assert.ok(await remaining.evaluate(node=>node.isConnected),'one completion should keep unrelated rows');
+    assert.equal(await page.locator('.td-row').count(),3);
+    assert.equal(await page.locator('.task-filters [data-filter=completed] span').textContent(),'1');
+    assert.equal(await page.locator('#taskForm [name=title]').inputValue(),'Unsaved draft');
+    assert.ok(await page.locator('.task-filters .active').evaluate(node=>node===document.activeElement));
     await nav('jobs');
     await page.locator('.job-tabs [data-tab=feed]').click();
     const tabs=page.locator('.z-jobs .job-tabs');

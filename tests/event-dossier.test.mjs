@@ -7,7 +7,10 @@ import {profiles} from '../dist/data.mjs';
 import {exportWorkspace, readWorkspaceBackup} from '../dist/workspace-backup.mjs';
 import {initialState} from '../dist/core.mjs';
 
-const [alex, maya, jordan] = profiles;
+const [maya, jordan] = profiles;
+const marketing = {...maya, focus:'Marketing & growth', degree:'MS Business Analytics',
+  skills:['Marketing','Campaigns','Excel','Customer insights'], goal:'Work in marketing analytics',
+  experience:'Three years in brand campaigns and marketing communications.'};
 const event = id => researchedEvents.find(item => item.id === id);
 const today = '2026-12-19';
 
@@ -28,12 +31,12 @@ test('researched events are complete, dated after the snapshot and link to https
 
 test('relevance follows the profile, with the event’s main subject counting most', () => {
   const score = (id, profile) => eventRelevance(event(id), profile).score;
-  assert.equal(score('smmw-2027', alex), 100);
-  assert.ok(score('smmw-2027', alex) > score('smmw-2027', jordan));
+  assert.equal(score('smmw-2027', marketing), 100);
+  assert.ok(score('smmw-2027', marketing) > score('smmw-2027', jordan));
   assert.equal(score('uc-health-cdi2-2027', maya), 100);
   assert.ok(score('uc-health-cdi2-2027', maya) > score('uci-health-care-forecast-2027', maya));
   assert.equal(eventRelevance(event('acg-oc-crisis-comms-2027'), jordan).label, 'Strong fit');
-  const stretch = eventRelevance(event('acg-oc-crisis-comms-2027'), alex);
+  const stretch = eventRelevance(event('acg-oc-crisis-comms-2027'), marketing);
   assert.equal(stretch.label, 'A stretch');
   assert.match(stretch.gaps[0], /Nothing in your profile points there yet/);
   // A campus career fair is never a stretch, whatever the focus.
@@ -80,11 +83,11 @@ test('speaker types choose fitting questions', () => {
 });
 
 test('events without speakers or after their date still produce a usable dossier', () => {
-  const fair = buildDossier(event('uci-spring-career-fair-2027'), alex, {today});
+  const fair = buildDossier(event('uci-spring-career-fair-2027'), marketing, {today});
   assert.equal(fair.speakers.length, 0);
   assert.equal(fair.generalQuestions.length, 4);
   assert.match(fair.tasks[1].title, /^Prepare three questions to ask at/);
-  const past = buildDossier(event('sznvc-workshop-4-2027'), alex, {today: '2027-06-01'});
+  const past = buildDossier(event('sznvc-workshop-4-2027'), marketing, {today: '2027-06-01'});
   assert.equal(past.upcoming, false);
   assert.deepEqual(past.tasks.map(task => task.due), ['', '', '']);
 });

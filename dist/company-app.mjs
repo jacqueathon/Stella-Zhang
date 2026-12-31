@@ -2,7 +2,7 @@
 // so the dashboard file itself changes in only a few places.
 import {companyPackages} from './company-data.mjs';
 import {nextSteps, normalizePackage, readPosting, resumeLimit, parseResume, rolesFor, savePerson, unlocked} from './company-package.mjs';
-import {companyPage, ensureCompanyStyles, homeCard, messagesView, personForm, postingForm} from './company-view.mjs';
+import {companyHeading, companyPage, ensureCompanyStyles, homeCard, messagesView, personForm, postingForm} from './company-view.mjs';
 import {readResumeFile, resumeDocx} from './company-docx.mjs';
 import {verifyResume} from './resume-integrity.mjs';
 import {sampleResumes} from './company-sample.mjs';
@@ -11,10 +11,11 @@ const company = companyPackages[0];
 export function createCompanyPackages(host) {
   let ui = {}, owner = null;
   const doc = host.document, $ = selector => doc.querySelector(selector);
+  const isHissy = () => doc.documentElement.dataset.hsTheme === 'hissy';
   const mine = () => { const id = host.owner(); if (owner !== id) { owner = id; ui = {step: 'network', role: '', part: 'informational', editingBase: false}; } return ui; };
   const state = () => host.state(), pack = (from = state()) => normalizePackage(from?.companies?.[company.id]);
   const base = () => String(state()?.resumeText || '').slice(0, resumeLimit);
-  const role = () => { const roles = rolesFor(company, pack()); return roles.find(item => item.id === mine().role) || roles[0]; };
+  const role = (current = pack()) => { const roles = rolesFor(company, current); return roles.find(item => item.id === mine().role) || roles[0]; };
   const redraw = focus => { host.refresh(); if (focus) $(focus)?.focus({preventScroll: false}); };
   const save = change => host.write(next => { next.companies = {...next.companies, [company.id]: change(pack(next))}; });
   const fail = (selector, error) => { const note = $(selector); if (note) { note.textContent = error.message; note.hidden = false; } };
@@ -23,7 +24,7 @@ export function createCompanyPackages(host) {
   const canExport = value => { const result=verifyResume(base(),value); if(!result.verified) host.toast('Not source-verified. Update your main resume with only true evidence, then tailor again.'); return result.verified; };
   const actions = {
     open() { mine(); host.open(); },
-    step(button) { mine().step = button.dataset.step; redraw('.company-steps [aria-current]'); },
+    step(button) { mine().step = button.dataset.step; delete ui.draft; redraw('.company-steps [aria-current]'); },
     part(button) { mine().part = button.dataset.part; redraw('.company-parts .active'); },
     role(button) { mine().role = button.dataset.id; redraw('.company-role.active'); },
     person(button) { const person = pack().people.find(item => item.id === button.dataset.id); host.openModal(person ? `Update ${person.name}` : 'Add a person', personForm(company, person), `${company.short} network`.toUpperCase()); },
@@ -57,12 +58,12 @@ export function createCompanyPackages(host) {
   };
   const forms = {
     async companyPersonForm(form, values) {
-      const id = form.dataset.id || `person-${crypto.randomUUID()}`, before = unlocked(pack());
+      const id = form.dataset.id || `person-${crypto.randomUUID()}`, gated = isHissy() && !unlocked(pack());
       try {
         const {ownsView} = await save(now => savePerson(now, values, id));
         if (!ownsView) return;
         host.modal.close(); redraw();
-        host.toast(!before && unlocked(pack()) ? 'Resumes and interview prep are open' : 'Saved');
+        host.toast(gated && unlocked(pack()) ? 'Resumes and interview prep are open' : 'Saved');
       } catch (error) { fail('#companyPersonError', error); }
     },
     async companyPostingForm(form, values) {
@@ -91,6 +92,25 @@ export function createCompanyPackages(host) {
     if (installed) return;
     installed = true;
     ensureCompanyStyles(doc);
+    doc.addEventListener('hs-appearance', () => {
+      const header = $('.company-head');
+      if (!header) return;
+      const view = mine();
+      if (view.step === 'network') return host.refresh();
+      if (unlocked(pack())) {
+        header.innerHTML = companyHeading(company, isHissy());
+        return;
+      }
+      // Hissy still gates prep. Keep unsaved text across a round trip to that theme.
+      const editor = $('.company-body textarea[name=resume]');
+      if (editor && editor.value !== editor.defaultValue) view.draft = {id: editor.form.id, text: editor.value};
+      host.refresh();
+      if (view.draft && !isHissy()) {
+        const box = $(`#${view.draft.id} textarea`);
+        if (box) { box.value = view.draft.text; box.dispatchEvent(new Event('input', {bubbles: true})); }
+        delete view.draft;
+      }
+    });
     doc.addEventListener('click', event => {
       const button = event.target.closest?.('[data-action^="company-"]');
       if (button && state()) actions[button.dataset.action.slice(8)]?.(button);
@@ -122,8 +142,19 @@ export function createCompanyPackages(host) {
   return {
     page() {
       install();
-      const view = mine();
-      return companyPage(company, pack(), {...view, role: role(), base: base(), profile: state().profile, sample: Boolean(sampleResumes[state().profile.id]), known: host.known(), vaultPanel: host.resumeVaultPanel?.() || ''});
+      const current = pack(), view = {...mine(), hissy: isHissy()};
+      if (view.step === 'network') {
+        view.known = host.known();
+        if (!view.hissy) view.tasks = nextSteps(company, host.today());
+      } else if (view.step !== 'company') {
+        view.role = role(current);
+        view.base = base();
+        if (view.step === 'resumes') {
+          view.sample = Boolean(sampleResumes[state().profile.id]);
+          view.vaultPanel = host.resumeVaultPanel?.();
+        }
+      }
+      return companyPage(company, current, view);
     },
     card() { install(); return homeCard(company, pack()); },
   };

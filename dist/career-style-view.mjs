@@ -3,14 +3,10 @@
 import {escapeHtml as esc} from './core.mjs';
 import {styleQuestions, scoreStyle, matchFamilies, describeStyle, rolesFor, targetIndustries, lookingFor} from './career-style.mjs';
 
-// The stylesheet is added on first use so both entry pages pick it up without editing them.
+import {addStylesheet} from './core.mjs';
+
 export function ensureStyleStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('career-style-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'career-style-style';
-  link.rel = 'stylesheet';
-  link.href = '/career-style.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'career-style-style', '/career-style.css');
 }
 
 const disclaimer = 'A reflection tool, not a test. It borrows ideas from Myers-Briggs preferences and CliftonStrengths domains but is neither assessment and is not affiliated with them. It does not measure ability.';
@@ -46,7 +42,7 @@ export function aboutForm(about = {}, {account = null, demo = false} = {}) {
     <div class="form-grid">${input('Another industry (optional)', 'otherIndustry', about.otherIndustry, 'maxlength="60"')}
       ${input('Job titles you have in mind (optional)', 'roles', about.roles, 'maxlength="200" placeholder="Marketing analyst, product analyst"')}</div>
     ${input('LinkedIn profile (optional)', 'linkedin', about.linkedin, 'maxlength="200" placeholder="linkedin.com/in/name" inputmode="url"')}
-    <div class="form-actions"><button type="button" class="btn outline" data-action="close">Save for later</button><button class="btn">Next: the questions</button></div>
+    <div class="form-actions"><button type="submit" class="btn outline" formnovalidate name="pause" value="yes">Save for later</button><button class="btn">Next: the questions</button></div>
   </form>`;
 }
 
@@ -91,7 +87,7 @@ function familyCard(item, jobs, rank) {
     ${item.skilled.length ? `<p class="style-note">Skills you already list that count here: ${esc(item.skilled.join(', '))}.</p>` : ''}
     ${item.stretch ? `<p class="style-stretch">${esc(item.stretch)}</p>` : ''}
     <p class="facts">Titles to search for: ${esc(item.titles.join(', '))}.</p>
-    ${roles.length ? `<div class="style-roles"><span>In your job list</span>${roles.map(job => `<button type="button" class="text-button" data-action="job" data-id="${esc(job.id)}">${esc(job.title)} · ${esc(job.company)}</button>`).join('')}</div>` : ''}
+    ${roles.length ? `<div class="style-roles"><span>Archived examples · recheck availability</span>${roles.map(job => `<button type="button" class="text-button" data-action="job" data-id="${esc(job.id)}">${esc(job.title)} · ${esc(job.company)}</button>`).join('')}</div>` : ''}
   </article>`;
 }
 

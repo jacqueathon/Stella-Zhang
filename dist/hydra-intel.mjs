@@ -68,7 +68,20 @@ function revenue(chart,employer){
   </figure>`;
 }
 
-export function briefMarkup(row,employer,now=Date.now()){
+export function listingMix(departments,openings){
+  const tags=Object.entries(departments).filter(([key,n])=>n&&key!=='unknown')
+    .sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const other=openings-(departments.unknown||0)-tags.reduce((sum,[,n])=>sum+n,0);
+  if(other)tags.push(['Other functions',other]);
+  if(departments.unknown)tags.push(['unclassified',departments.unknown]);
+  return tags.map(([name,value])=>({name,value,percent:value/openings*100}));
+}
+
+export function briefMarkup(row,employer,now){
+  return buildBrief(row,employer,now)?.html||'';
+}
+
+function buildBrief(row,employer,now=Date.now()){
   if(!validName(employer)||row?.employer!==employer||!text(row.hiring_at))return '';
   const at=Date.parse(row.hiring_at);
   if(!Number.isFinite(at)||at>now||now-at>=maxAge)return '';
@@ -88,12 +101,9 @@ export function briefMarkup(row,employer,now=Date.now()){
   const plot=chart&&revenue(chart,employer);
   if(chart!==null&&!plot)return '';
 
-  const tags=groups.filter(([key,n])=>n&&key!=='unknown').sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const rest=openings-(departments.unknown||0)-tags.reduce((sum,[,n])=>sum+n,0);
-  if(rest)tags.push(['Other functions',rest]);
-  if(departments.unknown)tags.push(['unclassified',departments.unknown]);
+  const tags=listingMix(departments,openings);
   const total=count.format(openings)+' '+(openings===1?'listing':'listings');
-  return `<details><summary>
+  const html=`<details><summary>
     ${icon(employer,'industry')}<span><strong>Hydra Intel</strong> · ${esc(employer)}
       <span class="hint">${total} tracked · ${day.format(at)} UTC</span></span>
     ${disclosureHint}
@@ -108,7 +118,7 @@ export function briefMarkup(row,employer,now=Date.now()){
     </section>
     <section>
       <h4>${icon(employer,'hiring')}Hiring across the company</h4>
-      <div class="tags">${tags.map(([k,n])=>`<span>${esc(k)} <b>${count.format(n)}</b></span>`).join('')}</div>
+      <div class="tags">${tags.map(({name,value})=>`<span>${esc(name)} <b>${count.format(value)}</b></span>`).join('')}</div>
       <p class="hint">HydraStack groups adverts by job title. An advert can cover more than one hire, and some titles do not identify a team.</p>
       <p><strong>Analysis as of ${day.format(asOf)} UTC</strong><br>${esc(e.reading)}</p>
     </section>
@@ -123,6 +133,7 @@ export function briefMarkup(row,employer,now=Date.now()){
     <section><h4>${icon(employer,'work')}What the work could involve</h4><p>${esc(e.work)}</p></section>
     <section class="ask"><h4>${icon(employer,'ask')}A question for the team</h4><p>${esc(e.question)}</p></section>
   </div></details>`;
+  return {html,tags};
 }
 
 // The job card and its nested disclosure have independent styles and handlers.
@@ -226,10 +237,10 @@ const css=`<style>
 </style>`;
 
 let session;
-export function configureHydraIntel(read){
+export function configureHydraIntel(read,preferences){
   session?.controller.abort();
   if(session)for(const entry of session.cache.values())entry.release();
-  session=typeof read==='function'?{read,controller:new AbortController(),cache:new Map()}:null;
+  session=typeof read==='function'?{read,preferences,controller:new AbortController(),cache:new Map()}:null;
   for(const el of globalThis.document?.querySelectorAll?.('hydra-intel,hydra-intel-directory')||[])el.reset();
 }
 
@@ -258,10 +269,10 @@ async function lookup(ctx,employer){
   const entry=request(ctx,employer);
   const rows=await entry.pending;
   if(ctx!==session||Date.now()>=entry.expires)return null;
-  const html=rows.length===1&&briefMarkup(rows[0],employer);
+  const brief=rows.length===1&&buildBrief(rows[0],employer);
   // Both views can mount in successive tasks. Share a miss briefly so an
   // immediate failure does not issue a second call for the same open job.
-  if(!html){
+  if(!brief){
     if(!entry.failed){
       clearTimeout(entry.timer);
       entry.failed=true;
@@ -271,7 +282,7 @@ async function lookup(ctx,employer){
     }
     return null;
   }
-  return {html,expires:entry.expires,cutoff:Date.parse(rows[0].hiring_at)+maxAge};
+  return {...brief,expires:entry.expires,cutoff:Date.parse(rows[0].hiring_at)+maxAge};
 }
 
 if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
@@ -334,6 +345,16 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
   });
 
   customElements.define('hydra-intel-directory',class extends IntelView{
+    static observedAttributes=['illustrated'];
+    attributeChangedCallback(){this.appearance?.();}
+    clear(){
+      this.enhancement?.abort();
+      this.enhancement=null;
+      this.removeAttribute('enhanced');
+      this.appearance=null;
+      this.refreshEmployers=null;
+      super.clear();
+    }
     connectedCallback(){this.reset();}
     reset(){
       this.clear();
@@ -353,15 +374,61 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
       const find=s=>this.shadowRoot.querySelector(s);
       const panel=find('details'),select=find('select'),result=find('.result');
       const status=find('[role=status]'),retry=find('button');
-      let directory;
+      let directory,search,brief,ready;
+      const mounted=()=>this.isConnected&&ctx===session&&this.shadowRoot.contains(panel);
+      this.refreshEmployers=()=>search?.refresh();
+      const sheet=document.createElement('link');
+      sheet.rel='stylesheet';
+      sheet.href='/company-insights.css';
+      const draw=(open=true)=>{
+        result.innerHTML=brief.html;
+        const details=result.querySelector('details');
+        search?.enhance(details,brief.tags);
+        details.open=open;
+        this.dispatchEvent?.(new CustomEvent('company-brief',{bubbles:true,
+          detail:{employer:select.value,question:details.querySelector('.ask p')?.textContent||''}}));
+      };
+      // Only Standard uses the enhanced chooser. Keep the native picker usable
+      // if this optional module cannot load, or the theme changes mid-request.
+      const enhance=async signal=>{
+        const active=()=>!signal.aborted&&mounted()&&!this.hasAttribute('illustrated');
+        const ui=await import('./company-insights.mjs').catch(()=>null);
+        if(!ui||!active())return;
+        const history=ctx.preferences?await ui.roleArchive():null;
+        if(!active())return;
+        search=ui.employerSearch(panel,select,ctx.preferences,history);
+        this.shadowRoot.append(sheet);
+        this.toggleAttribute('enhanced',!!ctx.preferences);
+        if(brief)draw(result.querySelector('details').open);
+      };
+      this.appearance=()=>{
+        if(this.hasAttribute('illustrated')){
+          this.enhancement?.abort();
+          this.enhancement=null;
+          ready=null;
+          search?.remove();
+          search=null;
+          sheet.remove();
+          this.removeAttribute('enhanced');
+          if(brief)draw(result.querySelector('details').open);
+        }else{
+          // A switch back to Hissy must not wait for Standard's optional assets.
+          this.enhancement=new AbortController();
+          const {signal}=this.enhancement;
+          const cancelled=new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+          ready=Promise.race([enhance(signal),cancelled]);
+        }
+      };
+      this.appearance();
       const resetView=()=>{
         clearTimeout(this.expiry);
         this.ticket=null;
+        brief=null;
         status.textContent='';
         retry.hidden=true;
         result.replaceChildren();
+        this.dispatchEvent?.(new CustomEvent('company-brief',{bubbles:true,detail:null}));
       };
-      const mounted=()=>this.isConnected&&ctx===session&&this.shadowRoot.contains(panel);
       const current=ticket=>this.ticket===ticket&&mounted()&&panel.open;
       const notice=(message,label='Try again')=>{
         status.textContent=message;
@@ -376,15 +443,15 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         directory.selected=employer;
         const ticket=this.ticket={};
         status.textContent='Loading employer brief…';
-        const brief=await lookup(ctx,employer);
+        const response=await lookup(ctx,employer);
         if(!current(ticket))return;
-        if(!brief)return notice('This employer’s brief is currently unavailable.');
-        result.innerHTML=brief.html;
-        result.querySelector('details').open=true;
+        if(!response)return notice('This employer’s brief is currently unavailable.');
+        brief=response;
+        draw();
         status.textContent='Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
         this.expiry=setTimeout(()=>{
           if(!current(ticket))return;
-          result.replaceChildren();
+          resetView();
           notice('Check for the latest employer brief.','Refresh brief');
         },Math.min(brief.cutoff,brief.expires)-Date.now()+1);
       };
@@ -394,13 +461,17 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         select.disabled=true;
         select.length=1;
         select.value='';
+        search?.update();
         if(!panel.open)return;
         const ticket=this.ticket={};
         status.textContent='Loading employers…';
         const entry=request(ctx,null);
-        const rows=await entry.pending;
+        const [rows]=await Promise.all([entry.pending,ready]);
         if(!current(ticket))return;
-        directory=employerDirectory(rows,directory?.selected);
+        // Explicit links from Progress and Hiring Radar take precedence in both
+        // themes. On reopening a directory keep the user's most recent choice.
+        const requested=directory?.selected||this.getAttribute('employer');
+        directory=employerDirectory(rows,requested);
         if(!directory){
           entry.release();
           return notice('No employer briefs are available right now.');
@@ -408,6 +479,18 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         for(const name of directory.names)select.add(new Option(name,name));
         select.value=directory.selected;
         select.disabled=false;
+        if(requested&&!directory.names.has(requested)){
+          directory.selected=requested;
+          select.value='';
+          search?.update();
+          status.textContent='No verified brief for '+requested+'. Choose another employer.';
+          return;
+        }
+        const preferred=search?.update();
+        if(!requested&&preferred&&directory.names.has(preferred)){
+          select.value=preferred;
+          search.mark();
+        }
         return readBrief();
       };
       panel.addEventListener('toggle',loadNames);

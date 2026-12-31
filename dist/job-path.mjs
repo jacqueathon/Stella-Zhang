@@ -80,6 +80,7 @@ export function jobPath(job,actions='',back='',onDemand=false){
     ${back?"":workplace(name,job.title)}
     <div class="z-actions">${actions}</div>
     <h4 class="z-step"><span>5</span>Who to contact</h4>
+    <div data-role-contact class="role-contact"></div>
     <dl class="z-contacts">
       <div><dt>Potential ${team?esc(team)+' ':''}manager</dt><dd>What would you want me to deliver in the first 90 days?</dd></div>
       <div><dt>Alumni</dt><dd>What helped you stand out in the interview?</dd></div>

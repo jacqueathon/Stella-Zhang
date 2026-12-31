@@ -17,7 +17,7 @@ function searchFocus(profile, customer, recent, icon) {
     ${description ? `<p class="fy-description">${esc(description)}</p>` : ''}
     <div class="fy-actions">
       ${saved
-        ? `<button type="button" data-action="nav" data-view="progress">Review saved jobs ${icon('arrow')}</button>`
+        ? `<button type="button" ${customer&&recent.id?`data-action="open-saved" data-id="${esc(recent.id)}"`:'data-action="nav" data-view="progress"'}>${customer&&recent.id?'View saved job':'Review saved jobs'} ${icon('arrow')}</button>`
         : `<button type="button" data-action="nav" data-view="profile">${reminder?'Edit next step':'Edit profile'} ${icon('arrow')}</button>`}
     </div>
   </div>`;

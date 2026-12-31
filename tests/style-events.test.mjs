@@ -7,7 +7,7 @@ import {eventRelevance, buildDossier, profileThemes, configureDossier} from '../
 import {researchedEvents} from '../dist/event-data.mjs';
 import {profiles} from '../dist/data.mjs';
 
-const [alex, maya] = profiles;
+const [maya] = profiles;
 const today = '2026-12-19';
 const domainOrder = Object.keys(domains);
 const answersFor = (axisPick, strengths) => {
