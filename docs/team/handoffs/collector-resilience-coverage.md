@@ -1,5 +1,28 @@
 # Collector resilience and regional coverage
 
+## Shaun Version 183 on 30 December 2026 Pacific
+
+Branch `xzacutionar/collector-resilience-coverage` advances from `7593f0240b9b4c00f323f9df112d80d21dc62036`. See PR #235 for the new checkpoint hash. This update changes the separate preview only. The earlier 14-board test below remains a historical result.
+
+- The public preview now reads 286 boards. The original 14 stay in their own roster, while 272 additional boards are scoped to `ops/board-expansion/additional.json`. Live registration is separate. The new list contains no database IDs, credentials or production configuration.
+- Leads came from employer discovery, public career boards, SimplifyJobs and the Open Apply Jobs listing index. Counts come from public employer board responses. The daily runner only reads Greenhouse, Lever, Ashby and SmartRecruiters. One stream per provider serialises requests within each host. Failed boards stay visible in the run and a partial export is labelled. The 30-minute timeout is independent of the existing collectors.
+- SmartRecruiters cards require a public posting, California location, matching company and ID, and release within 180 days. The preview uses card metadata. Original job descriptions are never uploaded in the HTML. A card is insufficient for a full job import.
+- The explorer groups duplicate employer, title and location labels while retaining distinct posting links. Multi-location listings count once under the first matching county. Title flags use simple keyword matches. These do not affect personal recommendations.
+- UCI history uses the checked-in Merage employment reports index. H-1B history uses a dated list of matching employer keys with positive new-employment approvals in the regional FY2024–26 records. Refresh this list from the reviewed regional history when extending the roster. The indicators are conservative name matches, with no individual alumni or vacancy-level visa claims.
+- The daily artefact contains the new boards only. A separate local snapshot combined these results with existing public listings from a read-only query. No downloaded job data, user profiles, applicant records or production exports belong in this repository.
+
+### Verification and rollout
+
+Public boards returned 21,374 records. Replaying the captured responses through the preview produced 5,170 distinct regional links from 286 employers, including 787 in Orange County. A second live check of eight boards across the four providers reproduced all 471 sample URLs. No production save was attempted for the new roster.
+
+The local combined snapshot retained 5,402 of 5,480 existing listings after filtering out generic notices and unclear regional locations. It contains 10,572 links from 376 employer names and 10,318 grouped rows. This is a point-in-time preview. It does not establish that every vacancy is still open. Browser tests at 390 and 1,280 pixels covered filtering, search, pagination, reset, link targets and empty results.
+
+Run the suites below plus `(cd ops/board-expansion && python3 -m unittest test_render)`. The updated totals are 543 app, 76 Node collector and preview, and 113 Python tests, all passing. Workflow lint passed. Run `node --test *.test.cjs` inside the preview directory to exercise all 13 preview tests.
+
+The initial operator steps, pause control and rollback instructions below still apply. No existing schedule, LLM worker, matching code, event automation or production registry has changed in this update. A separate import decision is needed because live job revisions feed active workers. Full scheduled runtime remains to be measured after review and merge.
+
+## Original implementation and tests
+
 Shaun Version 182 on `xzacutionar/collector-resilience-coverage`. Based on `f248eea61e6bfb2d2d457ec0807fd86cd82fe8e4`. The pull request records the checkpoint hash. Prepared for teammate review on 30 December 2026 Pacific.
 
 ## What changes

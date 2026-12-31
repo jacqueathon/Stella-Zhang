@@ -9,6 +9,7 @@ on:
       - 'ops/board-expansion/**'
       - 'collectors/hydrastack/board-reads.cjs'
       - 'collectors/hydrastack/daily-discovery.cjs'
+      - 'collectors/hydrastack/merage-employers.json'
       - 'collectors/hydrastack/expansion.cjs'
       - 'collectors/hydrastack/expansion-boards.json'
 
@@ -23,7 +24,7 @@ jobs:
   preview:
     if: github.repository == 'jacqueathon/Stella-Zhang' && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && vars.HS_BOARD_PREVIEW_PAUSED != 'true'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ops/board-expansion
@@ -36,7 +37,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Test the preview without external requests
-        run: node --test preview.test.cjs
+        run: |
+          node --test *.test.cjs
+          python3 -m unittest test_render
       - name: Check public boards without database credentials
         id: collect
         if: github.event_name != 'pull_request'

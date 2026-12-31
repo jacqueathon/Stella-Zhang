@@ -3,11 +3,15 @@
 const {writeFileSync} = require('node:fs');
 const {setTimeout:wait} = require('node:timers/promises');
 const {createBoardRun} = require('../../collectors/hydrastack/board-reads.cjs');
-const {boards,region,vacancy,requireValid,listings}=require('../../collectors/hydrastack/expansion.cjs');
+const {boards:original,region,vacancy,requireValid}=require('../../collectors/hydrastack/expansion.cjs');
+const {reviewPage,smartPage}=require('./review.cjs');
+const {annotate}=require('./signals.cjs');
+const boards=[...original,...require('./additional.json')];
 const platforms=new Set(['greenhouse','lever','ashby']);
 async function scan(board, read) {
   const [,provider,token]=board;
-  requireValid(/^[\w-]+$/.test(token) && platforms.has(provider));
+  if(provider==='smartrecruiters')return smartPage(board,read);
+  requireValid(/^[\w-]+(?:\.[\w-]+)*$/.test(token) && platforms.has(provider));
   const rows=[];
   if (provider==='lever') {
     for (;;) {
@@ -25,31 +29,41 @@ async function scan(board, read) {
       feed.success!==false && (feed.meta?.total==null || feed.meta.total===feed.jobs.length));
     rows.push(...feed.jobs);
   }
-  return {listed:rows.length, jobs:listings(board,rows)};
+  return {listed:rows.length, jobs:reviewPage(board,rows)};
 }
-async function preview(readers=createBoardRun(), pause=wait) {
+async function preview(readers=createBoardRun(), pause=wait, roster=boards) {
   const jobs=new Map(), counts=[];
-  for (const board of boards) {
-    const [employer,provider]=board;
-    try {
-      const result=await scan(board,readers.reader());
-      counts.push({employer,listed:result.listed,regional:result.jobs.length});
-      for (const job of result.jobs) jobs.set(job.url,job);
-    } catch(error) {
-      readers.failed({provider},'board',error);
-      counts.push({employer,unavailable:true});
-    }
-    await pause(700);
+  // Different API origins may progress independently. One request stream per origin.
+  const groups=new Map();
+  for(const board of roster){
+    if(!groups.has(board[1]))groups.set(board[1],[]);
+    groups.get(board[1]).push(board);
   }
-  const failed=readers.report('Expansion preview',boards.length);
-  return {observed:new Date().toISOString(),failed,counts,jobs:[...jobs.values()]};
+  await Promise.all([...groups.values()].map(async group=>{
+    for (const board of group) {
+      const [employer,provider]=board;
+      try {
+        const result=await scan(board,readers.reader());
+        counts.push({employer,listed:result.listed,regional:result.jobs.length});
+        for (const job of result.jobs) jobs.set(job.url,job);
+      } catch(error) {
+        readers.failed({provider},'board',error);
+        counts.push({employer,unavailable:true});
+      }
+      await pause(1100);
+    }
+  }));
+  counts.sort((a,b)=>a.employer.localeCompare(b.employer));
+  const failed=readers.report('Expansion preview',roster.length);
+  return {observed:new Date().toISOString(),failed,counts,jobs:[...jobs.values()].map(annotate)};
 }
-module.exports={region,vacancy,scan,preview};
+module.exports={boards,region,vacancy,scan,preview};
 if(require.main===module) {
   if(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_URL) throw Error('Use a clean environment for public previews');
   preview().then(result=>{
     writeFileSync('regional-preview.json',JSON.stringify(result));
-    console.table(result.counts);
+    console.table(result.counts.filter(c=>c.unavailable || c.regional===0));
+    console.log(result.counts.filter(c=>c.regional>0).length,'employers with regional links');
     console.log(result.jobs.length,'distinct regional listing URLs');
     if(result.failed) process.exitCode=1;
   }).catch(()=>{ console.error('Preview unavailable');process.exitCode=1; });

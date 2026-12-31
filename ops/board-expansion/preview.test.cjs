@@ -47,7 +47,7 @@ test('preview reads only approved boards and maintains partial status',async t=>
     if(url.includes('/spacekinetic/'))return new Response('',{status:403});
     return Response.json(url.includes('lever.co')?[]:{jobs:[]});
   }});
-  const result=await preview(reader,async()=>{});
+  const result=await preview(reader,async()=>{},boards);
   assert.equal(urls.length,14);
   assert.equal(new Set(boards.map(x=>x[1]+':'+x[2])).size,14);
   assert.equal(result.failed,1);
