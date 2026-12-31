@@ -126,7 +126,7 @@ export function jobDetail(data,profileSkills=[]) {
   </div>`;
 }
 
-export function installDetails(root,read,prepareJob,onDescription) {
+export function installDetails(root,read,prepareJob) {
   const lifetime=new AbortController();
   const cache=new Map();
   async function show(event) {
@@ -142,7 +142,6 @@ export function installDetails(root,read,prepareJob,onDescription) {
       if (lifetime.signal.aborted || !root.contains(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
-      onDescription?.(id,data.description);
       const story=panel.querySelector('z-job-context');
       const {matched,other,saved}=matching(data,profileSkills);
       const held=array(data.review_fields).includes('skills');

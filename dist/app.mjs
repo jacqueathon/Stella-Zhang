@@ -97,6 +97,9 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+// Both the dashboard and planner refresh this widget. Always resolve the live workspace.
+import {configureTaskWidget} from './tasks-view.mjs';
+configureTaskWidget(()=>customer&&state?.leads);
 let cloud,resumeVault,accountHistory;
 const recordRoute=(replace=false)=>{if(customer)accountHistory?.write({view,jobTab,networkTab,dossierId},replace);};
 function savePosting(b){
@@ -177,9 +180,9 @@ export function clearResearch() {
   configureHistory(null);
   configureOutlook(null);
   configureWaves(null);
+  stopColumns?.(); stopColumns=undefined;
   configureJobContext(null);
   configureHydraIntel(null);
-  stopColumns?.(); stopColumns=undefined;
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -432,7 +435,7 @@ function home(){
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
   return hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length)+forYou({
-    profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks,customer&&state.leads),
+    profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
     archive:ranked.slice(0,3),
@@ -1334,7 +1337,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
        getState:()=>customer===owner&&current===owner.id?state:null,
        sessionOnly:()=>workspace.isSessionOnly(current),
        onChange(){
-         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks,customer&&state.leads);
+         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks);
          if(view==='tasks')renderPage();
        }
      });

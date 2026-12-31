@@ -157,8 +157,17 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
           collected:true,observedLabel:when(row.observed)
         });
       };
-      stopDetails=installDetails(results,read,prepareJob&&withListing(prepareJob),
-        withListing(job=>rememberBrief(searchState,job)));
+      const remember=withListing(job=>rememberBrief(searchState,job));
+      // Reuse the detail read for this listing only, never a later overview or a cancelled search.
+      const readDetails=async(params,signal)=>{
+        const result=await read(params,signal);
+        const description=result?.data?.description;
+        if(params.listing_id&&!signal.aborted&&!result?.error&&typeof description==='string'&&description.trim()){
+          remember(String(params.listing_id),description);
+        }
+        return result;
+      };
+      stopDetails=installDetails(results,readDetails,prepareJob&&withListing(prepareJob));
       for (const panel of results.querySelectorAll('details[data-job]')) {
         if (expanded.has(panel.dataset.job)) panel.open=true;
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});

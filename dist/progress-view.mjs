@@ -111,26 +111,6 @@ function noteSummary(lead,tasks) {
     </div>`:'';
 }
 
-export function progressEditor({id,item,lead,title,detailId},customer,icon,tasks) {
-  const name=esc(title), key=esc(id);
-  const person=item.type==='person';
-  const link=lead.posting?safeUrl(item.url):'';
-  const role=customer&&item.type==='job';
-  return `<div class="pg-editor">
-      ${role?`<div class="pg-history">${progressHistory(lead,tasks)}</div>`:''}
-      <label>Board stage<select data-stage="${key}" aria-label="Board stage for ${name}">${options(progressStages,lead.stage)}</select></label>
-      ${person?`<label>Referral status<select data-referral="${key}" aria-label="Referral status for ${name}">${options(referrals,lead.referral)}</select></label>`:''}
-      <div class="pg-links">
-        ${lead.posting?(link.startsWith('https:')?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Job posting ${icon('external')}</a>`:'')
-          :`<button data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
-        ${customer&&lead.posting?`<button data-action="report-status" data-id="${esc(item.url)}">View job report</button>`:''}
-        <button data-action="lead-notes" data-id="${key}">${lead.notes?'Edit note':'Add note'}</button>
-        <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
-        <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>
-      </div>
-    </div>`;
-}
-
 export function progressHistory(lead,tasks) {
   return `${savedDate(lead)}${tasks?.next||tasks?.completed?noteSummary(lead,tasks):''}`;
 }
@@ -173,6 +153,26 @@ function renderCard(card,customer,icon,tasks) {
     ${move?`<button class="pg-move" data-action="move-progress" data-id="${key}" data-destination="${move}">Move to ${move} ${icon('arrow')}</button>`:''}
     ${expanded?progressEditor(card,customer,icon,tasks):''}
   </article>`;
+}
+
+export function progressEditor({id,item,lead,title,detailId},customer,icon,tasks) {
+  const name=esc(title), key=esc(id);
+  const person=item.type==='person';
+  const link=lead.posting?safeUrl(item.url):'';
+  const role=customer&&item.type==='job';
+  return `<div class="pg-editor">
+      ${role?`<div class="pg-history">${progressHistory(lead,tasks)}</div>`:''}
+      <label>Board stage<select data-stage="${key}" aria-label="Board stage for ${name}">${options(progressStages,lead.stage)}</select></label>
+      ${person?`<label>Referral status<select data-referral="${key}" aria-label="Referral status for ${name}">${options(referrals,lead.referral)}</select></label>`:''}
+      <div class="pg-links">
+        ${lead.posting?(link.startsWith('https:')?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Job posting ${icon('external')}</a>`:'')
+          :`<button data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
+        ${customer&&lead.posting?`<button data-action="report-status" data-id="${esc(item.url)}">View job report</button>`:''}
+        <button data-action="lead-notes" data-id="${key}">${lead.notes?'Edit note':'Add note'}</button>
+        <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
+        <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>
+      </div>
+    </div>`;
 }
 
 const batchSize=6;

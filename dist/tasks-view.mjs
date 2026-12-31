@@ -16,7 +16,12 @@ export function taskRows(tasks, {compact = false, today = localDay()} = {}) {
   }).join('')}</ul>`;
 }
 
-export function taskWidget(tasks,leads) {
+let currentLeads=()=>null;
+export function configureTaskWidget(resolveLeads) {
+  currentLeads=resolveLeads;
+}
+
+export function taskWidget(tasks,leads=currentLeads()) {
   const today = localDay();
   const open = selectTasks(tasks, 'open', '', today);
   const task = open[0];
