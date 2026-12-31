@@ -75,7 +75,7 @@ function charts(data,range){
  </div>`
 }
 
-export async function mount(){
+export async function mount(landing,showLanding){
  const host=document.createElement('hs-guest')
  host.hidden=true
  const picker=document.createElement('hs-theme')
@@ -119,7 +119,7 @@ export async function mount(){
  css.href='/hissy/guest/workspace.css'
  const ready=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject})
  root.prepend(css)
- document.body.append(host)
+ document.body.prepend(host)
  try{await ready}catch(error){host.remove();throw error}
  installLogoFallback(root)
  installMenus(root)
@@ -271,6 +271,13 @@ export async function mount(){
  function render(restore){
    stop()
    const detail=detailRoute(location.hash),route=detail?'job':view(),home=route==='home',radar=route==='radar',insights=route==='insights'
+   const standardHome=home&&document.documentElement.dataset.hsTheme!=='hissy'
+   host.toggleAttribute('landing',standardHome)
+   $('main').hidden=$('footer').hidden=standardHome
+   showLanding(standardHome)
+   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||route)?'page':'false')
+   // The Standard landing uses the public header only. No listings or news requests.
+   if(standardHome)return
    for(const el of root.querySelectorAll('.welcome,.shortcuts,.dashboard'))el.hidden=!home
    const events=route==='events'
    research.hidden=home||radar||events||!!detail
@@ -285,8 +292,7 @@ export async function mount(){
      $('[data-regional]').textContent=regional?'Hide regional openings':'Browse regional openings'
      showRadar()
    }
-   document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',radar:'Hiring Radar'})[route]+' · HydraStack'
-   for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||route)?'page':'false')
+   document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',events:'Events',radar:'Hiring Radar'})[route]+' · HydraStack'
    if(events)return showEvents()
    if(detail)return openJob(detail)
    if(!research.hidden)showTabs(insights)
@@ -326,7 +332,13 @@ export async function mount(){
    const el=e.target.closest('button,a')
    if(!el)return
    const d=el.dataset
-   if(el.matches('.skip')){e.preventDefault();$('main').focus();return}
+   if(el.matches('.skip')){
+     e.preventDefault()
+     const target=host.hasAttribute('landing')?landing:$('main')
+     target.tabIndex=-1
+     target.focus()
+     return
+   }
    if(el.tagName==='A'&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){
      if(detailRoute(el.hash)&&!el.target){
        e.preventDefault()
@@ -391,6 +403,10 @@ export async function mount(){
  })
  window.addEventListener('hashchange',()=>{
    if(host.hidden)return
+   if(host.hasAttribute('landing')&&view()==='home'&&!detailRoute(location.hash)){
+     if(!location.hash||location.hash==='#home')window.scrollTo(0,0)
+     return
+   }
    const restore=history.state?.hissyList
    page=restore?.page||1
    if(restore){params=restore.params;range=restore.range}
@@ -398,9 +414,9 @@ export async function mount(){
    render(restore)
    window.scrollTo(0,0)
  })
- return {picker,show(enabled){
-   host.hidden=!enabled
-   if(enabled)render()
-   else{stop();$('dialog').close()}
+ return {picker,show(){
+   $('dialog').close()
+   render()
+   host.hidden=false
  }}
 }

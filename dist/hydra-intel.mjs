@@ -447,7 +447,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(brief&&!brief.forecastOnly)draw(result.querySelector('details').open);
       };
       const updateAppearance=()=>{
-        if(this.hasAttribute('illustrated')){
+        // Both guest themes use the public, grouped picker without account tools.
+        if(ctx.guest||this.hasAttribute('illustrated')){
           this.enhancement?.abort();
           this.enhancement=null;
           ready=null;

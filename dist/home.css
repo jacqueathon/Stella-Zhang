@@ -117,3 +117,12 @@ html[data-hs-theme=hissy] .sj-example dt {color:var(--ink);font-size:17px}
  .site-footer { align-items: flex-start; font-size: 10px; gap: 18px; } .site-footer span:last-child { text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto; } }
+
+/* Leave room for the shared sticky header, and the bottom tabs on phones. */
+hs-guest[landing] ~ main.wrap [id]{scroll-margin-top:80px}
+@media(min-width:721px) and (max-width:990px){
+ hs-guest[landing] ~ main.wrap [id]{scroll-margin-top:125px}
+}
+@media(max-width:720px){
+ hs-guest[landing] ~ .site-footer{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+}
