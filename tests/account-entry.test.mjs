@@ -143,7 +143,7 @@ test('email links take precedence over signup and invalid links never expose cre
   assert.equal(element('credentials').hidden, true);
 });
 
-test('unconfigured account service offers the demo without exposing an unusable form', async () => {
+test('unconfigured account service offers the public example without exposing an unusable form', async () => {
   const {element, calls} = await openEntry('?view=signup', '', false);
   assert.equal(element('account-fallback').hidden, false);
   assert.equal(element('credentials').hidden, true);

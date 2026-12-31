@@ -23,27 +23,6 @@ export function startHere({expanded=true}={}) {
   </details>`;
 }
 
-// The dated observations in the Student Journey Review (30 December 2026,
-// pp. 3–5) must never be included in live listings or personal fit calculations.
-export const alexTask = 'Map one campaign workflow and show what changed after automating a step.';
-
-export function alexGuide({publicPage=false, expanded=true}={}) {
-  return `<details class="sj-guide"${expanded?' open':''}>
-    <summary><span>Follow Alex’s example</span><small>5 steps</small></summary>
-    <ol>
-      <li><strong>Meet Alex Rivera</strong>In this fictional example, Alex graduates in eight months and wants a marketing analytics role.</li>
-      <li><strong>Check the signal</strong>DoorDash went from 102 to 103 local adverts between 22 and 29 December 2026. The extra advert alone can’t explain why a team is recruiting.</li>
-      <li><strong>Check the fit</strong>The archived <a href="https://job-boards.greenhouse.io/doordashusa/jobs/8510190" target="_blank" rel="noopener noreferrer">GTM Engineer role</a> asks for at least five years of relevant experience, including two in production automation. Alex built an Excel tracker for campaign costs. That shows analytical skill, but leaves automation experience unconfirmed.</li>
-      <li><strong>Find a person</strong>Look for a recent graduate in marketing operations. Ask “Which workflow did you automate first, and what did your team measure?”</li>
-      <li><strong>Prepare an example</strong>${alexTask} Review the task, then save it in the demo. Find it again in Tasks.</li>
-    </ol>
-    <div class="sj-end">${publicPage
-      ? '<a href="/demo/?guide=alex">Try it as Alex</a><span>No sign-up needed.</span>'
-      : '<button type="button" data-action="alex-task">Review sample task</button><span>Demo progress stays in this browser.</span>'}
-    </div>
-  </details>`;
-}
-
 // Only fixed copy and controls. Intent names and profile values are never inserted.
 export function goalPrompt(intent,account){
   const button=(action,label,attributes='')=>'<button type="button" class="text-button" data-action="'+action+'" '+attributes+'>'+label+'</button>';

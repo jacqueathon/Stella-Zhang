@@ -19,7 +19,7 @@ import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from '.
 import {installDetails} from './job-detail.mjs';
 import {configureRoleJourney,archiveSummary} from './job-journey.mjs';
 import {market,configureMarket} from './market-radar.mjs';
-import {startHere,alexGuide,alexTask,goalPrompt} from './student-start.mjs';
+import {startHere,goalPrompt} from './student-start.mjs';
 import {conversationStep} from './conversation-step.mjs';
 import {mountFeed,savedListing} from './job-feed.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
@@ -333,7 +333,7 @@ function landing(){
   app.innerHTML=`<div class="atlas-entry"><nav aria-label="Welcome"><a class="demo-home" href="/" aria-label="HydraStack home">${brand()}</a><a href="/account/">Sign in ↗</a><hs-theme></hs-theme></nav><main id="main" class="atlas-cover">
     <header><p class="folio">STELLA ZHANG &nbsp;/&nbsp; CAREER RESEARCH</p><h1>Hydra<i>Stack</i></h1><p class="standfirst">Trace a path from a skill you have to a role, a person and a next step.</p></header>
     <figure id="routePlate" aria-label="Skill overlap with the first suggested role">${route(0)}</figure>
-    <section class="route-index" aria-labelledby="demoHeading"><div class="index-cap"><h2 id="demoHeading">Student editions</h2><span>01 — 03</span></div>${profiles.map((p,i)=>`<button class="route-row" data-route="${i}" data-action="choose" data-id="${esc(p.id)}" aria-label="Explore as ${esc(p.name.split(' ')[0])}"><small>0${i+1}</small><strong>${esc(p.name)}</strong><span>${esc(p.focus)}</span><b aria-hidden="true">↗</b></button>`).join('')}</section>
+    <section class="route-index" aria-labelledby="demoHeading"><div class="index-cap"><h2 id="demoHeading">Student editions</h2><span>${profiles.length} profiles</span></div>${profiles.map((p,i)=>`<button class="route-row" data-route="${i}" data-action="choose" data-id="${esc(p.id)}" aria-label="Explore as ${esc(p.name.split(' ')[0])}"><small>0${i+1}</small><strong>${esc(p.name)}</strong><span>${esc(p.focus)}</span><b aria-hidden="true">↗</b></button>`).join('')}</section>
     <aside class="index-note"><span class="folio">EDITION NOTE</span><p>Select a fictional student to explore their workspace. Demo progress stays in this browser.</p></aside></main><footer>HYDRA STACK <span>STELLA ZHANG TEAM</span></footer></div>`;
   const preview=e=>{const row=e.target.closest('[data-route]');if(!row)return;const fig=$('#routePlate');if(fig.dataset.route!==row.dataset.route){fig.dataset.route=row.dataset.route;const prev=fig.querySelector(".terrain");const next=document.createElement("template");next.innerHTML=route(Number(row.dataset.route));const nextSvg=next.content.querySelector(".terrain");const shape=prev ? [...prev.querySelectorAll("[data-band]")].map(el=>getComputedStyle(el).d) : [];fig.replaceChildren(next.content);reshape(shape,nextSvg);}};
   $('.route-index')?.addEventListener('pointerover',preview);$('.route-index')?.addEventListener('focusin',preview);
@@ -450,9 +450,6 @@ function installRoleReader(tab){
   const root=$(tab==='live'?'#live-careers':'#job-feed');
   return root?installDetails(root,readFeed):undefined;
 }
-function guidedDemo(){
-  return typeof location!=='undefined'&&new URLSearchParams(location.search).get('guide')==='alex';
-}
 function journeyPeople(){
   const linked=capital.owner===current&&!capital.ui.demo ? detailedNet()?.people||[] : [];
   return [...myContacts(),...directory,...linked.map(p=>({...p,imported:true}))];
@@ -559,10 +556,9 @@ function home(){
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
   const first=!Object.keys(state.leads).length&&!state.tasks.length;
-  const sample=!customer&&current==='alex'?alexGuide({expanded:guidedDemo()}):'';
   const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
-  const greeting=startHere({expanded:first&&!sample});
-  return sample+welcome+(first?greeting:'')+marketPage('home')+(first?'':greeting)+forYou({
+  const greeting=startHere({expanded:first});
+  return welcome+(first?greeting:'')+marketPage('home')+(first?'':greeting)+forYou({
     profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
@@ -1207,7 +1203,7 @@ function companyDetail(name){
 }
 function eventDetail(id){const e=findEvent(id);if(!e)return;openModal(e.title,`<div class="detail-grid">${[['Date',date(e.date)],['Time',e.time],['Venue',[e.venue,e.city].filter(Boolean).join(', ')||'Not published'],['Admission',e.price]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div><p>${esc(e.description)}</p><div class="notice amber">${icon('info')} ${esc(e.caution)}</div><h3>Make it useful for you</h3><p>Prepare a short introduction about your ${esc(state.profile.focus.toLowerCase())} interests. Ask a speaker or attendee which skill they use most in their work. Record any agreed follow-up afterwards.</p><p class="facts">${e.lastChecked?`Snapshot checked ${date(e.lastChecked)}.`:'You added this event.'} Saved does not mean registered or attended.</p>${sourceLink(e.sourceUrl,'Source supporting this event')}<div class="modal-actions"><button class="btn" data-action="event-dossier" data-id="${esc(id)}">Open dossier</button>${safeUrl(e.url)?sourceBtn(e.url,'Check organiser & availability'):''}<button class="btn outline" data-action="save-detail" data-id="${esc(id)}" data-type="event" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save event'}</button></div>`,'IN-PERSON NETWORKING');}
 function meetingForm(personId='',meetingId=''){const old=state.meetings.find(m=>m.id===meetingId),p=directory.find(p=>p.id===personId);openModal(old?'Edit your conversation plan':'Make room for a conversation',`<form id="meetingForm" data-id="${esc(meetingId)}"><p>A personal plan only. No invitation or calendar booking will be sent.</p><div class="form-grid"><label class="full">Who would you like to speak with?<input name="person" required maxlength="120" value="${esc(old?.person||p?.name||'')}"></label><label class="full">What would you like to learn?<textarea name="topic" required maxlength="1000">${esc(old?.topic||'')}</textarea></label><label>Proposed date<input name="date" type="date" value="${esc(old?.date||'')}"></label><label>Plan status<select name="status">${['Idea only','Ready to ask','Invitation sent by me','Confirmed by both parties','Completed'].map(s=>`<option ${old?.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div><div class="form-actions"><button class="btn" type="submit">Save conversation plan</button></div></form>`,'MEETING & MENTORSHIP');}
-function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Alex, Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. The demo preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
+function about(){openModal('A clearer path, with honest context.',`<h3>A working team demo</h3><p>Maya and Jordan are fictional student profiles. Your changes are saved separately per profile in this browser. These are not authenticated accounts, and there is no cross-device or shared team database.</p><h3>Recommendations</h3><p>Suggestions use transparent skill and career-focus rules. They do not run a live AI model, analyse uploaded résumés or predict the likelihood of getting hired. Profile experience and résumé notes remain available for your own preparation.</p><h3>Research provenance</h3><p>Job and recruiter examples come from Brian Uong’s BDashh source snapshot and Zal Career Command’s dated research. The demo preserves the C05 company evidence, counterevidence and original forecasts. Current job availability and recruiter responsibilities have not been reverified for this demo.</p>${sourceLink('https://github.com/Brian-Uong/bdashh-Personal-Dashboard','Brian Uong · BDashh source repository')}<h3>You stay in control</h3><p>No applications, referrals, emails or connection requests are sent. A recruiter profile does not establish an available referral or mentor. Meeting plans are not invitations. No private Google Sheets, Outlook accounts or personal browser notes are connected.</p><h3>Team handover</h3><p>The new source retains the original Zal code outside the published assets. Brian’s repository is read-only to the current connection, so this demo is published as a separate Site.</p>`,'SOURCES & LIMITATIONS');}
 async function loadAtlas(){
   atlasError=false;
   try{const r=await fetch('atlas-data.json');if(!r.ok)throw Error();atlas=await r.json();}
@@ -1388,7 +1384,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return taskForRole(title,company,'','Check '+name+'’s current role and prepare a question about '+company);
  }
  if(a==='journey-start')return studentStart(b.dataset.intent);
- if(a==='alex-task'&&!customer)return taskForRole('Alex’s sample task','DoorDash','',alexTask);
  if(a==='saved-brief'&&customer&&state.leads[id]?.posting){
    jobTab='saved';
    return navigate('jobs',undefined,false,{openBrief:id});
@@ -1468,6 +1463,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return;
  }
  if(a==='choose'){
+   if(customer||!profiles.some(profile=>profile.id===id))return;
    const version=++uiVersion,latest=await workspace.read(id);
    if(uiVersion!==version)return;
    current=id;state=latest;view='home';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;meetingFilter='all';render();window.scrollTo(0,0);
@@ -1776,7 +1772,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    chooseFile(modal,b.dataset.format);
  }
  if(a==='confirm-restore')await confirmBackupRestore();
- if(a==='reset')openModal('Reset this demo profile?',`<p>This clears ${esc(state.profile.name)}’s local edits, saved leads, drafts, tasks and meeting plans. The other two profiles remain unchanged.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep my progress</button><button class="btn" data-action="confirm-reset">Reset this profile</button></div>`);
+ if(a==='reset')openModal('Reset this demo profile?',`<p>This clears ${esc(state.profile.name)}’s local edits, saved leads, drafts, tasks and meeting plans. This only affects the selected profile.</p><div class="modal-actions"><button class="btn outline" data-action="close">Keep my progress</button><button class="btn" data-action="confirm-reset">Reset this profile</button></div>`);
  if(a==='confirm-reset'){
    const {ownsView}=await writeWorkspace(next=>Object.assign(next,initialState(profiles.find(p=>p.id===next.profile.id))));
    if(ownsView&&modal.open){modal.close();navigate('profile',state);toast('This profile has been reset');}
@@ -2104,7 +2100,6 @@ window.addEventListener('popstate',event=>{
 });
 if (!$('#account-panel')) {
   landing();
-  if(guidedDemo())document.querySelector('[data-action="choose"][data-id="alex"]')?.click();
   loadAtlas();
 }
 

@@ -12,6 +12,10 @@ try {
   await context.route('**/*',async r=>{
     const u=new URL(r.request().url());
     if(u.origin!=='https://workspace.test'||r.request().method()!=='GET')return r.abort();
+    if(u.pathname==='/account/config.mjs')return r.fulfill({contentType:'text/javascript',
+      body:"export const projectUrl='https://workspace.test';export const publicKey='sb_publishable_fixture';"});
+    if(u.pathname==='/account/supabase.js')return r.fulfill({contentType:'text/javascript',
+      body:"window.supabase={createClient:()=>({auth:{onAuthStateChange(cb){queueMicrotask(()=>cb('INITIAL_SESSION',null))}}})}"});
     const path=resolve(root,'.'+u.pathname+(u.pathname.endsWith('/')?'index.html':''));
     if(!path.startsWith(root))return r.abort();
     const contentType={'.mjs':'application/javascript','.js':'application/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(path)];
@@ -32,18 +36,35 @@ try {
   const click=selector=>p.locator(selector).first().click();
   const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
   await p.goto('https://workspace.test/');
-  await p.waitForSelector('[data-guide] .sj-guide');
+  await p.waitForSelector('#how-it-works');
+  assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
   await check('landing');
+  await click('.cover a[href="/account/?view=signup"]');
+  await p.waitForSelector('#credentials input[name=email]');
+  assert.equal(await p.locator('#credentials input[name=password]').getAttribute('autocomplete'),'new-password');
+  assert.equal(await p.locator('#account-panel a[href*="/demo/"]').count(),0);
+  assert.doesNotMatch(await p.locator('#account-panel').innerText(),/sample job walkthrough|Alex Rivera/i);
+  await check('signup');
+  await p.goto('https://workspace.test/');
   await click('[href="#how-it-works"]');
-  await p.waitForSelector('[data-guide] .sj-guide[open]');
-  await click('[data-guide] a[href="/demo/?guide=alex"]');
+  await p.waitForURL('**/#how-it-works');
+  await click('.faq-list summary');
+  await click('.faq-list a[href="/demo/"]');
+  await p.waitForSelector('.route-index');
+  assert.equal(await p.locator('[data-action="choose"]').count(),2);
+  await p.goto('https://workspace.test/demo/?guide=alex');
+  await p.waitForSelector('.route-index');
+  assert.doesNotMatch(await p.locator('body').innerText(),/\bAlex\b/i);
+  assert.deepEqual(await p.locator('[data-action="choose"]').evaluateAll(buttons=>buttons.map(b=>b.dataset.id)),['maya','jordan']);
+  await check('picker');
+  await click('[data-action="choose"][data-id="maya"]');
   await p.waitForSelector('hs-market h2');
   await check('home');
   assert.equal(await p.locator('[data-intent]').count(),8);
-  await click('[data-action="alex-task"]');
+  await click('[data-intent="practice"]');
   await click('#leadTaskForm button[type=submit]');
   await p.waitForSelector('[data-section="tasks"]');
-  assert.match(await p.locator('#main').innerText(),/campaign workflow/);
+  assert.match(await p.locator('#main').innerText(),/Build a project using Python/);
   await check('tasks');
   await nav('radar');
   await p.waitForSelector('.mr-compare select');

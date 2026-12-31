@@ -6,7 +6,7 @@ import {exportWorkspace, readWorkspaceBackup} from '../dist/workspace-backup.mjs
 import {initialState} from '../dist/core.mjs';
 import {profiles, jobs} from '../dist/data.mjs';
 
-const [alex, maya, jordan] = profiles;
+const [maya, jordan] = profiles;
 const domainOrder = Object.keys(domains);
 // Builds a full answer set: axis picks 0 (strong plus) to 3 (strong minus) per preference,
 // and the strengths chosen in rotation.
@@ -152,9 +152,9 @@ test('markup escapes what the student typed and offers the right next action', (
 });
 
 test('a backup keeps questionnaire answers and older backups still restore', () => {
-  const state = {...initialState(alex), onboarded: true, style: {about: {name: 'Alex Rivera', phone: '9495550100'}, answers: persuader, completedAt: '2026-12-19T10:00:00.000Z'}};
-  const restored = readWorkspaceBackup(exportWorkspace(state), alex).state;
+  const state = {...initialState(maya), onboarded: true, style: {about: {name: 'Maya Chen', phone: '9495550100'}, answers: persuader, completedAt: '2026-12-19T10:00:00.000Z'}};
+  const restored = readWorkspaceBackup(exportWorkspace(state), maya).state;
   assert.deepEqual(restored.style.answers, persuader);
   assert.equal(restored.style.about.phone, '9495550100');
-  assert.ok(!('style' in readWorkspaceBackup(exportWorkspace({...initialState(alex), onboarded: true}), alex).state));
+  assert.ok(!('style' in readWorkspaceBackup(exportWorkspace({...initialState(maya), onboarded: true}), maya).state));
 });

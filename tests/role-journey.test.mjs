@@ -118,7 +118,7 @@ test('a source under skills review does not leak matching tags',async()=>{
 });
 test('Chipotle sample distinguishes three matched tags from four years of specialist work',()=>{
   const source=jobs.find(item=>item.id==='chipotle-brand');
-  assert.match(archiveSummary(source,profiles[0]),/Stretch opportunity.*Four years of CPG or food brand management/s);
+  assert.match(archiveSummary(source,{...profiles[0],focus:'Marketing & growth',skills:['Marketing','Campaigns','Excel','Customer insights']}),/Stretch opportunity.*Four years of CPG or food brand management/s);
 });
 test('fit explains the available evidence and escapes employer content without echoing full résumés',()=>{
   const base={profile,title,description:'Build integrations.',matched:['SQL','Python'],resume:'Contact me at <private>. SQL reporting'};

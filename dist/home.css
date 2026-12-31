@@ -46,27 +46,16 @@ html[data-hs-theme=hissy] .sj-example strong {color:var(--ink)}
 .sj-example dl div {display:grid;grid-template-columns:8rem 1fr;gap:8px;border-top:1px solid var(--line);padding:12px 0}
 .sj-example dt {font-size:15px;font-weight:700;color:var(--ghost)}
 .sj-example dd {margin:0;font-size:15px;line-height:1.47;color:var(--muted)}
-.sj-example .sj-source {font-size:12.5px;line-height:1.45;margin-bottom:13px}
-.sj-example .sj-guide {
-  --sj-ink:var(--ghost);--sj-border:var(--line);--sj-panel:#303844;
-  --sj-accent:var(--ice);--sj-tint:#404d60;--sj-copy:var(--muted);
-  padding:4px 0 0;margin:0;border:0;border-radius:0;border-top:1px solid var(--line)
-}
-.sj-example .sj-guide summary {color:var(--ice);font-size:15px}
-.sj-example .sj-guide ol {grid-template-columns:minmax(0,1fr)}
-.sj-example .sj-end a {color:#1b3045}
+.sj-example .sj-source {font-size:12.5px;line-height:1.45;margin-bottom:0}
 html[data-hs-theme=hissy] .cover #hero-title {font:800 clamp(31px,3.4vw,45px)/1.08 var(--hs-face);letter-spacing:-.04em;margin:0 0 13px}
 html[data-hs-theme=hissy] .cover #hero-title em {font:inherit;letter-spacing:inherit;color:#254fd6}
 html[data-hs-theme=hissy] .cover .wall-street {font-weight:700;font-size:14px;color:#304769;max-width:min(100%,444px)}
-html[data-hs-theme=hissy] .sj-example {background:white;border-radius:22px;box-shadow:var(--hs-shadow);margin:0 0 26px;padding:20px 26px 10px}
+html[data-hs-theme=hissy] .sj-example {background:white;border-radius:22px;box-shadow:var(--hs-shadow);margin:0 0 26px;padding:20px 26px}
 html[data-hs-theme=hissy] .sj-example h2 {font:800 clamp(21px,2.3vw,27px)/1.2 var(--hs-face)}
 html[data-hs-theme=hissy] .sj-example header img {display:block}
 html[data-hs-theme=hissy] .sj-example dl {grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
 html[data-hs-theme=hissy] .sj-example dl div {grid-template-columns:1fr;align-content:start;padding:12px 0 4px;gap:5px}
 html[data-hs-theme=hissy] .sj-example dt {color:var(--ink);font-size:17px}
-html[data-hs-theme=hissy] .sj-example .sj-guide {box-shadow:none;border-radius:0;background:transparent}
-html[data-hs-theme=hissy] .sj-example .sj-guide ol {grid-template-columns:repeat(2,minmax(0,1fr))}
-html[data-hs-theme=hissy] .sj-example .sj-end a {color:white}
 @media(max-width:960px) {
   .sj-example dl div {grid-template-columns:1fr}
   .sj-example dd {font-size:14px}
@@ -81,8 +70,8 @@ html[data-hs-theme=hissy] .sj-example .sj-end a {color:white}
 @media(max-width:680px) {
   html[data-hs-theme=hissy] .cover .wall-street {max-width:100%;font-size:13px;margin-top:10px;margin-bottom:12px}
   .sj-example header a {display:block;margin-left:0}
-  html[data-hs-theme=hissy] .sj-example {padding:17px 18px 8px}
-  html[data-hs-theme=hissy] .sj-example dl,html[data-hs-theme=hissy] .sj-example .sj-guide ol {grid-template-columns:minmax(0,1fr);gap:8px}
+  html[data-hs-theme=hissy] .sj-example {padding:17px 18px}
+  html[data-hs-theme=hissy] .sj-example dl {grid-template-columns:minmax(0,1fr);gap:8px}
   html[data-hs-theme=hissy] .sj-example header img {display:none}
 }
 .product-index { padding-block: 14px 40px; scroll-margin-top: 28px; }

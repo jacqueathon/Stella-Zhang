@@ -1,4 +1,4 @@
-// Made-up resumes for the three fictional demo students, so the page can be tried
+// Made-up resumes for the fictional demo students, so the page can be tried
 // without anyone's real resume.
 export const sampleResumes = {
   maya: `Maya Chen
@@ -29,24 +29,6 @@ PROJECTS
 Customer Retention Study\tMarch 2026
 • Studied 30,000 purchase records to find why customers stopped returning
 • Scoped the project for a team of 4 and presented a recommendation to a panel of 3 executives`,
-  alex: `Alex Rivera
-Orange County, CA | alex.rivera@example.com
-
-EDUCATION
-UC Irvine - Irvine, CA\tAugust 2027
-MS Business Analytics
-
-SKILLS
-Marketing: Campaigns, Customer Insights, Copywriting
-Analytics: Excel, Presentations, Market Research
-
-EXPERIENCE
-Harborline Drinks - Long Beach, CA\tJuly 2023 - July 2026
-Brand Campaign Coordinator
-• Wrote social posts and email copy for 14 seasonal campaigns
-• Coordinated 6 vendors and the sales team to launch a new flavor on schedule and under budget
-• Built an Excel tracker for campaign costs that found $18,000 in duplicate spending
-• Presented campaign results to senior leaders every quarter`,
   jordan: `Jordan Brooks
 Fullerton, CA | jordan.brooks@example.com
 

@@ -1,13 +1,13 @@
 # Student journey and vacancy consistency
 
-The starting point is the seven-page Student Journey Review shared on 30 December 2026. This change covers the website. The proposed 30–60 second video is deferred. The interactive demo stays available.
+The starting point is the seven-page Student Journey Review shared on 30 December 2026. This change covers the website. The proposed 30–60 second video is deferred. The interactive demo keeps Maya and Jordan. The retired walkthrough and its sample résumé have been removed. No locally saved records are deleted.
 
 ## What to check
 
 | Area | Expected behaviour |
 | --- | --- |
-| First visit | Both themes lead with “Get ahead of the hiring cycle.” A dated DoorDash example explains the change in adverts, an experience gap and one action. “See how it works” opens the walkthrough. |
-| Demo and account | Try the example as Alex without creating an account. Review a preparation task, save it and find it in Tasks. Personal profiles can skip the questionnaire, résumé and extra fields. |
+| First visit | Both themes lead with “Get ahead of the hiring cycle.” A dated DoorDash example explains the change in adverts, an experience gap and one action. “See how it works” takes visitors straight to the dated vacancy example. |
+| Demo and account | Choose a sample profile without creating an account. Select a portfolio project, review the task and find it in Tasks. The signup page goes straight to credentials. Personal profiles can skip the questionnaire, résumé and extra fields. |
 | Home | Choose any of eight starting points or skip. Return for dated changes, followed companies, school connections and a practice skill when there is evidence. |
 | Jobs | My matches keeps its own ranking. Explore jobs, My matches, Saved jobs and Company Insights use the same job detail and published overview for a verified listing. |
 | Fit | Compare a quoted experience requirement with saved skills and any relevant résumé text. Check that an unknown skill, unavailable field or school affiliation is never presented as a proven gap, confirmed degree or guarantee of success. |
@@ -45,7 +45,7 @@ node tests/account/journey-demo-browser.mjs
 node tests/account/job-journey-browser.mjs
 ```
 
-The demo test visits the public page and saves a sample task in both themes at 1280, 390 and 320 pixels. The job test covers all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
+The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. The job test covers all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
 
 ## Five-minute student pilot
 
