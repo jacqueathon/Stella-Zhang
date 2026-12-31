@@ -68,14 +68,18 @@ test('the Standard introduction plan uses the current contacts and the actual To
   const start = companyPage(company, empty, ui({tasks}));
   for (const task of tasks) assert.ok(start.includes(task.title));
   assert.equal(start.match(/data-action="company-person"/g).length, 1);
-  assert.match(start, /Find your first contact/);
+  assert.match(start, /Your people at Anduril/);
+  assert.match(start, /0 of 1[\s\S]*<progress value="0" max="1"/);
+  const pending = savePerson(empty, {name: 'Dana Fields', stage: stages[2]}, 'p1');
+  assert.match(companyPage(company, pending, ui({tasks})), /0 of 1[\s\S]*Dana Fields/);
   const ready = companyPage(company, met, ui({tasks}));
+  assert.match(ready, /1 of 1[\s\S]*<progress value="1" max="1"/);
   assert.match(ready, /Dana Fields will introduce you to the production team/);
   assert.match(ready, /data-step="resumes">Tailor a résumé/);
   assert.doesNotMatch(start, /Tailor a résumé/);
   const original = companyPage(company, empty, ui({hissy: true}));
   assert.match(original, /START HERE/);
-  assert.doesNotMatch(original, /company-plan/);
+  assert.doesNotMatch(original, /company-plan|<progress/);
 });
 
 test('each posting gets its own order, and tailoring never adds or drops a word', () => {
