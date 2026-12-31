@@ -1,6 +1,6 @@
 // Navigational state only: never store profile data, answers, contacts or auth tokens in history.
-const views = new Set(['home','jobs','network','tasks','progress']);
-const jobTabs = new Set(['live','feed','jobs','companies','package']);
+const views = new Set(['home','jobs','radar','network','tasks','progress']);
+const jobTabs = new Set(['live','feed','jobs','companies','saved','package']);
 const networkTabs = new Set(['people','events','mentors','capital','discover']);
 export function routeForHistory(route) {
   if (!views.has(route?.view)) return null;

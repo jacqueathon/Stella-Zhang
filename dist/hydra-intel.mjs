@@ -360,6 +360,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         status.textContent='';
         retry.hidden=true;
         result.replaceChildren();
+        this.dispatchEvent?.(new CustomEvent('company-brief',{bubbles:true,detail:null}));
       };
       const mounted=()=>this.isConnected&&ctx===session&&this.shadowRoot.contains(panel);
       const current=ticket=>this.ticket===ticket&&mounted()&&panel.open;
@@ -381,10 +382,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         if(!brief)return notice('This employer’s brief is currently unavailable.');
         result.innerHTML=brief.html;
         result.querySelector('details').open=true;
+        this.dispatchEvent?.(new CustomEvent('company-brief',{bubbles:true,
+          detail:{employer,question:result.querySelector('.ask p')?.textContent||''}}));
         status.textContent='Brief '+count.format(select.selectedIndex)+' of '+count.format(directory.names.size);
         this.expiry=setTimeout(()=>{
           if(!current(ticket))return;
-          result.replaceChildren();
+          resetView();
           notice('Check for the latest employer brief.','Refresh brief');
         },Math.min(brief.cutoff,brief.expires)-Date.now()+1);
       };
@@ -400,7 +403,8 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         const entry=request(ctx,null);
         const rows=await entry.pending;
         if(!current(ticket))return;
-        directory=employerDirectory(rows,directory?.selected);
+        const requested=directory?.selected||this.getAttribute?.('employer');
+        directory=employerDirectory(rows,requested);
         if(!directory){
           entry.release();
           return notice('No employer briefs are available right now.');
@@ -408,6 +412,12 @@ if(typeof customElements!=='undefined'&&!customElements.get('hydra-intel')){
         for(const name of directory.names)select.add(new Option(name,name));
         select.value=directory.selected;
         select.disabled=false;
+        if(requested&&!directory.names.has(requested)){
+          directory.selected=requested;
+          select.value='';
+          status.textContent='No verified brief for '+requested+'. Choose another employer.';
+          return;
+        }
         return readBrief();
       };
       panel.addEventListener('toggle',loadNames);

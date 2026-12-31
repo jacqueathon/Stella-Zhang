@@ -53,7 +53,7 @@ export function discoverPeople(directory, archive, today=iso(new Date())){
   }
   for(const p of directory){
     if(!p?.directory || p.own || !validDate(p.lastChecked) || p.lastChecked>today)continue;
-    accept({name:p.name,title:p.title,company:p.company,day:p.lastChecked,topic:p.focus,
+    accept({directoryId:p.id,name:p.name,title:p.title,company:p.company,day:p.lastChecked,topic:p.focus,
       source:p.sourceUrl,profile:p.linkedin?.url,industry:p.industry,past:false});
   }
   const floor=since(today);
@@ -147,6 +147,8 @@ export function discoveryCard(p){
     '<div class="nd-tags">'+[...p.functions,...(p.level==='Unspecified'?[]:[p.level])].map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>'+
     '<div class="nd-evidence">'+external(p.source,p.topic)+'</div>'+
     external(direct?p.profile:search,direct?'LinkedIn profile':'Search LinkedIn',direct?'btn linkedin-button':'btn outline')+
+    (p.directoryId?'<button class="text-button" data-action="person" data-id="'+esc(p.directoryId)+'">Plan a conversation</button>':'')+
+    '<button class="text-button" data-action="discovery-task" data-title="'+esc(p.title)+'" data-company="'+esc(p.company)+'" data-name="'+esc(p.name)+'">Plan a follow-up</button>'+
     '</article>';
 }
 
@@ -213,7 +215,7 @@ export function createDiscovery(readArchive){
     root.onclick=e=>{
       if(node!==root)return;
       const b=e.target.closest('button');
-      if(!b)return;
+      if(!b||b.dataset.action)return;
       if(b.hasAttribute('data-more'))limit+=PAGE;
       else{
         limit=PAGE;

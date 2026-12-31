@@ -1,0 +1,28 @@
+.role-fit,.role-read-status,.role-contact{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.role-fit{padding:1.1rem 1.25rem;background:#f2f7fc;border:1px solid #cedded;border-radius:16px;color:#192f50;line-height:1.48;margin-block:1rem}
+.role-fit .role-fit-heading,.role-fit .role-fit-foot{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1rem}
+.role-fit .role-fit-heading h3{font-size:1.17rem;color:inherit;margin:0;font-weight:750}
+.role-fit .role-fit-heading small{color:#425d79;font-size:.82rem}
+.role-fit .role-fit-columns,.role-fit .role-fit-foot{border-top:1px solid #cfddeb;padding-top:.78rem;margin-top:.7rem}
+.role-fit .role-fit-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:.65rem 1.2rem}
+.role-fit p,.h-reader .role-fit p{font-size:.93rem;line-height:1.48;color:inherit;margin:.35rem 0 0}
+.role-fit .role-fit-foot{font-size:.87rem}
+.role-fit .role-fit-foot button,.h-reader .role-fit button{background:transparent;border:0;text-align:left;padding:.4rem 0;color:#1448ae;font-weight:700;white-space:normal;cursor:pointer}
+.role-fit button:hover{text-decoration:underline}
+.role-read-status{margin-block:.65rem;color:inherit;font-size:.88rem}
+.role-read-status button{border:0;padding:.35rem;background:transparent;color:#2655b3;text-decoration:underline;cursor:pointer}
+html[data-hs-theme=hissy] .role-fit{background:#e7faed;border-color:#c3ecd3;border-radius:21px}
+.h-reader [data-h-summary] .role-fit{margin:0}
+.h-reader [data-h-summary]:empty,.h-reader [data-h-contact]:empty,.h-reader [data-h-state]:empty{display:none}
+#main.h-source .h-selected :is([data-role-summary],[data-role-contact]){display:none}
+@media(max-width:700px){.role-fit{padding:1rem}.role-fit .role-fit-foot button{min-height:42px}}
+.h-reader .role-contact:not(:empty){padding:1.25rem;background:#fff;border:1px solid #dce3ec;border-radius:21px}
+.h-reader .h-original [data-role-summary],#main.h-source .h-selected [data-role-state]{display:none}
+.h-reader .role-fit .role-fit-foot span{width:100%}
+/* Place the match summary first at narrow widths too. */
+@media(max-width:900px){
+ .h-reader .h-grid [data-h-summary]:not(:empty){grid-row:1}
+ .h-reader .h-grid .h-skills{grid-row:auto}
+ .h-reader .h-grid .h-next{grid-row:auto}
+ .h-reader .h-grid .h-comic{grid-row:auto}
+}

@@ -1,3 +1,5 @@
+import {findListing,postingIdentity} from './job-resolve.mjs';
+import {currentJourney,roleSummary} from './job-journey.mjs';
 import {escapeHtml as esc} from './core.mjs';
 
 const labels = {llms:'LLMs',llm:'LLM',sql:'SQL',aws:'AWS',sap:'SAP',sas:'SAS',javascript:'JavaScript',typescript:'TypeScript',
@@ -63,7 +65,7 @@ function formatDescription(description) {
 function matching(data,profileSkills){
   const saved=new Set((Array.isArray(profileSkills)?profileSkills:String(profileSkills||'').split(',')).map(normal).filter(Boolean));
   const facts=Array.isArray(data.review_fields)?{}:data.facts||{};
-  const terms=[...new Set([...array(facts.skills),...array(data.analysis?.skills)].map(normal).filter(Boolean))];
+  const terms=array(data.review_fields).includes('skills')?[]:[...new Set([...array(facts.skills),...array(data.analysis?.skills)].map(normal).filter(Boolean))];
   return {terms,matched:terms.filter(t=>saved.has(t)),other:terms.filter(t=>!saved.has(t)),saved};
 }
 
@@ -126,55 +128,127 @@ export function jobDetail(data,profileSkills=[]) {
   </div>`;
 }
 
+// The overview RPC may omit status when no private report exists. Never
+// promote a nested private report, a withheld response or a different listing.
+function usableOverview(value,row){
+  if(typeof value?.context!=='string'||!value.context.trim()||
+     typeof value.question!=='string'||!value.question.trim())return false;
+  if(value.listing_id!=null&&String(value.listing_id)!==String(row.id))return false;
+  if(value.url && postingIdentity(value.url)!==postingIdentity(row.url))return false;
+  if(value.private===true||value.published===false||value.stale===true)return false;
+  return [value.status,value.state,value.verdict,value.visibility]
+    .every(s=>s==null||/^(ready|approved|green|published|public|ok|available|active)$/i.test(s));
+}
+
+// The open panel is the only trigger. Both themes and all live entry points
+// use the same detail read, the same field holds and the same overview read.
 export function installDetails(root,read,prepareJob) {
   const lifetime=new AbortController();
   const cache=new Map();
+  const session=currentJourney();
+  const active=panel=>!lifetime.signal.aborted&&root.contains(panel)&&session===currentJourney();
+  function state(panel,mode,message,retry=false){
+    panel.dataset.roleState=mode;
+    const status=panel.querySelector('[data-role-state]');
+    if(!status)return;
+    status.innerHTML=esc(message)+(retry?' <button type="button" data-role-retry>Try again</button>':'');
+  }
+  const handleClick=event=>{
+    const saved=event.target.closest?.('.atlas-title')?.closest('li')?.querySelector('details[data-saved-role]');
+    if(saved){saved.open=true;saved.querySelector('summary')?.focus();return;}
+    const panel=event.target.closest?.('[data-role-retry]')?.closest('details');
+    if(!panel||panel.dataset.loading)return;
+    delete panel.dataset.loaded;
+    show({target:panel});
+  };
   async function show(event) {
     const panel=event.target;
-    if (!panel.matches('details[data-job]') || !panel.open || panel.dataset.loaded || panel.dataset.loading) return;
-    const target=panel.querySelector('div');
-    const id=panel.dataset.job;
-    target.textContent='Loading description…';
+    if (!panel.matches('details[data-job],details[data-match-url],details[data-posting]') ||
+        !panel.open || panel.dataset.loaded || panel.dataset.loading) return;
+    const target=(panel.dataset.matchUrl||panel.dataset.posting)?panel.querySelector('[data-role-body]'):panel.querySelector('div');
+    const story=panel.querySelector('z-job-context');
+    const job={url:panel.dataset.matchUrl||panel.dataset.posting,title:story?.getAttribute?.('role-title')||'',
+      company:story?.getAttribute?.('employer')||''};
+    const known=panel.dataset.job;
+    const timeout=ms=>AbortSignal.any([lifetime.signal,AbortSignal.timeout(ms)]);
+    const summary=panel.querySelector('[data-role-summary]');
+    const contact=panel.querySelector('[data-role-contact]');
+    // A missing optional contact source must never suppress the vacancy.
+    if(!active(panel))return;
+    if(contact && session?.contacts){
+      try{contact.innerHTML=session.contacts(job)||'';}
+      catch{contact.textContent='Contact suggestions are unavailable. Try Network to browse people.';}
+    }
     panel.dataset.loading='true';
+    state(panel,'loading','Checking this vacancy and its published analysis…');
+    let id=known;
     try {
-      if (!cache.has(id)) cache.set(id,read({listing_id:id},AbortSignal.any([lifetime.signal,AbortSignal.timeout(20000)])));
+      const row=known?{id:known,url:job.url}:await findListing(job,read,timeout(10000));
+      if(!active(panel))return;
+      if(!row){
+        state(panel,'unmatched','Posting only. We could not confirm a matching catalogue record. Check the employer’s listing.',true);
+        if(summary)summary.innerHTML=roleSummary({title:job.title,unconfirmed:true,description:story?.getAttribute?.('data-copy')||'',
+          job,profile:session?.profile,actions:!!session});
+        return;
+      }
+      id=row.id;
+      if (!cache.has(id)) cache.set(id,read({listing_id:id},timeout(20000)));
       const {data,error,profileSkills}=await cache.get(id);
-      if (lifetime.signal.aborted || !root.contains(panel)) return;
+      if (!active(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
-      const story=panel.querySelector('z-job-context');
       const {matched,other,saved}=matching(data,profileSkills);
-      const held=array(data.review_fields).includes('skills');
-      story?.setRole?.(data.description,held?[]:matched.map(label),
-        held||!saved.size?[]:other.map(label));
-      if (prepareJob) {
+      const pending=array(data.review_fields);
+      const held=pending.includes('skills');
+      const overlap=held?[]:matched.map(label);
+      const additional=held?[]:other.map(label);
+      // A listing tag can be shown without treating it as a skill gap.
+      if(story)story.uncomparedSkills=saved.size?[]:additional;
+      story?.setRole?.(data.description,overlap,saved.size?additional:[]);
+      if(summary)summary.innerHTML=roleSummary({title:job.title,description:pending.includes('qualifications')?'':data.description,
+        matched:overlap,other:additional,held,job,actions:!!session,profile:session?.profile,
+        resume:session?.resume?.()||'',sponsorship:!pending.includes('sponsorship')&&array(data.analysis?.sponsorship).length>0});
+      const actions=panel.querySelector('.z-actions');
+      if((prepareJob||!known&&session?.prepare)&&actions?.prepend&&!actions.querySelector('[data-catalogue-prepare]')){
         const button=document.createElement('button');
         button.type='button';
         button.className='btn outline';
+        button.dataset.cataloguePrepare='';
         button.textContent='Prepare for this role';
-        button.addEventListener('click',()=>prepareJob(id,data.description),{signal:lifetime.signal});
-        panel.querySelector('.z-actions').prepend(button);
+        button.addEventListener('click',()=>{
+          if(!active(panel))return;
+          if(!known&&session?.prepare)session.prepare({...job,excerpt:data.description,collected:true,observedLabel:row.observed||''});
+          else prepareJob?.(id,data.description);
+        },{signal:lifetime.signal});
+        actions.querySelector('[data-action="coach"][data-tool="role"]')?.remove();
+        actions.prepend(button);
       }
       panel.dataset.loaded='true';
       const control=panel.querySelector('.z12-request');
-      if(control && story){
-        const args={p_action:'overview',p_url:panel.dataset.posting,p_listing_id:id};
-        Promise.resolve().then(()=>read({z12:args},AbortSignal.any([lifetime.signal,AbortSignal.timeout(3500)])))
-          .then(data=>{
-            if(!data || lifetime.signal.aborted || !root.contains(panel))return;
-            story.overview=data;
-            story.draw();
-            control.hidden=data.accepting!==true;
-          }).catch(()=>{});
+      // Never start an analysis or issue a report request automatically.
+      state(panel,'checking','Checking for a published analysis…');
+      if (!job.url){state(panel,'basic','Posting overview.');return;}
+      try{
+        const overview=await read({z12:{p_action:'overview',p_url:row.url,p_listing_id:id}},timeout(5000));
+        if(!active(panel))return;
+        if(usableOverview(overview,row)){
+          story.overview=overview;
+          story.draw();
+          state(panel,'ready','Published job analysis');
+        }else state(panel,'basic','Posting overview. No published analysis is available for this vacancy.');
+        if(control)control.hidden=overview?.accepting!==true;
+      }catch{
+        if(active(panel))state(panel,'unavailable','The published analysis could not load. Showing the posting overview.',true);
       }
     } catch {
-      if (lifetime.signal.aborted || !root.contains(panel)) return;
+      if (!active(panel)) return;
       cache.delete(id);
-      target.textContent='Description unavailable. Reopen to retry or visit the employer site.';
+      state(panel,'failed','We could not load the vacancy details. Check the original posting or retry.',true);
     } finally {
       delete panel.dataset.loading;
     }
   }
+  root.addEventListener('click',handleClick);
   root.addEventListener('toggle',show,true);
-  return ()=>{lifetime.abort();root.removeEventListener('toggle',show,true);};
+  return ()=>{lifetime.abort();root.removeEventListener('toggle',show,true);root.removeEventListener('click',handleClick);};
 }

@@ -16,7 +16,12 @@ import {plate,skillProfile} from './atlas-plate.mjs';
 import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
-import {mountFeed} from './job-feed.mjs';
+import {installDetails} from './job-detail.mjs';
+import {configureRoleJourney,archiveSummary} from './job-journey.mjs';
+import {market,configureMarket} from './market-radar.mjs';
+import {startHere,alexGuide,alexTask,goalPrompt} from './student-start.mjs';
+import {conversationStep} from './conversation-step.mjs';
+import {mountFeed,savedListing} from './job-feed.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
@@ -164,7 +169,17 @@ export async function loadDirectory(read, readArchive){
     directoryStatus='Directory unavailable. Showing the recruiter snapshot only.';
   }
   discovery?.update(directory);
-  if(!modal.open && (view==='home'||(view==='network'&&networkTab==='people')||view==='progress')
+  // A posting can be open before the optional directory finishes loading.
+  // Refresh only the suggestions. Keep the analysis, inputs and scroll position.
+  if(view==='jobs')for(const panel of document.querySelectorAll('#main details[data-role-state]')){
+    const slot=panel.querySelector('[data-role-contact]');
+    const role=panel.querySelector('z-job-context');
+    if(!slot||!role||slot.contains(document.activeElement))continue;
+    const job={url:panel.dataset.matchUrl||panel.dataset.posting,
+      title:role.getAttribute('role-title'),company:role.getAttribute('employer')};
+    if(job.company&&job.title)slot.innerHTML=conversationStep(job,owner,journeyPeople());
+  }
+  if(!modal.open && (view==='home'||view==='radar'||(view==='network'&&networkTab==='people')||view==='progress')
       && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
 }
 let careerIndex, activeSearch;
@@ -178,6 +193,9 @@ export function clearResearch() {
   configureWaves(null);
   configureJobContext(null);
   configureHydraIntel(null);
+  configureRoleJourney(null);
+  configureMarket(null);
+  selectedCompany='';
   stopFeed?.(); stopFeed = searchPeople = readFeed = undefined;
   feedSearch = undefined;
   activeSearch?.abort();
@@ -219,6 +237,8 @@ function careerContent() {
     <div class="job-search-controls">
       <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
       <small>${checked?'Last checked '+esc(checked):'10 employer boards'}</small>
+      <p class="sj-help">Up to six personalised results from ten employer boards. For more openings, browse the collected jobs.</p>
+      <button type="button" class="text-button" data-action="role-alternatives" data-keywords="${esc((p.roles||'').split(',')[0])}">Search these roles in Explore jobs</button>
     </div></div>
     ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.enabled()?hissy.matchHeader:undefined)}`;
 }
@@ -296,7 +316,8 @@ function skillTerrain(job,p,showRole=true){
 function syncDeck(){
  syncOwnRecords();
  const deck=$('.motion-deck');if(!deck?.querySelectorAll)return;
- const groups=groupProgress(state.leads,record,''),data=stations(state,groups);
+ const groups=groupProgress(state.leads,record,''),figures=stations(state,groups);
+ const data=[figures[0],figures[1],{brief:'Employers',detail:'Compare hiring signals and company briefs',figure:figures[5].figure},...figures.slice(2,5)];
  deck.querySelectorAll('.deck-stop').forEach((button,i)=>{
  const {brief,detail,figure}=data[i],signature=brief+detail+figure;if(button._figure===signature)return;const changed=button._figure!==undefined;button._figure=signature;
  button.querySelector('.station-shape').innerHTML=figure;button.querySelector('.station-value').textContent=brief;if(changed)illuminate(button.querySelector('.station-shape'));button.title=detail;button.setAttribute('aria-description',detail);});
@@ -329,8 +350,8 @@ document.addEventListener('hs-appearance',()=>{
 });
 const hissyPages=hissy.workspace({
   icon,openModal,getState:()=>state,
-  task(title,company){
-    openModal('Add task',leadTaskForm(title+' · '+company,('Tailor résumé for '+title+' at '+company).slice(0,100)), 'MY TASKS');
+  task(title,company,id){
+    taskForRole(title,company,id);
     modal.querySelector('#leadTaskForm').dataset.origin='hissy';
   },
   search(keywords){
@@ -339,7 +360,7 @@ const hissyPages=hissy.workspace({
     navigate('jobs',undefined,false,{homeSearch:keywords});
   }
 });
-const navs=[['home','home','For you'],['jobs','jobs','Jobs & companies'],['network','people','My network'],['tasks','check','To-do list'],['progress','progress','My progress'],['profile','user','My profile']];
+const navs=[['home','home','Home'],['jobs','jobs','Jobs'],['radar','target','Hiring Radar'],['network','people','Network'],['tasks','check','Tasks'],['progress','progress','Progress']];
 function accountMenu(p) {
   return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
     <a href="/account/?view=workspace">My workspace</a>${newsroomEnabled ? '<a href="/account/?view=newsroom">Newsroom</a>' : ''}<a href="/account/?view=settings">Account settings</a>
@@ -348,7 +369,7 @@ function accountMenu(p) {
 function shell(place){
   hissyPages.reset();
  if(capital.owner && capital.owner!==current)capital={net:null,error:'',ui:{industry:'',company:'',demo:false}};
- if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career workspace</span>${hissy.navigation(view,icon)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><span class="demo-badge">TEAM DEMO</span><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'For you',jobs:'Jobs',network:'Network',tasks:'To-do',progress:'Progress',profile:'Profile'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
+ if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career workspace</span>${hissy.navigation(view,icon)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><a class="sj-signup" href="/account/?view=signup">Start my workspace</a><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
 function render(place){if(!current)return landing();shell(place);}
 // ---- Career style questionnaire -------------------------------------------------
 function styleState(){return normalizeStyle(state?.style);}
@@ -356,7 +377,7 @@ const firstUnanswered=answers=>styleQuestions.findIndex(question=>!answers[quest
 function styleShow(){
   if(!quiz||!state)return;
   if(quiz.step==='about'){
-    openModal('About you',aboutForm(quiz.about||{name:state.profile.name},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
+    openModal('About you',aboutForm(quiz.about||{name:state.profile.name,roles:state.profile.roles||'',otherIndustry:(state.profile.industries||'').slice(0,60)},{account:customer&&styleRemote?.email?{email:styleRemote.email}:null,demo:!customer}),'CAREER STYLE');
     $('#styleAboutForm input[name="name"]')?.focus();
   }else if(quiz.step==='results'){
     openModal('Your career style',resultsView(styleState(),state.profile,rankJobs(jobs,state.profile),eventPicksSection(eventPicks(allEvents(),state.profile,styleState(),localDay()))),'CAREER STYLE');
@@ -364,11 +385,6 @@ function styleShow(){
     openModal('How do you like to work?',questionStep(quiz.step,quiz.answers),'CAREER STYLE');
     $('#styleQuestion')?.focus({preventScroll:true});
   }
-}
-// Shown once to a new student. Choosing "Not now" records that so it is not shown again.
-function offerStyle(){
-  if(!state||modal.open||state.style)return;
-  openModal('One more thing before you explore',styleIntro(state.profile.name.split(' ')[0]),'WELCOME');
 }
 function saveStyle(change){
   return writeWorkspace(next=>{
@@ -395,7 +411,7 @@ async function adoptRemoteStyle(){
     await writeWorkspace(next=>{next.style=saved;});
     if(current===id&&view==='home')renderPage();
   }else if(local?.completedAt&&!saved?.completedAt)pushStyle();
-  if(current===id)offerStyle();
+  // The optional assessment remains available on Home.
 }
 function heading(title,sub,eyebrow='YOUR NEXT CHAPTER',extra=''){return `<header class="page-heading"><div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="subtitle">${sub}</p></div>${extra}</header>`;}
 function footer(){
@@ -408,19 +424,133 @@ function footer(){
   </footer>`;
   if(customer)return `<footer class="footer"><span data-sync-panel>${cloud?.panel()||'Progress saved on this device'}</span>${resumeVault?'<span data-career-vault-panel>'+resumeVault.panel()+'</span>':''}</footer>`;return `<footer class="footer"><span><span class="count-dot"></span> Demo workspace · <span id="workspace-storage-status">${workspace.isSessionOnly(current) ? 'changes kept for this session' : 'saved on this device'}</span> · no outreach sent</span><button class="text-button" data-action="about">Sources & demo limitations ${icon('arrow')}</button></footer>`;}
 function prepareCollectedJob(job) {
-  if (!customer || view!=='jobs' || jobTab!=='feed') return;
+  if (!customer || view!=='jobs' || !['feed','live','saved'].includes(jobTab)) return;
   return openCoach('role',{profile:customer,job},openModal,modal);
 }
 function renderPage(place){const main=$('#main');if(!main)return;
   const mast=document.querySelector('.atlas-mast .mast-title');
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
-  syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=({home:home,jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=goalPrompt(place?.intent,!!customer)+({home:home,radar:()=>marketPage('radar',place?.employer),jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
   stopFeed?.();
   stopFeed = customer && view==='jobs' && jobTab==='feed'
-    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined) : undefined;
+    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined)
+    : customer && view==='jobs' && ['live','saved'].includes(jobTab)
+      ? installRoleReader(jobTab) : undefined;
+  if(customer&&view==='jobs'&&jobTab==='saved'&&place?.openBrief){
+    const mark=Array.from(main.querySelectorAll('[data-action="save-posting"]')).find(b=>b.dataset.id===place.openBrief);
+    const panel=mark?.closest('li')?.querySelector('details[data-saved-role]');
+    if(panel){panel.open=true;panel.querySelector('summary')?.focus();}
+  }
   if(view==='profile')profileDraftBaseline=profileDraftSnapshot();if(view==='progress'){renderProgressBoard();renderMeetingPlans();}updateEventList();updatePriorityContacts();if(draft)for(const [name,value] of Object.entries(draft))$('#taskForm').elements.namedItem(name).value=value;}
+// Job research and networking stay in the active workspace. No background matching runs.
+let selectedCompany='';
+function installRoleReader(tab){
+  const root=$(tab==='live'?'#live-careers':'#job-feed');
+  return root?installDetails(root,readFeed):undefined;
+}
+function guidedDemo(){
+  return typeof location!=='undefined'&&new URLSearchParams(location.search).get('guide')==='alex';
+}
+function journeyPeople(){
+  const linked=capital.owner===current&&!capital.ui.demo ? detailedNet()?.people||[] : [];
+  return [...myContacts(),...directory,...linked.map(p=>({...p,imported:true}))];
+}
+function marketPage(mode,employer){
+  const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1><button type="button" class="btn outline" data-action="atlas">Company Insights</button></div>':'';
+  return heading+market({state,customer,atlas,employer,directory:[...directory,...myContacts()],
+    matches:liveRoles(),demoJobs:rankJobs(jobs,state.profile).slice(0,3)},mode);
+}
+function savedJobsPage(){
+  const cards=Object.entries(state.leads).filter(([,v])=>v.type==='job')
+    .sort((a,b)=>Date.parse(b[1].savedAt)-Date.parse(a[1].savedAt))
+    .map(([id,v])=>{
+      const row=record(id);
+      if(!row)return '';
+      if(v.posting)return savedListing(row,postingButton)||
+        `<li>${esc(row.title)} · ${esc(row.company)} · This posting cannot be verified.</li>`;
+      return `<li><button type="button" class="text-button" data-action="job" data-id="${esc(id)}">${esc(row.title)} · ${esc(row.company)}</button><small> Archived example</small></li>`;
+    }).join('');
+  return `<section id="job-feed" aria-label="Saved jobs"><h2>Saved jobs</h2>
+    <p>Open a brief to check the current listing. Review notes and application status in <button class="text-button" data-action="nav" data-view="progress">Progress</button>.</p>
+    ${cards?'<ul>'+cards+'</ul>':'<p>Save a job to come back to it here.</p><button type="button" class="btn" data-action="jobtab" data-tab="feed">Explore jobs</button>'}</section>`;
+}
+function taskForRole(title,company,id,action){
+  const linked=id&&state.leads[id];
+  const pending=!linked&&customer&&id?.startsWith('posting:')&&safeUrl(id.slice(8)).startsWith('https:');
+  const next=(action||'Tailor résumé for '+title+' at '+company).slice(0,160);
+  let form=leadTaskForm([title,company].filter(Boolean).join(' · '),next,linked?id:undefined);
+  if(pending)form=form.replace('<div class="form-grid">','<label class="sj-save"><input type="checkbox" checked name="saveWithTask"> Save this job to Progress and link the task</label><div class="form-grid">');
+  openModal('Add task',form,'MY TASKS');
+  modal.querySelector('#leadTaskForm').dataset.origin='journey';
+  if(pending)modal.querySelector('#leadTaskForm').dataset.pendingPosting=JSON.stringify({url:id.slice(8),title,company});
+}
+function browse({keywords='',company='',h1b='',scope='',place='',intent}={}){
+  jobTab=customer?'feed':'jobs';
+  if(customer)feedSearch.params={keywords:keywords.slice(0,100),company,h1b,scope,place,page_number:1};
+  return navigate('jobs',undefined,false,{homeSearch:keywords||company,intent});
+}
+function employerBrief(company,intent){
+  selectedCompany=company||'';
+  if(selectedCompany)intelCompany=selectedCompany;
+  jobTab='companies';
+  return navigate('jobs',undefined,false,{intent});
+}
+document.addEventListener('company-brief',event=>{
+  const actions=$('#sj-company-actions');
+  if(!actions||!event.target.isConnected)return;
+  if(!event.detail){actions.replaceChildren();return;}
+  const {employer,question}=event.detail;
+  selectedCompany=employer;
+  const name=esc(employer),key='company:'+name;
+  const saved=Boolean(state.leads['company:'+employer]);
+  actions.innerHTML=`<div class="sj-actions">
+    <button class="btn" type="button" data-action="radar-jobs" data-company="${name}">View jobs at ${name}</button>
+    <button class="btn outline" type="button" data-action="radar-people" data-company="${name}">Find people here</button>
+    <button class="btn outline" type="button" data-action="save" data-type="company" data-id="${key}" aria-pressed="${saved}">${saved?'Following':'Follow employer'}</button>
+    ${question?'<button class="text-button" type="button" data-action="question-task" data-id="'+key+'" data-question="'+esc(question)+'" data-title="Interview question" data-company="'+name+'">Save question as a task</button>':''}</div>`;
+});
+function openPlanner(b=document.activeElement){
+     const owner=customer;
+     openTaskPlanner({
+       openModal,modal,profile:owner,record,writeWorkspace,
+       getState:()=>customer===owner&&current===owner.id?state:null,
+       sessionOnly:()=>workspace.isSessionOnly(current),
+       onChange(){
+         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks);
+         if(view==='tasks')renderPage();
+       }
+     });
+     // Rendering the To-do list after a write replaces the original opener.
+     modal.addEventListener('close',()=>{
+       if(!modal.open&&customer===owner&&view==='tasks'&&!b.isConnected)
+         $('[data-tool="plan"]')?.focus({preventScroll:true});
+     },{once:true});
+}
+function studentStart(intent){
+  // Keep the chosen starting point in this visit only. Never turn it into
+  // a profile field, saved lead or application without a separate action.
+  switch(intent){
+    case 'explore':
+    case 'switch':
+      if(customer)return openCoach('paths',{profile:customer,state,record,people,jobs,atlas,careerIndex},openModal,modal);
+      return browse({intent});
+    case 'practice':
+      if(customer)return openPlanner();
+      return taskForRole('Portfolio example','','','Build a project using '+(state.profile.skills[0]||'a skill from class')+' and describe the result.');
+    case 'internship':return browse({keywords:customer?'intern':'',intent});
+    case 'graduate':return browse({keywords:customer?'graduate':'',intent});
+    case 'sponsorship':return customer?browse({h1b:'new',intent}):navigate('radar',undefined,false,{intent});
+    case 'applications':{
+      const last=Object.entries(state.leads).filter(([,lead])=>lead.type==='job')
+        .sort(([,a],[,b])=>Number(!!b.application)-Number(!!a.application)||Date.parse(b.savedAt)-Date.parse(a.savedAt))[0];
+      return navigate('progress',undefined,false,{intent,savedId:last?.[0]});
+    }
+    case 'interview':return employerBrief('',intent);
+  }
+}
+
 function home(){
   const p=state.profile;
   const ranked=rankJobs(jobs,p);
@@ -428,7 +558,11 @@ function home(){
     .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
-  return hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length)+forYou({
+  const first=!Object.keys(state.leads).length&&!state.tasks.length;
+  const sample=!customer&&current==='alex'?alexGuide({expanded:guidedDemo()}):'';
+  const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
+  const greeting=startHere({expanded:first&&!sample});
+  return sample+welcome+(first?greeting:'')+marketPage('home')+(first?'':greeting)+forYou({
     profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(nextEventDossier()),
@@ -446,12 +580,13 @@ const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,o
   refresh:()=>{if(view==='jobs'&&jobTab==='package')renderPage();},
   download:(bytes,name,type)=>{const url=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),0);}});
 function jobsPage(){const list=rankJobs(jobs,state.profile).filter(j=>(!query||`${j.title} ${j.company} ${j.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()))&&(!region||j.region===region)&&(!savedOnly||state.leads[j.id]));
-  const title=(['feed','jobs','live'].includes(jobTab)?hissy.jobHeading(jobTab):'')+(customer ? jobsNav(jobTab)
+  const title=(['feed','jobs','live'].includes(jobTab)?hissy.jobHeading(jobTab):'')+(customer ? jobsNav(jobTab,{saved:true,company:selectedCompany})
     : heading('Role index','A role is a starting point. Understand the fit, the company and your next step.','JOBS & COMPANY INSIGHTS'));
   const tabs=
     [['jobs','Job opportunities'],['companies','Company insights <span class="new-label">Z2.0ai</span>']];
   const menu=customer?'':'<div class="tabs job-tabs">'+tabs.map(([key,label])=>
     `<button data-action="jobtab" data-tab="${key}" aria-pressed="${jobTab===key}" class="${jobTab===key?'active':''}">${label}</button>`).join('')+'</div>';
+  if (jobTab==='saved'&&customer)return title+savedJobsPage();
   if (jobTab==='package') return title+menu+companies.page();
   if (jobTab==='feed' && customer) return title+menu+'<section id="job-feed" aria-label="Collected jobs"></section>';
   if (jobTab==='live' && customer) return title+menu+'<section id="live-careers" aria-live="polite">'+careerContent()+'</section>';
@@ -1051,7 +1186,7 @@ async function confirmBackupRestore(){
   $('[data-action="restore"]')?.focus();
   toast(preview?(added?added+(added===1?' item added':' items added'):'No new entries to add'):'Workspace restored');
 }
-function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs'||hissy.enabled();const links=people.filter(p=>p.company===j.company);const body=`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}${archivedSkills(j,state.profile)}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`;
+function jobDetail(id){const j=rankJobs(jobs,state.profile).find(j=>j.id===id);if(!j)return;const guided=view==='jobs'||hissy.enabled();const links=people.filter(p=>p.company===j.company);const body=`<div class="company-detail-brand">${companyLogo(j.company)}<strong>${esc(j.company)}</strong></div><div class="tags">${pill(j.company,'teal')}${pill('Needs recheck','amber')}</div>${archiveSummary(j,state.profile)}${guided?firstStep:dossier(j.company)}<div class="detail-grid">${[['Location',`${j.city} · ${j.workMode}`],['Salary in source',j.salary||'Not published in snapshot'],['Start timing',j.start],['Source checked',date(j.lastChecked)]].map(([k,v])=>`<div class="detail-item"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div>${guided?'':networkButton(j,id)}<h3>Why this could be relevant</h3><p>${esc(j.reasons.join('. '))}. Skill overlap is a starting point, not a full eligibility assessment.</p>${customer&&!guided?coachButton('role',id):''}${archivedSkills(j,state.profile)}<h3>Requirements & gaps</h3><p>${esc(j.requirements)}</p><div class="notice amber">${icon('info')}<span>${esc(eligibility(j,state.profile))} ${esc(j.caution||'')}</span></div><h3>Work authorisation & sponsorship</h3><p>${esc(j.sponsorship)}</p>${guided?jobPath(j,sourceBtn(j.url,'Check original vacancy')+(customer?coachButton('role',id):''),id):`<h3>One useful next step</h3><p>Open the original posting and check that it is accepting applications. Compare the experience requirements with one concrete example from your work or coursework.</p>`}${links.length?`<h3>People at this employer</h3>${links.map(p=>`<div class="person-row">${avatar(p)}<div class="info"><strong>${esc(p.name)}</strong><small>Same company only · exact vacancy link unconfirmed</small></div><button class="text-button" data-action="person" data-id="${p.id}">View ${icon('arrow')}</button></div>`).join('')}`:''}<h3>Source trail</h3><p class="facts">${esc(j.provenance)}. Posting date ${j.posted?date(j.posted):'unconfirmed'}. The source was not reverified during this demo build.</p>${sourceLink(j.sourceUrl,j.source)}<div class="modal-actions">${guided?'':sourceBtn(j.url,'Check original vacancy')}<button class="btn" data-action="save-detail" data-id="${id}" data-type="job" aria-pressed="${Boolean(state.leads[id])}">${icon('bookmark')} ${state.leads[id]?'Saved to my progress':'Save to my progress'}</button></div>`;
   if(hissy.enabled()){
     if(modal.open)modal.close();
     return hissyPages.archive(j,body,view==='jobs'?'All jobs':view==='home'?'Home':'Back');
@@ -1081,7 +1216,7 @@ async function loadAtlas(){
   // A late regional snapshot must not replace an open Hydra Intel brief.
   const research=view==='jobs'&&jobTab==='companies'&&$('#regional-research');
   if(research)research.innerHTML=companyResearch();
-  else if(view==='home'||(view==='jobs'&&jobTab!=='feed'))renderPage();
+  else if(view==='home'||view==='radar'||(view==='jobs'&&jobTab==='jobs'))renderPage();
 }
 async function navigate(to,snapshot,fromHistory=false,place){
   if (customer && to === 'profile') { location.assign('/account/?view=workspace'); return; }
@@ -1123,7 +1258,7 @@ function confirmLeadRemoval(id,trigger){
   trigger.focus({preventScroll:true});
   openModal(`Remove ${item.name || item.title} from progress?`, `
     <p id="leadRemovalDescription">Only this item’s saved progress record will be removed, including its stage, referral status and next-step note. You can save the item again from its original section.</p>
-    <p id="leadRemovalStatus" role="status" tabindex="-1"></p>
+    <p>Any linked tasks will remain, but their link to this item will disappear.</p><p id="leadRemovalStatus" role="status" tabindex="-1"></p>
     <div class="modal-actions">
       <button class="btn outline" type="button" data-action="close" autofocus>Cancel</button>
       <button class="btn" type="button" data-action="confirm-remove-lead" data-id="${esc(id)}" data-stage-name="${esc(lead.stage)}" data-saved-at="${esc(lead.savedAt)}">Remove from progress</button>
@@ -1176,17 +1311,16 @@ async function removeLead(button){
     const target=neighbor && savedCard(neighbor);
     (target?.querySelector('h3') || $(`[data-progress-stage="${CSS.escape(stage)}"]`) || $('#progressSearch'))?.focus();
   }
+  else renderPage();
   toast(result.changed?'Removed from your saved leads':'This saved lead has already changed.');
 }
 async function saveLead(button){
   const {action,id,type}=button.dataset;
   const detail=action==='save-detail';
   const wasSaved=button.getAttribute('aria-pressed')==='true';
-  const removing=wasSaved&&!detail;
+  if(wasSaved&&!detail)return confirmLeadRemoval(id,button);
   const {changed,ownsView}=await writeWorkspace(next=>{
-    if(removing&&next.leads[id]){
-      delete next.leads[id];
-    }else if(!wasSaved&&!next.leads[id]){
+    if(!wasSaved&&!next.leads[id]){
       next.leads=updateLead(next,id,{type,stage:'Saved',savedAt:new Date().toISOString()}).leads;
     }else return false;
   });
@@ -1207,7 +1341,7 @@ async function saveLead(button){
   if(detail&&wasSaved&&!state.leads[id]){
     toast('This lead was removed. Reopen its details to save it again.');
   }else{
-    toast(removing?'Removed from your saved leads':changed?'Saved to your progress':'Already saved in your progress');
+    toast(changed?'Saved to your progress':'Already saved in your progress');
   }
 }
 
@@ -1249,6 +1383,47 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    }finally{b.disabled=false}
    return;
  }
+ if(a==='discovery-task'){
+   const {name,title,company}=b.dataset;
+   return taskForRole(title,company,'','Check '+name+'’s current role and prepare a question about '+company);
+ }
+ if(a==='journey-start')return studentStart(b.dataset.intent);
+ if(a==='alex-task'&&!customer)return taskForRole('Alex’s sample task','DoorDash','',alexTask);
+ if(a==='saved-brief'&&customer&&state.leads[id]?.posting){
+   jobTab='saved';
+   return navigate('jobs',undefined,false,{openBrief:id});
+ }
+ if(a==='radar-open')return navigate('radar',undefined,false,{employer:b.dataset.company});
+ if(a==='plan-week')return taskForRole('This week’s applications','','','Shortlist two roles this week and tailor one example to each employer’s requirements.');
+ if(a==='dismiss-goal'){
+   b.closest('.sj-goal')?.remove();
+   $('#main')?.focus({preventScroll:true});
+   return;
+ }
+ if(a==='radar-company')return employerBrief(b.dataset.company);
+ if(a==='radar-jobs')return browse({company:b.dataset.company,keywords:b.dataset.keywords});
+ if(a==='radar-matches'){
+   jobTab=customer?'live':'jobs';
+   return navigate('jobs');
+ }
+ if(a==='radar-people'){
+   if(id&&findPerson(id))return personDetail(id);
+   networkTab='people';contactView='cards';contactsSavedOnly=false;
+   return navigate('network',undefined,false,{homeSearch:b.dataset.company||''});
+ }
+ if(a==='radar-practise'){
+   const skill=b.dataset.skill;
+   return taskForRole('Practise '+skill,'','','Prepare a short example of using '+skill+' and the outcome.');
+ }
+ if(a==='career-task'||a==='question-task'){
+   const {title,company,person,question}=b.dataset;
+   return taskForRole(title,company,id,question?('Ask '+(person||'someone at '+company)+' · '+question):'');
+ }
+ if(a==='role-alternatives'){
+   const {scope,place}=feedSearch?.params||{};
+   return browse({keywords:b.dataset.keywords||'',scope,place});
+ }
+
  if(a==='open-saved'&&id)return navigate('progress',undefined,false,{savedId:id});
  if(a==='save-posting'&&customer&&id.startsWith('posting:')){
    if(state.leads[id]){
@@ -1263,22 +1438,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='coach' && customer){
    const tool=b.dataset.tool;
    if(tool==='plan'){
-     const owner=customer;
-     openTaskPlanner({
-       openModal,modal,profile:owner,record,writeWorkspace,
-       getState:()=>customer===owner&&current===owner.id?state:null,
-       sessionOnly:()=>workspace.isSessionOnly(current),
-       onChange(){
-         if(view==='home'&&$('.task-widget'))$('.task-widget').outerHTML=taskWidget(state.tasks);
-         if(view==='tasks')renderPage();
-       }
-     });
-     // Rendering the To-do list after a write replaces the original opener.
-     modal.addEventListener('close',()=>{
-       if(!modal.open&&customer===owner&&view==='tasks'&&!b.isConnected)
-         $('[data-tool="plan"]')?.focus({preventScroll:true});
-     },{once:true});
-     return;
+     return openPlanner(b);
    }
    const job=jobs.find(item=>item.id===id)||careerIndex?.jobs.find(item=>item.id===id);
    const person=directory.find(item=>item.id===id);
@@ -1310,7 +1470,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='choose'){
    const version=++uiVersion,latest=await workspace.read(id);
    if(uiVersion!==version)return;
-   current=id;state=latest;view=state.onboarded?'home':'profile';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;meetingFilter='all';render();window.scrollTo(0,0);
+   current=id;state=latest;view='home';query='';taskFilter='open';eventFilter='all';contactsSavedOnly=false;meetingFilter='all';render();window.scrollTo(0,0);
  }
  if(a==='switch')requestProfileSwitch(b);
  if(a==='discard-profile-edits'&&modal.open&&pendingProfileSwitch?.profileId===current&&pendingProfileSwitch.form===$('#profileForm'))switchProfile();
@@ -1410,7 +1570,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='job')jobDetail(id);
  if(a==='person')personDetail(id);
- if(a==='company')companyDetail(id);
+ if(a==='company'){if(customer)return employerBrief(id);companyDetail(id);}
  if(a==='intel-tab'){intelTab=b.dataset.tab;renderPage();document.querySelector('.regional-more')?.setAttribute('open','');document.getElementById('intel-tab-'+intelTab)?.focus({preventScroll:true});}
  if(a==='intel-evidence'){const evidence=b.listingEvidence||atlas?.evidence.find(e=>e.id===id)||regionalEvidence.find(e=>e.id===id);if(evidence)openModal('Source briefing',renderEvidence(evidence),view==='jobs'?'Z2.0ai · Evidence':'Hydra Intel · Evidence');}
  if(a==='intel-latest'){
@@ -1494,7 +1654,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    renderPage();recordRoute();
    $('.job-tabs .active')?.focus({preventScroll:true});
  }
- if(a==='atlas'){jobTab='companies';navigate('jobs');}
+ if(a==='atlas')return employerBrief('');
  if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
  if(a==='map-branch'){const industry=b.dataset.industry,opening=b.getAttribute('aria-expanded')!=='true';if(opening){mapOpened.add(industry);mapClosed.delete(industry);}else{mapOpened.delete(industry);mapClosed.add(industry);if(mapExpanded&&industryOf(findPerson(mapExpanded)||{})===industry)mapExpanded=null;}refreshNetworkMap();if(opening)mapMotion.open?.(industry);return;}
@@ -1632,11 +1792,16 @@ document.addEventListener('submit',async e=>{
  const form=e.target;
  if(form.id!=='styleAboutForm'||!state||!quiz||!modal.contains(form))return;
  e.preventDefault();
+ const pause=e.submitter?.name==='pause';
  const data=new FormData(form),note=$('#styleAboutError');
  let about;
  try{about=aboutFrom({...Object.fromEntries(data),industries:data.getAll('industries')});}
  catch(error){note.textContent=error.message;note.hidden=false;note.scrollIntoView({block:'nearest'});return;}
- const {ownsView}=await saveStyle(style=>{style.about=about;style.skippedAt='';});
+ let result;
+ try{result=await saveStyle(style=>{style.about=about;style.skippedAt='';});}
+ catch{note.textContent='Your changes could not be saved. Please try again.';note.hidden=false;return;}
+ const {ownsView}=result;
+ if(ownsView&&pause){pushStyle();modal.close();toast('Saved for later. Continue from Career Styles on Home.');return;}
  if(!ownsView||!quiz)return;
  quiz.about=about;
  quiz.step=firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
@@ -1709,7 +1874,7 @@ document.addEventListener('submit',async e=>{
      next.profile={...next.profile,...values,name,skills,initials:name.split(/\s+/).map(s=>s[0]).slice(0,2).join('')};
      next.onboarded=true;
    });
-   if(ownsView){navigate('home',state).then(offerStyle);toast('Profile saved. Your recommendations are ready.');}
+   if(ownsView){navigate('home',state);toast('Profile saved. Your recommendations are ready.');}
  }else if(form.id==='meetingForm'){
    await saveMeetingPlan(form,values);
  }else{
@@ -1777,7 +1942,7 @@ document.addEventListener('submit',async e=>{
  e.preventDefault();
  if(form.dataset.saving || !form.isConnected)return;
  const fromLead=form.id==='leadTaskForm';
- if(fromLead && ((view!=='progress' && form.dataset.origin!=='hissy' && !(customer && form.dataset.origin==='coach')) || !modal.open || !modal.contains(form)))return;
+ if(fromLead && ((view!=='progress' && !['hissy','journey'].includes(form.dataset.origin) && !(customer && form.dataset.origin==='coach')) || !modal.open || !modal.contains(form)))return;
  const editing=form.id==='editTaskForm',id=editing?form.dataset.id:crypto.randomUUID();
  const values=Object.fromEntries(new FormData(form));
  const errorNotice=fromLead&&$('#leadTaskError');
@@ -1794,7 +1959,12 @@ document.addEventListener('submit',async e=>{
  try{
    result=await writeWorkspace(next=>{
      if(editing&&!next.tasks.some(task=>task.id===id))return false;
-     const sourceId=fromLead ? form.dataset.sourceLeadId : values.sourceLeadId;
+     let sourceId=fromLead ? form.dataset.sourceLeadId : values.sourceLeadId;
+     if(fromLead && form.dataset.pendingPosting && values.saveWithTask){
+       const posting=JSON.parse(form.dataset.pendingPosting);
+       sourceId='posting:'+posting.url;
+       next.leads[sourceId]??={type:'job',savedAt:new Date().toISOString(),stage:'Saved',posting};
+     }
      if(sourceId){
        if(!Object.hasOwn(next.leads,sourceId))throw Error('This item is no longer saved. Choose another item or add a task without a link.');
        values.sourceLeadId=sourceId;
@@ -1870,6 +2040,9 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   configureWaves(readWaves);
   configureJobContext(readActivity);
   configureHydraIntel(readIntel);
+  configureRoleJourney({profile:customer,resume:()=>state?.resumeText||'',prepare:prepareCollectedJob,
+    contacts:job=>conversationStep(job,customer,journeyPeople())});
+  configureMarket({readActivity,readIntel,readWaves,readFeed:fetchJobs});
   current = customer.id;
   const latest = await workspace.read(current);
   if (version !== uiVersion) return;
@@ -1912,7 +2085,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
       await initialProgress?.resume();
       if(owner!==current||vault!==resumeVault)return;
       await vault.resume();
-      if(owner===current&&vault===resumeVault&&!showJobs)offerStyle();
+      // Keep the first result visible. The questionnaire is opt-in.
     })();
   }else{
     void cloud?.resume();
@@ -1929,7 +2102,11 @@ window.addEventListener('popstate',event=>{
   dossierId=route.dossierId&&findEvent(route.dossierId)?route.dossierId:null;
   void navigate(route.view,undefined,true,accountHistory.recall(event.state));
 });
-if (!$('#account-panel')) { landing(); loadAtlas(); }
+if (!$('#account-panel')) {
+  landing();
+  if(guidedDemo())document.querySelector('[data-action="choose"][data-id="alex"]')?.click();
+  loadAtlas();
+}
 
 
 

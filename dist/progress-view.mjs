@@ -133,7 +133,7 @@ function renderCard({id,item,lead,title,detailId,expanded,selected},customer,ico
       <div class="pg-links">
         ${lead.posting?(link.startsWith('https:')?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Job posting ${icon('external')}</a>`:'')
           :`<button data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
-        ${customer&&lead.posting?`<button data-action="report-status" data-id="${esc(item.url)}">View job report</button>`:''}
+        ${customer&&lead.posting?`<button type="button" data-action="saved-brief" data-id="${key}">Open job brief</button><button data-action="report-status"  data-id="${esc(item.url)}">View job report</button>`:''}
         <button data-action="lead-notes" data-id="${key}">${lead.notes?'Edit note':'Add note'}</button>
         <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
         <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>

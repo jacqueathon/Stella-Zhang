@@ -238,6 +238,7 @@ function clearPrivate() {
   resetSchool();
   byId('skill-results').textContent = '';
   byId('skill-tools').open = false;
+  byId('profile-options').open = false;
   workspace.hidden = true;
   byId('reload').hidden = true;
   byId('identity').textContent = '';
@@ -335,6 +336,10 @@ async function loadWorkspace() {
     matchingAvailable = available;
     expanded = detailed;
     byId('matching-details').hidden = !available;
+    byId('profile-options').open = Boolean(data);
+    byId('options-label').textContent = available
+      ? 'Add preferences, experience or a reminder (optional)'
+      : 'Add a reminder (optional)';
     byId('profile-error').hidden = true;
     byId('matching-fields').hidden = !available;
     byId('matching-notice').hidden = available;
@@ -363,9 +368,9 @@ async function loadWorkspace() {
     }
     byId('account-title').textContent = data ? 'Your career profile' : 'Set up your workspace';
     workspace.hidden = false;
-    status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (expanded ?
-      'Start with your name, goal, focus and skills. Everything else is optional.' :
-      available ? 'Additional preferences will be available after the workspace update.' : 'Add your name and career goal.'));
+    status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (available
+      ? 'Start with your name, goal, focus and skills. Everything else is optional.'
+      : 'Add your name and career goal.'));
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
@@ -413,6 +418,13 @@ byId('skill-scan').onclick = async () => {
   }
 };
 
+// If a user collapses a partially edited custom location, keep the invalid
+// field reachable for native validation. Collapsing never clears a preference.
+workspace.addEventListener?.('invalid', event => {
+  const options = byId('profile-options');
+  if (options.contains(event.target)) options.open = true;
+}, true);
+
 workspace.onsubmit = async event => {
   event.preventDefault();
   if (!session || revision === undefined || workspace.hidden) return;
@@ -430,6 +442,7 @@ workspace.onsubmit = async event => {
     values = {...basicWorkspace(values), ...(matchingAvailable ? matchingFields(values, expanded) : {})};
   }
   catch (error) {
+    byId('profile-options').open = true;
     byId('profile-error').textContent = error.message;
     byId('profile-error').hidden = false;
     return;
@@ -488,6 +501,8 @@ function credentialMode() {
   byId('mode').textContent = creating ? 'Use existing account' : 'Create an account';
   login.elements.password.autocomplete = creating ? 'new-password' : 'current-password';
   login.elements.password.minLength = creating ? 8 : 1;
+  byId('password-help').hidden = !creating;
+  byId('password-help').textContent = creating ? 'Use at least 8 characters.' : '';
 }
 byId('mode').onclick = () => {
   creating = !creating;
@@ -511,7 +526,7 @@ async function credentialsAction(action) {
     } else if (action === 'signup') {
       const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: callbackUrl } });
       if (error) throw error;
-      if (ticket === generation) status('Check your email to confirm your account, then sign in.');
+      if (ticket === generation) status('Check your email to confirm your account. If prompted, sign in after confirming.');
     } else {
       const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;

@@ -328,25 +328,28 @@ function selectMatches(index,profile,now,limit,checkingDetails) {
 
 export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookmark,matchHeader) {
   const e=escapeText;
-  if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>';
+  const browse='<button type="button" class="text-button" data-action="jobtab" data-tab="feed">Browse Explore jobs</button>';
+  if(!index) return '<p class="subtitle">Could not reach the job boards. Check your connection and try again.</p>'+browse;
   const results=recommend(index,profile,now);
   const fresh=index.sources.filter(s=>s.checked && now-Date.parse(s.checked)>=0 && now-Date.parse(s.checked)<86400000);
   const missing=index.sources.length-fresh.filter(s=>!s.error).length;
   const empty = !fresh.length ? 'The last check has expired. Search again for current openings.'
     : index.unconfirmed && !index.jobs.length ? 'Could not verify any shortlisted postings. Please try again.'
-    : 'No relevant openings found. Try a more specific goal or add skills.';
+    : 'No relevant openings on the boards checked. Try a different goal or browse the wider catalogue in Explore jobs.';
   const cards=results.map(({job,reasons,cautions})=>{
     const stamp=(job.published?'Published '+job.published+' · ':'')+(job.cached?'Cached · ':'')+'Board checked '+date(job.checked);
     const header=matchHeader?.(job,bookmark,stamp);
     const source=descriptions.get(job);
     return `<article class="panel research-card" data-match-id="${e(job.id)}">
     ${header||`<p class="eyebrow">${e(job.company)}</p><p>${e(job.location)}</p>`}
-    <details class="z-match"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
+    <details class="z-match" data-match-url="${e(job.url)}"><summary>${header?'Job brief':e(job.title)+' <span>Job brief</span>'}</summary>
+    <section class="role-read-status" data-role-state role="status"></section>
+    <section data-role-summary></section>
     ${firstStep}
     ${header?'':historyBadge(job.company)}
-    <p><strong>Why it fits</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
+    <p><strong>Why it fits the shortlist</strong> · ${e(reasons.join(' · '))}</p>${cautions.length?'<p class="subtitle">'+e(cautions.join(' '))+'</p>':''}
     ${header?'':'<small>'+e(stamp)+'</small>'}
-    ${source?matchDetails(postingText(source)):''}
+    <div data-role-body>${source?matchDetails(postingText(source)):''}</div>
     ${jobPath(job,`<a class="text-button" target="_blank" rel="noopener noreferrer" href="${e(job.url)}">View employer posting ↗</a>
     ${withCoach?`<button class="btn outline" data-action="coach" data-tool="role" data-id="${e(job.id)}">Prepare for this role</button>`:''}`)}
     </details>
@@ -355,7 +358,7 @@ export function researchPanel(index,profile,now=Date.now(),withCoach=false,bookm
   return `<section class="career-research"><p class="eyebrow">Z2.0ai · MATCHES</p>
   <h2>Roles to consider</h2><p class="subtitle">${fresh.length} boards checked within 24 hours · ${missing?'Partial refresh. Some boards were unavailable. ':''}${index.unconfirmed ? index.unconfirmed+' shortlisted postings could not be confirmed. ':''}Confirm availability and eligibility on the employer’s page.</p>
   ${withCoach && results.length>1?'<button class="btn outline coach-button" data-action="coach" data-tool="patterns">Compare skills across matches</button>':''}
-  ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'}
+  ${cards?'<div class="grid-3">'+cards+'</div>':'<p>'+empty+'</p>'+browse}
   <details><summary>Sources and coverage</summary><ul>${index.sources.map(s=>`<li>${e(s.company)} · ${s.checked?e(date(s.checked))+' · '+e(s.count)+' listed':'no data'}${s.error?' · refresh failed':''}</li>`).join('')}</ul>
   <p>Ranked by similarity to posting text, title and skill matches, location and career stage. Coverage is limited to these boards. A listing is evidence of publication, not a guarantee of eligibility or hiring.</p></details></section>`;
 }

@@ -63,3 +63,32 @@ button { background: var(--primary); border-color: var(--primary); border-radius
 .entry-divider::before, .entry-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 #linkedin-login { width: 100%; margin: .3rem 0; font-weight: 600; }
 #linkedin-entry .field-help { margin: .4rem 0 0; font-size: .88rem; color: var(--muted); }
+
+#credentials .field-help, #new-password-help {
+  color:var(--muted);font-size:.92rem;line-height:1.45;
+}
+#credentials .field-help a {text-underline-offset:3px}
+#login #password-help, #new-password-help {margin:-.55rem 0 1rem}
+#credentials .sync-info {border-top:1px solid var(--line);margin-top:1rem}
+#account-panel :is(.sync-info,#workspace) summary {
+  font-weight:600;color:var(--primary);cursor:pointer;min-height:44px;
+  padding-block:.65rem;line-height:1.45;
+}
+#credentials .sync-info p {margin:0 0 .7rem}
+#workspace #profile-options {
+  padding:.2rem 1rem;border:1px solid var(--line);border-radius:12px;
+  margin-bottom:1rem;background:#f6f9fc;
+}
+#workspace #profile-options[open] {padding-bottom:1.1rem}
+#workspace #profile-options .profile-group {margin:.55rem 0;padding:1rem}
+#workspace #profile-options h2 {font-size:1.15rem}
+html[data-hs-theme=hissy] #account-panel #workspace h2 {font-family:var(--hs-face)}
+@media(max-width:640px){
+  #account-panel #workspace #profile-options {padding-inline:.65rem}
+  #workspace #profile-options .profile-group {padding:.7rem}
+  #workspace #matching-details {overflow-wrap:anywhere}
+  #workspace #matching-details #skill-results button {margin-inline:0}
+  html[data-hs-theme=hissy] #account-panel:has(#workspace:not([hidden])) {padding:14px}
+}
+
+#account-panel :is(#back-home,#back-dashboard) {display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px}

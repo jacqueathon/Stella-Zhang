@@ -1,0 +1,105 @@
+/* These controls sit on the public site and in both versions of Home. */
+.sj-guide, .sj-start {
+  --sj-ink:#172e44;
+  --sj-copy:#4a5e71;
+  --sj-accent:#1b527e;
+  --sj-border:#cbd6e1;
+  --sj-panel:#fff;
+  --sj-tint:#f2f7fb;
+  --sj-radius:8px;
+  box-sizing:border-box;
+  color:var(--sj-ink);
+  background:var(--sj-panel);
+  margin:0 auto 20px;
+  width:min(100%,1104px);
+  min-width:0;
+  border:1px solid var(--sj-border);
+  border-radius:var(--sj-radius);
+  padding:10px clamp(15px,2vw,24px);
+  overflow-wrap:anywhere;
+}
+html[data-hs-theme=hissy] :is(.sj-guide,.sj-start) {
+  --sj-ink:#182946;
+  --sj-copy:#435775;
+  --sj-accent:#214dc4;
+  --sj-border:#d3e1f5;
+  --sj-tint:#eff6ff;
+  --sj-radius:19px;
+  box-shadow:var(--hs-shadow);
+}
+:is(.sj-guide,.sj-start) > summary {
+  color:var(--sj-ink);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  min-height:44px;
+  padding:5px 0;
+  font:inherit;
+  font-size:17px;
+  font-weight:700;
+  line-height:1.32;
+  list-style:none;
+  cursor:pointer;
+}
+:is(.sj-guide,.sj-start) > summary::-webkit-details-marker {display:none}
+:is(.sj-guide,.sj-start) > summary:hover {color:var(--sj-accent)}
+:is(.sj-guide,.sj-start) :is(button,summary,a):focus-visible {
+  outline:3px solid var(--sj-accent);outline-offset:3px;
+}
+:is(.sj-guide,.sj-start) > summary small, .sj-toggle {
+  font:inherit; font-size:13px; color:var(--sj-accent); letter-spacing:0;
+}
+.sj-start > summary small {display:block;margin-bottom:3px}
+.sj-start > summary > span:first-child {font-size:clamp(19px,2vw,24px);letter-spacing:-.025em}
+.sj-start[open] .sj-toggle span:last-child, .sj-start:not([open]) .sj-toggle span:first-child {display:none}
+.sj-toggle::after, .sj-guide summary small::after {content:'+';font-size:18px;margin-left:10px}
+.sj-start[open] .sj-toggle::after,.sj-guide[open] summary small::after {content:'−'}
+.sj-start > p {font-size:14px;line-height:1.4;color:var(--sj-copy);margin:3px 0 15px}
+.sj-choices {
+  display:grid; gap:10px;
+  grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 0 10px;
+}
+.sj-choices button {
+  border:1px solid var(--sj-border); border-radius:calc(var(--sj-radius) * .7);
+  background:var(--sj-panel); cursor:pointer; text-align:left;
+  font:inherit; line-height:1.35; color:var(--sj-ink); padding:13px;
+  display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+}
+.sj-choices button:hover,.sj-choices button:focus-visible {
+  color:var(--sj-accent); background:var(--sj-tint);border-color:var(--sj-accent)
+}
+.sj-choices strong {font-size:15px;color:inherit}
+.sj-choices span {font-size:13px; color:var(--sj-copy)}
+.sj-guide ol {
+  padding:0; list-style:none; counter-reset:tour;
+  display:grid;gap:12px 22px;margin:12px 0 18px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.sj-guide li {
+  position:relative; font:inherit; font-size:14px; line-height:1.5; margin:0;
+  padding-left:37px; color:var(--sj-copy); counter-increment:tour;
+}
+.sj-guide li:before {
+  content:counter(tour); position:absolute; left:0; top:0;
+  display:grid; place-items:center; width:26px; height:26px; border-radius:50%;
+  color:var(--sj-accent); background:var(--sj-tint); font-weight:700;
+}
+.sj-guide li strong {display:block; color:var(--sj-ink);font-size:15px; margin-bottom:2px}
+.sj-guide li a {color:var(--sj-accent);text-decoration:underline;text-underline-offset:3px}
+.sj-end {display:flex; align-items:center; flex-wrap:wrap; gap:7px 14px; padding-bottom:8px}
+.sj-end span {font-size:13px;color:var(--sj-copy)}
+.sj-end :is(button,a) {
+  display:inline-flex;align-items:center;padding:10px 16px; min-height:44px;
+  border:0; border-radius:calc(var(--sj-radius) * .65);
+  color:var(--sj-panel); background:var(--sj-accent); text-decoration:none;
+  font:inherit; font-weight:700; font-size:14px; cursor:pointer;
+}
+.sj-end :is(button,a):hover {text-decoration:underline;text-underline-offset:3px}
+@media (max-width:960px) { .sj-choices {grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:690px) { .sj-guide ol {grid-template-columns:minmax(0,1fr)} }
+@media (max-width:540px) {
+  .sj-choices {grid-template-columns:minmax(0,1fr); gap:7px}
+  .sj-choices button {padding:10px 12px; gap:3px}
+}
