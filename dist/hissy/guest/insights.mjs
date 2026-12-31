@@ -1,18 +1,6 @@
-import {projectUrl,publicKey} from '../../account/config.mjs'
+import {readReport as read,validForecast} from '../../radar-data.mjs'
 import {configureHydraIntel} from '../../hydra-intel.mjs'
 import {escapeHtml as esc} from '../../core.mjs'
-
-async function read(signal,employer){
- const response=await fetch(projectUrl+'/rest/v1/rpc/hissy_company_reports',{
-   method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal,
-   headers:{apikey:publicKey,'Content-Type':'application/json'},
-   body:JSON.stringify({p_employer:employer})
- })
- if(!response.ok)throw Error('Report unavailable')
- const rows=await response.json()
- if(!Array.isArray(rows)||employer!==null&&(rows.length>1||rows.some(r=>r?.employer!==employer)))throw Error('Invalid report')
- return rows
-}
 
 const style=`<style>
  .preview-card{background:#eff5ff;border-radius:16px;padding:20px;margin-top:18px}
@@ -28,11 +16,9 @@ const style=`<style>
 </style>`
 
 export function waveChart(forecast,employer,now=Date.now()){
- const {year,as_of,probabilities:p}=forecast||{}
+ if(!validForecast(forecast,now))return ''
+ const {year,as_of,probabilities:p}=forecast
  const stamp=Date.parse(as_of)
- if(!Number.isFinite(stamp)||stamp>now+300000||now-stamp>=72*3600000||
-   !Number.isInteger(year)||!Array.isArray(p)||p.length!==4||
-   !p.every(n=>Number.isFinite(n)&&n>=0&&n<=1))return ''
  const date=new Date(stamp).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
  return style+`<section class="preview-card odds" aria-label="Hiring wave probabilities">
   <div class="label">Experimental · Low confidence · ${date} UTC</div>

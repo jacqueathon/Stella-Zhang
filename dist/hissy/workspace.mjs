@@ -2,7 +2,7 @@ import {employerFacts,factsCard,dutiesCard,storyCard,watchStory} from './vacancy
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
 import {escapeHtml as esc,safeUrl} from '../core.mjs';
-import {menu,installMenus} from './navigation.mjs';
+import {menu,installMenus,brain,dish} from './navigation.mjs';
 import {hydraIntel} from '../hydra-intel.mjs';
 import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
@@ -21,10 +21,10 @@ const section=(name,content)=>`<section class="h-card ${name}">${content}</secti
 
 export function navigation(view,icon,networkTab){
   const current=view==='network'&&networkTab==='events'?'events':view;
-  const item=(to,glyph,label,tab='')=>`<button type="button" data-action="nav" data-view="${to==='events'?'network':to}" ${tab?'data-tab="'+tab+'"':''} ${current===to?'aria-current="page"':''}>${icon(glyph)}${label}</button>`;
+  const item=(to,glyph,label,tab='')=>`<button type="button" data-action="nav" data-view="${to==='events'?'network':to}" ${tab?'data-tab="'+tab+'"':''} ${current===to?'aria-current="page"':''}>${to==='radar'?dish:icon(glyph)}${label}</button>`;
   return `<nav class="h-nav" aria-label="Workspace">
     ${item('home','home','Home')}
-    ${menu('jobs','Jobs',icon('jobs'),item('jobs','jobs','Explore jobs','feed')+item('radar','spark','Hiring Radar'))}
+    ${menu('jobs','Jobs',icon('jobs'),item('jobs','jobs','Explore Jobs','feed')+`<button type="button" data-action="atlas">${brain}Company Insights</button>`+item('radar',null,'Hiring Radar'))}
     ${item('network','people','Network','people')}
     ${item('events','calendar','Events','events')}
     ${menu('tasks','Tasks',icon('check'),item('tasks','check','My tasks')+item('progress','progress','Progress'))}

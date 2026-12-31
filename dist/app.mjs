@@ -493,6 +493,13 @@ function renderPage(place){const main=$('#main');if(!main)return;
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=goalPrompt(place?.intent,!!customer)+({home:home,radar:()=>marketPage('radar',place?.employer),jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
+  if(view==='jobs'){
+    for(const button of document.querySelectorAll('.h-nav #hs-jobs-links button')){
+      const active=jobTab==='companies'?button.dataset.action==='atlas':button.dataset.view==='jobs';
+      if(active)button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+  }
   if(view==='network'){
     for(const button of document.querySelectorAll('.h-nav [data-view="network"]')){
       if(button.dataset.tab===(networkTab==='events'?'events':'people'))button.setAttribute('aria-current','page');
@@ -528,7 +535,7 @@ function journeyPeople(){
   return [...myContacts(),...directory,...linked.map(p=>({...p,imported:true}))];
 }
 function marketPage(mode,employer,event){
-  const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1><button type="button" class="btn outline" data-action="atlas">Company Insights</button></div>':'';
+  const heading=mode==='radar'?'<div class="sj-radar-head"><h1>Hiring Radar</h1></div>':'';
   return heading+market({state,customer,atlas,employer,event,directory:[...directory,...myContacts()],
     matches:liveRoles(),demoJobs:rankJobs(jobs,state.profile).slice(0,3)},mode);
 }
