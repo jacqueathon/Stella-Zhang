@@ -1,6 +1,6 @@
 # Networking contact journey
 
-Shaun Version 204 on `xzacutionar/networking-contact-journey` started at `1fcddd79`. The PR records the exact checkpoint. This is a preview with separate operator steps. No live release, imported contacts, event data, workflows or model settings are included in this commit.
+Shaun Version 205 on `xzacutionar/networking-contact-journey` started at `1fcddd79`. The previous Networking checkpoint was `08d9bc25`. This checkpoint integrates main `310a4935` after #247 merged. The PR records the exact resulting hash. The website, database and directory publisher have independent release steps. No private contact data, workflows or model settings are included in the commit.
 
 ## What changes
 
@@ -14,7 +14,7 @@ Shaun Version 204 on `xzacutionar/networking-contact-journey` started at `1fcddd
 - 519 existing Node checks passed across the 70 dashboard, networking, matching, jobs, account, progress and event test files. Three click fixtures now supply the browser event path required by the existing menu listener.
 - `node --test tests/{network-accuracy,directory-publisher,reviewed-people}.test.mjs` passed 19 checks. The two commands `python3 -B -m unittest discover -s collectors/directory` and `python3 -B -m unittest discover -s collectors/networking_v2` passed 15 and 20 checks respectively.
 - `node tests/account/network-journey-browser.mjs` passed five offline Chromium scenarios including a missing reviews table. Both themes ran at 390 and 1360 pixels. `node tests/account/synthetic-browser.mjs` passed both widths with local fixtures. A separate synthetic import test verified Radar and Jobs, clearing and absence of imported identity in storage and outgoing RPCs.
-- The Jobs browser test on main assumes the old Jobs button and lacks the Radar RPC fixtures. With the current menu selectors and those fixtures it passed both themes at both widths. In a separate integration copy with #247 at `f1103ebd`, Jobs, Networking and synthetic account tests passed with that branch's navigation fixtures. Git flags adjacent lines inside `networkPage`. Keep #247's Events heading condition and this branch's `rankedJobs:networkTargets()`. No changes to #247 are included.
+- After integrating #247, the combined page retains its shared navigation and Standard branding. The Events heading follows the active tab and Social Capital uses `networkTargets()`. Recheck both themes with `node tests/account/job-journey-browser.mjs`, `node tests/account/network-journey-browser.mjs` and `node tests/account/synthetic-browser.mjs`.
 - In isolated PostgreSQL (PGlite), both directory migrations preserved existing data. Tested the generated insert, malformed and duplicate rows, role permissions, withdrawal, future checks, expiry and the five-year limit. No private records are in the fixtures.
 
 ## Release after approval

@@ -5,8 +5,8 @@ import {artwork} from './hydra-intel-art.mjs';
 function insightsGuide(){
   return `<div class="insights-guide" role="note">
     <span class="insights-mascot" aria-hidden="true">${artwork('Rocket Lab','noir')}</span>
-    <p class="insights-copy"><strong>Let’s look beyond the job ad.</strong>
-      Choose an employer below to explore company news, hiring patterns and what to ask in an interview.</p>
+    <p class="insights-copy"><strong>Psst. Every job ad leaves a trail.</strong>
+      Pick a company. I’ll follow the money, check the hiring patterns and find a question worth asking.</p>
   </div>`;
 }
 

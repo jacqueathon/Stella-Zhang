@@ -434,7 +434,7 @@ const hissyPages=hissy.workspace({
 });
 const navs=[['home','home','Home'],['jobs','jobs','Jobs'],['radar','target','Hiring Radar'],['network','people','Network'],['tasks','check','Tasks'],['progress','progress','Progress']];
 function accountMenu(p) {
-  return `<details class="customer-menu"><summary>${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
+  return `<details class="customer-menu"><summary aria-label="Account menu for ${esc(p.name)}">${avatar(p)}<span>${esc(p.name)}</span>${icon('chevron')}</summary><div>
     <a href="/account/?view=workspace">My workspace</a>${newsroomEnabled ? '<a href="/account/?view=newsroom">Newsroom</a>' : ''}<a href="/account/?view=settings">Account settings</a>
     <button type="button" data-action="account-logout">Sign out</button></div></details>`;
 }
@@ -724,7 +724,7 @@ function networkEvidence(){
     ${targets.map(j=>`<div class="section-heading"><span><strong>${esc(j.company)}</strong> · ${esc(j.title)}</span>${networkButton(j)}</div>`).join('')}</details>`:''}`;
 }
 function networkPage(){
- const events=hissy.enabled()&&networkTab==='events';
+ const events=networkTab==='events';
  return (events?heading('Events','Find workshops, meetups and opportunities to connect.'):heading('Network directory','Build relationships with purpose, from the first hello to the next meeting.','PERSONALISED NETWORKING',`<button class="btn outline" data-action="meeting">${icon('plus')} Plan a meeting</button>`))+`<div class="tabs network-tabs">${[['people','Priority contacts'],...(customer?[['discover','Discover people']]:[]),['events','Events'],['mentors','Mentorship'],['capital','Social Capital']].map(([t,l])=>`<button data-action="networktab" aria-pressed="${networkTab===t}" data-tab="${t}" class="${networkTab===t?'active':''}">${l}</button>`).join('')}</div> ${networkTab==='people'?priorityContacts():networkTab==='discover'&&customer?'<section class="nd" id="discoverPeople" aria-label="Discover people">Loading contacts…</section>':networkTab==='events'?eventList():networkTab==='capital'?renderCapital({...capital,net:detailedNet(),lens:lensUi,rankedJobs:networkTargets()}):mentorList()}`;}
 // The imported network with any company or job title the student added laid over it.
 function detailedNet(){
@@ -1747,7 +1747,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='nav'){
    if(b.dataset.view==='jobs'){
      if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : hissy.enabled() && b.closest('.motion-deck')?'feed':'live';
-     else if(b.dataset.tab==='jobs'||(b.dataset.tab==='feed'&&hissy.enabled()))jobTab='jobs';
+     else if(['jobs','feed'].includes(b.dataset.tab))jobTab='jobs';
    }
    if(b.dataset.view==='network' && b.dataset.tab==='people') networkTab='people';
    if(b.dataset.view==='network' && b.dataset.tab==='events'){
