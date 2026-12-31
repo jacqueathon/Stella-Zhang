@@ -251,9 +251,8 @@ html:not([data-hs-theme=hissy]) {
       box-shadow: none;
     }
     & #live-careers .research-card { grid-template-columns: 46px minmax(0,1.3fr) minmax(0,1fr) auto; }
-    & :is(#job-feed > ul > li, #live-careers .research-card):last-child { border-bottom: 0; }
     & :is(#job-feed > ul > li, #live-careers .research-card):first-child { border-radius: 12px 12px 0 0; }
-    & :is(#job-feed > ul > li, #live-careers .research-card):last-child { border-radius: 0 0 12px 12px; }
+    & :is(#job-feed > ul > li, #live-careers .research-card):last-child { border-bottom: 0; border-radius: 0 0 12px 12px; }
     & :is(#job-feed > ul > li, #live-careers .research-card):hover { background: #f9fbfe; }
     & :is(#job-feed > ul > li, #live-careers .research-card) > .company-mark {
       grid-area: 1 / 1;
@@ -321,14 +320,12 @@ html:not([data-hs-theme=hissy]) {
   @media (max-width: 960px) {
     #main:has(> #job-feed, > #live-careers) .z-jobs { gap: 8px; }
     #main:has(> #job-feed, > #live-careers) .job-tabs { flex-basis: 100%; justify-content: flex-start; }
-    #main #job-feed > form,
-    #main #job-feed form:not(:has([type=reset]:not([hidden]))) {
+    #main #job-feed > form {
       grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
     }
     #main #job-feed form :is(label:has(> [name=keywords]),label:has(> [name=scope])) { grid-column: 1/-1; }
     #main #job-feed form .btn[type=reset] { grid-column: 3; }
     #main #job-feed form .btn[type=submit] { grid-column: 2; }
-    #main #job-feed form .z-filters summary { min-height: 46px; }
     #main #job-feed form:not(:has([type=reset]:not([hidden]))) { grid-template-columns: repeat(2,minmax(0,1fr)); }
     #main :is(#live-careers .research-card,#job-feed > ul > li) {
       grid-template-columns: 42px minmax(0,1fr) auto;
@@ -388,9 +385,8 @@ html:not([data-hs-theme=hissy]) {
   }
   @media (max-width: 380px) {
     #main:has(> #job-feed, > #live-careers) .job-tabs { gap: 10px; }
-    #main .z-jobs:has(+ :is(#job-feed,#live-careers)) .job-tabs button { font-size: .78125rem; }
     #main #job-feed .z-filters summary::before { display: none; }
-    #main .z-jobs:has(+ :is(#job-feed,#live-careers)) .job-tabs button { white-space: normal; flex: 1; }
+    #main .z-jobs:has(+ :is(#job-feed,#live-careers)) .job-tabs button { font-size: .78125rem; white-space: normal; flex: 1; }
     #main .z-jobs:has(+ :is(#job-feed,#live-careers)) .job-tabs button[data-tab=jobs] { width: auto; }
     #main .z-jobs:has(+ :is(#job-feed,#live-careers)) h1 { font-size: 1.34rem; }
     #main #live-careers .job-search-controls .btn { flex-grow: 1; }

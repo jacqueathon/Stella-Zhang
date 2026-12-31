@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, '../../dist');
 
 export const launchBrowser = () => chromium.launch({headless: true, channel: PLAYWRIGHT_CHANNEL, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH});
 
-export async function serveDashboard(context, origin, setup) {
+export async function serveDashboard(context, origin, setup, json = {}) {
   const entry = `
     import {mountCustomer} from '/app.mjs';
     document.querySelector('#account-panel').hidden = true;
@@ -17,7 +17,8 @@ export async function serveDashboard(context, origin, setup) {
     ${setup}`;
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
+    if (url.origin !== origin || route.request().method() !== 'GET') return route.abort();
+    if (Object.hasOwn(json, url.pathname)) return route.fulfill({json: json[url.pathname]});
     if (url.pathname === '/account/account.mjs') return route.fulfill({body: entry, contentType: 'text/javascript'});
     const path = resolve(root, '.' + url.pathname);
     if (!path.startsWith(root + sep)) return route.abort();

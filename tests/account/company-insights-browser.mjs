@@ -1,17 +1,9 @@
 // Exercise the real account dashboard with a local, signed-in reader fixture. Block all external requests.
-import {resolve,sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
 
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL?pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href:'playwright');
-const root=resolve(import.meta.dirname,'../../dist');
 const origin='https://insights.test';
-const entry=`
-  import {mountCustomer} from '/app.mjs';
-  document.querySelector('#account-panel').hidden=true;
-  document.querySelector('#dashboard').hidden=false;
-  document.querySelector('link[href="/account/account.css"]').disabled=true;
-  for(const sheet of document.querySelectorAll('[data-dashboard-style]'))sheet.media='all';
+const setup=`
   window.calls=[];
   const read=async(signal,employer)=>{
     calls.push(employer);
@@ -29,22 +21,12 @@ const entry=`
   await mountCustomer(location.search==='?other'?'insights-other':'insights-test',{display_name:'Jamie',career_goal:'Analyst',skills:'Excel'},
     false,feed,...Array(9).fill(undefined),read);
 `;
-const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_EXECUTABLE_PATH?
-  {executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL})});
+const browser=await launchBrowser();
 try{
   for(const width of [1440,390,320]){
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:844},hasTouch:width<600,
       reducedMotion:width===390?'reduce':'no-preference'});
-    await context.route('**/*',async route=>{
-      const url=new URL(route.request().url());
-      if(url.origin!==origin||route.request().method()!=='GET')return route.abort();
-      if(url.pathname==='/role-history.json')return route.fulfill({json:{}});
-      if(url.pathname==='/account/account.mjs')return route.fulfill({body:entry,contentType:'text/javascript'});
-      const path=resolve(root,'.'+url.pathname);
-      if(!path.startsWith(root+sep))return route.abort();
-      try{await route.fulfill({path,...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})});}
-      catch{await route.abort();}
-    });
+    await serveDashboard(context, origin, setup, {'/role-history.json': {}});
     const page=await context.newPage(),errors=[];
     const directoryFiles=[];
     page.on('request',request=>{

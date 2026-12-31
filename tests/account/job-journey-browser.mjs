@@ -182,12 +182,13 @@ try{
       await tab('feed');
       await inspect('return');
       await brief.locator('[data-action=role-alternatives]').click();
+      await page.waitForFunction(()=>document.querySelector('#job-feed [name=keywords]')?.value==='marketing');
       await page.locator('#job-feed details[data-posting]').first().waitFor({state:'attached'});
       const search=calls.findLast(call=>call.name==='explore_jobs')?.p;
       assert.equal(search.keywords,'marketing');
       assert.equal(search.company,'');
       await nav('tasks');
-      assert.match(await page.locator('#main').innerText(),/Ask Sample Peer/);
+      assert.match(await page.locator('#todo').innerText(),/Ask Sample Peer/);
       assert.equal(await page.locator('[data-action=open-saved]').first().getAttribute('data-id'),'posting:'+url);
       const analyses=calls.filter(call=>call.name==='z12_job');
       assert.ok(analyses.length>=4);
