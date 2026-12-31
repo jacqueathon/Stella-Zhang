@@ -92,6 +92,13 @@ try {
   };
   const nav=where=>openView(p,where);
   await p.goto('https://workspace.test/');
+  const checkBrand=async hissy=>{
+    const mast=p.locator('hs-guest .mast');
+    await mast.waitFor();
+    assert.equal(await mast.locator('.brand img').getAttribute('src'),hissy?'/hissy/logo.svg':'/logo.svg');
+    assert.equal(await mast.evaluate(el=>getComputedStyle(el).backgroundColor),hissy?'rgb(255, 255, 255)':'rgb(52, 57, 67)');
+  };
+  await checkBrand(theme==='hissy');
   if(theme==='hissy'){
     const guest=p.locator('hs-guest');
     await guest.waitFor({state:'visible'});
@@ -238,9 +245,11 @@ try {
     await click('hs-guest hs-theme .toggle');
     await click('hs-guest hs-theme [data-id=standard]');
     await p.waitForSelector('#how-it-works');
+    await checkBrand(false);
     await click('hs-guest hs-theme .toggle');
     await click('hs-guest hs-theme [data-id=hissy]');
     await guest.locator('.welcome').waitFor();
+    await checkBrand(true);
     await p.reload();
     await guest.waitFor({state:'visible'});
   }else{

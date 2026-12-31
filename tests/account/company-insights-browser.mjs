@@ -126,7 +126,7 @@ try{
     };
     const header=()=>page.locator('.atlas-mast').evaluate(el=>{
       const nav=el.querySelector('.h-nav');
-      return [getComputedStyle(el).backgroundColor,getComputedStyle(nav).position,
+      return [getComputedStyle(nav).position,
         ...[el,nav,el.querySelector('.brand'),el.querySelector('.avatar')].map(t=>Math.round(t.getBoundingClientRect().height))];
     });
     await openDirectory('?illustrated');
@@ -144,10 +144,14 @@ try{
     await checkHissy('Studio B');
     assert.deepEqual(directoryFiles,[],'Hissy must not request the Standard search, styles or history');
     const hissyNav=await header();
+    const mastColour=()=>page.locator('.atlas-mast').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(await mastColour(),'rgb(255, 255, 255)');
     await theme('standard');
     await host.locator('.company-name strong').waitFor();
     if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/standard-company'+width+'.png'});
-    assert.deepEqual(await header(),hissyNav,'Both dashboards use the same masthead and mobile navigation');
+    assert.equal(await mastColour(),'rgb(52, 57, 67)');
+    assert.equal(await page.locator('.atlas-mast .brand').innerText(),'hydrastack');
+    assert.deepEqual(await header(),hissyNav,'Both dashboards use the same masthead and mobile navigation layout');
     assert.equal(await page.locator('.motion-deck').isVisible(),false);
     assert.equal(await host.locator('.company-name strong').textContent(),'Studio B');
     assert.deepEqual(await page.evaluate(()=>calls),[null,'Studio B']);

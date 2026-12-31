@@ -85,7 +85,7 @@ export async function mount(landing,showLanding){
  const $=s=>root.querySelector(s)
  root.innerHTML=`<a class="skip" href="#main">Skip to content</a>
   <header class="mast"><div class="bar">
-   <a class="brand" href="#home">${art('logo')}HydraStack</a>
+   <a class="brand" href="#home"><img alt=""><span></span></a>
    <nav class="top" aria-label="Workspace">${topNav}</nav>
    <div class="user"><button id="guide" aria-label="Hissy’s guide">${icon('Guide')}</button><slot name="theme"></slot><a href="/account/">Sign in</a></div>
   </div></header>
@@ -387,7 +387,7 @@ export async function mount(landing,showLanding){
    if(d.private==='events'){location.hash='events';return}
    const key=d.private||d.tab
    if(el.id==='guide'||Object.hasOwn(personal,key)){
-     $('#title').textContent=personal[key]||'Hissy’s guide'
+     $('#title').textContent=personal[key]||$('#guide').getAttribute('aria-label')
      $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check an employer’s hiring patterns in Hiring Radar, then open a job to review the role and qualifications here.'
      $('dialog').showModal()
    }else if(d.employer){
@@ -415,6 +415,11 @@ export async function mount(landing,showLanding){
    window.scrollTo(0,0)
  })
  return {picker,show(){
+   const hissy=document.documentElement.dataset.hsTheme==='hissy'
+   $('.mast').classList.toggle('standard',!hissy)
+   $('.brand img').src=hissy?'/hissy/logo.svg':'/logo.svg'
+   $('.brand span').textContent=hissy?'HydraStack':'hydrastack'
+   $('#guide').setAttribute('aria-label',hissy?'Hissy’s guide':'Workspace guide')
    $('dialog').close()
    render()
    host.hidden=false

@@ -20,3 +20,36 @@
  .hs-group>[data-menu] span{gap:4px}
  .hs-group>[data-menu] span::after{width:5px;height:5px}
 }
+
+/* The guest masthead is in a shadow root. Both Standard headers share
+   the workspace palette and the same responsive layout as Hissy. */
+:is(html:not([data-hs-theme=hissy]) .shell header.atlas-mast, .mast.standard){
+ --hs-face:Arial,sans-serif;
+ --nav-base:#343943;
+ --nav-text:#f8f8ff;
+ --nav-accent:#a6dcff;
+ background:var(--nav-base);
+ border-color:#555f6e;
+ color:var(--nav-text);
+ font-family:var(--hs-face);
+
+ & .brand{color:var(--nav-text);font-size:1.35rem;letter-spacing:-.045em;-webkit-text-stroke:0}
+ & .brand img{width:33px;height:33px}
+ & :is(.brand span,.h-news,.profile-switch,.customer-menu summary,.icon-button,.user a,.sj-signup){color:var(--nav-text)}
+ & .avatar{background:#e4e7ee;color:#343943}
+ & :is(.h-nav,.top){background:var(--nav-base);border-color:#555f6e}
+ & :is(.h-nav,.top,.user) :is(a,button){color:var(--nav-text);background:transparent;border-radius:6px}
+ & .hs-group>.hs-links{
+   background:var(--nav-base);border-color:#616b7a;border-radius:9px;box-shadow:0 8px 20px #10192333
+ }
+ & :is(.h-nav,.top,.user) :is(a,button):hover,
+ & :is(.h-nav,.top) .hs-group>[aria-expanded=true]{background:#495361;color:white}
+ & :is(.h-nav,.top) :is([aria-current=page],.hs-group:has([aria-current=page])>[data-menu]){
+   background:var(--nav-accent);color:#213344
+ }
+ & :is(.h-nav,.top,.user) :focus-visible{outline:2px solid var(--nav-accent);outline-offset:2px}
+ @media(max-width:680px){
+   & .brand{font-size:18px}
+   & .brand img{width:27px;height:27px}
+ }
+}

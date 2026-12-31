@@ -42,7 +42,7 @@
           img{width:26px;height:23px;object-fit:contain} svg{display:block}
           .toggle[aria-expanded=true] .chevron{transform:rotate(180deg)}
           :host([fun]) .toggle{height:38px}
-          @media(max-width:1150px){:host([fun]) .toggle span{display:none}:host([fun]) .toggle{padding:0 8px;gap:4px}}
+          @media(max-width:1150px){:host(:is([fun],[compact])) .toggle span{display:none}:host(:is([fun],[compact])) .toggle{padding:0 8px;gap:4px}}
           @media(max-width:960px){.toggle span{display:none}.toggle{padding:0 9px;gap:4px}}
         </style>
         <button class="toggle" aria-haspopup="menu" aria-controls="choices" aria-expanded="false">
@@ -84,7 +84,8 @@
     }
     sync() {
       const mode = root.dataset.hsTheme || 'standard';
-      this.toggleAttribute('fun', mode === 'hissy' || !!this.closest('.atlas-mast,hs-guest'));
+      this.toggleAttribute('fun', mode === 'hissy');
+      this.toggleAttribute('compact', !!this.closest('.atlas-mast,hs-guest'));
       this.toggle.querySelector('span').textContent = names[mode];
       this.toggle.setAttribute('aria-label', 'Choose theme, '+names[mode]);
       this.toggle.title = names[mode];
