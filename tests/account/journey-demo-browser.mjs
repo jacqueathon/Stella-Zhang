@@ -69,7 +69,14 @@ try {
     if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
     await p.waitForSelector('.sj-chat:visible');
   };
-  const nav=where=>click('nav [data-action="nav"][data-view="'+where+'"]:visible');
+  const nav=async where=>{
+    if(theme==='hissy'){
+      const group={jobs:'jobs',radar:'jobs',tasks:'tasks',progress:'tasks'}[where];
+      if(group)await click('.h-nav [data-menu="'+group+'"]');
+      if(where==='network'||where==='events')return click('.h-nav [data-tab="'+(where==='events'?'events':'people')+'"]');
+    }
+    return click('nav [data-action="nav"][data-view="'+where+'"]:visible');
+  };
   await p.goto('https://workspace.test/');
   if(theme==='hissy'){
     const guest=p.locator('hs-guest');
@@ -122,6 +129,8 @@ try {
     await click('hs-guest #hero button');
     await guest.getByText('1 job · 1 employer').waitFor();
     await click('hs-guest [type=reset]');
+    await click('hs-guest [data-menu=jobs]');
+    await check('guest-jobs-menu');
     await click('hs-guest nav a[href="#radar"]');
     await guest.locator('.rank').first().waitFor();
     await guest.locator('#range').selectOption('14');
@@ -162,6 +171,19 @@ try {
     assert.equal(await guest.locator('.role-page').count(),0);
     await click('hs-guest nav a[href="#home"]');
     await guest.locator('#hero').waitFor();
+    await click('hs-guest nav a[href="#events"]');
+    await guest.getByRole('heading',{name:'Events',exact:true}).waitFor();
+    await guest.locator('.guest-events article').first().waitFor();
+    await check('guest-events');
+    await click('hs-guest [data-menu=tasks]');
+    await check('guest-tasks-menu');
+    await p.keyboard.press('Escape');
+    assert.equal(await guest.locator('[data-menu=tasks]').getAttribute('aria-expanded'),'false');
+    await click('hs-guest [data-menu=tasks]');
+    await click('hs-guest nav [data-private=progress]');
+    await guest.getByRole('dialog',{name:'Progress'}).waitFor();
+    await p.keyboard.press('Escape');
+    await click('hs-guest nav a[href="#home"]');
     await click('hs-guest [data-private="profile"]');
     await guest.getByRole('dialog',{name:'My profile'}).waitFor();
     await p.keyboard.press('Escape');
@@ -333,6 +355,17 @@ try {
   await nav('jobs');
   await p.waitForSelector('[data-action="job"]');
   await check('jobs');
+  if(theme==='hissy'){
+    await nav('events');
+    await p.getByRole('heading',{name:'Events',level:1,exact:true}).waitFor();
+    await p.waitForSelector('#eventResults');
+    await check('events');
+    await nav('progress');
+    await p.waitForSelector('[data-section="progress"]');
+    await check('progress');
+    await nav('tasks');
+    await p.waitForSelector('[data-section="tasks"]');
+  }
   await nav('network');
   await p.waitForSelector('.network-tabs');
   await check('network');

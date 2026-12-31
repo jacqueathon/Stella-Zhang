@@ -1,6 +1,7 @@
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
 import {escapeHtml as esc,safeUrl} from '../core.mjs';
+import {menu,installMenus} from './navigation.mjs';
 import {hydraIntel} from '../hydra-intel.mjs';
 import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
@@ -17,11 +18,16 @@ const strings=list=>[...new Set((list||[]).filter(v=>typeof v==='string'&&v.trim
 const text=node=>node?.textContent?.trim()||'';
 const section=(name,content)=>`<section class="h-card ${name}">${content}</section>`;
 
-export function navigation(view,icon){
-  return `<nav class="h-nav" aria-label="Workspace">${[
-    ['home','home','Home'],['jobs','jobs','Jobs'],['radar','spark','Hiring Radar'],['network','people','Network'],
-    ['tasks','calendar','Tasks'],['progress','progress','Progress']
-  ].map(([to,glyph,label])=>`<button type="button" data-action="nav" data-view="${to}" ${to==='jobs'?'data-tab="feed"':''} ${view===to?'aria-current="page"':''}>${icon(glyph)}${label}</button>`).join('')}</nav>`;
+export function navigation(view,icon,networkTab){
+  const current=view==='network'&&networkTab==='events'?'events':view;
+  const item=(to,glyph,label,tab='')=>`<button type="button" data-action="nav" data-view="${to==='events'?'network':to}" ${tab?'data-tab="'+tab+'"':''} ${current===to?'aria-current="page"':''}>${icon(glyph)}${label}</button>`;
+  return `<nav class="h-nav" aria-label="Workspace">
+    ${item('home','home','Home')}
+    ${menu('jobs','Jobs',icon('jobs'),item('jobs','jobs','Explore jobs','feed')+item('radar','spark','Hiring Radar'))}
+    ${item('network','people','Network','people')}
+    ${item('events','calendar','Events','events')}
+    ${menu('tasks','Tasks',icon('check'),item('tasks','check','My tasks')+item('progress','progress','Progress'))}
+  </nav>`;
 }
 
 export function welcome(profile,customer,taskCount){
@@ -135,6 +141,7 @@ export function detailsDisclosure(scope,footer,shortcut){
 }
 
 export function workspace({icon,getState,openModal,task,search}){
+  installMenus(document);
   let close,activePanel;
   function present(job,source,host,origin){
     if(close)close(false);

@@ -1,3 +1,4 @@
+@import url('../navigation.css');
 @import url('/market-radar.css');
 :host{display:block;background:#f7f9fe;color:#142946;--blue:#2854ce;--line:#dce4ed;--shadow:0 3px #e9edf6;font:16px/1.48 HSNunito,system-ui,sans-serif}
 :host([hidden]),[hidden]{display:none!important}
@@ -104,7 +105,7 @@ dialog p{margin:16px 0 22px}
  #guide{display:none}
  .top{position:fixed;bottom:0;left:0;width:100%;background:white;border-top:1px solid var(--line);padding:5px 2px calc(5px + env(safe-area-inset-bottom));gap:0}
  .top button,.top a{flex-direction:column;gap:4px;font-size:clamp(10px,2.8vw,13px);padding:6px 1px;flex:1;text-align:center;line-height:1.2}
- .top a:nth-child(3){flex:1.5}
+ .top>[data-private=network]{flex:1.2}
  .welcome{padding:24px 18px 0}
  .welcome img{position:static;display:block;width:calc(100% + 36px);margin:6px -18px 0}
  .welcome form{margin-top:16px}
@@ -240,3 +241,8 @@ hs-market button{box-shadow:none}
  .role-intro img{display:none}
  .role-page summary{padding:15px}
 }
+
+.guest-events{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.guest-events article{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.guest-events h3,.guest-events p{margin:0}
+.guest-events a{margin-top:auto;padding-top:10px}

@@ -1,3 +1,4 @@
+import {menu,installMenus} from '../navigation.mjs'
 import {dashboard,guestBriefing} from './dashboard.mjs'
 import { projectUrl, publicKey } from '../../account/config.mjs'
 import { escapeHtml as esc } from '../../core.mjs'
@@ -8,6 +9,7 @@ const paths={
  Jobs:'M3 7h18v13H3ZM8 7V4h8v3M3 11q9 5 18 0M12 12v3',
  'Hiring Radar':'M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6',
  Network:'M9 12a4 4 0 1 0-.1 0M2 20v-1q0-5 7-5t7 6M16 4a4 4 0 0 1 0 8M18 15q4 0 4 5',
+ Events:'M3 5h18v16H3ZM3 10h18M7 3v4M17 3v4M7 14h2M12 14h2M7 17h2',
  Tasks:'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 14l3 3 5-6',
  Progress:'M3 14h4v7H3ZM10 9h4v12H10ZM17 3h4v18h-4Z',
  Guide:'M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15'
@@ -17,10 +19,14 @@ const art=name=>`<img src="/hissy/${name}.svg" alt="">`
 const num=n=>n.toLocaleString('en-GB')
 const date=d=>d&&Number.isFinite(Date.parse(d))?new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'Unavailable'
 const size=20
-const tabs={home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'}
+const topNav=`<a href="#home">${icon('Home')}Home</a>
+ ${menu('jobs','Jobs',icon('Jobs'),`<a href="#jobs">${icon('Jobs')}Explore jobs</a><a href="#radar">${icon('Hiring Radar')}Hiring Radar</a>`)}
+ <button data-private="network">${icon('Network')}Network</button>
+ <a href="#events">${icon('Events')}Events</a>
+ ${menu('tasks','Tasks',icon('Tasks'),`<button data-private="tasks">${icon('Tasks')}My tasks</button><button data-private="progress">${icon('Progress')}Progress</button>`)}`
 const personal={profile:'My profile',network:'Network',tasks:'My tasks',progress:'Progress'}
 Object.assign(personal,{live:'My matches',saved:'Saved jobs',jobs:'Archive',paths:'Explore career paths',events:'Upcoming Events',styles:'Career Styles'})
-const view=()=>['#jobs','#radar','#insights'].includes(location.hash)?location.hash.slice(1):'home'
+const view=()=>['#jobs','#radar','#insights','#events'].includes(location.hash)?location.hash.slice(1):'home'
 function employerLink(job){
  let url
  try{url=new URL(job.url)}catch{return ''}
@@ -81,7 +87,7 @@ export async function mount(){
  root.innerHTML=`<a class="skip" href="#main">Skip to content</a>
   <header class="mast"><div class="bar">
    <a class="brand" href="#home">${art('logo')}HydraStack</a>
-   <nav class="top">${Object.entries(tabs).map(([key,label])=>Object.hasOwn(personal,key)&&key!=='jobs'?`<button data-private="${key}">${icon(label)}${label}</button>`:`<a href="#${key}">${icon(label)}${label}</a>`).join('')}</nav>
+   <nav class="top" aria-label="Workspace">${topNav}</nav>
    <div class="user"><button id="guide" aria-label="Hissy’s guide">${icon('Guide')}</button><slot name="theme"></slot><a href="/account/">Sign in</a></div>
   </div></header>
   <main tabindex="-1" id="main">
@@ -115,6 +121,7 @@ export async function mount(){
  document.body.append(host)
  try{await ready}catch(error){host.remove();throw error}
  installLogoFallback(root)
+ installMenus(root)
  let player,closeDirectory,routeTicket=0
  const research=$('#research')
  function stop(){
@@ -225,19 +232,31 @@ export async function mount(){
      if(!signal.aborted)results.innerHTML='<section role="alert">We couldn’t load the listings. <button data-reload>Try again</button></section>'
    }
  }
+ async function showEvents(){
+   const ticket=routeTicket
+   results.innerHTML='<p role="status">Loading events…</p>'
+   try{
+     const {eventsPage}=await import('./events.mjs')
+     if(ticket===routeTicket)results.innerHTML=eventsPage(date)
+   }catch{
+     if(ticket===routeTicket)results.innerHTML='<p role="alert">Events couldn’t load. <button data-retry>Try again</button></p>'
+   }
+ }
  function render(restore){
    stop()
    const detail=detailRoute(location.hash),route=detail?'job':view(),home=route==='home',radar=route==='radar',insights=route==='insights'
    for(const el of root.querySelectorAll('.welcome,.shortcuts,.dashboard'))el.hidden=!home
-   research.hidden=home||radar||!!detail
+   const events=route==='events'
+   research.hidden=home||radar||events||!!detail
    results.hidden=home||insights
-   form.hidden=results.hidden||!!detail
+   form.hidden=results.hidden||events||!!detail
    results.replaceChildren()
    $('.intro').hidden=!radar
    $('.intro h1').textContent='Hiring Radar'
    $('.intro p').textContent='Compare employers and see when openings first appeared.'
    document.title=({home:'Home',jobs:'Explore jobs',insights:'Company insights',radar:'Hiring Radar'})[route]+' · HydraStack'
    for(const link of root.querySelectorAll('.top a'))link.setAttribute('aria-current',link.hash==='#'+(detail?.from||(insights?'jobs':route))?'page':'false')
+   if(events)return showEvents()
    if(detail)return openJob(detail)
    if(!research.hidden)showTabs(insights)
    if(insights)return
@@ -298,6 +317,7 @@ export async function mount(){
      location.hash=d.tab==='companies'?'insights':'jobs'
      return
    }
+   if(d.private==='events'){location.hash='events';return}
    const key=d.private||d.tab
    if(el.id==='guide'||Object.hasOwn(personal,key)){
      $('#title').textContent=personal[key]||'Hissy’s guide'

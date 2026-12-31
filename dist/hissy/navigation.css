@@ -1,0 +1,22 @@
+.hs-group{position:relative}
+.hs-group>[data-menu] span{display:inline-flex;gap:7px;align-items:center}
+.hs-group>[data-menu] span::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg)}
+.hs-group>[aria-expanded=true] span::after{transform:translateY(2px) rotate(225deg)}
+.hs-group>.hs-links{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;min-width:185px;padding:6px;border:1px solid #dce4ed;border-radius:16px;box-shadow:0 8px 24px #1739671c,0 2px #dbe4f7}
+.hs-group:last-child>.hs-links{left:auto;right:0}
+.hs-group>.hs-links[hidden]{display:none}
+:is(html[data-hs-theme=hissy] .h-nav,.mast .top) .hs-group:is(:has([aria-current=page]),:has([aria-expanded=true]))>[data-menu]{background:#eaf1ff;color:#2155db}
+:is(html[data-hs-theme=hissy] .h-nav,.mast .top) .hs-group .hs-links :is(button,a){display:flex;align-items:center;flex-direction:row;width:100%;gap:9px;padding:11px 12px;font-size:15px;justify-content:flex-start;white-space:nowrap}
+.mast .top .hs-group :is(button,a):hover{background:#edf4ff;text-decoration:none}
+@media(max-width:900px){
+ .h-nav .hs-group{flex:1}
+ .h-nav .hs-group>[data-menu]{width:100%}
+ .h-nav .hs-group>.hs-links{top:auto;bottom:calc(100% + 10px)}
+}
+@media(max-width:720px){
+ .top .hs-group{flex:1}
+ .top .hs-group>[data-menu]{width:100%}
+ .top .hs-group>.hs-links{top:auto;bottom:calc(100% + 10px)}
+ .hs-group>[data-menu] span{gap:4px}
+ .hs-group>[data-menu] span::after{width:5px;height:5px}
+}

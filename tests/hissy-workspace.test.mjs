@@ -27,6 +27,10 @@ test('Live roles use only the skills released by the job controller',()=>{
 test('The workspace highlights just the active page and opens the feed from Jobs',()=>{
   const nav=navigation('jobs',()=>'<svg></svg>');
   assert.equal(nav.match(/aria-current/g).length,1);
+  assert.match(nav,/data-menu="jobs".*aria-expanded="false"/);
+  assert.match(nav,/data-menu="tasks".*aria-expanded="false"/);
+  assert.match(nav,/data-tab="people".*Network[\s\S]*data-tab="events".*Events/);
+  assert.match(navigation('network',()=>'', 'events'),/data-tab="events" aria-current="page"/);
   assert.match(nav,/data-view="jobs" data-tab="feed" aria-current="page"/);
   for(const view of ['home','network','tasks','progress'])assert.ok(nav.includes('data-view="'+view+'"'));
 });
