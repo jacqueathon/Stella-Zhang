@@ -16,8 +16,18 @@ const record=key=>leads[key]&&{id:key,...lead.posting,type:'job'};
 const context={leads,tasks:[task],record,now};
 const live={title,company,url,checked:stamp,excerpt:'Assess credit risk.'};
 
+test('large boards keep every job reachable and only build the active editor',()=>{
+  const jobs=Array.from({length:100},(_,i)=>({id:'job-'+i,item:record(id),title,lead,expanded:i===95}));
+  const board=boardContent(new Map([['Waiting',jobs]]),{customer:true,icon:()=>'',progressCard:x=>x});
+  assert.equal(board.match(/data-saved-id=/g).length,100);
+  assert.equal(board.match(/data-action="connected-role"/g).length,100);
+  assert.equal(board.match(/data-application=/g).length,100);
+  assert.deepEqual(board.match(/data-stage="[^"]+"/g),['data-stage="job-95"']);
+  assert.match(board,/data-action="lead-to-task" data-id="job-95"/);
+});
+
 test('job cards surface the first unfinished To-do in the same order and keep details under Manage',()=>{
-  const card={id,lead,title,item:record(id)};
+  const card={id,lead,title,item:record(id),expanded:true};
   const render=tasks=>boardContent(new Map([['Waiting',[card]]]),{customer:true,icon:()=>'',progressCard:x=>x,tasks});
   const html=render([
     {...task,title:'Later',due:'2027-01-12'},

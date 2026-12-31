@@ -30,6 +30,13 @@ const tasks=['Practice the credit risk case','Send a thank-you note to Maya','Re
   title,id:'task-'+i,sourceLeadId:'posting:'+rows[i===3?4:0].url,createdAt:'2026-12-22T12:00:00Z',
   due:['2027-01-05','2027-01-07','',''][i],priority:'Medium',completed:i===2
 }));
+if(location.search==='?large'){
+  for(let i=7;i<100;i++){
+    const url='https://jobs.lever.co/sample/'+i;
+    saved['posting:'+url]={type:'job',stage:'Saved',application:'Interested',notes:'',
+      savedAt:new Date(Date.UTC(2026,10,30-i)).toISOString(),posting:{company:'Example',title:'Sample job '+i,url}};
+  }
+}
 const id='account-connected-check',key='hydra-stack-demo-v1:'+id;
 if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({profile:{id},leads:saved,tasks}));
 window.lookups=0;window.detailsRead=0;
@@ -72,7 +79,7 @@ try{
     const role=card(0).locator('[data-action=connected-role]');
     const checkWidth=async()=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().width<=innerWidth));
     const action=name=>dialog.locator('[data-pane="'+name+'"]').click();
-    await page.goto(origin+'/account/index.html');
+    await page.goto(origin+'/account/index.html'+(width===320?'?large':''));
     await page.locator('[data-action=style-skip]').click();
     await nav('progress');
     await card(0).waitFor();
@@ -96,9 +103,13 @@ try{
     assert.match(await dialog.locator('.cr-primary').innerText(),/Practice interview/);
     const check=dialog.locator('input[data-task-toggle="task-0"]');
     assert.equal(await check.count(),1,'Follow-ups must be actionable here');
+    const opener=await role.elementHandle();
+    const untouched=await card(1).elementHandle();
     await check.check();
     await dialog.getByText('2 completed',{exact:true}).waitFor();
     assert.match(await card(0).innerText(),/Send a thank-you note to Maya/);
+    assert.ok(await opener.evaluate(el=>el.isConnected),'The original role opener should retain its place');
+    assert.ok(await untouched.evaluate(el=>el.isConnected),'Completing a follow-up should preserve other cards');
     assert.equal(await dialog.locator('progress').getAttribute('value'),'2');
     await dialog.locator('summary').click();
     await check.uncheck();
@@ -143,8 +154,43 @@ try{
     await dialog.waitFor({state:'hidden'});
     assert.ok(await role.evaluate(b=>b===document.activeElement));
     assert.equal(await card(0).locator('[data-application]').inputValue(),'Interviewing');
+    const manage=card(0).locator('[data-action=progress-manage]');
+    await manage.press('Enter');
     assert.equal(await card(0).locator('[data-stage]').inputValue(),'In progress');
+    assert.ok(await manage.evaluate(el=>el===document.activeElement));
+    await manage.press('Enter');
+    assert.equal(await card(0).locator('[data-stage]').count(),0);
+    if(width===320){
+      assert.equal(await page.locator('[data-saved-id]').count(),100);
+      const last=card(99);
+      await last.locator('[data-action=progress-manage]').click();
+      assert.equal(await last.locator('[data-stage]').inputValue(),'Saved');
+      await last.locator('[data-action=connected-role]').click();
+      assert.equal(await dialog.locator('h2').innerText(),'Sample job 99');
+      await page.keyboard.press('Escape');
+      const search=page.locator('#progressSearch');
+      await search.fill('Sample job 99');
+      assert.equal(await page.locator('[data-saved-id]').count(),1);
+      assert.ok(await last.locator('[data-stage]').isVisible());
+      await search.fill('');
+      assert.equal(await page.locator('[data-saved-id]').count(),100);
+    }
     if(width===1440){
+      // A second tab can change a different job while the role is still open.
+      await role.click();
+      const other=await context.newPage();
+      other.setDefaultTimeout(5000);
+      await other.goto(origin+'/account/index.html');
+      await other.locator('.deck-stop[data-view=progress]').waitFor();
+      if(await other.locator('[data-action=style-skip]').isVisible())await other.locator('[data-action=style-skip]').click();
+      await other.locator('.deck-stop[data-view=progress]').click();
+      const otherJob=other.locator('[data-saved-id$="/1"]');
+      await otherJob.locator('[data-application]').selectOption('Applied');
+      await otherJob.locator('.pg-status[data-status=Applied]').waitFor();
+      await other.close();
+      await check.check();
+      await card(1).locator('.pg-status[data-status=Applied]').waitFor({state:'attached'});
+      await page.keyboard.press('Escape');
       const setStatus=async status=>{
         await card(0).locator('[data-application]').selectOption({label:status});
         await role.click();

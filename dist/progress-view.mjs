@@ -99,21 +99,58 @@ function initials(label) {
   return letters.filter(Boolean).slice(0,2).join('').toUpperCase();
 }
 
-function renderCard({id,item,lead,title,detailId,expanded,selected},customer,icon,tasks) {
-  const name=esc(title), key=esc(id);
-  const job=item.type==='job', person=item.type==='person';
-  const organization=person?[item.title,item.company].filter(Boolean).join(' · '):item.company;
-  const link=lead.posting?safeUrl(item.url):'';
-  const status=lead.application||'Interested';
-  const move=customer?suggestedStage(lead):'';
+function savedDate(lead) {
   const saved=new Date(lead.savedAt);
-  const role=customer&&job;
-  const next=role&&tasks?.next;
-  const savedOn=Number.isFinite(+saved)?`<time datetime="${saved.toISOString()}">Saved ${date.format(saved)}</time>`:'';
-  const summary=lead.notes?.trim()||tasks?`<div class="pg-notes">
+  return Number.isFinite(+saved)?`<time datetime="${saved.toISOString()}">Saved ${date.format(saved)}</time>`:'';
+}
+
+function noteSummary(lead,tasks) {
+  return lead.notes?.trim()||tasks?`<div class="pg-notes">
       ${lead.notes?.trim()?`<p>${esc(lead.notes)}</p>`:''}
       ${tasks?`<p class="pg-followups">Follow-ups · ${tasks.open} open · ${tasks.completed} completed</p>`:''}
     </div>`:'';
+}
+
+export function progressEditor({id,item,lead,title,detailId},customer,icon,tasks) {
+  const name=esc(title), key=esc(id);
+  const person=item.type==='person';
+  const link=lead.posting?safeUrl(item.url):'';
+  const role=customer&&item.type==='job';
+  return `<div class="pg-editor">
+      ${role?`<div class="pg-history">${progressHistory(lead,tasks)}</div>`:''}
+      <label>Board stage<select data-stage="${key}" aria-label="Board stage for ${name}">${options(progressStages,lead.stage)}</select></label>
+      ${person?`<label>Referral status<select data-referral="${key}" aria-label="Referral status for ${name}">${options(referrals,lead.referral)}</select></label>`:''}
+      <div class="pg-links">
+        ${lead.posting?(link.startsWith('https:')?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Job posting ${icon('external')}</a>`:'')
+          :`<button data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
+        ${customer&&lead.posting?`<button data-action="report-status" data-id="${esc(item.url)}">View job report</button>`:''}
+        <button data-action="lead-notes" data-id="${key}">${lead.notes?'Edit note':'Add note'}</button>
+        <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
+        <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>
+      </div>
+    </div>`;
+}
+
+export function progressHistory(lead,tasks) {
+  return `${savedDate(lead)}${tasks?.next||tasks?.completed?noteSummary(lead,tasks):''}`;
+}
+
+export function progressNote(lead,tasks,role) {
+  const next=role&&tasks?.next;
+  return next?`<div class="pg-notes pg-next">
+      <p>Next follow-up${next.due?` · <time datetime="${esc(next.due)}">${date.format(new Date(next.due+'T12:00:00'))}</time>`:''}</p>
+      <strong>${esc(next.title)}</strong>
+    </div>`:role&&tasks?.completed?'<div class="pg-notes pg-done">All follow-ups complete</div>':noteSummary(lead,tasks);
+}
+
+function renderCard(card,customer,icon,tasks) {
+  const {id,item,lead,title,expanded,selected}=card;
+  const name=esc(title), key=esc(id);
+  const job=item.type==='job', person=item.type==='person';
+  const organization=person?[item.title,item.company].filter(Boolean).join(' · '):item.company;
+  const status=lead.application||'Interested';
+  const move=customer?suggestedStage(lead):'';
+  const role=customer&&job;
   const letters=(job&&initials(organization))||initials(title);
   const subtitle=job?organization:person?organization||'Contact':item.type==='company'?'Company':organization||'Event';
   return `<article class="pg-item${selected?' pg-selected':''}" data-saved-id="${key}">
@@ -127,29 +164,14 @@ function renderCard({id,item,lead,title,detailId,expanded,selected},customer,ico
     <button type="button" data-action="progress-manage" data-id="${key}" aria-label="Manage ${name}${job&&organization?' at '+esc(organization):''}" aria-expanded="${expanded}">
       <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${[5,12,19].map(x=>`<circle cx="${x}" cy="12" r="1.6"/>`).join('')}</svg>
     </button>
-    ${next?`<div class="pg-notes pg-next">
-      <p>Next follow-up${next.due?` · <time datetime="${esc(next.due)}">${date.format(new Date(next.due+'T12:00:00'))}</time>`:''}</p>
-      <strong>${esc(next.title)}</strong>
-    </div>`:role&&tasks?.completed?'<div class="pg-notes pg-done">All follow-ups complete</div>':summary}
+    ${progressNote(lead,tasks,role)}
     <div class="pg-row">
       ${customer&&job?`<label class="pg-status" data-status="${esc(status)}">
         <select data-application="${key}" aria-label="Application status for ${name}">${options(applicationStages,status)}</select>${icon('chevron')}</label>`:''}
-      ${role?`<button type="button" class="cr-open" data-action="connected-role" data-id="${key}" aria-haspopup="dialog" aria-label="Open role, ${name} at ${esc(organization)}">Open role ${icon('arrow')}</button>`:savedOn}
+      ${role?`<button type="button" class="cr-open" data-action="connected-role" data-id="${key}" aria-haspopup="dialog" aria-label="Open role, ${name} at ${esc(organization)}">Open role ${icon('arrow')}</button>`:savedDate(lead)}
     </div>
     ${move?`<button class="pg-move" data-action="move-progress" data-id="${key}" data-destination="${move}">Move to ${move} ${icon('arrow')}</button>`:''}
-    <div class="pg-editor"${expanded?'':' hidden'}>
-      ${role?`<div class="pg-history">${savedOn}${next||tasks?.completed?summary:''}</div>`:''}
-      <label>Board stage<select data-stage="${key}" aria-label="Board stage for ${name}">${options(progressStages,lead.stage)}</select></label>
-      ${person?`<label>Referral status<select data-referral="${key}" aria-label="Referral status for ${name}">${options(referrals,lead.referral)}</select></label>`:''}
-      <div class="pg-links">
-        ${lead.posting?(link.startsWith('https:')?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Job posting ${icon('external')}</a>`:'')
-          :`<button data-action="${esc(item.type)}" data-id="${esc(detailId)}">View details ${icon('arrow')}</button>`}
-        ${customer&&lead.posting?`<button data-action="report-status" data-id="${esc(item.url)}">View job report</button>`:''}
-        <button data-action="lead-notes" data-id="${key}">${lead.notes?'Edit note':'Add note'}</button>
-        <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
-        <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>
-      </div>
-    </div>
+    ${expanded?progressEditor(card,customer,icon,tasks):''}
   </article>`;
 }
 

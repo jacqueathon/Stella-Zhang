@@ -31,7 +31,7 @@ import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
 import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
-import {ensureProgressStyles,progressHeader,boardContent,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
+import {ensureProgressStyles,progressHeader,boardContent,progressNote,progressHistory,progressEditor,followUpCounts,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
 ensureProgressStyles();
 import {dashboardHistory} from './dashboard-history.mjs';
 import {applicationStages} from './workspace-backup.mjs';
@@ -808,7 +808,23 @@ function openConnectedRole(id,pane){
   openModal(job.title,roleOverview(role,icon),job.company);
   if(pane==='overview')modal.querySelector('[data-action="close"]').focus({preventScroll:true});
 }
-function refreshConnectedRole(source){
+const renderedProgress=new WeakMap();
+function cardTasks(id){
+  return followUpCounts(state.tasks.filter(task=>task.sourceLeadId===id)).get(id);
+}
+function refreshConnectedRole(source,taskOnly=false){
+  const card=taskOnly&&savedCard(source);
+  const note=card&&card.querySelector(':scope > .pg-notes');
+  const lead=state.leads[source];
+  if(note&&lead){
+    const tasks=cardTasks(source);
+    note.outerHTML=progressNote(lead,tasks,true);
+    const history=card.querySelector('.pg-history');
+    if(history)history.innerHTML=progressHistory(lead,tasks);
+    renderedProgress.set($('#progressBoard'),state);
+    if(modal.open)openConnectedRole(source);
+    return;
+  }
   renderProgressBoard();
   const focusTitle=()=>savedCard(source)?.querySelector('.cr-open')?.focus({preventScroll:true});
   if(!modal.open){focusTitle();return;}
@@ -827,6 +843,7 @@ function renderProgressBoard(){
   const {kind,status,stage,layout}=progressFilters;
   const filtering=Boolean(query.trim()||kind||status||stage);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
+  renderedProgress.set(board,state);
   board.className=stage?'pg-list':'pg-'+layout;
   board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks});
   const stats=$('#progressStats');
@@ -1604,11 +1621,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(a==='progress-browse'){jobTab=customer?'feed':'jobs';return navigate('jobs');}
  if(a==='connected-role'&&customer&&view==='progress')return openConnectedRole(id,b.dataset.pane);
  if(a==='progress-manage'){
-   const editor=savedCard(id).querySelector('.pg-editor');
-   const show=editor.hidden;
-   if(show)openLeads.add(id);else openLeads.delete(id);
-   b.setAttribute('aria-expanded',String(show));
-   editor.hidden=!show;
+   const card=savedCard(id);
+   const editor=card.querySelector('.pg-editor');
+   if(editor){
+     openLeads.delete(id);
+     editor.remove();
+   }else{
+     openLeads.add(id);
+     const entry=progressCard({id,item:record(id),lead:state.leads[id]});
+     card.insertAdjacentHTML('beforeend',progressEditor(entry,customer,icon,cardTasks(id)));
+   }
+   b.setAttribute('aria-expanded',String(!editor));
  }
  if(a==='move-progress'){
    const destination=b.dataset.destination;
@@ -1780,17 +1803,20 @@ document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle,completed=e.target.checked;
  const role=e.target.closest('.cr-role');
- let found;
+ let found,taskOnly=false;
  const {changed,ownsView}=await writeWorkspace(next=>{
    if(role&&!next.tasks.some(task=>task.id===id&&task.sourceLeadId===role.dataset.id))return false;
    const tasks=setTaskCompleted(next.tasks,id,completed);
    found=tasks!==null;
    if(!found||tasks===next.tasks)return false;
+   // A write may also pick up changes made in another tab. Rebuild the board in that case.
+   const shown=role&&renderedProgress.get($('#progressBoard'));
+   if(shown)taskOnly=['leads','tasks','customEvents','contacts'].every(key=>JSON.stringify(next[key])===JSON.stringify(shown[key]));
    next.tasks=tasks;
  });
  if(!ownsView)return;
  if(role && view==='progress'){
-   refreshConnectedRole(role.dataset.id);
+   refreshConnectedRole(role.dataset.id,taskOnly);
    const next=modal.querySelector('.cr-follow>.cr-entry input, .cr-follow summary');
    (next??modal.querySelector('.cr-head button'))?.focus();
    return;
