@@ -109,9 +109,7 @@ export function employersMatching(names,query){
 const bookmarkIcon='<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>';
 
 export function employerSearch(panel,select,preferences,history){
-  const chooser=select.parentElement;
-  const box=document.createElement('div');
-  box.className='search';
+  const box=Object.assign(document.createElement('div'),{className:'search'});
   box.innerHTML=`<label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" autocomplete="off" placeholder="Search employers" aria-label="Search employers"></label>
     <div class="shortcuts"></div>
@@ -121,79 +119,68 @@ export function employerSearch(panel,select,preferences,history){
       <div id="browse-list" class="names" role="group" aria-label="More employers" hidden></div>
     </div>
     <div class="matches" role="status"></div>`;
-  const input=box.querySelector('input'),list=box.querySelector('.names');
-  const browse=box.querySelector('.browse'),toggle=browse.querySelector('button'),rest=browse.querySelector('.names');
-  const shortcuts=box.querySelector('.shortcuts'),matches=box.querySelector('.matches');
-  const heading=document.createElement('span');
-  heading.className='directory-label';
+  const find=selector=>box.querySelector(selector);
+  const input=find('input'),list=find('.names'),browse=find('.browse'),toggle=find('.browse > button');
+  const rest=find('#browse-list'),shortcuts=find('.shortcuts'),matches=find('.matches');
+  const heading=Object.assign(document.createElement('span'),{className:'directory-label'});
   panel.querySelector('summary').prepend(heading);
-  chooser.prepend(box);
+  select.parentElement.prepend(box);
   let names=[],others=[],model,pressed,index,shortlist=[];
   const rows=new Map(),personal=[];
 
   function mark(){
-    pressed?.setAttribute('aria-pressed','false');
-    pressed=rows.get(select.value);
-    pressed?.setAttribute('aria-pressed','true');
+    const active=rows.get(select.value);
+    if(pressed!==active){
+      if(pressed)pressed.ariaPressed='false';
+      if(active)active.ariaPressed='true';
+      pressed=active;
+    }
     for(const group of [list,rest]){
-      const old=group.querySelector('[tabindex="0"]');
-      if(old)old.tabIndex=-1;
       const stop=pressed&&group.contains(pressed)?pressed:group.querySelector('button');
-      if(stop)stop.tabIndex=0;
+      for(const old of group.querySelectorAll('[tabindex="0"]'))if(old!==stop)old.tabIndex=-1;
+      if(stop&&stop.tabIndex!==0)stop.tabIndex=0;
     }
-    for(const row of shortcuts.querySelectorAll('button[value]'))row.setAttribute('aria-pressed',String(row.value===select.value));
-    const reason=shortcuts.querySelector('small');
-    if(reason)reason.textContent=model.recommended.find(item=>item.name===select.value)?.reason||'';
+    for(const row of shortcuts.querySelectorAll('button[value]')){
+      const selected=String(row.value===select.value);
+      if(row.ariaPressed!==selected)row.ariaPressed=selected;
+    }
+    const reason=shortcuts.querySelector('small'),text=pressed?.ariaDescription||'';
+    if(reason&&reason.textContent!==text)reason.textContent=text;
   }
-  // The same button can move between search, saved, recommended and browse.
   function rowFor(name){
-    if(!rows.has(name)){
-      const row=document.createElement('button');
-      row.type='button';
-      row.value=name;
-      row.tabIndex=-1;
-      row.setAttribute('aria-pressed','false');
-      row.setAttribute('aria-label',name);
-      row.append(document.createElement('span'));
-      row.firstChild.textContent=name;
-      rows.set(name,row);
-    }
-    return rows.get(name);
+    if(rows.has(name))return rows.get(name);
+    const row=Object.assign(document.createElement('button'),{
+      type:'button',value:name,tabIndex:-1,ariaPressed:'false',ariaLabel:name
+    });
+    row.append(Object.assign(document.createElement('span'),{textContent:name}));
+    rows.set(name,row);
+    return row;
   }
   function group(title,items,shortTitle=title){
-    if(!items.length)return;
-    const heading=document.createElement('h3');
-    heading.textContent=title;
-    personal.push(heading,...items.map(rowFor));
-    const line=document.createElement('div');
-    const links=items.slice(0,3).map(name=>`<button type="button" value="${esc(name)}">${esc(name)}</button>`);
-    line.innerHTML=`<strong>${shortTitle}</strong>${links.join('')}`;
-    if(items.length>3){
-      const more=document.createElement('button');
-      more.type='button';
-      more.textContent='+'+(items.length-3);
-      more.setAttribute('aria-label','Show all my employers');
-      more.onclick=()=>{input.focus();list.scrollTop=0;};
-      line.append(more);
-    }
-    shortcuts.append(line);
+    if(!items.length)return '';
+    personal.push(Object.assign(document.createElement('h3'),{textContent:title}),...items.map(rowFor));
+    const links=items.slice(0,3).map(esc).map(name=>`<button type="button" value="${name}">${name}</button>`);
+    if(items.length>3)links.push(`<button type="button" aria-label="Show all my employers">+${items.length-3}</button>`);
+    return `<div><strong>${shortTitle}</strong>${links.join('')}</div>`;
   }
-  function showOthers(){
-    // Restore just the missing rows after a search, save or removal.
-    let next=rest.firstChild;
-    for(const name of others){
-      const row=rowFor(name);
-      if(row===next)next=next.nextSibling;
-      else rest.insertBefore(row,next);
+  // Keep matching rows in place as a query narrows. Move the same buttons
+  // between search, saved, recommendations and the expanded directory.
+  function show(group,items){
+    if(!group.childElementCount)return group.append(...items);
+    const keep=new Set(items);
+    for(const child of [...group.children])if(!keep.has(child))child.remove();
+    let next=group.firstChild;
+    for(const item of items){
+      if(item===next)next=next.nextSibling;
+      else group.insertBefore(item,next);
     }
   }
   function filter(){
-    // Reuse the same buttons in both views. A search follows the server order.
     const query=input.value.trim();
     const shown=query?employersMatching(names,query).map(rowFor):personal;
-    list.replaceChildren(...shown);
+    show(list,shown);
     browse.hidden=!!query||!others.length;
-    if(!browse.hidden&&!rest.hidden)showOthers();
+    if(!browse.hidden&&!rest.hidden)show(rest,others.map(rowFor));
     mark();
     list.scrollTop=0;
     matches.textContent=!query?'':!shown.length?'No matching employers':
@@ -203,7 +190,7 @@ export function employerSearch(panel,select,preferences,history){
     toggle.setAttribute('aria-expanded',String(open));
     rest.hidden=!open;
     if(open){
-      showOthers();
+      show(rest,others.map(rowFor));
       mark();
       rest.scrollTop=0;
     }
@@ -230,40 +217,41 @@ export function employerSearch(panel,select,preferences,history){
     }
     mark();
   }
-  input.oninput=()=>{box.classList.add('browsing');filter();};
-  input.onfocus=()=>box.classList.add('browsing');
-  input.onclick=input.onfocus;
+  const startSearch=()=>box.classList.add('browsing');
+  input.onfocus=input.onclick=startSearch;
+  input.oninput=()=>{startSearch();filter();};
   input.onkeydown=event=>{
-    if(event.isComposing)return;
-    const first=list.querySelector('button')||box.querySelector('.browse:not([hidden]) #browse-list:not([hidden]) button');
-    if(event.key==='ArrowDown'){
-      box.classList.add('browsing');
-      if(first)first.focus();
-      else if(!browse.hidden)toggle.focus();
-    }else if(event.key==='Enter')choose(first);
-    else return;
+    if(event.isComposing||!['ArrowDown','Enter'].includes(event.key))return;
     event.preventDefault();
+    const first=list.querySelector('button')||(!browse.hidden&&!rest.hidden&&rest.firstChild);
+    if(event.key==='Enter')return choose(first);
+    startSearch();
+    if(first)first.focus();
+    else if(!browse.hidden)toggle.focus();
   };
   box.onkeydown=event=>{
-    if(event.key==='Escape'){
-      event.preventDefault();
-      if(browse.contains(event.target)&&!rest.hidden){
-        expand(false);
-        toggle.focus();
-        return;
-      }
-      input.value='';
-      filter();
-      input.focus();
-      box.classList.remove('browsing');
+    if(event.key!=='Escape')return;
+    event.preventDefault();
+    if(browse.contains(event.target)&&!rest.hidden){
+      expand(false);
+      return toggle.focus();
     }
+    input.value='';
+    filter();
+    input.focus();
+    box.classList.remove('browsing');
   };
   box.onfocusout=event=>{
     if(!box.contains(event.relatedTarget))box.classList.remove('browsing');
   };
   // Some mobile browsers move focus out of the input before firing click.
   list.onmousedown=rest.onmousedown=event=>event.preventDefault();
-  box.onclick=event=>choose(event.target.closest('button[value]'));
+  box.onclick=event=>{
+    if(event.target.matches('.shortcuts button:not([value])')){
+      input.focus();
+      list.scrollTop=0;
+    }else choose(event.target.closest('button[value]'));
+  };
   list.onkeydown=rest.onkeydown=event=>{
     const rows=[...event.currentTarget.querySelectorAll('button')],index=rows.indexOf(event.target);
     const previous=event.currentTarget===rest?toggle:input;
@@ -288,38 +276,34 @@ export function employerSearch(panel,select,preferences,history){
     }
     model=rankEmployers(names,{...options,history,matches:shortlist});
     personal.length=0;
-    shortcuts.replaceChildren();
     const suggested=model.recommended.map(({name,reason})=>{
-      const row=rowFor(name),why=document.createElement('small');
-      row.setAttribute('aria-description',reason);
-      why.textContent=reason;
-      row.firstChild.append(why);
+      const row=rowFor(name);
+      row.ariaDescription=reason;
+      row.firstChild.append(Object.assign(document.createElement('small'),{textContent:reason}));
       return name;
     });
-    group('My employers',model.saved);
-    group('Recommended for you',suggested,'For you');
-    if(suggested.length)shortcuts.append(document.createElement('small'));
+    shortcuts.innerHTML=group('My employers',model.saved)+group('Recommended for you',suggested,'For you')+
+      (suggested.length?'<small></small>':'');
     const featured=new Set([...model.saved,...suggested]);
     others=names.filter(name=>!featured.has(name));
     filter();
     if(restore)rows.get(restore)?.focus();
-    if(bookmark?.isConnected)paintBookmark();
+    if(bookmark.isConnected)paintBookmark();
     return model.selected;
   }
   function update(){
     rows.clear();
     rest.replaceChildren();
     box.hidden=select.disabled;
-    names=Array.from(select.options).slice(1).map(o=>o.value);
+    names=Array.from(select.options,o=>o.value).slice(1);
     heading.innerHTML=(names.length===1?'Employer':'Employers')+(names.length?`<span>${names.length}</span>`:'');
     input.value='';
     box.classList.remove('browsing');
     return refresh();
   }
-  const bookmark=document.createElement('button');
-  bookmark.type='button';
-  bookmark.className='pin';
-  bookmark.innerHTML=bookmarkIcon+'<span></span>';
+  const bookmark=Object.assign(document.createElement('button'),{
+    type:'button',className:'pin',innerHTML:bookmarkIcon+'<span></span>'
+  });
   bookmark.onclick=async()=>{
     const name=select.value;
     bookmark.disabled=true;
@@ -332,8 +316,8 @@ export function employerSearch(panel,select,preferences,history){
   };
   function paintBookmark(){
     const saved=model.saved.includes(select.value);
-    bookmark.setAttribute('aria-pressed',String(saved));
-    bookmark.setAttribute('aria-label',(saved?'Remove ':'Save ')+select.value+(saved?' from My employers':' to My employers'));
+    bookmark.ariaPressed=String(saved);
+    bookmark.ariaLabel=saved?`Remove ${select.value} from My employers`:`Save ${select.value} to My employers`;
     bookmark.querySelector('span').textContent=saved?'Saved':'Save';
   }
   function enhance(details,tags){
@@ -349,8 +333,7 @@ export function employerSearch(panel,select,preferences,history){
 
 // Enhance only the directory's instance, keeping original source links and text.
 function formatBrief(details,employer,mix){
-  const summary=details.querySelector('summary');
-  const title=summary.querySelector('strong').parentElement;
+  const title=details.querySelector('summary strong').parentElement;
   title.className='company-name';
   const [total,date]=title.querySelector('.hint').textContent.split(' · ');
   title.innerHTML=`<span class="intel-label">Hydra Intel</span><strong>${esc(employer)}</strong><span class="hint">${esc(total)}<span>${esc(date)}</span></span>`;
@@ -358,30 +341,23 @@ function formatBrief(details,employer,mix){
   const body=details.querySelector('.body');
   const [updates,hiring,explanations,work,question]=body.querySelectorAll(':scope > section');
   const sections=[[hiring,explanations],[updates],[work,question]];
-  const switcher=document.createElement('div');
-  switcher.className='sections';
-  switcher.setAttribute('role','group');
-  switcher.setAttribute('aria-label','Brief sections');
   const news=updates.querySelector('figure')?'News &amp; financials':'Company news';
-  switcher.innerHTML=`<button type="button">Hiring</button>
-    <button type="button">${news}</button><button type="button">Interview prep</button>`;
+  body.querySelector('.lead').insertAdjacentHTML('afterend',`
+    <div class="sections" role="group" aria-label="Brief sections">
+      <button type="button">Hiring</button><button type="button">${news}</button><button type="button">Interview prep</button>
+    </div>`);
+  const tabs=body.querySelectorAll('.sections button');
   const show=index=>sections.forEach((group,i)=>{
-    switcher.children[i].setAttribute('aria-pressed',String(index===i));
+    tabs[i].ariaPressed=String(index===i);
     for(const item of group)item.hidden=index!==i;
   });
-  for(const [index,button] of [...switcher.children].entries())button.onclick=()=>show(index);
-  body.querySelector('.lead').after(switcher);
+  tabs.forEach((tab,i)=>tab.onclick=()=>show(i));
   show(0);
   const tags=hiring.querySelector('.tags');
-  for(const [index,tag] of [...tags.children].entries()){
-    const label=document.createElement('span');
-    label.className='function';
-    label.textContent=mix[index].name;
-    tag.firstChild.replaceWith(label);
-    const track=document.createElement('i');
-    track.setAttribute('aria-hidden','true');
-    track.style.setProperty('--share',mix[index].percent+'%');
-    tag.querySelector('b').before(track);
-  }
+  mix.forEach(({name,percent},i)=>{
+    const tag=tags.children[i];
+    tag.firstChild.remove();
+    tag.insertAdjacentHTML('afterbegin',`<span class="function">${esc(name)}</span><i aria-hidden="true" style="--share:${percent}%"></i>`);
+  });
   if(!mix.length)tags.textContent='No listings tracked for this snapshot.';
 }

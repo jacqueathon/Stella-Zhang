@@ -1,7 +1,7 @@
 # Company Insights
 
 Garry Chilton (@garrychilton) · `garry/company-insights` · base `f248eea61e6bfb2d2d457ec0807fd86cd82fe8e4`
-Garry Version 18 - Personalize Company Insights and simplify employer briefs. The pull request records the final commit and review state.
+Garry Version 19 - Reuse employer search results and simplify Company Insights styles. [PR #234](https://github.com/jacqueathon/Stella-Zhang/pull/234) records the latest commit and review state.
 
 ## Standard workspace
 
@@ -17,6 +17,6 @@ Signed-in recommendations reuse My matches, saved roles, profile signals and obs
 
 ## Efficiency
 
-Against main, application +894/−21 (net +873), tests +256/−0 (net +256), documentation +22/−0 (net +22).
+Against main, application +765/−21 (net +744), tests +266/−0 (net +266), documentation +22/−0 (net +22).
 
-Reuse the directory rows, matching index, job validity check and Progress writes. Consolidating the on-demand module removed a second download and duplicate row construction. Six saves or removals after browsing 96 employers avoided 576 row allocations and six extra full matching runs in the local comparison. No new dependency, backend endpoint or migration.
+Keep matching rows in place when narrowing a search. In a 96-employer browser fixture, typing “Rocket Lab” reduced row insertions from 76 to 56 and removals from 80 to 60 compared with Version 18. Reuse the matching index, job validity check and Progress writes. Shared list rendering removes duplicate work, and the Standard styles drop redundant overrides. No new dependency or endpoint.

@@ -85,7 +85,17 @@ try{
     assert.equal(await browse.getAttribute('aria-expanded'),'true');
     assert.equal(await rest.locator('button').count(),5);
     const firstRow=await rest.locator('button').first().elementHandle();
-    await input.fill('studio');
+    await input.fill('stud');
+    const changed=await input.evaluate(field=>{
+      const observer=new MutationObserver(()=>{});
+      observer.observe(field.getRootNode().querySelector('.search > .names'),{childList:true});
+      field.value='studio';
+      field.dispatchEvent(new Event('input'));
+      const records=observer.takeRecords();
+      observer.disconnect();
+      return records.length;
+    });
+    assert.equal(changed,0,'Narrowing a search should leave the same matching row in place');
     assert.ok(await firstRow.evaluate(row=>row.isConnected));
     assert.equal(await browse.count(),0);
     await input.fill('unlisted');
