@@ -41,3 +41,9 @@ Against b2b0c37, offline Chrome with the same 100 jobs and 250 tasks at 6× reco
 In a separate 100-job comparison, the two builds alternated each action, changing the order each round. The median return through Progress took 85 to 46 ms and immediate retry took 76 to 44 ms across eight repeated rounds. Both improved in all eight pairs. This measured the feature at 8aa1b11 before compatibility edits. Timing outside Practice varied across sessions. Check real devices separately.
 
 Against main, application code adds 585 lines and removes 70 (net +515). Tests add 495 and remove 1 (net +494). Documentation adds 43 lines and removes 0 (net +43). No other changes or binaries.
+
+## Garry Version 27 · 31 December 2026 UTC
+
+Reuse one offline setup for Progress and connected jobs. Record the displayed state after rendering cards so the search improvements in #237 apply independently. #234 shares the same helper. Together the three browser suites save 16 test lines.
+
+Against main 6336600, 554 Node tests and the build passed. The eight Garry branches passed 584 tests together. All 84 Chrome screenshot pairs matched across six widths in both themes. This branch combines cleanly with #236. Its conflicts with #222, #228, #233 and #234 remain separate. Drafts #172 and #174 still need their existing conflicts resolved. Application +585 / −70 (+515), tests +515 / −21 (+494), documentation +49 / −0 (+49), other +0 / −0 (0). No binary changes.

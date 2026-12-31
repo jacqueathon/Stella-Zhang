@@ -1,17 +1,10 @@
 // Run from the repository root with the same Playwright variables as synthetic-browser.mjs.
 import assert from 'node:assert/strict';
-import {resolve,sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
 
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL?pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href:'playwright');
 const origin='https://progress.test';
-const root=resolve(import.meta.dirname,'../../dist');
-const entry=`
-import {mountCustomer} from '/app.mjs';
-document.querySelector('#account-panel').hidden=true;
-document.querySelector('#dashboard').hidden=false;
-document.querySelector('link[href="/account/account.css"]').disabled=true;
-for(const sheet of document.querySelectorAll('[data-dashboard-style]'))sheet.media='all';
+const setup=`
 const jobs=[
   ['Pacific Life','Business Analyst','Saved','Interested','Compare the requirements with my portfolio.'],
   ['Rivian','Operations Analyst','In progress','Interviewing','Prepare two examples of cost savings.'],
@@ -33,22 +26,14 @@ if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({profile:{
 await mountCustomer('progress-check',{display_name:'Alex Rivera',career_goal:'Business analyst',
   career_focus:'Data & analytics',skills:'SQL, Excel, Tableau'},false,async()=>({data:{rows,employers:[],total:rows.length}}));
 `;
-const browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL});
+const browser=await launchBrowser();
 try{
   for(const [width,height] of [[1440,960],[390,844],[320,640],[1024,860]]){
     const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,reducedMotion:width===390?'reduce':'no-preference'});
     const page=await context.newPage(), errors=[];
     page.setDefaultTimeout(4500);
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.message);});
-    await context.route('**/*',async route=>{
-      const url=new URL(route.request().url());
-      if(url.origin!==origin)return route.abort();
-      if(url.pathname==='/account/account.mjs')return route.fulfill({body:entry,contentType:'text/javascript'});
-      const path=resolve(root,'.'+url.pathname);
-      if(!path.startsWith(root+sep))return route.abort();
-      try{await route.fulfill({path,...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})});}
-      catch{await route.abort();}
-    });
+    await serveDashboard(context,origin,setup);
     const capture=async name=>{
       if(!process.env.PROGRESS_CAPTURES)return;
       await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{})));});

@@ -849,12 +849,12 @@ function renderProgressBoard(keepId){
   const {kind,status,stage,layout}=progressFilters;
   const filtering=Boolean(query.trim()||kind||status||stage);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
-  renderedProgress.set(board,state);
   board.className=stage?'pg-list':'pg-'+layout;
   const pages=new Map();
   const keep=id=>id===keepId||openLeads.has(id);
   board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks,keep,
     pages:typeof IntersectionObserver==='function'?pages:null});
+  renderedProgress.set(board,state);
   stopColumns=watchColumns(board,pages);
   const stats=$('#progressStats');
   if(stats && customer){
