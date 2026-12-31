@@ -7,8 +7,9 @@ import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {recent,companyNote} from './job-intelligence.mjs';
 import {timing,timelineListings} from './role-outlook.mjs';
 import {mentionsSchool} from './account/schools.mjs';
+import {fetchDailyArticle,labourItems} from './labour-briefing.mjs';
 import {extraBriefs} from './briefing-items.mjs';
-import {briefingFrame,playBriefing,snapshotLabel} from './briefing-player.mjs';
+import {mountBriefing,snapshotLabel} from './briefing-player.mjs';
 
 const sampleCompanies=regionalAtlas({}).companies;
 const day=86400000;
@@ -76,49 +77,58 @@ export function briefingSignals({profile,leads={},matches=[],directory=[],rows=[
   return {from,follows,contacts,practice,targeted,atFollowed,newlyPublished,repeated};
 }
 
+// Publication is a board fact. Discovery and observation only date our checks.
+function roleHeadline(job,from,now,button,followed=false){
+  const published=Date.parse(job.published);
+  const company=nameOf(job),role='“'+job.title+'”';
+  const note=followed?'You follow this employer. ':'';
+  if(published<=now&&published>from&&now-published<7*day){
+    return item(company+' has listed '+role+' as a new opening',
+      note+'The employer published this opening on '+date(published)+'.',button);
+  }
+  const title=company+' listed '+role;
+  if(published<=now)return item(title,note+'The employer published this opening on '+date(published)+'.',button);
+  if(Date.parse(job.discovered)<=now)return item(title,
+    note+'HydraStack first spotted this role on '+date(job.discovered)+'. The posting date is unconfirmed.',button);
+  const checked=job.observed||job.checked;
+  return item(title,note+(Date.parse(checked)<=now?'HydraStack checked the listing on '+date(checked)+'. ':'')+
+    'Check the original advert for closing dates.',button);
+}
+
 export function daily(ctx,rows,observations,now){
-  const {matches,demo,previous}=ctx;
+  const {matches,demo}=ctx;
   const {from,follows,contacts,practice,targeted,atFollowed,newlyPublished,repeated}=briefingSignals({...ctx,rows,now});
-  const since=previous>0&&previous<now?'since '+date(from):'in the past 7 days';
   const lines=[];
-  if(!demo&&newlyPublished.length){
-    lines.push(item(noun(newlyPublished.length,'match')+' published '+since,
-      'From the employer boards you checked. '+newlyPublished[0].title,action('matches','Review roles')));
-  }else if(!demo&&targeted.length&&!atFollowed.includes(targeted[0])){
-    const j=targeted[0];
-    lines.push(item(noun(targeted.length,'related title')+' first seen '+since,
-      j.title+' at '+nameOf(j)+' · Among the latest '+rows.length+' local adverts. First seen may differ from publication.',
-      opening(j,'Review role')));
-  }else if(!demo&&!matches.length&&!atFollowed.length&&rows.length){
-    const j=rows[0];
-    lines.push(item(j.title+' · '+nameOf(j),
-      'Local example · Seen '+date(j.observed)+'. Check the experience requirement against a project you have completed.',
-      opening(j,'Review example')));
-  }else if(demo){
-    lines.push(item('Explore a sample opening','Archived examples only. Check the original listing before applying.',action('matches','Explore roles')));
+  const newest=newlyPublished.slice().sort((a,b)=>Date.parse(b.published)-Date.parse(a.published))[0];
+  const lead=newest||atFollowed[0]||targeted[0]||rows[0]||matches[0];
+  if(demo){
+    lines.push(item(lead?nameOf(lead)+' advertised “'+lead.title+'”':'Explore a sample opening',
+      'This example comes from the archive. Check the employer’s site for current vacancies.',action('matches','Explore roles')));
+  }else if(lead){
+    lines.push(roleHeadline(lead,from,now,rows.includes(lead)?opening(lead,'Review role'):action('matches','Review matches'),
+      follows.includes(nameOf(lead))));
   }else{
-    lines.push(item(matches.length?'Return to your shortlist':'Start with your target role',
-      matches.length?matches[0].title+' · '+nameOf(matches[0]):'Review your preferences and check ten employer boards when you’re ready.',
-      action('matches','My matches')));
+    lines.push(item('Which employers are advertising roles in your field?',
+      'Review your preferences, then check employer boards for openings.',action('matches','My matches')));
   }
-  if(!demo&&atFollowed.length){
-    const j=atFollowed[0];
-    lines.push(item(j.title+' · '+nameOf(j),
-      'Followed employer · First seen '+date(j.discovered)+' in the latest '+rows.length+' local adverts. Publication date may differ.',
-      opening(j,'Check listing')));
-  }
-  const rising=observations.filter(([,o])=>o?.delta>0);
-  const [name,obs]=rising[0]||observations.find(([,o])=>o)||[];
+  const news=labourItems(now,ctx.article);
+  lines.push(...news.splice(0,2));
+  const followed=atFollowed.find(j=>nameOf(j)!==nameOf(lead)||norm(j.title)!==norm(lead.title));
+  if(!demo&&followed)lines.push(roleHeadline(followed,from,now,opening(followed,'Check listing'),true));
+  const [name,obs]=observations.find(([,o])=>o?.delta>0)||observations.find(([,o])=>o)||[];
   if(obs){
-    lines.push(item((rising.length>1?rising.length+' employers advertising more · ':'')+name+' · '+noun(obs.count,'local advert')+' on '+date(obs.last),
-      (obs.delta===undefined?'One observation only':obs.delta===0?'Unchanged since '+date(obs.first):Math.abs(obs.delta)+(obs.delta>0?' more':' fewer')+' than '+date(obs.first))+
-      ' · '+(follows.length>3?'Sample of 3 followed employers':follows.length?'Following':demo?'Archived example':matches.length?'From your matches':'Local example')+'. Adverts do not measure hires.',action('open','Compare employers',name)));
-  }else lines.push(item(follows.length?'Following '+noun(follows.length,'employer'):'Which companies are hiring?',
-    follows.length?'No recent comparable count here. Review evidence for your employers.':'Compare local adverts and follow an employer to see changes here.',action('open','Hiring Radar')));
+    const change=obs.delta===undefined?'This is the first available count.':
+      obs.delta===0?'The count was the same on '+date(obs.first)+'.':
+        'That’s '+Math.abs(obs.delta)+(obs.delta>0?' more':' fewer')+' than on '+date(obs.first)+'.';
+    lines.push(item(name+' had '+noun(obs.count,'local job listing')+' on '+date(obs.last),
+      (demo?'Archived example. ':'')+change+' The figures track adverts only.',action('open','Compare employers',name)));
+  }else lines.push(item(follows.length?'You’re following '+noun(follows.length,'employer'):'Which companies are advertising more roles?',
+    follows.length?'We don’t have comparable recent counts for these employers yet.':'Compare local adverts and follow an employer to see changes here.',action('open','Hiring Radar')));
+  if(news.length)lines.push(news.shift());
   if(repeated.length){
     const {posting,newer,savedAt}=repeated[0];
     const source=(url,link)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+link+' ↗</a>';
-    lines.push('<li><details><summary>Possible repeat advert · '+esc(posting.company)+'</summary>'+
+    lines.push('<li><details><summary>'+esc(posting.company)+' has a second link for the same job title</summary>'+
       '<p>'+esc(posting.title)+'</p><p>'+source(posting.url,'Saved listing')+' · Saved '+date(savedAt)+'</p>'+
       '<p>'+source(newer.url,'Later listing')+' · '+(newer.published?'Published ':'First seen ')+date(newer.published||newer.discovered)+
       (newer.location?' · '+esc(newer.location):'')+'</p><small>The titles match, but the links differ. Check dates and requirements. This could be a separate opening.</small></details>'+
@@ -126,18 +136,18 @@ export function daily(ctx,rows,observations,now){
   }
   if(contacts.length){
     const p=contacts[0];
-    lines.push(item(noun(contacts.length,'school connection')+' to check',p.name+' · '+p.company+' · Verify their affiliation before reaching out.',
+    lines.push(item(p.name+' may be a school connection at '+p.company,'Check their affiliation before you ask for an introduction.',
       action('people','Find an introduction',p.company,'data-id="'+esc(p.id)+'"')));
   }else{
-    lines.push(item('Find someone in your field','Explore a role or department without importing contacts.',action('people','Find people',follows[0])));
+    lines.push(item('Who works in your target field?','Search by role or department to find someone to speak to.',action('people','Find people',follows[0])));
   }
   if(practice){
     const [key,n]=practice;
     const skill=matches.flatMap(j=>j.skills||j.tags||[]).find(s=>norm(s)===key);
-    lines.push(item(skill+' appears in '+n+' of '+matches.length+(demo?' sample roles':' matches'),
+    lines.push(item(n+' of '+matches.length+(demo?' sample roles':' matches')+' mention '+skill,
       'Prepare a short example of how you used it and what changed.',action('practise','Practise '+skill,'','data-skill="'+esc(skill)+'"')));
   }
-  lines.push(...extraBriefs(ctx,rows,observations,now));
+  lines.push(...news,...extraBriefs(ctx,rows,observations,now));
   return '<ul class="mr-lines">'+lines.join('')+'</ul>';
 }
 
@@ -189,16 +199,18 @@ async function home(root,ctx){
     }
     ctx.previous=owner.visit.previous;
   }
-  root.innerHTML=briefingFrame();
+  const briefing=mountBriefing(root);
+  root.stopBriefing=briefing.destroy;
   root.addEventListener('click',event=>{
     const company=event.target.closest('[data-action="radar-open"]')?.dataset.company;
     if(owner&&valid(company))owner.selected=[company,...owner.selected.filter(n=>n!==company)].slice(0,2);
   });
   const fallback=demo?'DoorDash':ctx.matches[0]?.company;
   const shortlist=(following.length?following:[fallback]).filter(valid).slice(0,3);
-  const [feed,counts]=await Promise.all([
+  const [feed,counts,article]=await Promise.all([
     query(owner,'feed',signal=>owner.readFeed({keywords:'',company:'',place:'',page_number:1},signal)),
-    Promise.all(shortlist.map(name=>observation(owner,name)))
+    Promise.all(shortlist.map(name=>observation(owner,name))),
+    demo||!root.ownerDocument?null:fetchDailyArticle()
   ]);
   if(!root.isConnected||owner?.cancel.signal.aborted)return;
   const now=Date.now();
@@ -214,10 +226,9 @@ async function home(root,ctx){
     if(!root.isConnected||owner?.cancel.signal.aborted)return;
   }
   const observations=shortlist.map((name,i)=>[name,localChange(counts[i],name,now,demo)]);
-  const content=root.querySelector('.mr-body');
-  content.innerHTML=daily(ctx,rows,observations,now)+
+  const content=daily({...ctx,article},rows,observations,now)+
     (!demo&&(!feed||feed.error)?'<small>Local listings could not be checked. Try Explore jobs for an update.</small>':'');
-  root.stopPlayer=playBriefing(root,snapshotLabel(demo,feed?.error?null:feed?.data?.updated,now));
+  briefing.show(content,snapshotLabel(demo,feed?.error?null:feed?.data?.updated,now));
 }
 
 
@@ -346,13 +357,15 @@ async function radar(root,ctx){
 
 if(typeof customElements!=='undefined'&&!customElements.get('hs-market')){
   customElements.define('hs-market',class extends HTMLElement{
-    disconnectedCallback(){this.stopPlayer?.();this.stopPlayer=null;}
+    disconnectedCallback(){this.stopBriefing?.();this.stopBriefing=null;}
     connectedCallback(){
       const ctx=pending.get(this.dataset.render);
       if(!ctx)return;
       pending.delete(this.dataset.render);
       const render=ctx.mode==='home'?home:radar;
       render(this,ctx).catch(()=>{
+        this.stopBriefing?.();
+        this.stopBriefing=null;
         if(this.isConnected&&!ctx.owner?.cancel.signal.aborted)this.innerHTML='<p>Market research is unavailable. Please try again later.</p>'+action('jobs','Explore jobs');
       });
     }

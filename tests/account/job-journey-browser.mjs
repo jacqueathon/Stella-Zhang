@@ -17,6 +17,8 @@ const skills=['Python','SQL','JavaScript','Salesforce','Snowflake'];
 const description='Build integrations for growth marketing. 5+ years of relevant experience, including 2+ years in production automation.';
 
 const stamp=new Date(Date.now()-60000).toISOString();
+const article={date:stamp.slice(0,10),title:'Weekly earnings in the sample labour market',
+  url:'https://www.bls.gov/opub/ted/'+stamp.slice(0,4)+'/fixture.htm'};
 const employerBrief={employer:'DoorDash',hiring_at:stamp,openings:3,departments:{marketing:3},edition:{
   employer:'DoorDash',as_of:stamp,lead:'A sample company update.',reading:'One example.',work:'Marketing.',
   question:'How did the project change your work?',hypotheses:[],chart:null,
@@ -50,6 +52,11 @@ async function respond(route){
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   }
   if(u.origin!==origin)return route.abort();
+  if(u.pathname==='/api/labour-news'){
+    assert.equal(u.search,'');
+    assert.equal(route.request().headers().referer,undefined);
+    return route.fulfill({json:{item:article}});
+  }
   if(u.pathname==='/account/config.mjs')return route.fulfill({contentType:'text/javascript',body:"export const projectUrl='http://localhost:5555';export const publicKey='sb_publishable_fixture';"});
   if(u.pathname==='/account/supabase.js')return route.fulfill({contentType:'text/javascript',body:'('+sdk.toString()+')()'});
   const file=resolve(root,'.'+u.pathname.replace(/\/$/,'/index.html'));
@@ -158,6 +165,16 @@ try{
       const analyses=calls.filter(call=>call.name==='z12_job');
       assert.ok(analyses.length>=4);
       assert.ok(analyses.every(call=>call.p.p_action==='overview'));
+      await nav('home');
+      const labour=page.locator('.mr-lines a.mr-source[href="'+article.url+'"]');
+      await labour.waitFor({state:'attached'});
+      assert.equal(await labour.getAttribute('rel'),'noopener noreferrer');
+      assert.match(await page.locator('.mr-lines > li:first-child strong').textContent(),/DoorDash/);
+      assert.equal(await page.locator('.mr-studio').count(),hissy?1:0);
+      if(!hissy)await page.locator('.mr-more').click();
+      else await page.locator('[data-news=all]').click();
+      assert.equal(await labour.isVisible(),true);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual(errors,[]);
       console.log(theme,viewport.width,'alternative search and linked task passed');
     }catch(error){

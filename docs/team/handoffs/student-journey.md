@@ -17,9 +17,19 @@ The starting point is the seven-page Student Journey Review shared on 30 Decembe
 
 ## Daily briefing
 
+Standard shows three static stories with topic labels, source links and a View all control. Only Hissy’s theme has the animated news desk. Switching themes rebuilds the presentation from the original snapshot, with no second read.
+
 The news desk advances by one update every eight seconds. Hovering over the list, focusing an item, expanding all updates or leaving the page pauses it. Reduced motion starts with a still frame and manual controls. The displayed date comes from the listing snapshot. Rotation never refreshes a feed, starts an AI job or changes the source timestamp.
 
-Five additional updates cover the mix of roles, employer coverage, applications or saved jobs, task deadlines and an upcoming event. When evidence is missing the briefing offers a next step, such as preparing an interview question. The archived demo is labelled as sample data.
+Five additional updates cover the mix of roles, employer coverage, applications or saved jobs, task deadlines and an upcoming event. When evidence is missing the briefing offers a next step, such as preparing an interview question. The demo labels its archived roles as sample jobs and keeps the dates and sources on public reports.
+
+### Sources and freshness
+
+The headline names the employer and role. Only a confirmed posting date within the past week and after the comparison baseline qualifies as a new opening. Otherwise, the line states when the role was published, first spotted or last checked. Counts are listings, not hires. An undated task cannot displace a dated deadline.
+
+The 30 December edition includes [Los Angeles metro payroll figures](https://www.bls.gov/news.release/metro.htm), [hiring plans](https://www.prnewswire.com/news-releases/2027-hiring-forecast-84-of-us-hiring-managers-remain-positive-despite-persistent-talent-shortages-302975372.html) and [consumer perceptions](https://www.prnewswire.com/news-releases/us-consumer-confidence-retreated-in-december-302973651.html). These manually verified reports expire after 14 days for payrolls and 28 days for surveys. Survey results describe what respondents said. To add a new survey, verify the dated release, wording, time period and link before updating the edition in `dist/labour-briefing.mjs`.
+
+On signed-in Home visits, a read-only Vercel function at `/api/labour-news` checks [The Economics Daily](https://www.bls.gov/opub/ted/) for a relevant US Bureau of Labor Statistics headline less than seven calendar days old. It requests a fixed public URL without user data. The browser reuses results for an hour and the CDN can cache successful reads for six hours. No scheduler or account key is needed. If this route is unavailable, including on static-only hosts, Home keeps its own stories and any unexpired reports. The demo uses only the bundled edition.
 
 ## Reproduce the original discrepancy
 
@@ -41,7 +51,7 @@ Use one synthetic account and the same saved skills throughout. The regression f
 
 ## Checks run in isolation
 
-All 581 tests passed with Node 24. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
+All 592 tests passed with Node 24. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
 
 ```sh
 mkdir -p .test-tmp
@@ -52,7 +62,7 @@ node tests/account/journey-demo-browser.mjs
 node tests/account/job-journey-browser.mjs
 ```
 
-The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. It checks the briefing edges, reduced motion, automatic advance, wrapping, pause, expanded list and pop-up navigation. The job test covers all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
+The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. It checks the briefing edges, reduced motion, automatic advance, wrapping, pause, expanded list and pop-up navigation. The job test checks a simulated public article, the source link and all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
 
 ## Five-minute student pilot
 

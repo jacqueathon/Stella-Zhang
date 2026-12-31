@@ -5,6 +5,7 @@ import {localDay, taskCounts, validDueDate} from './tasks.mjs';
 
 const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const count=(n,label)=>n+' '+label+(n===1?'':'s');
+const be=n=>n===1?'is':'are';
 const text=value=>typeof value==='string' && value.trim();
 const short=s=>{
   const chars=Array.from(s);
@@ -22,7 +23,7 @@ function marketItems(ctx,rows,observations,now){
   const recent=(stamp,hours)=>Date.parse(stamp)<=now&&now-Date.parse(stamp)<hours*3600000;
   const local=ctx.demo?[]:rows.filter(r=>text(r?.title)&&text(r.employer)&&recent(r.observed,48));
   const jobs=local.length?local:(ctx.matches||[]).filter(r=>text(r?.title)&&text(r.company)&&(ctx.demo||recent(r.checked,24)));
-  const source=local.length?'local':ctx.demo?'sample':'matched';
+  const source=local.length?'local':ctx.demo?'archived':'matched';
   const name=j=>local.length?j.employer:j.company;
   const employers=new Map(),fields=new Map();
   for(const job of jobs){
@@ -36,58 +37,69 @@ function marketItems(ctx,rows,observations,now){
   const [field,roles]=[...fields].sort(([a,x],[b,y])=>
     Number(preferred.includes(b))-Number(preferred.includes(a))||y.length-x.length)[0]||[];
   const [company,n]=[...employers].sort((a,b)=>b[1]-a[1])[0]||[];
-  const titleMix=roles?item(field+' · '+roles.length+' of '+count(jobs.length,source+' title'),
-    'Based on title wording. Example · '+short(roles[0].title),
+  const listings=count(jobs.length,source+' listing');
+  const titleMix=roles?item(ctx.demo?'The archive includes “'+short(roles[0].title)+'” at '+short(name(roles[0])):
+    short(name(roles[0]))+' listed “'+short(roles[0].title)+'”',
+    jobs.length===1?'The job title suggests a role in '+field+'. Check the duties for details.':
+      'Based on job titles, '+roles.length+' of '+listings+' '+(roles.length===1?'falls':'fall')+' under '+field+'.',
     'radar-jobs','See example',{company:name(roles[0]),keywords:roles[0].title.slice(0,100).replace(/[\uD800-\uDBFF]$/,'')}):
     item('Search beyond one job title','Try “analyst” and “associate” separately, then compare the duties.',
       'radar-jobs','Search roles',{keywords:'analyst'});
   if(company){
-    const stamp=ctx.demo?'Archived sample':'Latest check '+date.format(Math.max(...jobs.map(j=>Date.parse(local.length?j.observed:j.checked))))+' UTC';
-    const spread=item(count(employers.size,'employer')+' across '+count(jobs.length,source+' advert'),
-      short(company)+' accounts for '+n+' of '+jobs.length+' in this sample · '+stamp,
+    const stamp=ctx.demo?'Check the employer’s site for current vacancies.':'The latest check was on '+date.format(Math.max(...jobs.map(j=>Date.parse(local.length?j.observed:j.checked))))+' UTC.';
+    const spread=item(employers.size===1?short(company)+' is the only employer in this sample':
+      short(company)+' accounts for '+n+' of the '+listings+' reviewed',
+      (employers.size===1?'The sample includes '+listings+'. ':'The sample covers '+count(employers.size,'employer')+'. ')+stamp,
       'radar-jobs','View roles',{company});
     return [titleMix,spread];
   }
   // A missing feed is not a count of zero. Only use confirmed observations.
   const checked=observations.filter(([,o])=>o?.count>0&&o.last&&validDueDate(o.last));
-  const coverage=checked.length>1?item(count(checked.length,'employer')+' with local snapshots',
-    'Compare the dates and advert counts for these employers in Hiring Radar.',
+  const coverage=checked.length>1?item('Hiring Radar has local listing data for '+count(checked.length,'employer'),
+    'Compare how many roles each employer advertised and when.',
     'radar-open','Check dates',{company:checked[1][0]}):
-    item('Look for seasonal patterns','Check past adverts by quarter. A busy quarter alone cannot predict your chances.',
+    item('When do employers advertise the most roles?','Compare quarterly listings in Hiring Radar to spot seasonal patterns.',
       'radar-open','Check timing');
   return [titleMix,coverage];
 }
 
 function applicationItem(leads,demo){
   const {active,interviews,jobs}=jobCounts(leads);
-  if(active.length)return item(count(active.length,'active application'),
-    interviews?count(interviews,'application')+' at interview stage. Prepare one example of your work.':
+  if(active.length)return item('You have '+count(active.length,'active application'),
+    interviews?count(interviews,'application')+' '+be(interviews)+' at the interview stage. Prepare one example of your work.':
       'Review the next step for each application in Progress.','nav','View progress',{view:'progress'});
-  if(jobs.length)return item(count(jobs.length,'saved job'),
-    'Revisit the requirements and check the original posting before applying.','nav','Review jobs',{view:'progress'});
-  return item('Build your shortlist','Save a role to track its status and next step in Progress.',
+  if(jobs.length)return item('You’ve saved '+count(jobs.length,'job'),
+    'Check the original listing for closing dates and requirements.','nav','Review jobs',{view:'progress'});
+  return item('Your shortlist starts with one role','Save a job to track your application and next step in Progress.',
     'radar-jobs',demo?'Sample jobs':'Explore jobs');
 }
 
 function deadlineItem(tasks,today){
-  const totals=taskCounts(tasks.filter(t=>t&&validDueDate(t.due)),today);
+  const dated=tasks.filter(t=>t?.due&&validDueDate(t.due));
+  const totals=taskCounts(dated,today);
+  if(!totals.open&&tasks.some(t=>t&&!t.completed&&!t.due)){
+    return item('Your open tasks have no deadlines','Choose a date for the next task you want to finish.',
+      'nav','Open tasks',{view:'tasks'});
+  }
   if(!totals.open)return item('Plan this week’s applications','Choose two roles and tailor one example to each.',
     'plan-week','Review plan');
-  const title=totals.overdue?count(totals.overdue,'overdue task'):
-    totals.today?count(totals.today,'task')+' due today':count(totals.open,'open task');
-  const hint=totals.overdue&&totals.today?count(totals.today,'task')+' due today. Review your deadlines.':
-    totals.overdue?'Reschedule anything you still intend to do.':
-    totals.today?'Start with the most urgent item on your list.':'Check priorities and add a deadline where needed.';
+  const due=totals.overdue||totals.today;
+  const title=due?count(due,'task')+' '+be(due)+(totals.overdue?' overdue':' due today'):
+    'Your next deadline is '+date.format(Date.parse(dated.filter(t=>!t.completed).map(t=>t.due).sort()[0]));
+  const hint=totals.overdue&&totals.today?count(totals.today,'other task')+' '+be(totals.today)+' due today. Check what needs your attention first.':
+    totals.overdue?'Reschedule any tasks you still plan to complete.':
+    totals.today?'Start with the most urgent item on your list.':'You have '+count(totals.open,'open task')+' with a deadline. Set aside time for the first one.';
   return item(title,hint,'nav','Open tasks',{view:'tasks'});
 }
 
 function eventItem(event,today){
   if(text(event?.id)&&text(event.title)&&event.date&&validDueDate(event.date)&&event.date>=today){
-    const when=event.date===today?'Today':date.format(Date.parse(event.date));
-    return item('On the calendar · '+when,short(event.title)+' · Confirm details with the organiser.',
+    const when=event.date===today?'today':date.format(Date.parse(event.date));
+    return item(short(event.title)+' is scheduled for '+when,
+      'Confirm the time and location with the organiser before you attend.',
       'event-dossier','View event',{id:event.id});
   }
-  return item('Prepare an interview question','Pick a dated company update and ask how it changes the team’s work.',
+  return item('Turn a company update into an interview question','Pick a recent announcement and ask “How has this changed the team’s priorities?”',
     'atlas','Company Insights');
 }
 

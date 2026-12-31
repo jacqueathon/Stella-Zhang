@@ -65,46 +65,75 @@ try {
   if(automatic)await p.emulateMedia({reducedMotion:'no-preference'});
   await click('[data-action="choose"][data-id="maya"]');
   await p.mouse.move(1,1);
-  await p.waitForSelector('.mr-home .mr-controls:visible');
+  await p.waitForSelector('.mr-home .mr-lines > li:visible');
   await p.evaluate(()=>document.fonts.ready);
   await check('home');
   const edges=await p.locator('.h-launch:visible,hs-market.mr-home,.fy').evaluateAll(nodes=>
     nodes.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right)]}));
   assert.equal(edges.length,theme==='hissy'?3:2);
   for(const pair of edges)assert.deepEqual(pair,edges[0]);
-  const rows=p.locator('.mr-lines > li'),visible=p.locator('.mr-lines > li[aria-hidden=false]');
+  const rows=p.locator('.mr-lines > li'),visible=p.locator('.mr-lines > li:visible');
   const total=await rows.count(),number=p.locator('.mr-counter');
-  assert.ok(total>=8);
-  assert.equal(await visible.count(),width<=760?1:3);
-  assert.equal(await rows.evaluateAll(items=>items.every(row=>row.inert===(row.getAttribute('aria-hidden')==='true'))),true);
-  const first=await rows.first().innerText();
   const playing=()=>p.locator('.mr-home').evaluate(el=>el.classList.contains('mr-playing'));
-  if(automatic)await p.waitForSelector('.mr-playing');
-  assert.equal(await playing(),automatic);
-  if(automatic){
-    await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
-    assert.notEqual(await rows.first().innerText(),first);
-    assert.equal(await p.locator('.sj-teaser').isVisible(),false);
-    assert.equal(await p.locator('.sj-launcher').isVisible(),true);
-    await p.locator('.mr-lines').hover();
+  const headlines=()=>p.locator('.mr-lines strong').allTextContents();
+  const original=await headlines();
+  const switchTo=async id=>{
+    await p.locator('hs-theme:visible .toggle').first().click();
+    await p.locator('hs-theme:visible [data-id='+id+']:visible').first().click();
+  };
+  const standard=async()=>{
+    assert.equal(await p.locator('.mr-home .mr-player,.mr-home .mr-studio,.mr-home [data-news]').count(),0);
+    assert.equal(await p.locator('.mr-home .mr-topic').count(),total);
+    assert.equal(await visible.count(),3);
     assert.equal(await playing(),false);
-    await p.mouse.move(1,1);
-    await p.waitForSelector('.mr-playing');
-    await click('[data-news=rotate]');
-    assert.equal(await playing(),false);
+    assert.deepEqual(await headlines(),original);
+    assert.equal(await p.locator('.mr-home').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+  };
+  assert.ok(total>=8);
+  const first=await rows.first().innerText();
+  if(theme==='standard'){
+    await standard();
+    await switchTo('hissy');
+    await p.waitForSelector('.mr-anchor');
+    assert.deepEqual(await headlines(),original);
+    await switchTo('standard');
+    await standard();
+  }else{
+    assert.equal(await p.locator('.mr-anchor').count(),1);
+    assert.equal(await visible.count(),width<=760?1:3);
+    assert.equal(await rows.evaluateAll(items=>items.every(row=>row.inert===(row.getAttribute('aria-hidden')==='true'))),true);
+    if(automatic)await p.waitForSelector('.mr-playing');
+    assert.equal(await playing(),automatic);
+    if(automatic){
+      await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
+      assert.notEqual(await rows.first().innerText(),first);
+      assert.equal(await p.locator('.sj-teaser').isVisible(),false);
+      assert.equal(await p.locator('.sj-launcher').isVisible(),true);
+      await p.locator('.mr-lines').hover();
+      assert.equal(await playing(),false);
+      await p.mouse.move(1,1);
+      await p.waitForSelector('.mr-playing');
+      await click('[data-news=rotate]');
+      assert.equal(await playing(),false);
+      await click('[data-news=previous]');
+    }
+    assert.equal(await number.textContent(),'1 / '+total);
     await click('[data-news=previous]');
+    assert.equal(await number.textContent(),total+' / '+total);
+    await click('[data-news=next]');
+    assert.equal(await rows.first().innerText(),first);
+    await switchTo('standard');
+    await standard();
+    await switchTo('hissy');
+    await p.waitForSelector('.mr-anchor');
   }
-  assert.equal(await number.textContent(),'1 / '+total);
-  await click('[data-news=previous]');
-  assert.equal(await number.textContent(),total+' / '+total);
-  await click('[data-news=next]');
-  assert.equal(await rows.first().innerText(),first);
-  await click('[data-news=all]');
+  const all=theme==='hissy'?'[data-news=all]':'.mr-more';
+  await click(all);
   assert.equal(await visible.count(),total);
   assert.equal(await playing(),false);
   await check('all');
-  await click('[data-news=all]');
-  assert.equal(await visible.count(),width<=760?1:3);
+  await click(all);
+  assert.equal(await visible.count(),theme==='hissy'&&width<=760?1:3);
   await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   assert.equal(await p.locator('[data-intent]').count(),8);
   await openGuide();

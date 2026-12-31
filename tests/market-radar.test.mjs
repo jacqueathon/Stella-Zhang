@@ -32,7 +32,7 @@ test('Publication, first discovery and the previous visit are distinct',()=>{
   assert.equal(briefingSignals({...args,matches:[{...matches[0],published:'2026-12-30'}]}).newlyPublished.length,1);
   assert.equal(briefingSignals({...args,previous:now-1000}).atFollowed.length,0);
   assert.equal(briefingSignals({...args,rows:[{...recent,discovered:'2027-01-02'}]}).targeted.length,0);
-  assert.match(daily(args,[recent],[],now),/First seen 29 Dec 2026/);
+  assert.match(daily(args,[recent],[],now),/first spotted this role on 29 Dec 2026/);
 });
 
 test('Only later, distinct links to the same employer and title are possible repeat adverts',()=>{
@@ -42,7 +42,7 @@ test('Only later, distinct links to the same employer and title are possible rep
   for(const patch of [{employer:'Other'},{title:'Data Analyst'},{url:saved.posting.url+'?ref=feed'},{discovered:'2026-12-19'},{url:'javascript:alert(1)'}]){
     assert.equal(briefingSignals({...args,rows:[{...recent,...patch}]}).repeated.length,0);
   }
-  assert.match(daily({...context,leads},[recent],[],now),/Possible repeat advert/);
+  assert.match(daily({...context,leads},[recent],[],now),/DoorDash has a second link for the same job title/);
 });
 
 test('School evidence and repeated skills use distinct role evidence',()=>{
@@ -92,7 +92,7 @@ test('Quarterly evidence is a partial sample and cannot leak across employers',(
 test('First visit gives one dated example with an actionable role filter and no invented fit',()=>{
   const role={...recent,title:'Engineer "one" <script>'};
   const html=daily(context,[role],[['DoorDash',localChange(activity,employer,now)]],now);
-  assert.match(html,/Local example · Seen 30 Dec 2026/);
+  assert.match(html,/first spotted this role on 29 Dec 2026/);
   assert.match(html,/data-action="radar-jobs" data-company="DoorDash" data-keywords="Engineer &quot;one&quot; &lt;script&gt;"/);
   assert.doesNotMatch(html,/From your matches|<script>/);
 });
@@ -131,7 +131,7 @@ test('Account uses bounded, unfiltered requests, demo is isolated and sign-out i
     assert.equal(calls.length,0);
     const companies=Object.fromEntries(['One','Two','Three','Four'].map(n=>['company:'+n,{type:'company'}]));
     const first=await mount(true,companies);
-    assert.match(first.body.innerHTML,/Following 4 employers/);
+    assert.match(first.body.innerHTML,/following 4 employers/);
     assert.deepEqual(names,['One','Two','Three']);
     await mount(true);
     assert.deepEqual(calls,[{company:'',place:'',keywords:'',page_number:1}]);
