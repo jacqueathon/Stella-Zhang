@@ -26,7 +26,7 @@ The combined student journey includes #228, #229, #232, #233, #234, #237, #238 a
 
 ## Daily briefing
 
-Standard shows three static stories with topic labels, source links and a View all control. Only Hissy’s theme has the animated news desk. Switching themes rebuilds the presentation from the original snapshot, with no second read.
+Both themes show the same topic icons and labels, including Openings, Labour market and Sentiment. Hissy places the label to the left of each headline on desktop and above it on smaller screens. It travels with the story during rotation and remains visible in View all. Standard shows three static stories with source links and a View all control. Only Hissy’s theme has the animated news desk. Switching themes rebuilds the presentation from the original snapshot, with no second read.
 
 The news desk advances by one update every eight seconds. Hovering over the list, focusing an item, expanding all updates or leaving the page pauses it. Reduced motion starts with a still frame and manual controls. The displayed date comes from the listing snapshot. Rotation never refreshes a feed, starts an AI job or changes the source timestamp.
 

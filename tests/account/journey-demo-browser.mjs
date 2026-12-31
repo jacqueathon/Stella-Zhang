@@ -77,13 +77,30 @@ try {
   const playing=()=>p.locator('.mr-home').evaluate(el=>el.classList.contains('mr-playing'));
   const headlines=()=>p.locator('.mr-lines strong').allTextContents();
   const original=await headlines();
+  const topics=()=>rows.evaluateAll(items=>items.map(row=>{
+    const tag=row.querySelector(':scope > .mr-topic');
+    const source=row.querySelector('a.mr-source')?.dataset.topic;
+    return [tag?.textContent,tag?.querySelector('svg[aria-hidden=true] path')?.getAttribute('d'),source];
+  }));
+  const labels=await topics();
+  assert.equal(labels[0][0],'Openings');
+  for(const [label,icon,source] of labels){
+    assert.ok(label&&icon);
+    if(source)assert.equal(label,source==='survey'?'Sentiment':'Labour market');
+  }
+  const checkLabels=async()=>{
+    assert.equal(await p.locator('.mr-home .mr-topic').count(),total);
+    assert.deepEqual(await topics(),labels);
+    assert.equal(await p.locator('.mr-topic:visible').count(),await visible.count());
+  };
+  await checkLabels();
   const switchTo=async id=>{
     await p.locator('hs-theme:visible .toggle').first().click();
     await p.locator('hs-theme:visible [data-id='+id+']:visible').first().click();
   };
   const standard=async()=>{
     assert.equal(await p.locator('.mr-home .mr-player,.mr-home .mr-studio,.mr-home [data-news]').count(),0);
-    assert.equal(await p.locator('.mr-home .mr-topic').count(),total);
+    await checkLabels();
     assert.equal(await visible.count(),3);
     assert.equal(await playing(),false);
     assert.deepEqual(await headlines(),original);
@@ -96,6 +113,7 @@ try {
     await switchTo('hissy');
     await p.waitForSelector('.mr-anchor');
     assert.deepEqual(await headlines(),original);
+    await checkLabels();
     await switchTo('standard');
     await standard();
   }else{
@@ -107,6 +125,7 @@ try {
     if(automatic){
       await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
       assert.notEqual(await rows.first().innerText(),first);
+      assert.deepEqual((await topics())[0],labels[1]);
       assert.equal(await p.locator('.sj-teaser').isVisible(),false);
       assert.equal(await p.locator('.sj-launcher').isVisible(),true);
       await p.locator('.mr-lines').hover();
@@ -120,6 +139,8 @@ try {
     assert.equal(await number.textContent(),'1 / '+total);
     await click('[data-news=previous]');
     assert.equal(await number.textContent(),total+' / '+total);
+    assert.deepEqual((await topics())[0],labels.at(-1));
+    assert.ok((await p.locator('.mr-announce').textContent()).includes(labels.at(-1)[0]));
     await click('[data-news=next]');
     assert.equal(await rows.first().innerText(),first);
     await switchTo('standard');
@@ -130,6 +151,7 @@ try {
   const all=theme==='hissy'?'[data-news=all]':'.mr-more';
   await click(all);
   assert.equal(await visible.count(),total);
+  await checkLabels();
   assert.equal(await playing(),false);
   await check('all');
   await click(all);
