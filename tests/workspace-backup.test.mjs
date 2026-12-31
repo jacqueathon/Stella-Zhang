@@ -183,7 +183,8 @@ test('the My progress restore flow previews, cancels, rolls back on storage fail
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
   const click = async (action, data = {}) => {
     // The theme and workspace both listen for clicks. Exercise the full restore path.
-    const event = {target: {closest: () => ({dataset: {action, ...data}})}};
+    const button = {dataset: {action, ...data}};
+    const event = {composedPath: () => [button], target: {closest: () => button}};
     for (const handler of handlers.get('click')) await handler(event);
     await settle();
   };

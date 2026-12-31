@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profileEvidence,contactsFor,message,networkButton,showNetwork} from '../dist/job-network.mjs';
 import {listing} from '../dist/job-feed.mjs';
+import {applyDetails} from '../dist/network-lenses.mjs';
+import {conversationOptions} from '../dist/conversation-step.mjs';
 import {buildNetwork} from '../dist/social-capital.mjs';
 
 test('HydraStack offers three direct searches without external shortcuts',()=>{
@@ -93,4 +95,44 @@ test('explicit past employment or a conflicting employer limits confidence',()=>
     assert.equal(info.level,'partial');
     assert.match(info.employer,/past employer|Check current company/);
   }
+});
+
+test('job suggestions and the people dialogue use the same corrected employer and role',()=>{
+  const url='https://www.linkedin.com/in/ivy-jones';
+  const source=buildNetwork([{first:'Ivy',last:'Jones',title:'',company:'',url}]);
+  const revised=buildNetwork(applyDetails(source.people,{'linkedin.com/in/ivy-jones':{company:'Zoox Inc',title:'Product Manager'}}));
+  const contacts=revised.people.map(p=>({...p,imported:true}));
+  const job={company:'Zoox',title:'Product Analyst'};
+  assert.equal(contactsFor('Zoox','Product',source.people).length,0);
+  const [row]=contactsFor(job.company,'Product',contacts);
+  const [suggestion]=conversationOptions(job,{},contacts);
+  assert.equal(row.url,url);
+  assert.equal(row.url,suggestion.direct);
+  assert.equal(row.kind,'peer');
+  assert.doesNotMatch(suggestion.label,/manager|team lead/i);
+  assert.equal(row.source,'Your imported connections');
+  assert.equal(contactsFor('Zoox Labs','Product',contacts).length,0);
+});
+
+test('local employer dialogue shows all matching people, verifies links and leaves job-free drafts readable',()=>{
+  const contacts=Array.from({length:7},(_,i)=>({name:'Alex '+i,company:'Test',title:'Engineer',imported:true}));
+  const url='https://www.linkedin.com/in/test-individual';
+  contacts.push({name:'Adrian',title:'Engineer',directory:true,company:'Test Inc.',url:'https://example.org/event',linkedin:{url}});
+  contacts.push({name:'Kelly',title:'Engineer',own:true,company:'Test',url:'https://www.linkedin.com.evil.test/in/test'});
+  let html;
+  const panel={querySelector:()=>({}),querySelectorAll:()=>[]};
+  showNetwork({querySelector:()=>panel},(_,body)=>{html=body},{employer:'Test',role:''},{},contacts,null,false,true);
+  assert.equal((html.match(/data-contact=/g)||[]).length,9);
+  assert.match(html,/Your contacts/);
+  assert.ok(html.includes(url));
+  assert.doesNotMatch(html,/data-lookup|example.org|evil.test|undefined|Sign in/);
+  for(const short of [true,false])assert.match(message({company:'Test',kind:'peer',short}),/exploring opportunities at Test/);
+});
+
+test('school mentions in job titles alone do not imply alumni status',()=>{
+  const person={company:'Zoox',name:'A',title:'Recruiting coordinator at UCLA'};
+  const row=contactsFor('Zoox','',[{...person,title:'Lecturer at UCLA'}],'UCLA')[0];
+  assert.equal(row.kind,'peer');
+  const [alum]=contactsFor('Zoox','',[{...person,title:'Engineer',education:{schools:['UCLA']}}],'UCLA');
+  assert.equal(alum.kind,'alumni');
 });

@@ -1,0 +1,55 @@
+/* The signed-in Hissy shortlist. Keep Standard and guest workspaces untouched. */
+html[data-hs-theme=hissy] #main[data-section=network]:has(.hs-contact-tools) {
+  --h-line:#d0e0f5;
+  .page-heading{margin-bottom:14px;gap:10px}
+  .page-heading h1{font-size:clamp(26px,3vw,34px);margin:0}
+  .page-heading :is(.eyebrow,.subtitle){display:none}
+  .page-heading>div:first-child{padding-right:0}
+  .page-heading>div:first-child:after{display:none}
+  .network-tabs{margin-bottom:14px}
+  .filter-bar{margin-bottom:12px}
+  .hs-contact-tools{margin:0 0 8px;min-width:0}
+  .hs-intro{display:flex;gap:15px;align-items:center;border-radius:18px;padding:12px 17px;background:#e5f3ff;border:1px solid #c9e3f8}
+  .hs-intro img{object-fit:contain;flex:0 0 auto}
+  .hs-intro strong{font-size:20px;letter-spacing:-.45px}
+  .hs-intro p{font-size:15px;line-height:1.45;color:#324c69;margin:3px 0 0;max-width:48ch}
+  .hs-shortcuts{display:flex;gap:10px;align-items:center;margin-left:auto;flex-wrap:wrap}
+  .hs-shortcuts button{padding:9px 13px;background:#fff;min-height:42px}
+  .hs-shortcuts button:hover{background:#f3f8ff}
+  .hs-contact-details{margin:6px 0}
+  .hs-contact-details>summary{cursor:pointer;min-height:40px;padding:9px 0;color:#254cbb;font-size:14px;font-weight:700}
+  .hs-layout-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+  .hs-layout-row :is(.coach-actions,.netmap-switch){margin:0}
+  .hs-contact-count{font-size:14px;font-weight:700;margin:12px 0;color:#48607b}
+  #contactResults{margin-top:0}
+  .contact-card{padding:19px;gap:9px;overflow-wrap:anywhere}
+  .contact-card .contact-name{font-size:21px}
+  .contact-card .contact-role{font-size:15px;line-height:1.45}
+  .contact-card .match-reason{font-size:14px}
+  .contact-card .contact-links{margin-top:auto}
+  .contact-card .card-footer{flex-wrap:wrap;gap:6px}
+  .contact-card:focus-visible{outline:3px solid #345beb;outline-offset:2px}
+  #moreContacts:not([hidden]){display:flex;margin:20px auto}
+  @media(max-width:860px){
+    .hs-intro{display:grid;grid-template-columns:64px 1fr;gap:10px 12px;padding:13px}
+    .hs-intro img{width:64px;height:64px}
+    .hs-intro strong{font-size:18px}
+    .hs-shortcuts{grid-column:1/-1;margin:0;gap:8px}
+    .hs-shortcuts button{flex:1;padding:7px 6px;font-size:13px;white-space:normal}
+  }
+  @media(max-width:560px){
+    .page-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .page-heading .btn{font-size:13px;min-height:37px;padding:7px 9px;width:auto}
+    .page-heading h1{font-size:24px}
+    .filter-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+    .filter-bar label{grid-column:1/-1;min-width:0;width:100%}
+    .filter-bar .btn{padding:8px 5px;font-size:13px}
+    .hs-intro p{font-size:14px}
+    .hs-layout-row .netmap-switch button{font-size:13px;padding:6px 9px}
+    .hs-layout-row .coach-actions button{font-size:13px}
+    .hs-shortcuts .icon{display:none}
+    .hs-contact-count{margin:9px 0}
+    .network-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px;gap:5px}
+    .network-tabs button{flex:0 0 auto;padding:9px;font-size:14px}
+  }
+}

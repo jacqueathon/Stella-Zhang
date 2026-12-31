@@ -61,7 +61,7 @@ test('signed-in mount restores sections and event dossier, while retaining both 
   t.mock.timers.enable({apis:['setTimeout']});
   const dashboard=await import('../dist/app.mjs');
   const settle=async()=>{for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve))};
-  const click=async(action,data={})=>{const button={dataset:{action,...data},focus(){}};for(const fn of eventsByTarget.get('click')||[])await fn({target:{closest:()=>button}});await settle()};
+  const click=async(action,data={})=>{const button={dataset:{action,...data},focus(){}};for(const fn of eventsByTarget.get('click')||[])await fn({composedPath:()=>[button],target:{closest:()=>button}});await settle()};
   const pop=async(direction)=>{at+=direction;for(const fn of browserEvents.get('popstate')||[])fn({state:history.state});await settle()};
   const progress=async()=>({revision:0}), career=async()=>null;
   try {

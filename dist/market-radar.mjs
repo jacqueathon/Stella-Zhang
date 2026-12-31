@@ -7,6 +7,7 @@ import {indexHistory,historyContent} from './h1b.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {recent,companyNote} from './job-intelligence.mjs';
 import {timing} from './role-outlook.mjs';
+import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 import {fetchDailyArticle,labourItems} from './labour-briefing.mjs';
 import {extraBriefs} from './briefing-items.mjs';
@@ -334,7 +335,8 @@ export function comparisonCard(ctx,name,now,observation,brief,forecast){
   const data=observation?.employer===name?observation:null;
   const local=localChange(data,name,now,demo);
   const row=Array.isArray(brief)&&brief.length===1&&briefMarkup(brief[0],name,now)?brief[0]:null;
-  const people=guest?[]:directory.filter(p=>p.company===name);
+  const employer=normCompany(name);
+  const people=guest||!employer?[]:directory.filter(p=>normCompany(p.company)===employer);
   const school=guest?[]:schoolContacts(people,ctx.profile.university);
   const followed=!guest&&following.includes(name);
   const follow='<button type="button" '+(guest?'data-private="follow"':'data-action="save" data-type="company" data-id="company:'+esc(name)+'" aria-pressed="'+followed+'"')+

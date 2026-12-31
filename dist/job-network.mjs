@@ -1,6 +1,7 @@
 import {escapeHtml as esc} from './core.mjs';
 import {mentionsSchool} from './account/schools.mjs';
-import {normCompany} from './social-capital.mjs';
+import {normCompany,possibleTeamLead} from './social-capital.mjs';
+import {uniqueContacts,contactProfile} from './conversation-step.mjs';
 
 const text = s => String(s || '').replace(/\s+/g,' ').trim();
 const teams = [
@@ -63,28 +64,27 @@ function evidenceBadge(item,company,school){
   return `<div class="atlas-evidence"><span class="atlas-match atlas-match-${evidence.level}">${evidence.label}</span><span>${evidence.employer} · ${evidence.education}</span></div>`;
 }
 
-export function contactsFor(company,team,contacts,school=''){
-  const employer=normCompany(company),seen=new Set(),rows=[];
+export function contactsFor(company,team,contacts,school='',limit=6){
+  const employer=normCompany(company),rows=[];
   if(!employer)return rows;
-  for(const p of contacts){
-    if(!p.name || normCompany(p.company)!==employer)continue;
-    const url=profileLink(p.url);
-    const id=text(p.name).toLowerCase();
-    if(seen.has(id))continue;
-    seen.add(id);
+  for(const p of uniqueContacts(contacts.filter(p=>normCompany(p?.company)===employer))){
+    const url=contactProfile(p);
     const title=text(p.title);
     const relevant=team && (teamFor(title)===team || title.toLowerCase().includes(team.toLowerCase()));
     const recruiter=/recruit|talent acquisition/i.test(title);
-    const manager=/\b(manager|director|vp|head of|supervisor)\b/i.test(title) && !/\b(project|account|product|programme?) manager\b/i.test(title);
-    const alumni=mentionsSchool(title,school);
+    const manager=possibleTeamLead(title);
+    const education=school&&(p.education?.schools||[]).find(s=>typeof s==='string'&&mentionsSchool(s,school));
+    const alumni=education||(/\b(alumnus|alumna|alum|alumni|graduate)\b/i.test(title)&&mentionsSchool(title,school));
     const [rank,reason,kind]=recruiter?[2,'Recruiting contact','recruiter']:
-      manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,'School mentioned in title','alumni']:
+      manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,education?'Education listed':'School mentioned in title','alumni']:
       relevant?[3,'Related team','peer']:[4,'Same employer','peer'];
-    rows.push({name:p.name,company:p.company,title,url,rank,reason,kind,source:p.lastChecked?'Directory · '+p.lastChecked:'Your imported connections'});
+    const source=p.imported?'Your imported connections':p.own?'Your contacts':p.lastChecked?(p.selfReported?'Self-reported · checked ':'Directory · ')+p.lastChecked:'Directory';
+    rows.push({name:p.name,company:p.company,title,url,rank,reason,kind,source,description:education?'Education: '+education:''});
   }
-  return rows.sort((a,b)=>a.rank-b.rank).slice(0,6);
+  return rows.sort((a,b)=>a.rank-b.rank).slice(0,limit);
 }
 export function message({company,role,name,kind,background,topic,short,school=''}){
+  const opportunity=text(role)?'the '+text(role)+' role':'opportunities';
   const hello=text(name)?'Hi '+text(name)+',':'Hello,';
   const intro=text(background)?' '+text(background).replace(/[.!?]+$/,'')+'.':'';
   const path=school?'your path from '+school:'your path after graduation';
@@ -96,10 +96,10 @@ export function message({company,role,name,kind,background,topic,short,school=''
   }[kind];
   const ask=text(topic).replace(/[.?!]+$/,'')||question;
   if(short){
-    const note=hello+' I’m exploring the '+role+' role at '+company+'. I’d love to connect and hear about '+ask+'.';
+    const note=hello+' I’m exploring '+opportunity+' at '+company+'. I’d love to connect and hear about '+ask+'.';
     return note.length<=200?note:hello+' I’m exploring opportunities at '+company+'. Could we connect? I’d love to hear about '+(kind==='alumni'?'your path after graduation':'your work there')+'.';
   }
-  return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring the '+role+' role at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
+  return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring '+opportunity+' at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
 function lookupButton(kind,label,brand){
   return `<button type="button" class="atlas-lookup" data-lookup="${kind}" aria-label="Search ${brand} for ${label}" aria-describedby="atlas-budget" disabled>
@@ -121,7 +121,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   const brand=inJobs?'Z2.0ai':'HydraStack';
   const {employer:company,role,back}=job;
   const team=teamFor(role);
-  const rows=contactsFor(company,team,contacts,text(profile.university));
+  const rows=contactsFor(company,team,contacts,text(profile.university),localOnly?Infinity:6);
   const who=text(profile.name);
   const school=text(profile.university);
   const degree=text(profile.degree);
@@ -133,7 +133,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   openModal('Find people at '+company,`
   <section class="coffee">
     ${back?`<button class="text-button" data-action="job" data-id="${esc(back)}">← Back to job</button>`:''}
-    <p class="coffee-role">${esc(role)}</p>
+    <p class="coffee-role">${esc(role||company)}</p>
     ${searchPeople?`
       <label>Team to search for<input data-team maxlength="80" value="${esc(team)}" placeholder="Optional, e.g. Operations"></label>
       <small id="atlas-budget" data-budget aria-live="polite">Checking your free search allowance…</small>
@@ -141,7 +141,7 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
         <div data-group="${kind}">${kind==='alumni'?`<div><strong>Alumni</strong>
           <label>University or college<input data-school maxlength="120" value="${esc(school)}" placeholder="Enter your school to search"></label>
           <small>Search for alumni at this company. <a href="/account/?view=workspace&amp;from=jobs">Edit profile</a></small></div>`:`<strong>${label}</strong>`}${lookupButton(kind,label,brand)}</div>`).join('')}</div>
-      <div data-matches hidden></div>`:localOnly?'<small>Using contacts available on this device.</small>':`<a href="/account/">Sign in to search ${brand}</a>`}
+      <div data-matches hidden></div>`:localOnly?'<small>Using contacts available on this device. Check their current role before reaching out.</small>':`<a href="/account/">Sign in to search ${brand}</a>`}
     ${rows.length?`<h3>Contacts to check</h3>`+rows.map((p,i)=>`<div class="coffee-contact">
       <div><strong>${esc(p.name)}</strong> · ${esc(p.title)}${p.url?evidenceBadge(p,company,school):''}<small>${esc(p.reason)} · ${esc(p.source)}</small></div>
       ${p.url?`<a target="_blank" rel="noopener noreferrer" href="${esc(p.url)}">Profile ↗</a>`:''}

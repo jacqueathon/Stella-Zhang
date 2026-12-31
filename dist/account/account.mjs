@@ -136,6 +136,13 @@ async function openDashboard(values, ticket) {
       .abortSignal(AbortSignal.timeout(10000));
     if(error||!current())throw Error('Past programmes unavailable');
     return data;
+  }, async()=>{
+    if(ticket!==generation || session?.user?.id!==dashboardOwner)return [];
+    const {data,error}=await client.from('networking_reviewed_profiles')
+      .select('id,kind,name,title,company,topic,event_date,checked_on,source_url,linkedin_url')
+      .order('checked_on',{ascending:false}).order('id').limit(400)
+      .abortSignal(AbortSignal.timeout(3500));
+    return error||ticket!==generation||session?.user?.id!==dashboardOwner?[]:data;
   });
 }
 

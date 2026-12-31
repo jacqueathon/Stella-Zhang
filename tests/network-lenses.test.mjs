@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readConnections, buildNetwork, demoConnections} from '../dist/social-capital.mjs';
 import {lenses, buildLens, lensLayout, lensSize, personType, personTypes, functionOf, connectedEra, eras, matchesFilters, detailKey, normalizeDetails,
-  applyDetails, coverage, parseDetailLines, mergeConnections, targetGaps, maxGroups, hasCompany, hasTitle} from '../dist/network-lenses.mjs';
+  applyDetails, coverage, parseDetailLines, mergeConnections, addContactRows, targetGaps, maxGroups, hasCompany, hasTitle} from '../dist/network-lenses.mjs';
 import {lensSection, detailsForm, pasteDetailsForm, exportGuide} from '../dist/network-lenses-view.mjs';
 import {renderCapital} from '../dist/social-capital-view.mjs';
 import {exportWorkspace, readWorkspaceBackup} from '../dist/workspace-backup.mjs';
@@ -180,4 +180,18 @@ test('a backup keeps added details and older backups still restore', () => {
   const restored = readWorkspaceBackup(exportWorkspace({...initialState(profile), onboarded: true, connectionDetails: details}), profile).state;
   assert.deepEqual(restored.connectionDetails, details);
   assert.ok(!('connectionDetails' in readWorkspaceBackup(exportWorkspace({...initialState(profile), onboarded: true}), profile).state));
+});
+
+test('manual and imported rows with the same profile count once, preserving session boundaries', () => {
+  const imported={first:'Liz',last:'Jones',company:'',title:'',url:'https://www.linkedin.com/in/liz-jones/',date:null};
+  const manual={...imported,company:'Zoox',title:'Engineer',url:'https://linkedin.com/in/liz-jones'};
+  const second={...manual,company:'Rivian',url:''};
+  const together=addContactRows([imported],[manual,second]);
+  assert.equal(together.length,2);
+  assert.equal(together[0].company,'Zoox');
+  assert.equal(together[0].url,imported.url);
+  assert.equal(together[1].company,'Rivian');
+  assert.equal(imported.company,'');
+  assert.equal(manual.url,'https://linkedin.com/in/liz-jones');
+  assert.deepEqual(targetGaps(buildNetwork(together),[{company:'Zoox, Inc.'},{company:'Rivian Labs'}]),['Rivian Labs']);
 });

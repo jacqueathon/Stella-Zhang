@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {conversationOptions,conversationStep} from '../dist/conversation-step.mjs';
+import {conversationOptions,conversationStep,uniqueContacts,contactProfile} from '../dist/conversation-step.mjs';
 import {goalPrompt} from '../dist/student-start.mjs';
 
 const job={company:'DoorDash',title:'Marketing Analyst',url:'https://example.org/post/1'};
@@ -54,3 +54,21 @@ test('goal prompts include the next action, never interpolate arbitrary user inp
   assert.doesNotMatch(goalPrompt('applications',false),/data-action="coach"/);
 });
 
+
+test('the employer browser preserves the role and respects distinct profiles and source types',()=>{
+  const url='https://www.linkedin.com/in/individual-one';
+  const manual=p(job.title,{own:true,url});
+  const duplicate={...manual,own:false,imported:true,company:'DoorDash',url:'https://linkedin.com/in/individual-one/'};
+  const publicLink=p(job.title,{directory:true,linkedin:{url:'https://www.linkedin.com/in/individual-two'},url:'https://example.org/event'});
+  const other=p(job.title,{directory:true,url,linkedin:{url:'https://www.linkedin.com/search/results/people/'}});
+  assert.deepEqual(uniqueContacts([manual,duplicate,publicLink,other]),[manual,publicLink]);
+  assert.equal(contactProfile(publicLink),publicLink.linkedin.url);
+  assert.equal(contactProfile(other),'');
+  const regional='https://uk.linkedin.com/in/individual-one';
+  assert.equal(contactProfile({url:regional}),regional);
+  assert.equal(contactProfile({url:regional+'%2Fextra'}),'');
+  const view=conversationStep(job,profile,[manual,duplicate,publicLink]);
+  assert.match(view,/data-action="radar-people" data-role="Marketing Analyst" data-company="DoorDash"/);
+  assert.equal((view.match(/<article>/g)||[]).length,2);
+  assert.doesNotMatch(view,/example.org\/event|In your LinkedIn export/);
+});
