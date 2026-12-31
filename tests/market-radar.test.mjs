@@ -186,3 +186,14 @@ test('The guest dashboard never displays private actions, follows or contact cou
   const wrong=comparisonCard(guest,employer,now,{...totals,employer:'Other'},null,{...forecast,as_of:'2026-12-15'});
   assert.doesNotMatch(wrong,/mr-quarter|mr-visa|mr-week|mr-odds/);
 });
+
+test('Radar counts canonical employer matches without exposing import data or counting related companies',()=>{
+  const person={company:'DoorDash Inc.',name:'Private Name',url:'https://www.linkedin.com/in/private',imported:true};
+  const directory=[person,{...person,company:'DoorDash Labs'}];
+  const html=comparisonCard({...context,directory},employer,now,null,null);
+  assert.match(html,/1 contact in your directory/);
+  assert.match(html,/data-action="radar-people" data-company="DoorDash"/);
+  assert.doesNotMatch(html,/Private Name|linkedin\.com/);
+  const guest=comparisonCard({...context,directory,guest:true},employer,now,null,null);
+  assert.doesNotMatch(guest,/contact in your directory|Private Name|linkedin\.com/);
+});

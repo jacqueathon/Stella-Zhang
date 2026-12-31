@@ -1,5 +1,6 @@
 // Markup for the network maps inside Social Capital. app.mjs owns state and click handling.
-import {addStylesheet, escapeHtml as esc, safeUrl} from './core.mjs';
+import {addStylesheet, escapeHtml as esc} from './core.mjs';
+import {contactProfile} from './conversation-step.mjs';
 import {monthsAgo} from './social-capital.mjs';
 import {lenses, buildLens, lensLayout, coverage, hasCompany, hasTitle, detailKey, targetGaps, exportChangeDate} from './network-lenses.mjs';
 
@@ -15,8 +16,8 @@ const since = (person, now) => !person.date ? '' : monthsAgo(person.date, now) <
 export const exportChangeNote = `From ${new Date(`${exportChangeDate}T12:00:00`).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})} LinkedIn’s export lists only each connection’s name, profile link and the date you connected. Company and job title are no longer included.`;
 
 function personRow(person, now) {
-  const url = safeUrl(person.url);
-  const profile = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\//.test(url) ? `<a class="lens-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(person.name)} on LinkedIn">Profile ↗</a>` : '';
+  const url = contactProfile(person);
+  const profile = url ? `<a class="lens-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(person.name)} on LinkedIn">Profile ↗</a>` : '';
   const known = hasCompany(person) || hasTitle(person);
   const role = known ? [hasTitle(person) ? person.title : '', hasCompany(person) ? person.company : ''].filter(Boolean).join(' · ') : 'Company and job title not added';
   return `<li class="lens-person"><span class="avatar cap-avatar" aria-hidden="true">${esc(initials(person.name))}</span>
@@ -31,7 +32,7 @@ function detail(view, ui, now) {
   const limit = 40;
   return `<div class="section-heading"><div><p class="eyebrow">${esc(view.lens.label.toUpperCase())}</p><h3 class="lens-group-title" tabindex="-1" id="lensGroupTitle">${esc(group.name)}</h3></div>
       ${group.unknown ? '' : `<span class="pill cap-tier ${TIER[group.access.tier]}">${esc(group.access.tier)} reach · ${group.access.score}</span>`}</div>
-    <p class="cap-sub">${group.count} ${group.count === 1 ? 'person' : 'people'}${group.access.hiring ? ` · ${group.access.hiring} in hiring roles` : ''}${group.access.recent ? ` · ${group.access.recent} connected in the last two years` : ''}</p>
+    <p class="cap-sub">${group.count} ${group.count === 1 ? 'person' : 'people'}${group.access.hiring ? ` · ${group.access.hiring} in recruitment or leadership` : ''}${group.access.recent ? ` · ${group.access.recent} connected in the last two years` : ''}</p>
     ${group.advice ? `<p class="lens-advice">${esc(group.advice)}</p>` : ''}
     ${group.breakdown.length > 1 ? `<div class="lens-breakdown" aria-label="Breakdown by ${esc(view.breakdownBy)}"><p class="eyebrow">BY ${esc(view.breakdownBy.toUpperCase())}</p>${group.breakdown.map(row =>
       `<div class="lens-bar"><span>${esc(row.name)}</span><i style="width:${Math.round(100 * row.count / most)}%"></i><b>${row.count}</b></div>`).join('')}</div>` : ''}
@@ -65,10 +66,10 @@ export function lensSection(net, ui, rankedJobs = []) {
     <div class="tabs lens-tabs" role="group" aria-label="Sort connections by">${lenses.map(lens =>
       `<button type="button" data-action="lens" data-lens="${lens.id}" aria-pressed="${lens.id === view.lens.id}" class="${lens.id === view.lens.id ? 'active' : ''}">${esc(lens.label)}</button>`).join('')}</div>
     <div class="filter-bar lens-filters"><label class="search-wrap"><input id="lensSearch" type="search" value="${esc(ui.query)}" placeholder="Search names, companies or titles" aria-label="Search connections" aria-controls="lensBody"></label>
-      ${toggle('hiring', 'In hiring roles')}${toggle('recent', 'Connected in last 2 years')}</div>
+      ${toggle('hiring', 'Recruiters and leaders')}${toggle('recent', 'Connected in last 2 years')}</div>
     ${thin ? `<div class="notice amber lens-coverage"><span>${known.bare ? `${esc(exportChangeNote)} ` : ''}This map needs each person’s ${needs === 'company' ? 'company' : 'job title'}, which is known for <strong>${have} of ${known.total}</strong> connections. Use <strong>Add details</strong> beside a name, or paste a list.${known.bare ? ' If you have an export from before the change, add that file too and the two are combined.' : ''}</span></div>` : ''}
     <div id="lensBody">${lensBody(view, ui, net.now)}</div>
-    ${gaps.length ? `<p class="cap-sub lens-gaps">No connections yet at ${esc(gaps.join(', '))}, which appear in your top job matches. An event or a priority contact is a way in.</p>` : ''}
+    ${gaps.length ? `<p class="cap-sub lens-gaps">No connections yet at ${esc(gaps.join(', '))}, among your target employers. An event or a priority contact is a way in.</p>` : ''}
   </section>`;
 }
 

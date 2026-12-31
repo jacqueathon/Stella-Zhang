@@ -31,7 +31,7 @@ export const roleKey = (title, company) => `${clean(title)}|${clean(company)}`.t
 function roleOf(person, ratings) {
   // Contacts a student typed in are private and are never rated, even if a public role matches.
   const roles = ratings?.roles;
-  if (person.own || !roles) return null;
+  if (person.own || person.imported || !roles) return null;
   const key = roleKey(person.title, person.company);
   return Object.hasOwn(roles, key) ? roles[key] : null;
 }
@@ -50,8 +50,9 @@ export function leadIndustry(person, ratings = leadRatings) {
 }
 
 // ---- Rank -----------------------------------------------------------------------
+export const strongMatchPoints = 45;
 export function matchLevel(points) {
-  return points >= 45 ? 'Strong match' : points >= 22 ? 'Good match' : points > 0 ? 'Some overlap' : 'No match yet';
+  return points >= strongMatchPoints ? 'Strong match' : points >= 22 ? 'Good match' : points > 0 ? 'Some overlap' : 'No match yet';
 }
 // Equal points share a rank, so the list never implies a difference that is not there.
 export function rankLeads(people) {
