@@ -95,7 +95,12 @@ try{
       assert.equal(await draft.inputValue(),'Unsaved notes');
       await planner.locator('[data-plan=cancel]').click();
       await page.locator('#modal button[data-action=close]').first().click();
-      await page.locator('.fy-default button').waitFor();
+      // Only the saved job changes in the other tab. Refresh the fallback with no task edits.
+      await page.locator('.fy-default [data-action=open-saved]').waitFor();
+      await other.locator('.fy-default [data-action=open-saved]').click();
+      await other.locator('[data-saved-id] [data-stage]').selectOption('Completed');
+      await page.bringToFront();
+      await page.locator('.fy-default [data-view=profile]').waitFor();
     }
     assert.deepEqual(errors,[]);
     await context.close();

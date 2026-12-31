@@ -329,14 +329,14 @@ async function writeWorkspace(change,options){
   return {changed, ownsView:current===id&&uiVersion===version};
 }
 const standardHome=()=>view==='home' && !!customer && !hissy.enabled();
-const unchanged=(a,b)=>a===b || JSON.stringify(a)===JSON.stringify(b);
-function refreshUpNext(previous){
+const differs=(a,b)=>a!==b && JSON.stringify(a)!==JSON.stringify(b);
+function refreshUpNext(leadsChanged){
   const widget=$('.fy-feature .task-widget');
   if(!widget)return;
   const active=document.activeElement;
   const focused=widget.contains(active);
   // Only rebuild the saved-job fallback and counters when the saved items also changed.
-  if(!unchanged(previous.leads,state.leads)){
+  if(leadsChanged){
     renderPage();
   }else{
     widget.outerHTML=taskWidget(state.tasks);
@@ -358,11 +358,11 @@ async function refreshSharedTasks(){
   if(modal.open||pendingTaskForms){deferredTaskRefresh=true;return;}
   const latest=workspace.snapshot(id);
   if(home){
-    const previous=state;
-    if(unchanged(latest.tasks,previous.tasks) && unchanged(latest.leads,previous.leads))return;
+    const leadsChanged=differs(latest.leads,state.leads);
+    if(!leadsChanged && !differs(latest.tasks,state.tasks))return;
     state={...latest,profile:customer};
     syncDeck();
-    refreshUpNext(previous);
+    refreshUpNext(leadsChanged);
     return;
   }
   state=latest;syncDeck();
@@ -2213,7 +2213,7 @@ document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle,completed=e.target.checked;
  const role=e.target.closest('.cr-role');
- const previousHome=standardHome() && e.target.closest('.task-widget') ? state : null;
+ const homeLeads=standardHome() && e.target.closest('.task-widget') ? state.leads : null;
  let found,taskOnly=false;
  const {changed,ownsView}=await writeWorkspace(next=>{
    if(role&&!next.tasks.some(task=>task.id===id&&task.sourceLeadId===role.dataset.id))return false;
@@ -2232,7 +2232,7 @@ document.addEventListener('change',async e=>{
    (next??modal.querySelector('.cr-head button'))?.focus();
    return;
  }
- if(previousHome && standardHome())refreshUpNext(previousHome);
+ if(homeLeads && standardHome())refreshUpNext(differs(homeLeads,state.leads));
  else{
    renderPage();
    const checkbox=[...document.querySelectorAll('[data-task-toggle]')].find(el=>el.dataset.taskToggle===id);
