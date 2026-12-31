@@ -1,7 +1,7 @@
-/* Match the Export dialog without depending on its presence or motion settings. */
-#modal:has(.progress-restore) {
-  --restore-inset: 24px;
-  --restore-rule: #e3e7ed;
+/* Shared Export and Restore dialogs. Review controls are specific to Restore. */
+#modal:has(.progress-export, .progress-restore) {
+  --progress-inset: 24px;
+  --progress-rule: #e3e7ed;
   inset: 0;
   margin: auto;
   width: min(504px, calc(100% - 28px));
@@ -14,17 +14,18 @@
   box-shadow: 0 16px 64px #0e203733, 0 2px 8px #0e203710;
   animation: none;
 }
-#modal:has(.progress-restore) .modal-header {
+#modal:has(.progress-export, .progress-restore) .modal-header {
   align-items: center;
-  padding: 14px calc(var(--restore-inset) - 12px) 14px var(--restore-inset);
-  border-color: var(--restore-rule);
+  padding: 14px calc(var(--progress-inset) - 12px) 14px var(--progress-inset);
+  border-color: var(--progress-rule);
 }
-#modal:has(.progress-restore) .eyebrow { display: none; }
-#modal:has(.progress-restore) h2 { font-size: 1.375rem; letter-spacing: -.03em; }
-#modal:has(.progress-restore) .icon-button { border: 0; border-radius: 50%; color: #586577; }
-#modal:has(.progress-restore) .icon-button:hover { background: #eff2f6; }
-#modal:has(.progress-restore) .modal-body { padding: 0; }
+#modal:has(.progress-export, .progress-restore) .eyebrow { display: none; }
+#modal:has(.progress-export, .progress-restore) h2 { font-size: 1.375rem; letter-spacing: -.03em; }
+#modal:has(.progress-export, .progress-restore) .icon-button { border: 0; border-radius: 50%; color: #586577; }
+#modal:has(.progress-export, .progress-restore) .icon-button:hover { background: #eff2f6; }
+#modal:has(.progress-export, .progress-restore) .modal-body { padding: 0; }
 
+.progress-export button,
 .progress-restore .restore-option {
   position: relative;
   display: grid;
@@ -32,7 +33,7 @@
   align-items: center;
   gap: 18px;
   width: 100%;
-  padding: 21px var(--restore-inset);
+  padding: 21px var(--progress-inset);
   border: 0;
   background: transparent;
   color: inherit;
@@ -40,46 +41,60 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.progress-export button + button::before,
 .progress-restore .restore-option + .restore-option::before {
   content: "";
   position: absolute;
-  inset: 0 var(--restore-inset) auto;
-  border-top: 1px solid var(--restore-rule);
+  inset: 0 var(--progress-inset) auto;
+  border-top: 1px solid var(--progress-rule);
 }
-.progress-restore strong { display: block; font-size: 1rem; font-weight: 650; line-height: 1.35; }
-.progress-restore strong + span {
+:is(.progress-export, .progress-restore) strong { display: block; font-size: 1rem; font-weight: 650; line-height: 1.35; }
+:is(.progress-export, .progress-restore) strong + span {
   display: block;
   margin-top: 4px;
   color: #586577;
   font-size: .875rem;
   line-height: 1.45;
 }
-.progress-restore svg {
+:is(.progress-export, .progress-restore) svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.progress-export [data-format=pdf] .export-file { color: #c64840; }
 .progress-restore .restore-pdf { color: #c64840; }
+.progress-export [data-format=xlsx] .export-file { color: #15805d; }
 .progress-restore .restore-xlsx { color: #15805d; }
+.progress-export [data-format=json] .export-file { color: #3969b3; }
 .progress-restore .restore-json { color: #3969b3; }
+.progress-export .export-action { color: #657388; }
 .progress-restore .restore-upload { color: #657388; }
+.progress-export button:is(:hover, :focus-visible),
 .progress-restore .restore-option:is(:hover, :focus-visible) { background: #f2f7fc; }
+.progress-export button:is(:hover, :focus-visible) .export-action,
 .progress-restore .restore-option:is(:hover, :focus-visible) .restore-upload { color: #244e79; }
+.progress-export button:active,
 .progress-restore .restore-option:active { background: #e5eff9; }
+.progress-export button:focus-visible,
 .progress-restore .restore-option:focus-visible { outline: 2px solid #315b77; outline-offset: -3px; }
+.progress-export [role=alert]:empty,
 .progress-restore :is([role=alert],[role=status]):empty { display: none; }
-.progress-restore :is([role=alert],[role=status]):not(:empty) { padding: 0 var(--restore-inset) 16px; color: #a12723; }
+.progress-export [role=alert]:not(:empty),
+.progress-restore :is([role=alert],[role=status]):not(:empty) { padding: 0 var(--progress-inset) 16px; color: #a12723; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .progress-export button, #modal:has(.progress-export) .icon-button,
   .progress-restore .restore-option, #modal:has(.progress-restore) .icon-button { transition: background-color .15s ease; }
 }
 @media (max-width: 480px) {
-  #modal:has(.progress-restore) { --restore-inset: 18px; }
-  #modal:has(.progress-restore) .modal-header { padding-block: 10px; }
-  #modal:has(.progress-restore) h2 { font-size: 1.25rem; }
+  #modal:has(.progress-export, .progress-restore) { --progress-inset: 18px; }
+  #modal:has(.progress-export, .progress-restore) .modal-header { padding-block: 10px; }
+  #modal:has(.progress-export, .progress-restore) h2 { font-size: 1.25rem; }
+  .progress-export button,
   .progress-restore .restore-option { gap: 12px; padding-block: 18px; }
+  .progress-export .export-file,
   .progress-restore .restore-file { width: 28px; height: auto; }
 }
 
@@ -87,11 +102,11 @@
 #modal:has(.restore-review) .modal-header > div { flex: 1; }
 #modal .restore-back { margin-left: -12px; }
 .progress-restore #restoreStatus { color: #586577; }
-.restore-info { display: flex; gap: 14px; align-items: center; margin: 20px var(--restore-inset) 14px; overflow-wrap: anywhere; }
+.restore-info { display: flex; gap: 14px; align-items: center; margin: 20px var(--progress-inset) 14px; overflow-wrap: anywhere; }
 .restore-info .restore-file { flex-shrink: 0; }
 .restore-info strong { font-size: .9375rem; }
 .restore-info small { display: block; margin-top: 4px; color: #586577; font-size: .8125rem; }
-.restore-summary { margin: 0 var(--restore-inset); border-block: 1px solid var(--restore-rule); padding-block: 7px; }
+.restore-summary { margin: 0 var(--progress-inset); border-block: 1px solid var(--progress-rule); padding-block: 7px; }
 .restore-summary .restore-line {
   display: flex; align-items: center; gap: 10px; min-height: 38px; margin: 0;
   color: #232b37; font-size: .875rem; font-weight: 400;
@@ -100,12 +115,12 @@
 .restore-line span { flex: 1; }
 .restore-line b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .restore-line input[type=checkbox] { width: 16px; height: 16px; min-height: 0; accent-color: #315b77; margin: 0; }
-.restore-review .restore-note { margin: 15px var(--restore-inset) 19px; color: #586577; font-size: .875rem; line-height: 1.5; }
-.restore-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 0 var(--restore-inset) 20px; }
+.restore-review .restore-note { margin: 15px var(--progress-inset) 19px; color: #586577; font-size: .875rem; line-height: 1.5; }
+.restore-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 0 var(--progress-inset) 20px; }
 .restore-actions .btn { min-height: 44px; padding: 10px 16px; border-radius: 8px; font-size: .875rem; }
 .restore-actions .btn:not(.outline) { background: #b9dcfb; border-color: #b9dcfb; color: #1e3346; }
 .restore-actions .btn:not(.outline):hover { background: #a9d2f6; }
-.restore-actions .btn.outline { background: white; border-color: var(--restore-rule); }
+.restore-actions .btn.outline { background: white; border-color: var(--progress-rule); }
 .restore-actions .btn.outline:hover { background: #f2f7fc; }
 .restore-actions .btn:disabled { opacity: .55; cursor: default; }
 @media (pointer: coarse) {

@@ -8,6 +8,9 @@ source-reference/
 .DS_Store
 dist/account/supabase.js
 dist/pdfjs/
+dist/*.bundle.mjs
+dist/account/*.bundle.mjs
+dist/shared-*.mjs
 .research-cache/
 dist/research-preview.html
 __pycache__/

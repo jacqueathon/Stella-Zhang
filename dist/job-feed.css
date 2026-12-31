@@ -24,7 +24,6 @@
 #job-feed li {display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px 16px}
 #job-feed details {grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
 #job-feed summary {cursor:pointer;color:#17547d;font-size:.9rem;font-weight:650;padding:8px 0}
-#job-feed .detail-hint {font-weight:400;color:var(--muted)}
 #job-feed .job-insight {margin:8px 0;padding:16px 20px;border-left:3px solid #437993;background:var(--soft)}
 #job-feed .job-insight section {margin:18px 0 0}
 #job-feed h4 {margin:0 0 6px;font-size:.96rem}
@@ -71,7 +70,6 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 #job-feed .atlas-job-pair > div {min-width:0}
 @container (min-width:760px) {
   #job-feed .atlas-job-pair {grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}
-  #job-feed .atlas-job-pair > .hiring-sidebar {grid-column:2;grid-row:1}
   #job-feed .atlas-job-pair > :is(div,p) {grid-column:1;grid-row:1}
 }
 
@@ -81,14 +79,10 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 #job-feed .atlas-tag {display:inline-block;letter-spacing:.08em;font-size:11px;background:#11364a;color:#ffdd9a;padding:3px 8px;margin-right:5px;border-radius:6px}
 
 
-#job-feed .hiring-sidebar {display:block;min-width:0;width:100%;padding:0;margin:0;background:none;border:0;box-shadow:none}
 #job-feed hs-dossier[hidden] {display:none}
 #job-feed details > summary:not(:has(.atlas-tag)),#live-careers .job-insight .z-more>summary {color:var(--ink);background:var(--soft);border-color:var(--line)}
 @container (max-width:759.99px) {
-  #job-feed .atlas-job-pair > .hiring-sidebar {display:contents}
-  #job-feed .hiring-sidebar > hs-role-outlook {grid-row:1}
   #job-feed .atlas-job-pair > :is(div,p) {grid-row:2}
-  #job-feed .hiring-sidebar > hs-dossier {grid-row:3}
 }
 
 /* Jobs only. Keep the shared dashboard shell and non-Jobs views unchanged. */
@@ -117,7 +111,6 @@ atlas-h1b .h1b-info li,#job-feed atlas-h1b .h1b-info li {display:block;backgroun
 :is(#job-feed,#live-careers) .z-more>summary {background:transparent;border:0;min-height:44px;padding:12px 0;color:#16496b}
 :is(#job-feed,#live-careers) .z-more>section>h4 {display:none}
 #job-feed .atlas-job-pair {display:block}
-#job-feed .atlas-job-pair>.hiring-sidebar {display:block}
 :is(#job-feed,#live-careers) .job-insight .job-text {margin-inline:auto}
 @media(max-width:800px){
  .z-scope .job-search-controls {width:100%}

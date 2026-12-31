@@ -90,12 +90,15 @@ try{
     page.on('pageerror',error=>errors.push(error.message));
     const tab=value=>page.locator('.job-tabs [data-tab="'+value+'"]').click();
     const nav=value=>page.locator('[data-action=nav][data-view="'+value+'"]:visible').first().click();
-    const brief=page.locator(hissy?'.h-reader':'#main details[data-role-state=ready]');
+    const drawer=page.locator('#main dialog.jb[open]');
+    const brief=page.locator(hissy?'.h-reader':'#main dialog.jb[open] details[data-role-state=ready]');
     async function inspect(source){
       const root=source==='live'?'#live-careers':'#job-feed';
-      await page.locator(root+(hissy?' .atlas-title':' details:is([data-posting],[data-match-url])>summary')).first().click();
+      const titleButton=hissy||source==='feed'||source==='saved';
+      await page.locator(root+(titleButton?' .atlas-title':' details:is([data-posting],[data-match-url])>summary')).first().click();
       await page.locator('#main details[data-role-state=ready]').waitFor({state:'attached'});
       await brief.getByText(context,{exact:false}).first().waitFor();
+      assert.equal(await drawer.count(),hissy?0:1);
       const overview=calls.filter(call=>call.name==='z12_job').at(-1);
       assert.deepEqual(overview?.p,{p_action:'overview',p_url:url,p_listing_id:row.id});
       assert.equal(calls.findLast(call=>call.name==='explore_job_detail')?.p.listing_id,row.id);
@@ -111,12 +114,34 @@ try{
       assert.match(await contacts.innerText(),/Sample Peer/);
       assert.match(await contacts.innerText(),/School in common/);
       assert.equal(await contacts.locator('a').first().getAttribute('href'),'https://www.linkedin.com/in/sample-peer');
+      if(!hissy){
+        assert.equal(await drawer.locator('[data-jb=sources]').getAttribute('aria-pressed'),'true');
+        assert.equal(await brief.locator('.role-fit').isVisible(),true);
+        assert.equal(await contacts.isVisible(),true);
+        assert.equal(await drawer.locator('.jb-buttons a').getAttribute('href'),url);
+        const reads=()=>calls.filter(call=>['z12_job','explore_job_detail'].includes(call.name)).length;
+        const count=reads();
+        await drawer.locator('[data-jb=overview]').click();
+        assert.equal(await drawer.locator('.jb-summary').innerText(),'Build integrations for growth marketing.');
+        const synopsis=await drawer.locator('.jb-skills').innerText();
+        for(const skill of skills)assert.ok(synopsis.includes(skill),synopsis);
+        await drawer.locator('[data-jb=sources]').click();
+        await brief.getByText(context,{exact:false}).first().waitFor();
+        assert.equal(reads(),count,'Switching sections must reuse the verified listing');
+        assert.ok(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Drawer overflows at '+viewport.width);
+      }
       baseline??=fit;
       assert.equal(fit,baseline);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),source+' overflows the viewport');
       console.log(theme,viewport.width,source,'passed');
     }
-    async function close(){
+    async function close(escape=false){
+      if(await drawer.isVisible()){
+        if(escape)await page.keyboard.press('Escape');
+        else await drawer.locator('[data-jb=close]').click();
+        await drawer.waitFor({state:'detached'});
+        if(escape)assert.ok(await page.locator('#job-feed .atlas-title:focus').count());
+      }
       const back=page.locator('.h-reader [data-hs=back]').first();
       if(await back.isVisible())await back.click();
     }
@@ -131,12 +156,13 @@ try{
       await form.locator('input[name=title]').fill('Prepare an integration example');
       await form.locator('button[type=submit]').click();
       await form.waitFor({state:'hidden'});
+      if(!hissy)await close();
       await nav('jobs');
       await close();
       for(const source of ['feed','saved']){
         await tab(source);
         await inspect(source);
-        await close();
+        await close(source==='feed');
       }
       await nav('radar');
       await page.locator('[data-action=radar-company][data-company=DoorDash]').first().click();
@@ -150,6 +176,7 @@ try{
       assert.match(await form.locator('input[name=title]').inputValue(),/Ask .*DoorDash/);
       await form.locator('button[type=submit]').click();
       await form.waitFor({state:'hidden'});
+      if(!hissy)await close();
       await nav('jobs');
       await close();
       await tab('feed');

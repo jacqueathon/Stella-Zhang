@@ -13,6 +13,7 @@ import {networkButton,showNetwork} from './job-network.mjs';
 import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
+import {connectedRole,roleOverview,roleCompany,offerReview,similarRoles} from './connected-role.mjs';
 import {groupProgress,progressStages,jobCounts} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
@@ -22,6 +23,8 @@ import {market,configureMarket} from './market-radar.mjs';
 import {startHere,goalPrompt} from './student-start.mjs';
 import {conversationStep} from './conversation-step.mjs';
 import {mountFeed,savedListing} from './job-feed.mjs';
+import {installBriefs} from './standard-brief.mjs';
+import {enhanceExplore} from './jobs-browse.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
@@ -31,11 +34,12 @@ import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './e
 import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
 import {localDay,saveTask,setTaskCompleted,deleteTask,followUpTitle} from './tasks.mjs';
 import {createWorkspaceDatabase,createWorkspaceStore} from './workspace-store.mjs';
+import {narrowTodo,taskResults} from './todo-list.mjs';
 import {ensureTodoStyles,savedTaskSources} from './todo-list.mjs';
-import {taskPage,taskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
+import {taskPage,taskWidget as renderTaskWidget,taskEditForm,leadTaskForm} from './tasks-view.mjs';
 import {createCareerVault,careerSnapshot,equalCareer} from './career-vault.mjs';
 import {progressSync} from './progress-sync.mjs';
-import {ensureProgressStyles,progressHeader,boardContent,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
+import {ensureProgressStyles,progressHeader,boardContent,watchColumns,progressNote,progressHistory,progressEditor,followUpCounts,filterBoard,initialFilters,suggestedStage} from './progress-view.mjs';
 ensureProgressStyles();
 import {dashboardHistory} from './dashboard-history.mjs';
 import {applicationStages} from './workspace-backup.mjs';
@@ -101,6 +105,8 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+// The dashboard and planner both refresh the widget from the current workspace.
+const taskWidget=tasks=>renderTaskWidget(tasks,customer&&state.leads);
 let cloud,resumeVault,accountHistory;
 const recordRoute=(replace=false)=>{if(customer)accountHistory?.write({view,jobTab,networkTab,dossierId},replace);};
 function savePosting(b){
@@ -116,6 +122,32 @@ function postingButton(job){
   if(!customer||!url.startsWith('https:'))return '';
   const key='posting:'+url;
   return '<button type="button" class="btn outline" data-action="save-posting" data-id="'+esc(key)+'" data-title="'+esc(job.title)+'" data-company="'+esc(job.employer||job.company)+'">'+(state.leads[key]?'View saved job':'Save job')+'</button>';
+}
+// Keep employer bookmarks in the same account-scoped workspace as saved jobs.
+function employerPreferences(owner){
+  const active=()=>customer===owner&&current===owner.id&&view==='jobs'&&jobTab==='companies'&&!hissy.enabled();
+  return {
+    read(){
+      if(!active())return {};
+      const saved=Object.entries(state.leads)
+        .filter(([id,lead])=>id.startsWith('company:')&&lead.type==='company')
+        .sort(([,a],[,b])=>b.savedAt.localeCompare(a.savedAt)).map(([id])=>id.slice(8));
+      return {saved,profile:owner,jobs:savedRoles(state.leads,record),index:careerIndex};
+    },
+    async save(name,enabled){
+      const {bookmarkEmployer}=await import('./company-insights.mjs');
+      if(!active())return;
+      const id='company:'+name;
+      const expected=state.leads[id]?.savedAt;
+      const result=await writeWorkspace(next=>active()&&bookmarkEmployer(next,name,enabled,expected));
+      if(!active()||!result.ownsView)return;
+      if(!enabled&&state.leads[id]){
+        toast('Review this saved employer in My progress before removing it.');
+        return navigate('progress',undefined,false,{savedId:id});
+      }
+      if(result.changed)toast(enabled?'Employer saved to My progress':'Employer removed from My progress');
+    }
+  };
 }
 function progressSummary(){
   const {jobs,active,interviews}=jobCounts(state.leads);
@@ -182,7 +214,7 @@ export async function loadDirectory(read, readArchive){
   if(!modal.open && (view==='home'||view==='radar'||(view==='network'&&networkTab==='people')||view==='progress')
       && !document.activeElement?.matches('input,textarea,select,[contenteditable]'))renderPage();
 }
-let careerIndex, activeSearch;
+let careerIndex, activeSearch, readMatchHistory;
 export function clearResearch() {
   hissyPages.reset();
   closePlan(); planRequest=undefined;
@@ -191,6 +223,7 @@ export function clearResearch() {
   configureHistory(null);
   configureOutlook(null);
   configureWaves(null);
+  stopColumns?.(); stopColumns=undefined;
   configureJobContext(null);
   configureHydraIntel(null);
   configureRoleJourney(null);
@@ -201,6 +234,7 @@ export function clearResearch() {
   activeSearch?.abort();
   activeSearch=null;
   careerIndex=undefined;
+  readMatchHistory=undefined;
   resetDirectory();
   quiz=styleRemote=null;
 }
@@ -212,13 +246,16 @@ async function refreshResearch() {
   const update=()=>{const panel=document.getElementById('live-careers');if(panel && customer===owner)panel.innerHTML=careerContent();};
   update();
   try {
-    const data = await searchBoards(await loadCareerModel(),owner,fetch,signal);
+    const [model,history] = await Promise.all([loadCareerModel(),readMatchHistory?.(signal)]);
+    if(activeSearch!==controller || customer!==owner) return;
+    const data = await searchBoards(model,owner,fetch,signal,history);
     if(activeSearch===controller) careerIndex=data;
   } catch { if(activeSearch===controller) careerIndex=null; }
   finally {
     if(activeSearch===controller){
       activeSearch=null;
       update();
+      if(customer===owner&&view==='jobs'&&jobTab==='companies')$('hydra-intel-directory')?.refreshEmployers?.();
       if(customer===owner&&view==='network'&&networkTab==='people'&&!modal.open)renderPage();
     }
   }
@@ -229,6 +266,25 @@ function careerContent() {
   const label=activeSearch?'Checking employer boards…':careerIndex===undefined?'Find matching jobs':careerIndex?'Refresh matches':'Retry search';
   const times=careerIndex?.sources.map(source=>source.checked).filter(Boolean).sort();
   const checked=times?.length ? new Date(times.at(-1)).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+  if(!hissy.enabled()){
+    return `<div class="job-search-header">
+      <div class="match-target">
+        <div class="match-heading">
+          <h2>${esc(p.roles||p.focus)}</h2>
+          <a href="/account/?view=workspace&from=jobs" aria-label="Edit search preferences">Edit</a>
+        </div>
+        ${p.goal&&p.goal!==(p.roles||p.focus)?'<p>'+esc(p.goal)+'</p>':''}
+        ${choices.length?'<p class="subtitle">'+esc(choices.join(' · '))+'</p>':''}
+        <div class="job-search-controls">
+          <button class="btn" type="button" data-action="refresh-careers" ${activeSearch?'disabled':''}>${icon('search')}${label}</button>
+          ${coachButton('compare')}
+        </div>
+      </div>
+      </div>
+      ${careerIndex===undefined
+        ? '<p class="match-intro">Search 10 employer boards using your profile. Employers won’t receive your profile.</p>'
+        : researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.matchHeader,{compact:true,checked})}`;
+  }
   return `<div class="job-search-header">
     <div><p class="eyebrow">YOUR TARGET</p><h2>${esc(p.roles||p.focus)}</h2>
     ${p.goal&&p.goal!==(p.roles||p.focus)?'<p>'+esc(p.goal)+'</p>':''}
@@ -240,7 +296,7 @@ function careerContent() {
       <p class="sj-help">Up to six personalised results from ten employer boards. For more openings, browse the collected jobs.</p>
       <button type="button" class="text-button" data-action="role-alternatives" data-keywords="${esc((p.roles||'').split(',')[0])}">Search these roles in Explore jobs</button>
     </div></div>
-    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.enabled()?hissy.matchHeader:undefined)}`;
+    ${careerIndex===undefined?'<p class="subtitle">Employers won’t receive your profile.</p>':researchPanel(careerIndex,p,Date.now(),true,postingButton,hissy.matchHeader)}`;
 }
 const profileFor = id => customer?.id === id ? customer : profiles.find(p => p.id === id);
 const workspace=createWorkspaceStore(profileFor,()=>localStorage,navigator.locks,
@@ -338,10 +394,14 @@ function landing(){
   const preview=e=>{const row=e.target.closest('[data-route]');if(!row)return;const fig=$('#routePlate');if(fig.dataset.route!==row.dataset.route){fig.dataset.route=row.dataset.route;const prev=fig.querySelector(".terrain");const next=document.createElement("template");next.innerHTML=route(Number(row.dataset.route));const nextSvg=next.content.querySelector(".terrain");const shape=prev ? [...prev.querySelectorAll("[data-band]")].map(el=>getComputedStyle(el).d) : [];fig.replaceChildren(next.content);reshape(shape,nextSvg);}};
   $('.route-index')?.addEventListener('pointerover',preview);$('.route-index')?.addEventListener('focusin',preview);
 }
+installBriefs(app,{
+  isHissy:hissy.enabled,profile:()=>customer,
+  icon,openModal
+});
 // Switch match presentation using the current results, without refreshing boards.
 document.addEventListener('hs-appearance',()=>{
   const panel=document.getElementById('live-careers');
-  if(!panel||!customer||!careerIndex)return;
+  if(!panel||!customer)return;
   const opened=new Set([...panel.querySelectorAll('.research-card:has(.z-match[open])')].map(card=>card.dataset.matchId));
   panel.innerHTML=careerContent();
   for(const card of panel.querySelectorAll('.research-card')){
@@ -428,16 +488,23 @@ function prepareCollectedJob(job) {
   return openCoach('role',{profile:customer,job},openModal,modal);
 }
 function renderPage(place){const main=$('#main');if(!main)return;
+  if(view==='tasks'&&!place&&renderedTaskState!==state&&refreshTaskRows()){syncDeck();return;}
   const mast=document.querySelector('.atlas-mast .mast-title');
   if(mast)mast.textContent=view==='jobs'?'Z2.0ai':'Career workspace';
   main.classList.toggle('z-scope',view==='jobs');
   syncDeck();if(view==='tasks')renderedTaskState=state;const draft=view==='tasks'&&$('#taskForm')?Object.fromEntries(new FormData($('#taskForm'))):null;main.innerHTML=goalPrompt(place?.intent,!!customer)+({home:home,radar:()=>marketPage('radar',place?.employer),jobs:jobsPage,network:networkPage,tasks:tasksPage,progress:progressPage,profile:profilePage}[view]||home)()+footer();
   if(customer && view==='network' && networkTab==='discover')void openDiscovery($('#discoverPeople'));
+  if(view!=='progress'){stopColumns?.();stopColumns=undefined;}
   stopFeed?.();
-  stopFeed = customer && view==='jobs' && jobTab==='feed'
-    ? mountFeed($('#job-feed'),readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined)
-    : customer && view==='jobs' && ['live','saved'].includes(jobTab)
-      ? installRoleReader(jobTab) : undefined;
+  stopFeed=undefined;
+  if(customer && view==='jobs' && jobTab==='feed'){
+    const root=$('#job-feed');
+    const stop=mountFeed(root,readFeed,feedSearch,prepareCollectedJob,postingButton,place?.postingId?()=>returnToPosting(place):undefined);
+    const detach=enhanceExplore(root.querySelector('form'),feedSearch,hissy.enabled);
+    stopFeed=()=>{detach();stop();};
+  }else if(customer&&view==='jobs'&&['live','saved'].includes(jobTab)){
+    stopFeed=installRoleReader(jobTab);
+  }
   if(customer&&view==='jobs'&&jobTab==='saved'&&place?.openBrief){
     const mark=Array.from(main.querySelectorAll('[data-action="save-posting"]')).find(b=>b.dataset.id===place.openBrief);
     const panel=mark?.closest('li')?.querySelector('details[data-saved-role]');
@@ -505,7 +572,7 @@ document.addEventListener('company-brief',event=>{
   actions.innerHTML=`<div class="sj-actions">
     <button class="btn" type="button" data-action="radar-jobs" data-company="${name}">View jobs at ${name}</button>
     <button class="btn outline" type="button" data-action="radar-people" data-company="${name}">Find people here</button>
-    <button class="btn outline" type="button" data-action="save" data-type="company" data-id="${key}" aria-pressed="${saved}">${saved?'Following':'Follow employer'}</button>
+    ${event.target.hasAttribute('enhanced')?'':`<button class="btn outline" type="button" data-action="save" data-type="company" data-id="${key}" aria-pressed="${saved}">${saved?'Following':'Follow employer'}</button>`}
     ${question?'<button class="text-button" type="button" data-action="question-task" data-id="'+key+'" data-question="'+esc(question)+'" data-title="Interview question" data-company="'+name+'">Save question as a task</button>':''}</div>`;
 });
 function openPlanner(b=document.activeElement){
@@ -895,10 +962,31 @@ const recordsById = new Map([...jobs, ...people, ...events, ...researchedEvents]
 function record(id){
  if(id.startsWith('posting:')&&state.leads[id]?.posting)return {...state.leads[id].posting,id,type:'job'};
  if(id.startsWith('company:'))return {id,type:'company',title:id.slice(8),company:'Hydra Intel · Company insight'};return recordsById.get(id)||(id.startsWith('my-event-')?myEvents().find(event=>event.id===id):undefined);}
+let taskContext;
+// Track the exact sources shown by this form. A cross-tab write can replace
+// both the task list and the saved items during a completion.
+function refreshTaskRows(search=false){
+  const todo=$('#todo'), previous=taskContext;
+  if(!todo||!renderedTaskState||!previous||previous.day!==localDay()||previous.filter!==taskFilter||
+     previous.session!==workspace.isSessionOnly(current)||previous.owner!==current)return false;
+  const sources=savedTaskSources(Object.keys(state.leads),record);
+  if(sources.size!==previous.sources.size||[...sources].some(([id,label])=>previous.sources.get(id)!==label))return false;
+  const args=[state.tasks,taskFilter,query,sources,previous.day];
+  if(!narrowTodo(todo,renderedTaskState.tasks,...args)){
+    if(!search||renderedTaskState!==state)return false;
+    todo.querySelectorAll('.td-group,.td-empty').forEach(node=>node.remove());
+    todo.querySelector('span.td-sr[role=status]').outerHTML=taskResults(...args);
+  }
+  renderedTaskState=state;
+  return true;
+}
 function tasksPage(){
   ensureTodoStyles();
-  return taskPage(state.tasks,taskFilter,query,!workspace.isSessionOnly(current),localDay(),{
-    customer:!!customer,sources:savedTaskSources(Object.keys(state.leads),record),
+  const sources=savedTaskSources(Object.keys(state.leads),record);
+  const day=localDay(),session=workspace.isSessionOnly(current);
+  taskContext={sources,day,session,filter:taskFilter,owner:current};
+  return taskPage(state.tasks,taskFilter,query,!session,day,{
+    customer:!!customer,sources,
     expanded:!!$('#taskForm .td-details[open]')
   });
 }
@@ -908,28 +996,91 @@ function progressCard({ id, item, lead }) {
   return {id,item,lead,title,detailId,expanded:openLeads.has(id),selected:selectedLead===id};
 }
 let progressFilters=initialFilters(), selectedLead='', openLeads=new Set();
+function openConnectedRole(id,pane){
+  const role=connectedRole(id,{...state,record,jobs:careerIndex?.jobs,feed:feedSearch});
+  if(!role){toast('This job is no longer available in your progress.');return;}
+  const {job}=role;
+  const details=(title,body,label)=>{
+    openModal(title,`<button type="button" class="cr-back" data-action="connected-role" data-id="${esc(id)}" data-pane="overview">← Back to role</button>${body}`,label);
+    modal.querySelector('.cr-back').focus({preventScroll:true});
+  };
+  if(pane==='practice'||pane==='fit'){
+    return openCoach('role',{profile:customer,job,pane,notes:role.lead.notes},details,modal);
+  }
+  if(pane==='offer')return details('Review offer',offerReview(job),job.company);
+  if(pane==='similar')return details('Find similar roles',similarRoles(role,state.leads,record,icon),job.company);
+  if(pane==='people'){
+    const imported=capital.owner===current&&!capital.ui.demo?capital.net?.people:null;
+    showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,
+      [...myContacts(),...(imported||[]),...directory],null,false,true);
+    return;
+  }
+  if(pane==='company'){
+    const regional=atlas&&regionalAtlas(atlas);
+    const source=regional&&Object.hasOwn(regional.companies,job.company)?regional:atlas;
+    const evidence=source&&Object.hasOwn(source.companies,job.company)
+      ?evidenceFor(source,job.company).map(renderEvidence).join(''):'';
+    details(job.company,roleCompany(role,evidence,icon),'Company research');
+    return;
+  }
+  openModal(job.title,roleOverview(role,icon),job.company);
+  if(pane==='overview')modal.querySelector('[data-action="close"]').focus({preventScroll:true});
+}
+const renderedProgress=new WeakMap();
+function cardTasks(id){
+  return followUpCounts(state.tasks.filter(task=>task.sourceLeadId===id)).get(id);
+}
+function refreshConnectedRole(source,taskOnly=false){
+  const card=taskOnly&&savedCard(source);
+  const note=card&&card.querySelector(':scope > .pg-notes');
+  const lead=state.leads[source];
+  if(note&&lead){
+    const tasks=cardTasks(source);
+    note.outerHTML=progressNote(lead,tasks,true);
+    const history=card.querySelector('.pg-history');
+    if(history)history.innerHTML=progressHistory(lead,tasks);
+    renderedProgress.set($('#progressBoard'),state);
+    if(modal.open)openConnectedRole(source);
+    return;
+  }
+  renderProgressBoard(source);
+  const focusTitle=()=>savedCard(source)?.querySelector('.cr-open')?.focus({preventScroll:true});
+  if(!modal.open){focusTitle();return;}
+  modal.addEventListener('close',()=>{
+    if(!modal.open && view==='progress' && document.activeElement===document.body)focusTitle();
+  },{once:true});
+  openConnectedRole(source);
+}
 function progressPage(){
   return `<div id="myProgress">${progressHeader(customer,icon,progressFilters,query)}
     ${meetingPlans()}</div>`;
 }
-function renderProgressBoard(){
+let stopColumns;
+function renderProgressBoard(keepId){
+  stopColumns?.();
   const board=$('#progressBoard');
   const groups=filterBoard(groupProgress(state.leads,record,query),progressFilters,selectedLead);
+  const previous=progressSource.get(board);
   const {kind,status,stage,layout}=progressFilters;
+  // Opening or closing the filter panel doesn't change the result set.
+  const key=JSON.stringify([kind,status,stage,layout,selectedLead]);
+  progressSource.set(board,{state,directory,key,query});
+  if(previous?.state===state && previous.directory===directory && previous.key===key &&
+     previous.query!==query && narrowBoard(board,groups))return;
   const filtering=Boolean(query.trim()||kind||status||stage);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
   board.className=stage?'pg-list':'pg-'+layout;
-  board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks});
+  const pages=new Map();
+  const keep=id=>id===keepId||openLeads.has(id);
+  board.innerHTML=boardContent(groups,{customer,icon,progressCard,filtering,tasks:state.tasks,keep,
+    pages:typeof IntersectionObserver==='function'?pages:null});
+  renderedProgress.set(board,state);
+  stopColumns=watchColumns(board,pages);
   const stats=$('#progressStats');
-  if(stats && customer){
-    stats.hidden=filtering;
-    stats.innerHTML=filtering?'':progressSummary();
-  }
+  progressCount(count,filtering,stats);
   const button=$('[data-action="progress-filters"] span');
   const filters=[kind,status,stage].filter(Boolean).length;
   if(button)button.textContent=filters?`Filters (${filters})`:'Filters';
-  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
-  $('#clearProgress').hidden=!filtering;
   document.querySelectorAll?.('[data-progress-filter]').forEach(el=>{el.value=progressFilters[el.dataset.progressFilter];});
   document.querySelectorAll?.('[data-action="progress-layout"]').forEach(el=>{
     el.setAttribute('aria-pressed',String(el.dataset.layout===(stage?'list':layout)));
@@ -937,6 +1088,51 @@ function renderProgressBoard(){
 }
 function savedCard(id){
   return $(`#progressBoard [data-saved-id="${CSS.escape(id)}"]`);
+}
+// Search never changes ordering or card content within a mounted board.
+// Retain the matching cards and their controls when the result only shrinks.
+const progressSource=new WeakMap();
+function narrowBoard(board,groups){
+  const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
+  if(!count)return false;
+  const columns=board.querySelectorAll('[data-board-stage]');
+  if(columns.length!==groups.size)return false;
+  const remove=[];
+  for(const column of columns){
+    const matches=groups.get(column.dataset.boardStage);
+    if(!matches)return false;
+    const cards=column.querySelectorAll('[data-saved-id]');
+    // Let the regular renderer handle partially loaded columns.
+    if(cards.length!==Number(column.querySelector('h2 span').textContent))return false;
+    let i=0;
+    for(const card of cards){
+      if(card.dataset.savedId===matches[i]?.id)i++;
+      else remove.push(card);
+    }
+    if(i!==matches.length)return false;
+  }
+  for(const card of remove)card.remove();
+  for(const column of columns){
+    const n=groups.get(column.dataset.boardStage).length;
+    const count=column.querySelector('h2 span');
+    if(count.textContent===String(n))continue;
+    count.textContent=n;
+    if(!n){
+      column.dataset.empty='true';
+      column.insertAdjacentHTML('beforeend','<div class="pg-none">No items</div>');
+    }
+  }
+  const {kind,status,stage}=progressFilters;
+  progressCount(count,Boolean(query.trim()||kind||status||stage));
+  return true;
+}
+function progressCount(count,filtering,stats=$('#progressStats')){
+  if(stats && customer){
+    stats.hidden=filtering;
+    stats.innerHTML=filtering?'':progressSummary();
+  }
+  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
+  $('#clearProgress').hidden=!filtering;
 }
 function revealSaved(id){
   const target=savedCard(id);
@@ -962,7 +1158,7 @@ function returnToPosting(place){
   if(rect.top<90 || rect.bottom>window.innerHeight-90)button.scrollIntoView({block:'center',behavior:'instant'});
 }
 function refreshLead(id,field){
-  renderProgressBoard();
+  renderProgressBoard(id);
   const target=savedCard(id)?.querySelector(field);
   if(target)target.focus();
   else {
@@ -1302,8 +1498,8 @@ async function removeLead(button){
   if(modal.open && modal.contains(button)) modal.close();
   if(!result.ownsView) return;
   if(view==='progress' && $('#progressBoard')){
-    renderProgressBoard();
     const {stage=stageName,neighbor}=outcome;
+    renderProgressBoard(neighbor);
     const target=neighbor && savedCard(neighbor);
     (target?.querySelector('h3') || $(`[data-progress-stage="${CSS.escape(stage)}"]`) || $('#progressSearch'))?.focus();
   }
@@ -1452,7 +1648,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    return;
  }
  if(a==='coach-task' && customer && modal.open && modal.contains(b)){
-   openModal('Review suggested task',leadTaskForm('Edit the suggestion before saving.',b.dataset.title),'CAREER WORKSPACE');
+   const source=modal.querySelector('.cr-back')?.dataset.id;
+   openModal('Review suggested task',leadTaskForm('Edit the suggestion before saving.',b.dataset.title,source),'CAREER WORKSPACE');
    modal.querySelector('#leadTaskForm').dataset.origin='coach';
    return;
  }
@@ -1470,18 +1667,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='switch')requestProfileSwitch(b);
  if(a==='discard-profile-edits'&&modal.open&&pendingProfileSwitch?.profileId===current&&pendingProfileSwitch.form===$('#profileForm'))switchProfile();
- // The original board has no saved-item route. Focus the exact card on that layout.
- if(a==='open-saved' && view==='tasks' && id){
-   await navigate('progress');
-   if(view!=='progress')return;
-   const card=$('#progressBoard [data-action="lead-to-task"][data-id="'+CSS.escape(id)+'"]')?.closest('.lead-card');
-   if(!card)return toast('This item is no longer saved.');
-   const heading=card.querySelector('h3');
-   heading.tabIndex=-1;
-   heading.focus({preventScroll:true});
-   card.scrollIntoView({block:'nearest',inline:'nearest'});
-   return;
- }
  if(a==='task-filter'){taskFilter=b.dataset.filter;renderPage();$('.task-filters .active')?.focus();}
  if(a==='edit-task'){
    const task=state.tasks.find(t=>t.id===id);
@@ -1717,12 +1902,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    renderProgressBoard();
  }
  if(a==='progress-browse'){jobTab=customer?'feed':'jobs';return navigate('jobs');}
+ if(a==='connected-role'&&customer&&view==='progress')return openConnectedRole(id,b.dataset.pane);
  if(a==='progress-manage'){
-   const editor=savedCard(id).querySelector('.pg-editor');
-   const show=editor.hidden;
-   if(show)openLeads.add(id);else openLeads.delete(id);
-   b.setAttribute('aria-expanded',String(show));
-   editor.hidden=!show;
+   const card=savedCard(id);
+   const editor=card.querySelector('.pg-editor');
+   if(editor){
+     openLeads.delete(id);
+     editor.remove();
+   }else{
+     openLeads.add(id);
+     const entry=progressCard({id,item:record(id),lead:state.leads[id]});
+     card.insertAdjacentHTML('beforeend',progressEditor(entry,customer,icon,cardTasks(id)));
+   }
+   b.setAttribute('aria-expanded',String(!editor));
  }
  if(a==='move-progress'){
    const destination=b.dataset.destination;
@@ -1747,17 +1939,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(a==='reload-atlas')loadAtlas();
  if(a==='copy'){const el=$('#'+b.dataset.target);try{await navigator.clipboard.writeText(el.value);toast('Draft copied. Review before sending.');}catch{el.select();toast('Select and copy this draft using your keyboard.');}}
- if(a==='lead-to-task'&&view==='progress'&&!modal.open){
+ if(a==='lead-to-task'&&view==='progress'&&(!modal.open||modal.contains(b)&&b.closest('.cr-role'))){
    const item=record(id), lead=state.leads[id];
    if(item && lead){
      const identity=item.name||item.title;
      b.focus({preventScroll:true});
-     openModal('Add to To-do',leadTaskForm(identity,followUpTitle(item,lead.notes),id),'MY PROGRESS');
+     const schedule=b.matches('.cr-primary') && lead.application==='Applied';
+     openModal(schedule?'Schedule follow-up':'Add to To-do',leadTaskForm(identity,followUpTitle(item,schedule?'':lead.notes),id),'MY PROGRESS');
    }
  }
  if(a==='lead-notes'){
    const r=record(id);
-   openModal(state.leads[id].notes?'Edit note':'Add note',`<form id="notesForm" data-id="${esc(id)}">
+   const fromRole=!!b.closest('.cr-role');
+   openModal(state.leads[id].notes?'Edit note':'Add note',`<form id="notesForm" data-id="${esc(id)}"${fromRole?' data-from-role':''}>
      <label for="leadNotes">${esc(r.name||r.title)}</label>
      <textarea id="leadNotes" name="notes" class="draft-area" maxlength="2000">${esc(state.leads[id].notes||'')}</textarea>
      <div class="form-actions"><button class="btn">Save note</button></div></form>`,'MY PROGRESS');
@@ -1810,6 +2004,10 @@ document.addEventListener('input',e=>{if(e.target.id==='progressSearch'){query=e
    query=e.target.value;
    updatePriorityContacts();
    return;
+ }
+ if(e.target.dataset.search==='tasks'){
+   query=e.target.value;
+   if(refreshTaskRows(true))return;
  }
  if(e.target.dataset.search){const cursor=e.target.selectionStart,key=e.target.dataset.search;query=e.target.value;renderPage();const field=document.querySelector(`[data-search="${key}"]`);field.focus();field.setSelectionRange(cursor,cursor);}if(e.target.dataset.draft){const id=e.target.dataset.person,kind=e.target.dataset.draft;const value=e.target.value;void writeWorkspace(next=>{next.drafts[id]={...next.drafts[id],[kind]:value};});if(kind==='connection')$('#draftCount').textContent=`${e.target.value.length}/200 characters · Draft, not sent`;}});
 document.addEventListener('change',async e=>{
@@ -1878,20 +2076,43 @@ document.addEventListener('submit',async e=>{
      if(!next.leads[editingId])return false;
      next.leads[editingId].notes=values.notes;
    });
-   if(ownsView&&modal.contains(form)&&modal.open){modal.close();if($('#progressBoard')){renderProgressBoard();($(`[data-action="lead-notes"][data-id="${CSS.escape(editingId)}"]`)||$('#progressSearch'))?.focus();}else renderPage();toast(changed?'Note saved':'This lead is no longer saved.');}
+   if(ownsView&&modal.contains(form)&&modal.open){
+     if(changed && form.hasAttribute('data-from-role') && view==='progress'){
+       refreshConnectedRole(editingId);
+       modal.querySelector('[data-action=lead-notes]')?.focus();
+       return;
+     }
+     modal.close();
+     if($('#progressBoard')){
+       renderProgressBoard();
+       ($(`[data-action="lead-notes"][data-id="${CSS.escape(editingId)}"]`)||$('#progressSearch'))?.focus();
+     }else renderPage();
+     toast(changed?'Note saved':'This lead is no longer saved.');
+   }
  }
 });
 document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle,completed=e.target.checked;
- let found;
+ const role=e.target.closest('.cr-role');
+ let found,taskOnly=false;
  const {changed,ownsView}=await writeWorkspace(next=>{
+   if(role&&!next.tasks.some(task=>task.id===id&&task.sourceLeadId===role.dataset.id))return false;
    const tasks=setTaskCompleted(next.tasks,id,completed);
    found=tasks!==null;
    if(!found||tasks===next.tasks)return false;
+   // A write may also pick up changes made in another tab. Rebuild the board in that case.
+   const shown=role&&renderedProgress.get($('#progressBoard'));
+   if(shown)taskOnly=['leads','tasks','customEvents','contacts'].every(key=>JSON.stringify(next[key])===JSON.stringify(shown[key]));
    next.tasks=tasks;
  });
  if(!ownsView)return;
+ if(role && view==='progress'){
+   refreshConnectedRole(role.dataset.id,taskOnly);
+   const next=modal.querySelector('.cr-follow>.cr-entry input, .cr-follow summary');
+   (next??modal.querySelector('.cr-head button'))?.focus();
+   return;
+ }
  renderPage();
  const checkbox=[...document.querySelectorAll('[data-task-toggle]')].find(el=>el.dataset.taskToggle===id);
  (checkbox||$('.task-filters .active')||$('[data-view="tasks"]'))?.focus();
@@ -2023,10 +2244,11 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel, readCareerHistory) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
+  readMatchHistory=readCareerHistory;
   planRequest = networkAIEnabled ? requestPlan : undefined;
   readFeed = fetchJobs;
   searchPeople = lookupPeople;
@@ -2035,7 +2257,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   configureOutlook(customer,readTitles);
   configureWaves(readWaves);
   configureJobContext(readActivity);
-  configureHydraIntel(readIntel);
+  configureHydraIntel(readIntel,employerPreferences(customer));
   configureRoleJourney({profile:customer,resume:()=>state?.resumeText||'',prepare:prepareCollectedJob,
     contacts:job=>conversationStep(job,customer,journeyPeople())});
   configureMarket({readActivity,readIntel,readWaves,readFeed:fetchJobs});

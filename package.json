@@ -3,11 +3,14 @@
   "private": true,
   "scripts": {
     "build:pdf": "node scripts/build-pdf.mjs",
-    "build:account": "node scripts/build-pdf.mjs && node scripts/build-account.mjs",
+    "build:account": "node scripts/build-pdf.mjs && node scripts/build-account.mjs && node scripts/build-web.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
     "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

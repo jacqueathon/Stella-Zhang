@@ -29,12 +29,25 @@ export function suggestSchools(source){
 export function installSchoolPicker(form){
   const el=id=>form.querySelector('#'+id);
   const file=el('school-file'),source=el('school-source'),out=el('school-options');
+  // The prominent shortcut and the workspace editor share one optional file input.
+  const tools=el('school-tools'), summary=tools.querySelector('summary');
+  el('resume-start').onclick=()=>{
+    el('profile-options').open=true;
+    tools.open=true;
+    file.focus();
+  };
+  const result=form.ownerDocument.createElement('p');
+  result.id='review-result';
+  result.className='wide field-help';
+  result.setAttribute('role','status');
+  tools.after(result);
   let revision=0;
   function reset(){
     revision++;
     file.value=source.value='';
     out.replaceChildren();
-    el('school-tools').open=false;
+    tools.open=false;
+    result.textContent='';
   }
   function suggest(value){
     out.replaceChildren();
@@ -52,20 +65,45 @@ export function installSchoolPicker(form){
     }
     if(!out.children.length)out.textContent='Enter your university or college above.';
   }
-  source.oninput=()=>{revision++;file.value='';suggest(source.value);};
+  source.oninput=()=>{revision++;result.textContent='';file.value='';suggest(source.value);};
+  function finish(field) {
+    reset();
+    if (field) {
+      result.textContent='Added to your draft. Save your workspace to keep changes.';
+      form.elements[field].focus();
+    } else summary.focus();
+  }
+  function render(module,sections) {
+    module.showReview(form,out,module.reviewOptions(sections),finish);
+    tools.open=true;
+  }
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
     source.value='';
     out.replaceChildren();
+    result.textContent='';
     if(!f)return;
-    if(f.size>100000 || !/\.txt$/i.test(f.name)){
-      out.textContent='Choose a .txt file under 100 KB or paste your education section.';
+    const word=/\.docx$/i.test(f.name),pdf=/\.pdf$/i.test(f.name);
+    if(word||pdf ? f.size>5*1024*1024 : !/\.txt$/i.test(f.name) || f.size>100000){
+      out.textContent='Choose a PDF or .docx file up to 5 MB, or a .txt file up to 100 KB. You can also add your résumé later.';
       return;
     }
+    out.textContent='Reading your résumé on this device…';
     try{
-      const value=await f.text();
-      if(ticket===revision)suggest(value);
-    }catch{if(ticket===revision)out.textContent='Paste your education section instead.';}
+      const read=pdf ? import('./resume-file.mjs').then(reader=>reader.readResumePdf(f)) :
+        word ? Promise.all([import('../company-docx.mjs'),f.arrayBuffer()])
+          .then(([doc,bytes])=>doc.readResumeFile(f.name,new Uint8Array(bytes))) : f.text();
+      const [module,value]=await Promise.all([import('./resume-review.mjs'),read]);
+      if(ticket!==revision)return;
+      const sections=module.sectionsForReview(value);
+      if(sections.length)render(module,sections);
+      else suggest(value.slice(0,12000));
+    }catch{
+      if(ticket!==revision)return;
+      file.value='';
+      out.textContent=(pdf?'Try an unlocked PDF with selectable text and up to 12 pages. ':'Could not read that file. ')+
+        'You can enter details manually or add your résumé later.';
+    }
   };
   return reset;
 }

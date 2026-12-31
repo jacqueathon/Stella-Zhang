@@ -91,3 +91,49 @@
 .customer-menu > div { position: absolute; z-index: 20; top: calc(100% + .5rem); right: 0; min-width: 11rem; padding: .35rem; background: white; border: 1px solid var(--line); border-radius: .6rem; box-shadow: 0 .5rem 1.5rem #13243d22; }
 .customer-menu a, .customer-menu button { display: block; width: 100%; padding: .65rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .customer-menu a:hover, .customer-menu button:hover { background: var(--soft); }
+
+/* Match the Standard Jobs navigation only while the employer directory is open. */
+html:not([data-hs-theme=hissy]) #main:has(> hydra-intel-directory) {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: clamp(16px,3vw,38px);
+  color: #182e45;
+
+  .z-jobs {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px;
+    margin: 0 0 18px; border-bottom: 1px solid #dce4ed;
+  }
+  .z-mobile { display: none; }
+  .z-jobs h1 { margin: 0; font-size: clamp(1.5rem,2.15vw,2rem); }
+  .job-tabs {
+    flex: 1; align-items: center; justify-content: flex-end;
+    padding: 0; border: 0; gap: clamp(16px,2vw,32px);
+  }
+  .job-tabs > div { display: contents; }
+  .job-tabs button {
+    min-height: 52px; flex: none; padding: 0 1px;
+    border: 0; border-radius: 0; background: transparent;
+    color: #52667a; font-size: .9375rem; font-weight: 550;
+    white-space: nowrap; line-height: 1.25; text-decoration: none;
+  }
+  .job-tabs button:is(:hover,.active) { color: #194f80; }
+  .job-tabs button.active { box-shadow: inset 0 -3px; font-weight: 700; }
+  .insights-guide { color: #506479; margin-bottom: 18px; }
+  @media (max-width: 960px) {
+    .z-jobs { gap: 8px; }
+    .job-tabs { flex-basis: 100%; justify-content: flex-start; }
+  }
+  @media (max-width: 740px) {
+    .z-jobs { display: block; position: relative; margin-bottom: 14px; }
+    .job-tabs { flex-wrap: nowrap; gap: 16px; margin-top: 14px; }
+    .job-tabs button { min-height: 46px; font-size: .84375rem; }
+    .job-tabs button[data-tab=jobs] { position: absolute; top: -9px; right: 0; }
+    .insights-copy { font-size: 14px; }
+    .insights-guide { margin-bottom: 14px; }
+  }
+  @media (max-width: 380px) {
+    .z-jobs h1 { font-size: 1.34rem; }
+    .job-tabs { gap: 10px; }
+    .job-tabs button { font-size: .78125rem; }
+  }
+}

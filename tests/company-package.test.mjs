@@ -36,7 +36,7 @@ test('researched data is complete: sources, four interview parts and three quest
   }
 });
 
-test('only someone who agreed to introduce the student opens the package', () => {
+test('only an agreed introduction counts toward the networking goal', () => {
   assert.equal(unlocked(empty), false);
   let pack = empty;
   for (const stage of stages.slice(0, 3)) {
@@ -46,21 +46,45 @@ test('only someone who agreed to introduce the student opens the package', () =>
   assert.throws(() => savePerson(pack, {name: 'Dana Fields', stage: introStage}, 'p1'), /who they will introduce you to/);
   assert.equal(pack.people.length, 1);
   assert.equal(unlocked(met), true);
-  assert.equal(unlocked(savePerson(met, {name: 'Dana Fields', stage: stages[2]}, 'p1')), false, 'it locks again if that changes');
+  assert.equal(unlocked(savePerson(met, {name: 'Dana Fields', stage: stages[2]}, 'p1')), false);
   assert.throws(() => savePerson(met, {name: ' dana fields '}, 'p2'), /already on this list/);
   assert.throws(() => savePerson(met, {name: ' '}, 'p2'), /Enter the person/);
 });
 
-test('resumes and interview prep are locked in the page; company research is not', () => {
-  for (const step of ['resumes', 'interview']) {
-    const html = companyPage(company, empty, ui({step, base: sampleResumes.maya}));
-    assert.match(html, /LOCKED/);
-    assert.doesNotMatch(html, /companyTailoredForm|Three questions to ask them/);
-    assert.doesNotMatch(companyPage(company, met, ui({step, base: sampleResumes.maya})), /LOCKED/);
+test('Standard prep is independent of introductions and Hissy keeps its existing gate', () => {
+  assert.match(companyPage(company, empty, ui({step: 'resumes'})), /companyResumeForm/);
+  for (const [step, content] of [['resumes', /companyTailoredForm/], ['interview', /Three questions to ask them/]]) {
+    const view = ui({step, base: sampleResumes.maya});
+    assert.match(companyPage(company, empty, view), content);
+    const hissy = {...view, hissy: true};
+    assert.match(companyPage(company, empty, hissy), /LOCKED/);
+    assert.doesNotMatch(companyPage(company, empty, hissy), content);
+    assert.match(companyPage(company, met, hissy), content);
   }
   assert.match(companyPage(company, empty, ui({step: 'company'})), /Brian Schimpf[\s\S]*Culture/);
   assert.match(homeCard(company, empty), /find your first contact/);
   assert.match(homeCard(company, met), /tailor your first resume/);
+});
+
+test('the Standard introduction plan uses the current contacts and the actual To-do steps', () => {
+  const tasks = nextSteps(company, '2026-12-30');
+  const start = companyPage(company, empty, ui({tasks}));
+  for (const task of tasks) assert.ok(start.includes(task.title));
+  assert.equal(start.match(/data-action="company-person"/g).length, 1);
+  assert.match(start, /Your people at Anduril/);
+  assert.doesNotMatch(start, /locked|unlock/i);
+  assert.match(start, /0 of 1[\s\S]*<progress value="0" max="1"/);
+  const pending = savePerson(empty, {name: 'Dana Fields', stage: stages[2]}, 'p1');
+  assert.match(companyPage(company, pending, ui({tasks})), /0 of 1[\s\S]*Dana Fields/);
+  const ready = companyPage(company, met, ui({tasks}));
+  assert.match(ready, /1 of 1[\s\S]*<progress value="1" max="1"/);
+  assert.match(ready, /Dana Fields will introduce you to the production team/);
+  assert.doesNotMatch(ready, /now available|unlock/i);
+  assert.match(ready, /data-step="resumes">Tailor a résumé/);
+  assert.doesNotMatch(start, /Tailor a résumé/);
+  const original = companyPage(company, empty, ui({hissy: true}));
+  assert.match(original, /START HERE/);
+  assert.doesNotMatch(original, /company-plan|<progress/);
 });
 
 test('each posting gets its own order, and tailoring never adds or drops a word', () => {

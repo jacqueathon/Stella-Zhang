@@ -7,6 +7,7 @@ import { publicSettings } from './settings.mjs';
 import { linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName } from './linkedin.mjs';
 import { matchingFields, careerFocuses, preferredLocations, opportunityTypes, workModes, preferenceColumns } from './profile.mjs';
 import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-store.mjs';
+import {careerHistoryReader} from '../career-history.mjs';
 
 const byId = id => document.getElementById(id);
 const status = message => { byId('status').textContent = message; };
@@ -107,7 +108,8 @@ async function openDashboard(values, ticket) {
       if(!current())return null;
       const {data,error}=await client.rpc('hydra_intel_brief_v30',{p_employer:employer}).abortSignal(signal);
       return !error&&current()?data:null;
-    });
+    }, careerHistoryReader(client, dashboardOwner,
+      () => ticket === generation && session?.user?.id === dashboardOwner));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -317,6 +319,16 @@ function rejectSession() {
 async function loadWorkspace() {
   const ticket = ++generation;
   const { access_token: token, user } = session;
+  // Fetch only public code while awaiting the profile. Mounting still requires
+  // the current session, a successful read and the matching generation.
+  const hint=document.querySelector('link[data-dashboard-entry]');
+  if(hint?.dataset?.dashboardEntry && !['workspace','settings','newsroom','signup'].includes(requestedView)){
+    const link=document.createElement('link');
+    link.rel='modulepreload';
+    link.href=hint.dataset.dashboardEntry;
+    document.head.append(link);
+    delete hint.dataset.dashboardEntry;
+  }
   // Replace a loaded draft and its revision only after the read succeeds.
   workspaceBusy(true);
   byId('reload').hidden = true;

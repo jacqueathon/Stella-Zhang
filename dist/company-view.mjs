@@ -1,33 +1,53 @@
-import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {addStylesheet, escapeHtml as esc, safeUrl} from './core.mjs';
 import {verifyResume} from './resume-integrity.mjs';
 import {evidence, introducers, introStage, introTarget, knownPeople, messages, onlyPast, pageLines, parseResume, resumeText, roleQuestions, rolesFor, stages, storyFor, tailorResume, unlocked, weakest} from './company-package.mjs';
 
 export function ensureCompanyStyles(doc = globalThis.document) {
-  if (!doc?.head || doc.getElementById('company-package-style')) return;
-  const link = doc.createElement('link');
-  link.id = 'company-package-style';
-  link.rel = 'stylesheet';
-  link.href = '/company-package.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'company-package-style', '/company-package.css');
 }
 const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? new Date(`${value}T12:00:00Z`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'}) : '';
 const source = (url, label = 'Source') => safeUrl(url) ? `<a class="company-source" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : '';
 const button = (action, label, extra = '', cls = 'btn outline') => `<button type="button" class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const steps = [['network', 'Network'], ['company', 'Company'], ['resumes', 'Resumes'], ['interview', 'Interview']];
-const locked = step => step === 'resumes' || step === 'interview';
 
-function networkStep(company, pack, {profile, known}) {
-  const open = unlocked(pack), found = knownPeople(company, pack, ...known);
-  return `<section class="panel company-gate ${open ? 'is-open' : ''}"><div><p class="eyebrow">${open ? 'TARGET MET' : 'START HERE'}</p>
-      <h3>${open ? `${esc(introducers(pack)[0].name)} will introduce you to ${esc(introducers(pack)[0].introTo)}` : `Find one person at ${esc(company.short)} who will introduce you to others`}</h3>
-      <p>${open ? 'Resumes and interview prep are open. Keep adding people: a second introduction makes the first one easier to act on.' : 'A LinkedIn connection alone does not count. Someone has to agree to connect you with other people there. That opens your resumes and interview prep.'}</p></div>
-      <strong class="company-count">${Math.min(introducers(pack).length, introTarget)} of ${introTarget}</strong></section>
-    ${found.length ? `<section class="panel"><h3>You may already know someone</h3><ul class="company-people">${found.map(person => `<li><div><strong>${esc(person.name)}</strong><small>${esc(person.title || 'Role not listed')}</small></div>${button('company-known', 'Add to my list', `data-name="${esc(person.name)}" data-title="${esc(person.title)}"`)}</li>`).join('')}</ul></section>` : ''}
-    <section class="panel"><div class="section-heading"><h3>Your people at ${esc(company.short)}</h3>${button('company-person', 'Add a person', '', 'btn')}</div>
-      ${pack.people.length ? `<ul class="company-people">${[...pack.people].sort((a, b) => stages.indexOf(b.stage) - stages.indexOf(a.stage)).map(person => `<li><div><strong>${esc(person.name)}</strong><small>${esc(person.title || 'Role not listed')}${person.introTo ? ` · introducing you to ${esc(person.introTo)}` : ''}</small></div>
+function networkStep(company, pack, {known = [], hissy, tasks = []}, open) {
+  const found = knownPeople(company, pack, ...known);
+  const agreed = introducers(pack), intro = agreed[0];
+  const progress = Math.min(agreed.length, introTarget);
+  const goal = open && `${esc(intro.name)} will introduce you to ${esc(intro.introTo)}`;
+  const suggested = found.length ? `<section class="panel"><h3>You may already know someone</h3><ul class="company-people">${found.map(person => `<li><div><strong>${esc(person.name)}</strong><small>${esc(person.title || 'Role not listed')}</small></div>${button('company-known', 'Add to my list', `data-name="${esc(person.name)}" data-title="${esc(person.title)}"`)}</li>`).join('')}</ul></section>` : '';
+  const people = pack.people.length ? `<ul class="company-people">${[...pack.people].sort((a, b) => stages.indexOf(b.stage) - stages.indexOf(a.stage)).map(person => `<li><div><strong>${esc(person.name)}</strong><small>${esc(person.title || 'Role not listed')}${person.introTo ? ` · introducing you to ${esc(person.introTo)}` : ''}</small></div>
         <span class="pill ${person.stage === introStage ? '' : 'muted'}">${esc(person.stage)}</span>
-        <div class="company-row-actions">${button('company-message', 'Messages', `data-id="${esc(person.id)}"`, 'text-button')}${button('company-person', 'Update', `data-id="${esc(person.id)}"`, 'text-button')}</div></li>`).join('')}</ul>`
-        : '<p class="facts">Nobody yet. Start with the four kinds of people below.</p>'}
+        <div class="company-row-actions">${button('company-message', 'Messages', `data-id="${esc(person.id)}"`, 'text-button')}${button('company-person', 'Update', `data-id="${esc(person.id)}"`, 'text-button')}</div></li>`).join('')}</ul>` : '';
+  const add = button('company-person', 'Add a person', '', hissy || !people ? 'btn' : 'text-button');
+
+  if (!hissy) return `<div class="company-plan">
+    <section><h3>Your people at ${esc(company.short)}</h3>
+      <label class="company-goal">Agreed introductions <strong>${progress} of ${introTarget}</strong>
+        <progress value="${progress}" max="${introTarget}"></progress>
+      </label>
+      <p>${open ? `${goal}.`
+        : people ? 'Ask for an introduction to a colleague. If your contact agrees, choose Update and enter the colleague’s name or team.'
+        : 'Ask an employee to introduce you to someone on their team. You can work on your résumé or practice interviews at any time.'}</p>
+      ${open ? button('company-step', 'Tailor a résumé', 'data-step="resumes"', 'btn') : ''}
+      ${people}${add}${suggested}
+      <details class="company-tasks"><summary>Outreach plan <small>${tasks.length} tasks</small></summary>
+        <ol>${tasks.map(task => `<li>${esc(task.title)}</li>`).join('')}</ol>
+        ${button('company-tasks', 'Add to To-do')}</details>
+    </section>
+    <section><h3>Who to look for</h3>
+      ${company.meet.map((item, i) => `<details${i ? '' : ' open'}><summary>${esc(item.who)}</summary>
+        <p>${esc(item.how)}</p><p>Ask ${esc(item.ask[0].toLowerCase() + item.ask.slice(1))}</p></details>`).join('')}
+    </section>
+  </div>`;
+
+  return `<section class="panel company-gate ${open ? 'is-open' : ''}"><div><p class="eyebrow">${open ? 'TARGET MET' : 'START HERE'}</p>
+      <h3>${open ? goal : `Find one person at ${esc(company.short)} who will introduce you to others`}</h3>
+      <p>${open ? 'Resumes and interview prep are open. Keep adding people: a second introduction makes the first one easier to act on.' : 'A LinkedIn connection alone does not count. Someone has to agree to connect you with other people there. That opens your resumes and interview prep.'}</p></div>
+      <strong class="company-count">${progress} of ${introTarget}</strong></section>
+    ${suggested}
+    <section class="panel"><div class="section-heading"><h3>Your people at ${esc(company.short)}</h3>${add}</div>
+      ${people || '<p class="facts">Nobody yet. Start with the four kinds of people below.</p>'}
       ${button('company-tasks', 'Add these steps to To-do')}</section>
     <section><h3>Who to look for</h3><div class="company-grid">${company.meet.map(item => `<article class="panel"><strong>${esc(item.who)}</strong><p>${esc(item.how)}</p><p class="facts">Ask: ${esc(item.ask)}</p></article>`).join('')}</div></section>`;
 }
@@ -100,15 +120,23 @@ function interviewStep(company, pack, {role, base, part}) {
     ${base ? '' : `<p class="notice">Add your main resume in the Resumes step to see which of your own stories fits each question.</p>`}`;
 }
 
+export function companyHeading(company, hissy) {
+  const place = esc(company.base);
+  const location = hissy ? ` · ${place} · researched ${esc(day(company.checked))}`
+    : `<span class="company-base"><span> · </span>${place}</span>`;
+  return `<div><p class="eyebrow">${hissy ? 'COMPANY PACKAGE' : 'Target a company'}</p><h2 id="companyTitle" tabindex="-1">${esc(company.name)}</h2><p class="subtitle">${esc(company.track)}${location}</p></div>`;
+}
+
 export function companyPage(company, pack, ui) {
   const open = unlocked(pack), step = steps.some(([key]) => key === ui.step) ? ui.step : 'network';
-  const body = locked(step) && !open
+  const locked = key => ui.hissy && !open && (key === 'resumes' || key === 'interview');
+  const body = locked(step)
     ? `<section class="panel company-locked"><p class="eyebrow">LOCKED</p><h3>${step === 'resumes' ? 'Your tailored resumes open' : 'Interview prep opens'} once someone agrees to introduce you</h3>
         <p>${step === 'resumes' ? 'You will get a separate resume for each posting, with what it asks for matched to your own lines.' : 'You will get four parts: informational, behavioral, technical, and team and culture fit. Each ends with three questions to ask.'}</p>
         <p class="facts">If a posting is about to close, apply on the employer's site now. This lock only affects this page.</p>${button('company-step', 'Work on my network', 'data-step="network"', 'btn')}</section>`
-    : step === 'company' ? companyStep(company) : step === 'resumes' ? resumesStep(company, pack, ui) : step === 'interview' ? interviewStep(company, pack, ui) : networkStep(company, pack, ui);
-  return `<div class="company-package"><header class="company-head"><div><p class="eyebrow">COMPANY PACKAGE</p><h2 id="companyTitle" tabindex="-1">${esc(company.name)}</h2><p class="subtitle">${esc(company.track)} · ${esc(company.base)} · researched ${esc(day(company.checked))}</p></div></header>
-    <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) && !open ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
+    : step === 'company' ? companyStep(company) : step === 'resumes' ? resumesStep(company, pack, ui) : step === 'interview' ? interviewStep(company, pack, ui) : networkStep(company, pack, ui, open);
+  return `<div class="company-package" data-employer="${esc(company.id)}"><header class="company-head">${companyHeading(company, ui.hissy)}</header>
+    <nav class="company-steps" aria-label="Package steps">${steps.map(([key, label], index) => `<button type="button" data-action="company-step" data-step="${key}" ${key === step ? 'aria-current="step"' : ''}><span>${index + 1}</span>${label}${locked(key) ? '<small>Locked</small>' : ''}</button>`).join('')}</nav>
     <div class="company-body">${ui.vaultPanel && step==='resumes' ? '<section class="panel" data-resume-vault-panel>'+ui.vaultPanel+'</section>' : ''}${body}</div>
     <p class="facts">Facts were read on ${esc(day(company.checked))} and go out of date. Open the source before you rely on one. No AI service is used, and nothing you enter here is sent to the company.</p></div>`;
 }

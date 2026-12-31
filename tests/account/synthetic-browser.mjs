@@ -9,6 +9,21 @@ import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE_URL ? pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href : 'playwright');
 const root = resolve(import.meta.dirname, '../../dist');
 const rows = new Map();
+
+// An upload only proposes local edits, even when the user returns later.
+async function attachResume(page, name) {
+  await page.locator('#resume-start').click();
+  const input=page.locator('#school-file');
+  assert.equal(await input.evaluate(el=>document.activeElement===el&&!el.required),true);
+  const {resumeDocx}=await import('../../dist/company-docx.mjs');
+  const file=resumeDocx({header:[name, 'Irvine, CA | student@example.test'],sections:[
+    {title:'EDUCATION',entries:[{lines:['UC Irvine, September 2023 - June 2027'],bullets:[]}]},
+    {title:'EXPERIENCE',entries:[{lines:['Campus Studio, January 2024 - December 2025','Student assistant'],
+      bullets:['Organized weekly events for students and reviewed signup totals for the campus team.']}]}
+  ]});
+  await input.setInputFiles({name:'student.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(file)});
+}
+
 const mockSdk = `window.supabase = {createClient() {
   const owner = localStorage.getItem('synthetic-owner') || 'a';
   const identity = {id: owner, email: owner+'@example.test'};
@@ -26,7 +41,9 @@ const mockSdk = `window.supabase = {createClient() {
       const response=await fetch('/__rpc/'+name,{method:'POST',body:JSON.stringify(params),signal});
       return response.json();
     }}},
-    from(){return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
+    from(table){
+      if(table==='customer_insights')return {async upsert(){return {status:201,error:null}}};
+      return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
 }};`;
 const server = createServer(async (req,res) => {
   if(req.url.startsWith('/__rows')) {
@@ -48,7 +65,8 @@ const server = createServer(async (req,res) => {
   } catch {res.writeHead(404).end();}
 });
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-const url=`http://127.0.0.1:${server.address().port}/account/`;
+const serverOrigin=`http://127.0.0.1:${server.address().port}`;
+const url=serverOrigin+'/account/';
 let browser;
 try {
   browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL,executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH});
@@ -56,7 +74,7 @@ try {
     async function offlineContext(){
       const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
       if(process.env.JOURNEY_TEST_TIMEOUT)ctx.setDefaultTimeout(Number(process.env.JOURNEY_TEST_TIMEOUT));
-      await ctx.route('**/*',route=>new URL(route.request().url()).origin===new URL(url).origin
+      await ctx.route('**/*',route=>new URL(route.request().url()).origin===serverOrigin
         ? route.continue() : route.abort());
       return ctx;
     }
@@ -65,14 +83,18 @@ try {
     const feedCalls=[],overviewCalls=[];
     let failRefresh=false;
     await a.route('**/__rpc/*',route=>{
-      const req=route.request(),params=JSON.parse(req.postData()||'{}');
+      const req=route.request();
       const name=req.url().split('/').pop();
+      // Background lookups and sync are independent of paginated job searches.
       if(name==='atlas_h1b_summary')return route.fulfill({json:{data:[]}});
+      if(!['z12_job','explore_jobs','explore_job_detail'].includes(name)){
+        return route.fulfill({json:{data:null,error:'Service unavailable in the offline fixture'}});
+      }
+      const params=req.postDataJSON();
       if(name==='z12_job'){
         overviewCalls.push(params);
         return route.fulfill({json:{data:{context:'The analyst uses Tableau to measure the effect of campaigns.',question:'Which channels had the biggest impact?'}}});
       }
-      if(!['explore_jobs','explore_job_detail'].includes(name))return route.fulfill({json:{data:null}});
       if(name==='explore_jobs'&&params.company==='Figma'){
         const row={id:'fg-17',title:posting.title,employer:'Figma',location:'Irvine',url:posting.absolute_url,observed:'2026-12-18T12:00:00Z'};
         return route.fulfill({json:{data:{rows:[row],employers:['Figma'],total:1,updated:row.observed}}});
@@ -104,6 +126,8 @@ try {
     first.on('pageerror',error=>errors.push(error.message));
     await first.getByText('Your workspace is empty').waitFor();
     await first.getByLabel('Your name').fill('Alex Synthetic');
+    await first.getByRole('button',{name:/Add your résumé.*recommended/i}).waitFor();
+    assert.equal(await first.locator('#workspace input[type=file]:required').count(),0);
     await first.getByLabel('Career goal').fill('Marketing');
     await first.getByLabel('Career focus').selectOption({label:'Marketing & growth'});
     await first.getByLabel('Skills (comma separated)').fill('Marketing, Campaigns');
@@ -174,6 +198,10 @@ try {
     await first.getByRole('link',{name:'My workspace'}).click();
     await first.getByRole('link',{name:'Back to dashboard'}).waitFor();
     assert.equal(await first.locator('#back-home').isVisible(),false);
+    await attachResume(first,'Alex Synthetic');
+    await first.locator('#school-options').getByRole('button',{name:'Skip'}).click();
+    assert.equal(await first.locator('[name=university]').inputValue(),'');
+    assert.equal(await first.locator('#school-file').inputValue(),'');
     await first.getByRole('link',{name:'Back to dashboard'}).click();
     await first.locator('.home-jobs').waitFor();
     assert.equal(new URL(first.url()).pathname,'/account/');
@@ -209,21 +237,33 @@ try {
     assert.equal(requests.length,0);
     await first.getByRole('button',{name:'Find matching jobs'}).click();
     const results=first.locator('#live-careers');
-    await results.locator('[data-match-id="figma:17"]').waitFor();
-    assert.equal(requests.length,12);
-    assert.deepEqual(requests.slice(-2).sort(),['/v1/boards/figma/jobs/17','/v1/boards/figma/jobs/18']);
     const card=results.locator('[data-match-id="figma:17"]');
-    await card.locator('.z-match > summary').click();
+    const closeBrief=first.getByRole('button',{name:'Close job brief'});
+    const openBrief=async panel=>{
+      // The toggle handler can move an already visible button into a hidden tab.
+      await Promise.all([
+        panel.evaluate(el=>new Promise(done=>el.addEventListener('toggle',()=>done(),{once:true}))),
+        panel.locator('summary').first().click()
+      ]);
+      const sources=first.locator('.jb[open] [data-jb=sources]');
+      if(await sources.count())assert.equal(await sources.getAttribute('aria-pressed'),'true');
+      await panel.getByRole('button',{name:'Prepare for this role'}).waitFor();
+    };
+    const match=card.locator('details.z-match');
+    await openBrief(match);
     await card.locator('.z-match[data-role-state="ready"]').waitFor();
     assert.deepEqual(overviewCalls.at(-1),{p_action:'overview',p_url:posting.absolute_url,p_listing_id:'fg-17'});
+    assert.equal(requests.length,12);
+    assert.deepEqual(requests.slice(-2).sort(),['/v1/boards/figma/jobs/17','/v1/boards/figma/jobs/18']);
     assert.equal(await card.getByRole('link',{name:'View employer posting'}).getAttribute('href'),posting.absolute_url);
-    assert.match(await results.innerText(),/Skills mentioned: marketing, campaigns/i);
-    await results.getByRole('button',{name:'Compare skills across matches'}).click();
-    await dialog.getByText('Campaigns · 2 of 2').waitFor();
-    await closeTool();
+    assert.match(await card.innerText(),/Skills mentioned: marketing, campaigns/i);
     await card.getByRole('button',{name:'Prepare for this role'}).click();
     await dialog.getByText('Practice question').waitFor();
     assert.match(await dialog.innerText(),/campaigns/i);
+    await closeTool();
+    if(await closeBrief.isVisible())await closeBrief.click();
+    await results.getByRole('button',{name:'Compare skills across matches'}).click();
+    await dialog.getByText('Campaigns · 2 of 2').waitFor();
     await closeTool();
     await first.getByRole('button',{name:'Refresh matches'}).click();
     await first.getByRole('button',{name:'Refresh matches'}).waitFor();
@@ -253,13 +293,15 @@ try {
     await feed.getByRole('button',{name:'Next'}).click();
     await feed.getByText('Page 2 of 2').waitFor();
     assert.equal(await feed.locator('.feed-bar [role=status]').evaluate(el=>el===document.activeElement),true);
-    await first.locator('.job-tabs [data-tab="live"]').click();
+    const matches=first.locator('.job-tabs [data-tab="live"]');
+    await matches.click();
     await explore.click();
     await feed.getByText('Page 2 of 2').waitFor();
     assert.deepEqual(feedCalls.at(-1),{name:'explore_jobs',params:{keywords:'Marketing',place:'Irvine',company:'Studio',page_number:2}});
     assert.deepEqual(await Promise.all([search.inputValue(),place.inputValue(),employer.inputValue()]),['Marketing','Irvine','Studio']);
     assert.ok(feedCalls.every(c=>c.name==='explore_jobs'));
-    await feed.locator('details[data-job] > summary').click();
+    const listing=feed.locator('details[data-job]');
+    await openBrief(listing);
     const prepare=feed.getByRole('button',{name:'Prepare for this role'});
     await prepare.click();
     await dialog.getByText('Practice question').waitFor();
@@ -270,15 +312,24 @@ try {
     assert.deepEqual(feedCalls.at(-1),{name:'explore_job_detail',params:{listing_id:'id-2'}});
     assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,1);
     await closeTool();
+    // A dialog must close to reach Refresh. Inline details should stay open across refreshes.
+    const separateBrief=await closeBrief.isVisible();
+    if(separateBrief)await closeBrief.click();
+    const checkListing=async()=>{
+      assert.equal(await listing.getAttribute('data-job'),'id-2');
+      if(separateBrief)await openBrief(listing);
+      await prepare.waitFor();
+      if(separateBrief)await closeBrief.click();
+    };
     const refresh=feed.getByRole('button',{name:'Refresh'});
     failRefresh=true;
     await refresh.click();
     await feed.getByText(/Refresh failed/).waitFor();
-    assert.equal(await prepare.isVisible(),true);
+    await checkListing();
     failRefresh=false;
     await refresh.click();
     await feed.getByText(/Newest first/).waitFor();
-    await prepare.waitFor();
+    await checkListing();
     assert.equal(feedCalls.filter(c=>c.name==='explore_job_detail').length,2);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     await feed.getByRole('button',{name:'Clear'}).click();
@@ -295,7 +346,7 @@ try {
     await dialog.locator('.coach-card').filter({hasText:/Anduril/i}).first().waitFor();
     assert.match(await dialog.getByRole('link',{name:'Read source'}).first().getAttribute('href'),/^https:/);
     await closeTool();
-    await first.locator('.job-tabs [data-tab="live"]').click();
+    await matches.click();
     assert.equal(requests.length,24);
     await first.getByRole('link',{name:'Edit search preferences'}).click();
     await first.getByLabel('Target job titles').waitFor();
@@ -331,6 +382,15 @@ try {
     assert.equal(rows.has('b'),false);
     assert.equal(await other.getByLabel('Skills (comma separated)').inputValue(),'');
     await other.getByLabel('Your name').fill('Blair Synthetic');
+    await attachResume(other,'Blair Synthetic');
+    const option=other.getByRole('checkbox',{name:/Add university or college suggestion/}).first();
+    await option.waitFor();
+    assert.equal(await option.isChecked(),false);
+    assert.equal(rows.has('b'),false);
+    await option.check();
+    await other.getByRole('button',{name:'Add selected to draft'}).click();
+    assert.equal(await other.locator('[name=university]').inputValue(),'University of California, Irvine');
+    assert.equal(rows.has('b'),false);
     await other.getByLabel('Career goal').fill('Finance');
     await other.getByLabel('Career focus').selectOption({label:'Finance & business'});
     await other.getByLabel('Skills (comma separated)').fill('Finance, Excel, Forecasting');
@@ -339,6 +399,8 @@ try {
     assert.notEqual(await other.locator('.home-jobs h3').first().innerText(),
       await first.locator('.home-jobs h3').first().innerText());
     assert.match(await first.locator('.home-jobs').innerText(),/Assistant Brand Manager/);
+    assert.equal(rows.get('b').university,'University of California, Irvine');
+    assert.ok(!JSON.stringify(rows.get('b')).includes('student@example.test'));
     assert.notEqual(rows.get('a').skills,rows.get('b').skills);
     assert.match(await first.locator('.home-jobs').innerText(),/Snapshot/);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);

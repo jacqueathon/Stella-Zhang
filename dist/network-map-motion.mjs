@@ -67,7 +67,6 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     canvas.removeAttribute('data-intro');
     if (reduced()) { title.remove(); finish(canvas); return; }
 
-    const you = stage.querySelector('.netmap-you');
     const badge = stage.querySelector('.netmap-you-badge');
     const youLabel = stage.querySelector('.netmap-you-label');
     const branches = [...stage.querySelectorAll('.netmap-branch')];

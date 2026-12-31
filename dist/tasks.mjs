@@ -101,6 +101,13 @@ export const taskCounts = (tasks, today = localDay()) => ({
   completed: tasks.filter(task => task.completed).length,
 });
 
+export function compareTasks(a,b) {
+  return Number(a.completed) - Number(b.completed) ||
+    (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') ||
+    taskPriorities.indexOf(a.priority) - taskPriorities.indexOf(b.priority) ||
+    a.createdAt.localeCompare(b.createdAt);
+}
+
 export function selectTasks(tasks, filter = 'open', query = '', today = localDay()) {
   const search = query.trim().toLowerCase();
   return tasks.filter(task => {
@@ -108,8 +115,5 @@ export function selectTasks(tasks, filter = 'open', query = '', today = localDay
       filter === 'today' ? !task.completed && task.due === today :
       filter === 'overdue' ? isOverdue(task, today) : !task.completed);
     return matches && task.title.toLowerCase().includes(search);
-  }).sort((a, b) => Number(a.completed) - Number(b.completed) ||
-    (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') ||
-    taskPriorities.indexOf(a.priority) - taskPriorities.indexOf(b.priority) ||
-    a.createdAt.localeCompare(b.createdAt));
+  }).sort(compareTasks);
 }

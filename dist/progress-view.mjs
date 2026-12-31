@@ -1,14 +1,11 @@
 import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {compareTasks} from './tasks.mjs';
 import {progressStages} from './progress.mjs';
 import {applicationStages} from './workspace-backup.mjs';
+import {addStylesheet} from './core.mjs';
 
 export function ensureProgressStyles(doc=globalThis.document) {
-  if(!doc?.head||doc.getElementById('progress-style'))return;
-  const link=doc.createElement('link');
-  link.id='progress-style';
-  link.rel='stylesheet';
-  link.href='/progress-view.css';
-  doc.head.append(link);
+  addStylesheet(doc, 'progress-style', '/progress-view.css');
 }
 
 const kinds={job:'Jobs',person:'People',company:'Companies',event:'Events'};
@@ -82,10 +79,12 @@ export function progressHeader(customer,icon,filters,query) {
 // Older backups and standalone practice tasks do not have a saved item link.
 export function followUpCounts(tasks) {
   const counts=new Map();
-  for(const {sourceLeadId,completed} of tasks){
+  for(const task of tasks){
+    const {sourceLeadId,completed,title}=task;
     if(!sourceLeadId)continue;
     const count=counts.get(sourceLeadId) || {open:0,completed:0};
     count[completed?'completed':'open']++;
+    if(!completed && title && (!count.next || compareTasks(task,count.next)<0))count.next=task;
     counts.set(sourceLeadId,count);
   }
   return counts;
@@ -96,14 +95,38 @@ function initials(label) {
   return letters.filter(Boolean).slice(0,2).join('').toUpperCase();
 }
 
-function renderCard({id,item,lead,title,detailId,expanded,selected},customer,icon,tasks) {
+function savedDate(lead) {
+  const saved=new Date(lead.savedAt);
+  return Number.isFinite(+saved)?`<time datetime="${saved.toISOString()}">Saved ${date.format(saved)}</time>`:'';
+}
+
+function noteSummary(lead,tasks) {
+  return lead.notes?.trim()||tasks?`<div class="pg-notes">
+      ${lead.notes?.trim()?`<p>${esc(lead.notes)}</p>`:''}
+      ${tasks?`<p class="pg-followups">Follow-ups · ${tasks.open} open · ${tasks.completed} completed</p>`:''}
+    </div>`:'';
+}
+
+export function progressHistory(lead,tasks) {
+  return `${savedDate(lead)}${tasks?.next||tasks?.completed?noteSummary(lead,tasks):''}`;
+}
+
+export function progressNote(lead,tasks,role) {
+  const next=role&&tasks?.next;
+  return next?`<div class="pg-notes pg-next">
+      <p>Next follow-up${next.due?` · <time datetime="${esc(next.due)}">${date.format(new Date(next.due+'T12:00:00'))}</time>`:''}</p>
+      <strong>${esc(next.title)}</strong>
+    </div>`:role&&tasks?.completed?'<div class="pg-notes pg-done">All follow-ups complete</div>':noteSummary(lead,tasks);
+}
+
+function renderCard(card,customer,icon,tasks) {
+  const {id,item,lead,title,expanded,selected}=card;
   const name=esc(title), key=esc(id);
   const job=item.type==='job', person=item.type==='person';
   const organization=person?[item.title,item.company].filter(Boolean).join(' · '):item.company;
-  const link=lead.posting?safeUrl(item.url):'';
   const status=lead.application||'Interested';
   const move=customer?suggestedStage(lead):'';
-  const saved=new Date(lead.savedAt);
+  const role=customer&&job;
   const letters=(job&&initials(organization))||initials(title);
   const subtitle=job?organization:person?organization||'Contact':item.type==='company'?'Company':organization||'Event';
   return `<article class="pg-item${selected?' pg-selected':''}" data-saved-id="${key}">
@@ -117,17 +140,24 @@ function renderCard({id,item,lead,title,detailId,expanded,selected},customer,ico
     <button type="button" data-action="progress-manage" data-id="${key}" aria-label="Manage ${name}${job&&organization?' at '+esc(organization):''}" aria-expanded="${expanded}">
       <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${[5,12,19].map(x=>`<circle cx="${x}" cy="12" r="1.6"/>`).join('')}</svg>
     </button>
-    ${lead.notes?.trim()||tasks?`<div class="pg-notes">
-      ${lead.notes?.trim()?`<p>${esc(lead.notes)}</p>`:''}
-      ${tasks?`<p class="pg-followups">Follow-ups · ${tasks.open} open · ${tasks.completed} completed</p>`:''}
-    </div>`:''}
+    ${progressNote(lead,tasks,role)}
     <div class="pg-row">
       ${customer&&job?`<label class="pg-status" data-status="${esc(status)}">
         <select data-application="${key}" aria-label="Application status for ${name}">${options(applicationStages,status)}</select>${icon('chevron')}</label>`:''}
-      ${Number.isFinite(+saved)?`<time datetime="${saved.toISOString()}">Saved ${date.format(saved)}</time>`:''}
+      ${role?`<button type="button" class="cr-open" data-action="connected-role" data-id="${key}" aria-haspopup="dialog" aria-label="Open role, ${name} at ${esc(organization)}">Open role ${icon('arrow')}</button>`:savedDate(lead)}
     </div>
     ${move?`<button class="pg-move" data-action="move-progress" data-id="${key}" data-destination="${move}">Move to ${move} ${icon('arrow')}</button>`:''}
-    <div class="pg-editor"${expanded?'':' hidden'}>
+    ${expanded?progressEditor(card,customer,icon,tasks):''}
+  </article>`;
+}
+
+export function progressEditor({id,item,lead,title,detailId},customer,icon,tasks) {
+  const name=esc(title), key=esc(id);
+  const person=item.type==='person';
+  const link=lead.posting?safeUrl(item.url):'';
+  const role=customer&&item.type==='job';
+  return `<div class="pg-editor">
+      ${role?`<div class="pg-history">${progressHistory(lead,tasks)}</div>`:''}
       <label>Board stage<select data-stage="${key}" aria-label="Board stage for ${name}">${options(progressStages,lead.stage)}</select></label>
       ${person?`<label>Referral status<select data-referral="${key}" aria-label="Referral status for ${name}">${options(referrals,lead.referral)}</select></label>`:''}
       <div class="pg-links">
@@ -138,11 +168,54 @@ function renderCard({id,item,lead,title,detailId,expanded,selected},customer,ico
         <button data-action="lead-to-task" data-id="${key}" aria-label="Add to To-do — ${name}">Add to To-do</button>
         <button data-action="remove-lead" data-id="${key}" aria-label="Remove from progress — ${name}">Remove from progress</button>
       </div>
-    </div>
-  </article>`;
+    </div>`;
 }
 
-export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=[]}) {
+const batchSize=6;
+function columnCards(stage,items,render,pages,keep) {
+  if(!items.length)return '<div class="pg-none">No items</div>';
+  if(!pages||items.length<=batchSize)return items.map(render).join('');
+  const end=Math.max(batchSize,keep?items.findLastIndex(entry=>keep(entry.id))+1:0);
+  if(end===items.length)return items.map(render).join('');
+  const remaining=items.slice(end);
+  pages.set(stage,{remaining,render});
+  return items.slice(0,end).map(render).join('')+
+    `<button type="button" class="pg-more" data-more-stage="${esc(stage)}">Show ${remaining.length} more</button>`;
+}
+
+// Append near the bottom of a stage. Never move a focused control or push down
+// a later stage when someone follows a direct link to it.
+export function watchColumns(board,pages) {
+  if(!pages.size)return;
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting,boundingClientRect} of entries){
+      if(!target.isConnected){observer.unobserve(target);continue;}
+      if(isIntersecting && boundingClientRect.top>=window.innerHeight/2 && target!==document.activeElement)append(target,false);
+    }
+  },{rootMargin:'0px 0px 360px'});
+  function append(button,all){
+    const page=pages.get(button.dataset.moreStage);
+    if(!page)return;
+    const {remaining,render}=page;
+    const previous=button.previousElementSibling;
+    const next=remaining.splice(0,all?remaining.length:batchSize);
+    button.insertAdjacentHTML('beforebegin',next.map(render).join(''));
+    if(remaining.length)button.textContent=`Show ${remaining.length} more`;
+    else{
+      observer.unobserve(button);
+      pages.delete(button.dataset.moreStage);
+      button.remove();
+    }
+    if(all)previous.nextElementSibling.querySelector('h3').focus();
+  }
+  for(const button of board.querySelectorAll('[data-more-stage]')){
+    button.addEventListener('click',()=>append(button,true));
+    observer.observe(button);
+  }
+  return ()=>observer.disconnect();
+}
+
+export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=[],pages,keep}) {
   const followUps=followUpCounts(tasks);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
   if(!count)return `<section class="pg-empty">
@@ -153,6 +226,6 @@ export function boardContent(groups,{customer,icon,progressCard,filtering,tasks=
   </section>`;
   return [...groups].map(([stage,items])=>`<section class="pg-column" data-board-stage="${esc(stage)}" data-empty="${!items.length}">
     <h2 data-progress-stage="${stage}" tabindex="-1">${stage} <span>${items.length}</span></h2>
-    ${items.map(entry=>renderCard(progressCard(entry),customer,icon,followUps.get(entry.id))).join('')||'<div class="pg-none">No items</div>'}
+    ${columnCards(stage,items,entry=>renderCard(progressCard(entry),customer,icon,followUps.get(entry.id)),pages,keep)}
   </section>`).join('');
 }

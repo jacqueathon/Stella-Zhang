@@ -2,6 +2,15 @@
 
 The starting point is the seven-page Student Journey Review shared on 30 December 2026. This change covers the website. The proposed 30–60 second video is deferred. The interactive demo keeps Maya and Jordan. The retired walkthrough and its sample résumé have been removed. No locally saved records are deleted.
 
+## Website integration
+
+The combined student journey includes #228, #229, #232, #233, #234, #237, #238 and #239. It keeps the following behaviour.
+
+- Offer résumé review prominently when setting up or editing a workspace. A person can save the required profile fields now and return through My workspace later. PDF, Word and text files stay on the device. The user selects education and project suggestions, adds them to a draft and saves separately.
+- Only the local PDF reading functionality from Mike’s #222 is included. Keep that PR open for a separate review of its required upload, new table, inferred personal fields and scoring. No new database writes are enabled. The history reader in #229 falls back to profile matching if history is unavailable.
+- In Standard, the job panel opens on the same analysis as the other job entry points. The second tab summarises the posting using the verified detail. Standard Company Insights has recommendations, search, tabs and its own bookmark.
+- In Hissy, keep the illustrated brief, original employer order and selector, and a single Follow control. An employer opened from Progress or Hiring Radar takes precedence in both themes. Switching themes or employers must clear stale actions.
+
 ## What to check
 
 | Area | Expected behaviour |
@@ -51,15 +60,19 @@ Use one synthetic account and the same saved skills throughout. The regression f
 
 ## Checks run in isolation
 
-All 592 tests passed with Node 24. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
+The combined website passed 634 Node 24 tests and the seven browser suites below. The separate workspace build test needs esbuild, which was unavailable in this offline environment. Check the Vercel preview build and the generated account and demo entry points before merging. Chromium used intercepted requests and local fixtures. The signed-in tests use a simulated account. Run from the repository root with Playwright and Chromium available. The browser scripts accept PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_EXECUTABLE_PATH when needed.
 
 ```sh
 mkdir -p .test-tmp
 export TMPDIR="$PWD/.test-tmp"
-node --permission --allow-child-process --allow-fs-read=. --allow-fs-write="$TMPDIR" --test --test-reporter=tap tests/*.test.mjs
+node --permission --allow-child-process --allow-fs-read=. --allow-fs-write="$TMPDIR" --test --test-concurrency=4 --test-reporter=tap $(find tests -maxdepth 1 -name '*.test.mjs' ! -name 'workspace-build.test.mjs')
 node tests/account/synthetic-browser.mjs
 node tests/account/journey-demo-browser.mjs
 node tests/account/job-journey-browser.mjs
+node tests/account/company-insights-browser.mjs
+node tests/account/connected-role-browser.mjs
+node tests/account/progress-board-browser.mjs
+node tests/account/planner-browser.mjs
 ```
 
 The demo test verifies that an old walkthrough link opens the profile picker, then saves a sample task in both themes at 1280, 390 and 320 pixels. It checks the briefing edges, reduced motion, automatic advance, wrapping, pause, expanded list and pop-up navigation. The job test checks a simulated public article, the source link and all four entries in both themes at 1360 and 390 pixels. The existing account test covers desktop and mobile, including sign-out and account isolation. These checks do not verify the live inventory or production release status.
