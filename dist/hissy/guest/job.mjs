@@ -2,24 +2,13 @@ import {escapeHtml as esc} from '../../core.mjs'
 import {companyLogo} from '../../company-logos.mjs'
 import {matchDetails} from '../../job-detail.mjs'
 import {postingText} from '../../match-description.mjs'
-
-// The public feed exposes the employer URL, not the private listing ID.
-// Match the exact posting, including gh_jid, even for identical job titles.
-function overview(description,title){
- const lines=description.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
- const heading=lines.findIndex(s=>/^(?:about (?:the |this )?(?:role|position|job)|the role|role (?:overview|summary)|job summary|what you[’']ll do):?$/i.test(s))
- const role=lines.find(s=>s.length>title.length+15&&s.toLowerCase().includes(title.toLowerCase()))
- const text=heading>=0&&lines[heading+1]?lines[heading+1]:role||lines.find(s=>s.length>60)||lines[0]||''
- if(text.length<=340)return text
- const cut=text.slice(0,340),end=cut.lastIndexOf('. ')
- return end>120?cut.slice(0,end+1):cut.replace(/\s+\S*$/,'')+'…'
-}
+import {employerFacts,factsCard,dutiesCard,storyCard,prepCard,watchStory} from '../vacancy.mjs'
 
 export function jobPage(job,url,date){
  if(!job||job.url!==url||!job.title||!job.employer)return ''
  const description=typeof job.description==='string'?job.description.trim():''
  const {qualifications}=postingText(description)
- const intro=overview(description,job.title)
+ const facts=employerFacts(description,job.title)
  return `<div class="role-page">
    <div class="role-head">
     ${companyLogo(job.employer,job.domain)}
@@ -27,11 +16,36 @@ export function jobPage(job,url,date){
      <p><strong>${esc(job.employer)}</strong> · ${esc(job.location||'Location not listed')}</p>
      <small>First seen ${date(job.discovered)} · Last checked ${date(job.observed)} UTC</small>
     </div>
-    <a class="primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Apply on employer site ↗</a>
+    <div class="role-actions"><button data-private="saved">Save job</button>
+    <a class="primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Apply on employer site ↗</a></div>
    </div>
-   <div class="role-intro"><div><h2>Role overview</h2>
-    <p>${esc(intro||'The employer’s description is unavailable. Check the original posting for requirements.')}</p>
-   </div><img src="/hissy/Hissy-Story.svg" alt=""></div>
-   ${matchDetails({description,qualifications})}
+   <div class="role-layout">
+    <div data-reading aria-live="polite">${description?storyCard(facts,job.employer):'<p>The employer’s description is unavailable. Check the original posting for requirements.</p>'}</div>
+    <aside>${factsCard(facts)}
+     <div class="guest-fit"><img src="/hissy/puzzle.svg" alt=""><h2>How this opportunity fits you</h2>
+      <p>Sign in to compare this role with your experience and skills.</p><a href="/account/">Sign in to compare →</a></div>
+    </aside>
+    <div data-prep hidden></div>
+    ${dutiesCard(facts)}
+    <div class="role-folds">${matchDetails({description,qualifications})}</div>
+   </div>
+   <div data-intel></div>
  </div>`
+}
+
+export function followJob(root,job,signal){
+ const slot=root.querySelector('[data-reading]')
+ if(!slot||!job.description?.trim())return
+ const facts=employerFacts(job.description,job.title)
+ let last
+ watchStory(job.url,job.description,signal,story=>{
+   if(last===story.state||!slot.isConnected)return
+   last=story.state
+   slot.innerHTML=storyCard(facts,job.employer,story)
+   if(story.state==='ready'){
+     const prep=root.querySelector('[data-prep]')
+     prep.innerHTML=prepCard(story)
+     prep.hidden=false
+   }
+ })
 }

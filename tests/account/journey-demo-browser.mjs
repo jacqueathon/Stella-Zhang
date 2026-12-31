@@ -9,8 +9,18 @@ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECU
 try {
  for(const theme of ['hissy','standard'])for(const width of [1280,390,320]){
   const context=await browser.newContext({viewport:{width,height:840},serviceWorkers:'block',reducedMotion:'reduce'});
+  let storyReads=0,released=false;
   await context.route('**/*',async r=>{
     const u=new URL(r.request().url());
+    if(u.href==='https://workspace.test/rest/v1/rpc/hissy_story'){
+      const payload=r.request().postDataJSON();
+      assert.deepEqual(Object.keys(payload).sort(),['p_digest','p_url']);
+      assert.match(payload.p_digest,/^[a-f0-9]{64}$/);
+      assert.equal(payload.p_url,'https://jobs.lever.co/example/start');
+      storyReads++;
+      return r.fulfill({json:!released?{state:'pending'}:
+        {state:'ready',version:13,context:'Published vacancy context',strategy:'Bring an example of a pricing test.',question:'How do you check conversion rates?'}});
+    }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_company_reports'){
       assert.equal(r.request().method(),'POST');
       const {p_employer:employer}=r.request().postDataJSON();
@@ -18,6 +28,7 @@ try {
         {employer:'SpaceX',report:true,outlook:true},{employer:'Figma',report:true,outlook:false,featured:true},
         {employer:'Disney',report:false,outlook:true},{employer:'Anduril Industries',report:true,outlook:false}
       ]});
+      if(employer==='Test employer')return r.fulfill({json:[]});
       assert.ok(['SpaceX','Figma','Disney','Anduril Industries'].includes(employer));
       const hiring_at=new Date(Date.now()-60000).toISOString();
       const forecast={as_of:hiring_at,year:2027,probabilities:[0.25,0.5,0.8,0.6]};
@@ -33,7 +44,7 @@ try {
       if(url.endsWith('/expired'))return r.fulfill({json:null});
       assert.equal(url,'https://jobs.lever.co/example/start');
       return r.fulfill({json:{url,title:'Analyst',employer:'Test employer',location:'Irvine',
-        discovered:'2026-12-30',observed:'2026-12-31',description:'Analyse campaigns.\nQualifications:\n• SQL experience\nBenefits:\nAnnual leave.'}});
+        discovered:'2026-12-30',observed:'2026-12-31',description:'About the role\nAnalyse campaigns.\nResponsibilities\nMeasure acquisition costs.\nQualifications:\n• SQL experience\n• 2 years of marketing experience.\nSalary: $70,000 to $90,000 per year\nBenefits:\nAnnual leave.'}});
     }
     if(u.href==='https://workspace.test/rest/v1/rpc/hissy_openings'&&r.request().method()==='POST'){
       const {company,keywords,page_number}=r.request().postDataJSON();
@@ -140,10 +151,15 @@ try {
     await guest.getByText('1 job · 1 employer').waitFor();
     const viewJob=guest.getByRole('link',{name:/View job · Analyst/});
     assert.equal(await viewJob.getAttribute('target'),null);
+    await p.clock.install();
     await viewJob.click();
     await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
     assert.match(p.url(),/^https:\/\/workspace\.test\/#radar\/job\//);
     assert.equal(context.pages().length,1);
+    await guest.getByAltText('Hold on. I’m doing my homework.').waitFor();
+    await guest.locator('.hs-facts').getByText(/70,000/).waitFor();
+    await guest.locator('.hs-duties').getByText('Measure acquisition costs.').waitFor();
+    await check('guest-pending');
     await guest.locator('summary').filter({hasText:'Experience and qualifications'}).click();
     await guest.locator('details[open]').getByText('SQL experience',{exact:true}).waitFor();
     await guest.locator('summary').filter({hasText:'Read full job description'}).click();
@@ -151,6 +167,15 @@ try {
     const apply=guest.getByRole('link',{name:/Apply on employer site/});
     assert.equal(await apply.getAttribute('href'),'https://jobs.lever.co/example/start');
     assert.equal(await apply.getAttribute('target'),'_blank');
+    const beforeRelease=storyReads;
+    released=true;
+    await p.clock.fastForward(61000);
+    await guest.getByText('Published vacancy context').waitFor();
+    await guest.getByText('Bring an example of a pricing test.').waitFor();
+    await guest.getByText('How do you check conversion rates?').waitFor();
+    assert.equal(await guest.locator('details[open]').count(),2);
+    await p.clock.fastForward(62000);
+    assert.equal(storyReads,beforeRelease+1);
     await check('guest-role');
     await p.reload();
     await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();

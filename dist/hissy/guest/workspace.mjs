@@ -178,9 +178,9 @@ export async function mount(){
    results.innerHTML=back+'<p role="status">Loading job details…</p>'
    results.focus({preventScroll:true})
    try{
-     let job=null,html=''
+     let job=null,html='',follow
      if(url){
-       const [response,{jobPage}]=await Promise.all([
+       const [response,reader]=await Promise.all([
          fetch(projectUrl+'/rest/v1/rpc/hissy_job',{
            method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal,
            headers:{apikey:publicKey,'Content-Type':'application/json'},
@@ -189,13 +189,21 @@ export async function mount(){
        ])
        if(!response.ok)throw Error()
        job=await response.json()
-       html=jobPage(job,url,date)
+       html=reader.jobPage(job,url,date)
+       follow=reader.followJob
      }
      if(signal.aborted)return
      results.innerHTML=back+(html||'<section role="status">This listing is no longer available. <a href="#jobs">Browse current jobs</a></section>')
      if(html){
        document.title=job.title+' · '+job.employer+' · HydraStack'
        results.querySelector('h1').focus({preventScroll:true})
+       follow(results,job,signal)
+       // Load the existing released company brief independently of the listing.
+       Promise.all([import('./insights.mjs'),import('../../hydra-intel.mjs')]).then(([directory,intel])=>{
+         if(signal.aborted)return
+         closeDirectory=directory.openDirectory()
+         results.querySelector('[data-intel]').innerHTML=intel.hydraIntel(job.employer)
+       }).catch(()=>{})
      }
    }catch{
      if(!signal.aborted)results.innerHTML=back+'<section role="alert">We couldn’t load this job. <button data-retry>Try again</button></section>'

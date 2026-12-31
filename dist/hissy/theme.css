@@ -1,3 +1,4 @@
+@import url('./vacancy.css');
 @import url('./navigation.css');
 /* The chooser is available in both modes. All theme rules are opt-in. */
 @font-face{font-family:HSNunito;src:url(nunito-400.woff) format('woff');font-weight:400;font-display:swap}
