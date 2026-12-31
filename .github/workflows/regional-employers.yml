@@ -1,0 +1,44 @@
+name: Regional employer jobs
+on:
+  schedule:
+    - cron: '31 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hs-regional-employers
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'jacqueathon/Stella-Zhang' && github.ref == 'refs/heads/main' && vars.HS_REGIONAL_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: hydrastack-collector
+    defaults:
+      run:
+        working-directory: ops/board-expansion
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked text parser and run offline tests
+        run: |
+          npm ci --prefix ../../collectors/hydrastack/v52 --ignore-scripts --no-audit --no-fund
+          node --test *.test.cjs
+      - name: Read approved public employer feeds without credentials
+        run: node collect.cjs "$RUNNER_TEMP/regional-jobs.json"
+      - name: Publish complete listings without waiting for AI
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node publish.cjs "$RUNNER_TEMP/regional-jobs.json"
+      - name: Remove temporary postings
+        if: always()
+        run: rm -f "$RUNNER_TEMP/regional-jobs.json"
