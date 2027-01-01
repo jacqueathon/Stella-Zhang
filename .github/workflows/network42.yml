@@ -1,0 +1,28 @@
+name: Networking 4.2 isolated source scan
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: networking42-isolated-scan
+  cancel-in-progress: false
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && vars.NET42_DEV_APPROVED == 'true'
+    environment: networking42-development
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/scanner"
+          "$RUNNER_TEMP/scanner/bin/pip" install -r ops/network42/requirements.txt
+      - name: Scan approved sources with bounded requests
+        env:
+          NET42_DEV_REF: ${{ vars.NET42_DEV_REF }}
+          NET42_DSN: ${{ secrets.NET42_DEV_DSN }}
+          NET42_LIMIT: 8
+        run: |
+          "$RUNNER_TEMP/scanner/bin/python" ops/network42/worker.py scan 2>/dev/null || { echo "Scanner failed. Check development worker state."; exit 1; }
