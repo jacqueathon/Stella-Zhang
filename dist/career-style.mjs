@@ -142,6 +142,20 @@ export function matchFamilies(result, profile = {}, about = {}) {
   }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
+// ---- Personality type -----------------------------------------------------------
+// One of eight types: the strongest of the four strengths, and whether energy points
+// outward or inward. The names are this app's own.
+const types = {
+  doing: [['organizer', 'The Organiser', 'You get people and plans moving and see the work through to the end.'], ['builder', 'The Builder', 'You work steadily and finish what you start, usually without fuss.']],
+  influencing: [['persuader', 'The Persuader', 'You speak up, win people over and give ideas momentum.'], ['storyteller', 'The Storyteller', 'You shape a message with care and let it do the persuading.']],
+  relating: [['connector', 'The Connector', 'You bring people together and make groups work.'], ['supporter', 'The Supporter', 'You listen closely and people trust you with what matters.']],
+  thinking: [['explorer', 'The Explorer', 'You think out loud, ask questions and look for a better way.'], ['analyst', 'The Analyst', 'You dig into the detail and reason your way to an answer.']],
+};
+export function personalityType(result) {
+  const [id, name, text] = types[result.topDomains[0]][result.axes.energy >= 0 ? 0 : 1];
+  return {id, name, text};
+}
+
 // Jobs already in the app that belong to a family, best first.
 export function rolesFor(item, jobs = []) {
   return jobs.filter(job => item.words.test([job.title, job.path, ...(job.tags || [])].join(' '))).slice(0, 3);

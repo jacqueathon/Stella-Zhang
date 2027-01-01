@@ -4,9 +4,11 @@ Branch xzacutionar/capacity-safeguards. Base 35678c9f2f3d1df6620252f39cee48ad2b3
 
 ## Active monitoring
 
-The production migration hs_private_capacity_daily_v1 already installed ops/capacity/monitor.sql. Do not apply twice. Daily at 05:57 UTC it caches aggregate database sizes and reads a recent historical comparison from hs_guard.health. Read hs_capacity.daily and hs_capacity.alerts with an owner connection. The 320 million byte warning covers the application's 325 million byte guard. The 70%, 80% and 90% levels use the full cluster, measured against 500 MiB. Sampling is daily, so sudden growth can outrun warnings. No collector thresholds changed.
+HydraStack already applied the 480 MB migration on 29 December 2026 and upgraded the monitor with `20270101020847_hs_capacity_pro_usage_alert_bands_v2` on 1 January 2027 UTC. Neither needs to run again. The active Pro monitor uses 70%, 80% and 90% of 8 decimal GB. It estimates usage from database and WAL sizes. Check the Supabase dashboard for actual disk usage.
 
-Discord delivery requires a new dedicated incoming webhook saved directly in Supabase Vault under hs_capacity_discord_v1. Never paste credentials in Git, logs or chat. Rotate any previously exposed webhook. Once configured, select hs_capacity.sample() can queue a pending alert less than two calendar days old. A request ID confirms queueing only. Check net._http_response status_code by ID promptly. No automatic retries or historical alert flood. To pause only the new job use select cron.unschedule('hs-capacity-daily-v1'). Preserve the samples.
+The initial installer in `ops/capacity/monitor.sql` sets up the older 480 MB reminder on a new database. The historical migration skips that reminder if the newer Pro meter exists. The existing daily schedule at 05:57 UTC and optional delivery route stay unchanged. Read `hs_capacity.daily` and `hs_capacity.alerts` as an owner.
+
+Database size alone no longer stops ingestion. Source cooldowns, validation, rate limits, concurrency and manual pause controls remain in place.
 
 ## Staging
 

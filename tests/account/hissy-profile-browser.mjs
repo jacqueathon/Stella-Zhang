@@ -12,7 +12,7 @@ const origin = 'http://localhost:5555';
 const types = {'.html':'text/html', '.mjs':'text/javascript', '.css':'text/css',
   '.js':'text/javascript', '.woff':'font/woff', '.svg':'image/svg+xml', '.json':'application/json'};
 const project = 'Designed a book exchange for a campus club.';
-const text = ['Education', 'Irvine Valley College', 'Bachelor of Arts', 'Projects', project].join('\n');
+const text = ['Education', 'Irvine Valley College', 'Bachelor of Arts', 'Projects', project, 'Experience', 'Operations Analyst | Harbor Coast Bank | Jan 2022 - Dec 2023'].join('\n');
 
 function sdk() {
   let owner = 'owner-a';
@@ -167,7 +167,10 @@ try {
   release();
   await empty();
   assert.equal(await save.isVisible(), false);
+  assert.equal(await page.locator('#school-file').evaluate(file => file.required), false);
+  const workEstimate = page.locator('#school-options .resume-work');
   await selectFile();
+  assert.equal(await workEstimate.count(), 0);
   await page.keyboard.press('Escape');
   await permission.waitFor({state:'hidden'});
   assert.equal(await reads(), 0);
@@ -179,11 +182,21 @@ try {
   await page.locator('#resume-consent [role=alert]').waitFor();
   assert.equal(await reads(), 0);
   assert.equal(permissions.length, 0);
+  assert.equal(await workEstimate.count(), 0);
   failPermission = false;
   await proceed.click();
   await save.waitFor();
   assert.equal(await reads(), 1);
   assert.equal(permissions.length, 1);
+  assert.match(await workEstimate.textContent(), /2 years/);
+  assert.match(await workEstimate.textContent(), /Operations Analyst/);
+  assert.match(await workEstimate.textContent(), /Finance & banking/);
+  assert.equal(await workEstimate.locator('input,textarea,select').count(), 0);
+  await workEstimate.locator('summary').click();
+  assert.equal(await workEstimate.locator('li').first().isVisible(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await page.locator('#workspace').evaluate(form =>
+    [...new FormData(form).values()].some(value => String(value).includes('Operations Analyst'))), false);
   // Dismissing a new selection must preserve the previously approved draft.
   await selectFile();
   await page.locator('#resume-cancel').click();
@@ -213,6 +226,7 @@ try {
   await save.click();
   await saved();
   assert.equal(rows.get('owner-a')?.payload.resumeText, text);
+  assert.doesNotMatch(JSON.stringify(rows.get('owner-a')), /Finance & banking|topIndustry|industry_history/);
   assert.equal(await page.evaluate(() => dispatchEvent(new Event('beforeunload', {cancelable:true}))), true);
   assert.equal(calls.filter(call => call === 'write').length, 1);
   calls.length = 0;
@@ -239,6 +253,7 @@ try {
   await permission.check();
   await proceed.click();
   await page.locator('#school-options .resume-choice').first().waitFor();
+  assert.match(await workEstimate.textContent(), /Operations Analyst/);
   assert.equal(await reads(), 1);
   await theme('hissy');
   await saved();
@@ -254,6 +269,7 @@ try {
   assert.equal(permissions.length, beforeSwitch);
   assert.equal(await review.count(), 0);
   assert.equal(await page.locator('#saved-review .resume-choice').count(), 0);
+  assert.equal(await workEstimate.count(), 0);
   assert.equal(await page.locator('#workspace').evaluate((form, value) =>
     [...form.elements].some(field => field.value?.includes(value)), project), false);
   assert.equal(rows.has('owner-b'), false);

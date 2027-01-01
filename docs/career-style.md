@@ -1,13 +1,14 @@
 # Career style questionnaire
 
-A three-minute questionnaire for new students: contact details and target industries, then sixteen multiple-choice questions about how they like to work, then the kinds of jobs that reward that style.
+Students can choose a three-minute questionnaire from Career Styles on Home. No résumé or contact details are required.
 
 ## What the student sees
 
-1. **Invitation.** Shown once: in the demo after a profile is first saved, and on a signed-in customer's first dashboard visit. **Not now** is remembered. A card on the home page offers it again at any time.
-2. **About you.** Name, email, phone (optional), what they are looking for, target industries, job titles in mind and a LinkedIn profile link (optional). A signed-in customer's email comes from their account and cannot be edited here.
-3. **Questions.** One per screen. Progress is saved after every answer, so closing the dialog or reloading resumes where they stopped.
-4. **Results.** Four working preferences, a four-way strengths mix, and the five closest of sixteen kinds of work with a score, the reasons, anything that leans the opposite way, job titles to search for, and matching roles already in the job list. They can add a next step to the To-do list, retake the questions or edit About you.
+1. **Invitation.** Students can start or choose **Not now**. The home card remains available.
+2. **Questions.** Each of the sixteen questions appears on its own screen. Progress is saved after every answer, so students can come back later.
+3. **Results.** One of eight working styles summarises the strongest of four domains and the direction of the energy preference. The result shows three suggested kinds of work, with more detail below on preferences, strengths and job families. Students can add a next step to their To-do list or retake the questions. Students with previously saved **About you** details can still edit them.
+
+The working style is calculated for display. It does not change job or contact rankings.
 
 ## How matching works
 
@@ -21,19 +22,14 @@ The questions are original. They borrow the idea of four either/or preferences f
 
 ## Where answers are stored
 
-- **Demo profiles:** in the browser workspace (`state.style`), with tasks and leads. Included in **Export progress** and **Restore backup**.
-- **Signed-in customers:** in the browser workspace, and also in `public.career_style_responses` once the migration below is applied. On a new device the saved answers are restored and the invitation is not shown again.
+- Demo profiles keep answers in the browser workspace and include them in progress backups.
+- Signed-in customers use existing private career sync, which can be paused on this device. The older questionnaire store remains available in the app's fallback path.
+- The working style label and job suggestions are recomputed from saved answers. They need no new storage or migration. Older **About you** records may contain contact information. Treat exports as personal data.
 
-Phone numbers and email addresses are personal data. They are stored only in the customer's own row; row-level security limits every read and write to the owner, and the customer can delete their row.
+See [the integration handoff](team/handoffs/mike-upload-resume.md) for the optional résumé review and test coverage.
 
-## Rollout for signed-in customers
+## Legacy fallback
 
-1. Review and apply `supabase/migrations/20261220040000_career_style_responses.sql` in a staging project first.
-2. Run `tests/career-style.sql` in an isolated database that has two `auth.users` rows. It checks grants, the upsert the dashboard uses, and that one customer cannot read or change another's row. All writes are rolled back.
-3. No environment variables or Edge Functions are needed.
+The original questionnaire migration is `supabase/migrations/20261220040000_career_style_responses.sql`. The fallback uses `public.career_style_responses` when the private vault is unavailable and a style store is configured. If that table is unavailable, the fallback keeps answers on the device.
 
-Until the migration is applied nothing breaks: the read fails, answers stay on the device and the student sees "Saved on this device. Syncing to your account is unavailable right now." after finishing.
-
-## Removal
-
-Delete the `styleCard` line in `home()` and the `offerStyle` / `adoptRemoteStyle` calls in `dist/app.mjs` to hide the feature. To remove stored answers: `drop table public.career_style_responses;`.
+The original `tests/career-style.sql` checks the fallback upsert and owner isolation in an isolated database with two auth users. It rolls back its writes.

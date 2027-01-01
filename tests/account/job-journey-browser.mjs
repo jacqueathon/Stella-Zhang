@@ -108,6 +108,8 @@ try{
       await page.locator('#main details[data-role-state=ready]').waitFor({state:'attached'});
       await brief.getByText(context,{exact:false}).first().waitFor();
       assert.equal(await drawer.count(),hissy?0:1);
+      assert.equal(await page.locator('#job-feed .z-beta').count(),0);
+      assert.deepEqual(calls.filter(call=>call.name.startsWith('z11_')),[]);
       assert.ok(await page.locator('.sj-chat').isVisible());
       const overview=calls.filter(call=>call.name==='z12_job').at(-1);
       assert.deepEqual(overview?.p,{p_action:'overview',p_url:url,p_listing_id:row.id});
@@ -194,6 +196,7 @@ try{
       await brief.locator('[data-action=role-alternatives]').click();
       // The previous list is still attached while the new search is opening.
       await brief.waitFor({state:'detached'});
+      await page.waitForFunction(()=>document.querySelector('#job-feed [name=keywords]')?.value==='marketing');
       await page.locator('#job-feed details[data-posting]').first().waitFor({state:'attached'});
       const search=calls.findLast(call=>call.name==='explore_jobs')?.p;
       assert.equal(search.keywords,'marketing');
@@ -201,7 +204,7 @@ try{
       await nav('tasks');
       await page.locator('#main[data-section=tasks]').waitFor();
       assert.ok(await page.locator('.sj-chat').isVisible());
-      assert.match(await page.locator('#main').innerText(),/Ask Sample Peer/);
+      assert.match(await page.locator('#todo').innerText(),/Ask Sample Peer/);
       assert.equal(await page.locator('[data-action=open-saved]').first().getAttribute('data-id'),'posting:'+url);
       const analyses=calls.filter(call=>call.name==='z12_job');
       assert.ok(analyses.length>=4);

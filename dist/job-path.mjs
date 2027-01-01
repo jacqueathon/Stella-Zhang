@@ -1,3 +1,4 @@
+import {readingBrief} from './job-reading.mjs';
 import {hydraIntel} from './hydra-intel.mjs';
 import {opportunity,reportControl} from './job-demand.mjs';
 import {workplace} from './job-workplace.mjs';
@@ -93,7 +94,8 @@ export function jobPath(job,actions='',back='',onDemand=false){
 
 let archive, session;
 export function configureJobContext(read){
-  session=typeof read==='function'?{read,cache:new Map()}:null;
+  session?.lifetime.abort();
+  session=typeof read==='function'?{read,cache:new Map(),lifetime:new AbortController()}:null;
 }
 async function observations(ctx,name){
   if(!ctx||!name)return null;
@@ -137,10 +139,44 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       }
     }
     setRole(description,skills,other=[]){
+      this.readingGuard?.abort();
       this.other=other;
       this.description=description;
       this.skills=skills;
       this.draw();
+    }
+    watchReading(panel,read,signal){
+      if(!this.ctx || this.ctx!==session || this.hasAttribute('archived'))return;
+      this.readingGuard?.abort();
+      this.readingGuard=new AbortController();
+      const lifetime=AbortSignal.any([signal,this.ctx.lifetime.signal,this.readingGuard.signal]);
+      const id=panel.dataset.job;
+      const description=this.description;
+      let revision=0, timer;
+      const clear=()=>{
+        ++revision;
+        clearTimeout(timer);
+        if(this.reading){
+          this.reading=null;
+          this.draw();
+        }
+      };
+      const refresh=async()=>{
+        clear();
+        const current=revision;
+        if(!panel.open || lifetime.aborted || this.overview)return;
+        const row=await read(id,description);
+        if(!row || this.overview || !this.isConnected || !panel.open || lifetime.aborted || current!==revision ||
+           this.ctx!==session || panel.dataset.job!==id || this.description!==description ||
+           row.until<=Date.now())return;
+        this.reading=row;
+        this.draw();
+        timer=setTimeout(clear,row.until-Date.now());
+      };
+      lifetime.addEventListener('abort',clear,{once:true});
+      read.listen?.(refresh,lifetime);
+      panel.addEventListener('toggle',refresh,{signal:lifetime});
+      refresh();
     }
     draw(){
       if(!this.isConnected||!this.started||session!==this.ctx)return;
@@ -150,6 +186,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       const name=this.getAttribute('employer'),title=this.getAttribute('role-title');
       const archived=this.hasAttribute('archived');
       const story=archived ? briefing(name,title,this.description||'',this.skills||[],this.archive,Date.now(),this.other)
+        : this.reading && !this.overview ? readingBrief(this.reading,this.skills)
         : opportunity(name,title,this.description,this.overview,direct===unknown?'':direct);
       const news=!archived && this.archive && !companyNote(name,title)
         ? development(this.archive,name,[],Date.now(),true) : '';

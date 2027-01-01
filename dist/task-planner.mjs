@@ -1,6 +1,7 @@
 import {escapeHtml as esc} from './core.mjs';
 import {loadCareerModel,nextSteps} from './career-coach.mjs';
 import {projectByRole} from './planner-projects.mjs';
+import {isOpenJob} from './progress.mjs';
 import {localDay,saveTask,setTaskCompleted,taskPriorities,taskTitleLimit} from './tasks.mjs';
 
 const pageSize=3;
@@ -128,7 +129,7 @@ function explanations(ui,hasIdeas,taskCount){
 
 // Personal suggestions lead on open. Explicit role picks use the catalog order,
 // keeping the selected role first within its group, independent of profile rank.
-export function openTaskPlanner({openModal,modal,profile,record,getState,writeWorkspace,sessionOnly,onChange}){
+export function openTaskPlanner({openModal,modal,profile,record,getState,writeWorkspace,sessionOnly,onChange,linkJobs=()=>false}){
   openModal('Plan my next steps',`<div id="task-planner">
     <div class="hs-warning" hidden>Tasks are only saved for this session. Export your progress before closing.</div>
     <div class="hs-list"></div>
@@ -143,7 +144,7 @@ export function openTaskPlanner({openModal,modal,profile,record,getState,writeWo
   const consumed=new Set();
   let model=null,tasks,library,items,rows;
   function update(){
-    const plan=nextSteps(model,profile,getState(),record);
+    const plan=nextSteps(model,profile,getState(),record,localDay(),linkJobs());
     tasks=plan.queue.map(entry=>entry.task);
     library=plan.library;
     const ideas=plan.ideas.filter(idea=>!consumed.has(idea.title));
@@ -246,6 +247,11 @@ export function openTaskPlanner({openModal,modal,profile,record,getState,writeWo
         if(!current||current.completed||current.title!==task.title||current.due!==task.due||current.priority!==task.priority)return false;
       }
       if(idea?.role&&next.tasks.some(t=>t.practiceRole===idea.role))return false;
+      // Recheck the exact source in the write transaction. A different tab may have closed it.
+      if(idea?.sourceLeadId && linkJobs()){
+        if(!isOpenJob(next.leads[idea.sourceLeadId],idea.sourceLeadId))return false;
+        values.sourceLeadId=idea.sourceLeadId;
+      }
       next.tasks=saveTask(next.tasks,values,id);
     },()=>{
       if(idea&&!idea.role){consumed.add(idea.title);update()}

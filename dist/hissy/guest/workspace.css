@@ -42,10 +42,12 @@ main,footer{width:var(--sj-width,min(1160px,96%));margin-left:var(--sj-start,aut
 .mast.standard ~ main #guide-tip{background:#eff5fb;border-left:3px solid #3673a2;border-radius:4px;color:#213344}
 main{min-height:85vh;padding:24px 0}
 main>*+*,#results>*+*{margin-top:22px}
-.welcome{position:relative;background:#e4f3ff;border:1px solid #c9e2fb;border-radius:24px;padding:40px 51% 42px 34px;min-height:255px;box-shadow:0 3px #d7eafb;overflow:hidden}
-.welcome img{width:50%;position:absolute;bottom:0;right:0}
+.welcome{position:relative;background:#e4f3ff;border:1px solid #c9e2fb;border-radius:24px;padding:28px 51% 26px 34px;min-height:255px;box-shadow:0 3px #d7eafb;overflow:hidden}
+.welcome img{width:50%;height:auto;position:absolute;bottom:0;right:0}
 .welcome span{color:#315bea}
-.welcome form{gap:7px;margin-top:24px}
+.welcome form{gap:7px;margin-top:18px}
+.welcome .h-career-line{margin:16px 0 0;font-size:clamp(14px,1.3vw,16px);line-height:1.4;color:#405574;text-wrap:balance}
+.welcome .h-career-line strong{color:#254ebd;font-weight:700}
 .welcome input{flex:1;padding:12px}
 .welcome button{min-height:48px;font-size:1rem}
 .shortcuts,.jobs,.charts,#filters{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -89,7 +91,7 @@ dialog p{margin:16px 0 22px}
  .top button,.top a{padding:7px;font-size:.9rem}
  .shortcuts>*{padding:11px 6px;font-size:15px}
  .shortcuts img{width:56px;height:44px}
- .welcome{padding:28px 50% 30px 22px;min-height:210px}
+ .welcome{padding:24px 50% 22px 22px;min-height:210px}
  .charts{grid-template-columns:1fr}
 }
 @media(max-width:990px){
@@ -149,6 +151,10 @@ dialog p{margin:16px 0 22px}
 }
 .insights-copy strong{
   display:block;color:#142946;font-size:19px;letter-spacing:-.035em;line-height:1.25;margin-bottom:4px
+}
+@media(max-width:374px){
+ .welcome form{flex-direction:column;align-items:stretch}
+ .welcome form input{flex:auto;width:100%}
 }
 @media(max-width:520px){
   .insights-guide{gap:13px}

@@ -1,17 +1,18 @@
 // Exercise the real account dashboard with a local, signed-in reader fixture. Block all external requests.
-import {resolve,sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
 
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_URL?pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL).href:'playwright');
-const root=resolve(import.meta.dirname,'../../dist');
 const origin='https://insights.test';
-const entry=`
-  import {mountCustomer} from '/app.mjs';
-  document.querySelector('#account-panel').hidden=true;
-  document.querySelector('#dashboard').hidden=false;
-  document.querySelector('link[href="/account/account.css"]').disabled=true;
-  for(const sheet of document.querySelectorAll('[data-dashboard-style]'))sheet.media='all';
+// Track the lazy directory in both the source tree and the split production build.
+const dist=new URL('../../dist/',import.meta.url);
+const directoryModules=new Set(['/company-insights.mjs']);
+for(const name of readdirSync(dist)){
+  if(/^shared-[\w-]+\.mjs$/.test(name) && readFileSync(new URL(name,dist),'utf8').includes(' as bookmarkEmployer')){
+    directoryModules.add('/'+name);
+  }
+}
+const setup=`
   window.calls=[];
   const read=async(signal,employer)=>{
     calls.push(employer);
@@ -30,38 +31,29 @@ const entry=`
   await mountCustomer(location.search==='?other'?'insights-other':'insights-test',{display_name:'Jamie',career_goal:'Analyst',skills:'Excel'},
     false,feed,...Array(9).fill(undefined),read);
 `;
-const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_EXECUTABLE_PATH?
-  {executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL})});
+const browser=await launchBrowser();
 try{
   for(const width of [1440,390,320]){
     const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:844},hasTouch:width<600,
       reducedMotion:width===390?'reduce':'no-preference'});
-    await context.route('**/*',async route=>{
-      const url=new URL(route.request().url());
-      if(url.origin===origin&&url.pathname==='/rest/v1/rpc/hissy_company_reports'){
-        assert.equal(route.request().headers().authorization,undefined);
-        const {p_employer:employer}=route.request().postDataJSON();
-        if(employer===null)return route.fulfill({json:[
-          {employer:'Studio B',report:true,outlook:true,featured:true},
-          {employer:'Acme & Co.',report:true,featured:true},
-          {employer:'Forecast Ltd',report:false,outlook:true}
-        ]});
-        assert.ok(['Studio B','Forecast Ltd'].includes(employer));
-        return route.fulfill({json:[{employer,forecast:{year:2027,as_of:new Date(Date.now()-1000).toISOString(),probabilities:[.12,.35,.47,.68]}}]});
-      }
-      if(url.origin!==origin||route.request().method()!=='GET')return route.abort();
-      if(url.pathname==='/role-history.json')return route.fulfill({json:{}});
-      if(url.pathname==='/account/account.mjs')return route.fulfill({body:entry,contentType:'text/javascript'});
-      const path=resolve(root,'.'+url.pathname);
-      if(!path.startsWith(root+sep))return route.abort();
-      try{await route.fulfill({path,...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})});}
-      catch{await route.abort();}
+    await serveDashboard(context, origin, setup, {'/role-history.json': {}});
+    await context.route(url=>url.origin===origin&&url.pathname==='/rest/v1/rpc/hissy_company_reports',async route=>{
+      assert.equal(route.request().headers().authorization,undefined);
+      const {p_employer:employer}=route.request().postDataJSON();
+      if(employer===null)return route.fulfill({json:[
+        {employer:'Studio B',report:true,outlook:true,featured:true},
+        {employer:'Acme & Co.',report:true,featured:true},
+        {employer:'Forecast Ltd',report:false,outlook:true}
+      ]});
+      assert.ok(['Studio B','Forecast Ltd'].includes(employer));
+      return route.fulfill({json:[{employer,forecast:{year:2027,as_of:new Date(Date.now()-1000).toISOString(),probabilities:[.12,.35,.47,.68]}}]});
     });
     const page=await context.newPage(),errors=[];
     const directoryFiles=[];
     page.on('request',request=>{
       const path=new URL(request.url()).pathname;
-      if(/^\/(company-insights\.(css|mjs)|role-history\.json)$/.test(path))directoryFiles.push(path);
+      if(directoryModules.has(path))directoryFiles.push('/company-insights.mjs');
+      else if(path==='/company-insights.css'||path==='/role-history.json')directoryFiles.push(path);
     });
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errors.push(e.message));

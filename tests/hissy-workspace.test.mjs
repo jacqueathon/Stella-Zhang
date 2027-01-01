@@ -41,6 +41,9 @@ test('Home renders profile names as text and provides a job search',()=>{
   assert.ok(!home.includes('<Alex>'));
   assert.match(home,/1 open task ·/);
   assert.match(home,/data-hs-search/);
+  assert.ok(home.includes('Alternative data isn’t just for Wall Street.<br><strong>Put it to work for your career.</strong>'));
+  assert.ok(home.indexOf('Alternative data')>home.indexOf('</form>'));
+  assert.ok(home.includes('alt="Hissy Here. Let me help you land that job."'));
 });
 
 for(const id of ['main','h-archive-details']){

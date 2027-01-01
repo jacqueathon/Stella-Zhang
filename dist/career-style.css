@@ -26,6 +26,7 @@
 .style-results{display:grid;gap:20px}
 .style-results section{display:grid;gap:12px}
 .style-results h3{font:500 1.25rem/1.2 Georgia,serif;margin:0}
+.style-results .style-type{font-size:clamp(1.8rem,4vw,2.4rem);line-height:1.1}
 .style-results .facts{margin:0}
 .style-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .style-axis{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--white,#fff)}

@@ -58,3 +58,24 @@ test('personal reminders and saved leads stay ahead of practice without excludin
   assert.equal(ideas[2].role,'Data analyst');
   assert.equal(library.length,29);
 });
+
+test('Standard planner keeps the exact job key and ignores terminal applications even on an open board',()=>{
+  const id='posting:https://example.org/42?x=a&y=b';
+  const lead={type:'job',stage:'Waiting',posting:{url:id.slice(8)}};
+  const state={...snapshot([]),leads:{[id]:lead}};
+  const resolve=key=>({id:key,type:'job',title:'Analyst'});
+  const ideas=(standard=true)=>nextSteps(null,profile,state,resolve,'2026-12-30',standard).ideas;
+  for(const status of ['Interested','Applied','Interviewing','Offer']){
+    lead.application=status;
+    assert.equal(ideas()[0].sourceLeadId,id);
+    assert.ok(!('sourceLeadId' in ideas(false)[0]));
+  }
+  for(const status of ['Rejected','Declined','Withdrawn']){
+    lead.application=status;
+    assert.deepEqual(ideas(),[]);
+    assert.equal(ideas(false).length,1);
+  }
+  lead.application='Applied';
+  lead.posting.url='https://example.org/another-job';
+  assert.deepEqual(ideas(),[]);
+});

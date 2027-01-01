@@ -8,6 +8,7 @@ import {listingHeader} from '../job-feed.mjs';
 import {companyLogo} from '../company-logos.mjs';
 import {skillProfile} from '../atlas-plate.mjs';
 import {advice,companyNote} from '../job-intelligence.mjs';
+import {welcomeMessage} from './welcome.mjs';
 import {strategy} from '../job-strategy.mjs';
 
 export const enabled=()=>document.documentElement?.dataset?.hsTheme==='hissy';
@@ -35,7 +36,8 @@ export function welcome(profile,customer,taskCount){
   const name=String(profile.name||'').trim().split(/\s+/)[0];
   return `<div class="h-welcome"><h1>Welcome back${name?', <span>'+esc(name)+'</span>':''}!</h1>
     <p>${taskCount?taskCount+' open task'+(taskCount===1?'':'s')+' · ':''}${customer?'Explore new openings or pick up where you left off.':'Explore jobs, meet people and plan your next move.'}</p>
-    <form role="search" aria-label="Find jobs" data-hs-search><input name="keywords" type="search" aria-label="Role or company" maxlength="100" placeholder="Search jobs or companies"><button type="submit">Find jobs</button></form></div>
+    <form role="search" aria-label="Find jobs" data-hs-search><input name="keywords" type="search" aria-label="Role or company" maxlength="100" placeholder="Search jobs or companies"><button type="submit">Find jobs</button></form>
+    ${welcomeMessage}</div>
     <div class="h-launch">${[
       ['city','Company insights','data-action="atlas"'],
       ['credentials','My profile','data-action="nav" data-view="profile"'],

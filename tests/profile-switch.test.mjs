@@ -1,3 +1,4 @@
+import {insertGuide} from './guide-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState, storageKey} from '../dist/core.mjs';
@@ -34,16 +35,7 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
     get innerHTML() { return this.html; },
   };
   const app = {
-    // The persistent guide is a sibling of the replaceable profile page.
-    insertAdjacentHTML(where, html) {
-      assert.equal(where, 'afterend');
-      assert.match(html, /sj-chat/);
-      this.nextElementSibling = {
-        isConnected:true, remove() { this.isConnected = false; },
-        addEventListener() {}, toggleAttribute() {},
-        querySelector: () => ({setAttribute() {}})
-      };
-    },
+    insertAdjacentHTML: insertGuide,
     set innerHTML(html) {
       this.html = html;
       if(form)form.isConnected = false;

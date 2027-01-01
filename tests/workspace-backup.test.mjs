@@ -1,3 +1,4 @@
+import {insertGuide} from './guide-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState, storageKey} from '../dist/core.mjs';
@@ -82,7 +83,7 @@ test('writes the replacement to the active storage key only and leaves other sav
 
 test('the My progress restore flow previews, cancels, rolls back on storage failure and retries', async t => {
   const handlers = new Map();
-  const app = {};
+  const app = {insertAdjacentHTML: insertGuide};
   const main = {classList: {toggle() {}}};
   const error = {textContent: ''};
   const focusTarget = {focus() {}};

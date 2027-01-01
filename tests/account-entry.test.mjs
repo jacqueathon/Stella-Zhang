@@ -198,7 +198,7 @@ test('new profiles see the essentials ahead of optional fields and local résum�
   assert.match(html,/résumé text and questionnaire answers sync/i);
   assert.match(form,/questionnaire is optional/);
   assert.match(required,/<button type="button" id="resume-start"[^>]*aria-controls="school-tools"/);
-  assert.match(required,/Add your résumé \(strongly recommended\)/);
+  assert.match(required,/Add your résumé \(optional\)/);
   assert.match(required,/skip this and upload later in My workspace/);
   assert.equal((form.match(/type="file"/g)||[]).length,1);
   assert.match(optional,/Review education and projects from a résumé/);

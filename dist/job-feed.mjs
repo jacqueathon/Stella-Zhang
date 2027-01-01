@@ -1,3 +1,5 @@
+import {mountBeta} from './job-beta.mjs';
+import {v11Enabled} from './job-reading.mjs';
 import {firstStep,jobPath} from './job-path.mjs';
 import {historyBadge} from './h1b.mjs';
 
@@ -130,7 +132,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
   let stopDetails;
   let request, timer, last = 0, pageCount = 1, disposed = false, loading = false;
 
-  async function update(clear = false) {
+  async function update(clear = false, readingId) {
     if (disposed) return;
     request?.abort();
     const controller = request = new AbortController();
@@ -188,7 +190,7 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
       };
       stopDetails=installDetails(results,readDetails,prepareJob&&withListing(prepareJob));
       for (const panel of results.querySelectorAll('details[data-job]')) {
-        if (expanded.has(panel.dataset.job)) panel.open=true;
+        if (panel.dataset.job===readingId || expanded.has(panel.dataset.job)) panel.open=true;
         if (focused===panel.dataset.job) panel.querySelector('summary').focus({preventScroll:true});
       }
       status.textContent = total ? total.toLocaleString('en-US')+' '+(total===1?'job':'jobs')+' · Newest first' : 'No jobs found. Try clearing the filters.';
@@ -218,10 +220,19 @@ export function mountFeed(root, read, searchState = {}, prepareJob, bookmark, on
       }
     }
   }
-  function search() {
+  function search(readingId) {
     params = {...Object.fromEntries(new FormData(form)),page_number:1};
-    update(true);
+    update(true,readingId);
   }
+  if(v11Enabled)read({v11Controls:true}).then(beta=>mountBeta(root,beta,role=>{
+    if(!Array.from(select.options).some(o=>o.value===role.employer))
+      select.add(new Option(role.employer,role.employer));
+    select.value=role.employer;
+    form.elements.keywords.value=role.title;
+    form.elements.scope.value=form.elements.place.value=form.elements.h1b.value='';
+    filters.open=true;
+    search(role.id);
+  },()=>disposed)).catch(()=>{});
   form.onsubmit = event => { event.preventDefault(); search(); };
   form.onreset = event => {
     event.preventDefault();

@@ -1,3 +1,4 @@
+import {insertGuide} from './guide-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dashboardHistory,routeForHistory} from '../dist/dashboard-history.mjs';
@@ -37,7 +38,7 @@ test('new mount never restores another session or unrecognised route',()=>{
 // not just the standalone history helper. No production account or data.
 test('signed-in mount restores sections and event dossier, while retaining both cloud-sync panels', async t=>{
   const eventsByTarget=new Map(), browserEvents=new Map(), stored=new Map();
-  const app={innerHTML:''}, main={innerHTML:'',classList:{toggle(){}}}, modal={open:false,addEventListener(){},querySelector(){return null},close(){this.open=false}};
+  const app={innerHTML:'',insertAdjacentHTML:insertGuide}, main={innerHTML:'',classList:{toggle(){}}}, modal={open:false,addEventListener(){},querySelector(){return null},close(){this.open=false}};
   const document={
     querySelectorAll(){return []},removeEventListener(){},
     querySelector(selector){return ({'#app':app,'#main':main,'#modal':modal,'#account-panel':{}})[selector]??null},

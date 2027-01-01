@@ -1,5 +1,6 @@
 // Optional, local draft suggestions. Only the existing profile fields can be saved.
 import {suggestSchools} from './schools.mjs';
+import {scanResume, relevance} from './resume-scan.mjs';
 
 const degree = /^(?:(?:bachelor|master|doctor)(?:['’]s)?\b|associate(?:['’]s)? (?:of|in|degree)\b|(?:ph\.?d|mba|msba|msc|bsc|bba|m\.?s|b\.?s|b\.?a|m\.?a|b\.?eng|m\.?eng|b\.?tech|a\.?s|a\.?a)\.?(?=\s|,|$))/i;
 const bullet = /^(?:[•●▪◦‣∙·■□➢✓]|[-–*](?=\s))\s*/;
@@ -143,4 +144,43 @@ export function showReview(form, out, options, close) {
       close(Object.keys(edits)[0]);
     } catch (error) { status.textContent = error.message; }
   };
+}
+
+function duration(months) {
+  const years = Math.floor(months / 12), rest = months % 12;
+  return [years && years + (years === 1 ? ' year' : ' years'),
+    rest && rest + (rest === 1 ? ' month' : ' months')].filter(Boolean).join(' ');
+}
+
+// This is a read-only preview, separate from the choices that can be saved.
+export function showWorkHistory(form, out, text) {
+  const scan = scanResume(text);
+  if (!scan.months) return;
+  const details = document.createElement('details');
+  details.className = 'resume-work';
+  function line(tag, value, parent = details) {
+    const element = document.createElement(tag);
+    element.textContent = value;
+    parent.append(element);
+    return element;
+  }
+  line('summary', 'Estimated experience · ' + duration(scan.months));
+  line('p', 'This estimate counts overlapping work dates once. It stays on this device and is never saved.').className = 'field-help';
+  if (scan.titles.length) line('p', 'Recent roles include ' + scan.titles.join(', ') + '.');
+  if (scan.industries.length) {
+    const list = line('ul', '');
+    const update = () => {
+      const fields = ['industries', 'target_roles', 'career_focus', 'career_goal'];
+      const profile = Object.fromEntries(fields.map(key => [key, form.elements[key]?.value || '']));
+      if (profile.career_focus === 'other') profile.career_focus = form.elements.custom_focus?.value || '';
+      const hasTargets = Object.values(profile).some(value => value.trim());
+      list.replaceChildren();
+      for (const item of relevance(scan, profile)) {
+        line('li', item.industry + ' · ' + duration(item.months) + (hasTargets ? '. ' + item.why : ''), list);
+      }
+    };
+    update();
+    details.ontoggle = () => { if (details.open) update(); };
+  }
+  out.append(details);
 }
