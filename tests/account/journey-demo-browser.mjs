@@ -100,9 +100,18 @@ try {
   };
   const nav=where=>openView(p,where);
   await p.goto('https://workspace.test/');
+  async function checkGuideLayout(){
+    const tiles=await p.locator('.sj-choices:visible button').evaluateAll(buttons=>
+      buttons.map(b=>[b.offsetLeft,b.offsetTop]));
+    const columns=p.viewportSize().width>=1250?2:4;
+    assert.equal(tiles.length,4);
+    assert.equal(new Set(tiles.map(([x])=>x)).size,columns);
+    assert.equal(new Set(tiles.map(([,y])=>y)).size,4/columns);
+  }
   const checkBrand=async hissy=>{
     const mast=p.locator('hs-guest .mast');
     await mast.waitFor();
+    await checkGuideLayout();
     const choices=p.locator('.sj-choices:visible');
     assert.equal(await choices.locator('img:visible').count(),hissy?4:0);
     assert.equal(await choices.locator('svg:visible').count(),hissy?0:4);
@@ -308,6 +317,7 @@ try {
   const guide=p.locator('hs-start');
   await guide.locator('.sj-chat').waitFor();
   await click('.sj-groups [data-group="1"]');
+  await checkGuideLayout();
   await click('.sj-choices [data-intent=graduate]');
   await p.waitForURL('**/#jobs');
   await p.locator('hs-guest #guide-tip').waitFor();

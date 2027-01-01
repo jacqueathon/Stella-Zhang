@@ -17,17 +17,42 @@ const groups=[
 const avatar='<span class="sj-avatar"><img src="/hissy/logo.svg" alt="" width="42" height="31"></span>';
 const svg=d=>'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
 
-// Both presentations share the same buttons and routing, including focus
-// and the selected goal when someone changes appearance mid-session.
-const standard={
-  explore:['Career paths','M12 2a10 10 0 1 0 .01 0ZM16 8l-2.5 5.5L8 16l2.5-5.5Z'],
-  practice:['Build skills','M2 8l10-5 10 5-10 5ZM6 10v6q6 5 12 0v-6M22 8v7'],
-  internship:['Internships','M3 7h18v13H3ZM8 7V4h8v3M3 11q9 4 18 0M12 12v3'],
-  switch:['Career change','M3 7h17l-4-4M21 17H4l4 4'],
-  graduate:['Graduate roles','M4 20V4h11v16M15 9h5v11M2 20h20M8 8h3m-3 4h3m-3 4h3'],
-  sponsorship:['Sponsorship','M12 2a10 10 0 1 0 .01 0ZM12 2q-8 10 0 20 8-10 0-20ZM2 12h20'],
-  applications:['Applications','M14 3H5v18h14V8ZM14 3v5h5M9 14l2 2 4-4'],
-  interview:['Interview prep','M3 4h18v13H9l-6 4ZM8 9h8m-8 4h5']
+// The same tiles, labels and actions serve both themes. Only the artwork
+// changes. All Standard icons use a shared navy outline and blue accents.
+const standardArt={
+  explore:`<circle cx="32" cy="24" r="19" fill="#fff"/>
+    <path d="M32 8v2m0 28v2M16 24h2m28 0h2"/>
+    <path fill="#a6dcff" d="M43 13l-6 16-16 6 6-16Z"/>
+    <path fill="#286597" d="M43 13 27 19l10 10Z"/>
+    <circle cx="32" cy="24" r="2" fill="white"/>`,
+  practice:`<path fill="#a6dcff" d="M16 21v12q16 11 32 0V21"/>
+    <path fill="#fff" d="M7 18 32 7l25 11-25 11Z"/>
+    <path d="M32 18 53 21v11m-2 4 2-4 2 4"/>
+    <circle cx="32" cy="18" r="2" fill="#286597"/>`,
+  internship:`<path d="M24 16V9q0-2 2-2h12q2 0 2 2v7"/>
+    <rect x="10" y="14" width="44" height="26" rx="4" fill="#fff"/>
+    <path fill="#a6dcff" d="M10 18q0-4 4-4h36q4 0 4 4v6q-22 8-44 0Z"/>
+    <rect x="29" y="25" width="6" height="7" rx="1" fill="#286597"/>`,
+  switch:`<path fill="#fff" d="M29 40V27L16 14l-5 5V6h13l-4 4 15 15v15Z"/>
+    <path fill="#a6dcff" d="M29 40V25l15-15-4-4h13v13l-5-5-13 13v13Z"/>
+    <path d="M22 40h20"/>`,
+  graduate:`<rect x="13" y="7" width="25" height="34" rx="2" fill="#fff"/>
+    <path d="M19 14h3m7 0h3m-13 6h3m7 0h3m-13 6h3m7 0h3M22 41v-9h7v9"/>
+    <path fill="#a6dcff" d="M38 17h12v24H38Z"/>
+    <path d="M44 23v2m0 6v2M9 41h46"/>`,
+  sponsorship:`<circle cx="30" cy="23" r="18" fill="#fff"/>
+    <ellipse cx="30" cy="23" rx="8" ry="18"/>
+    <path d="M15 14q15 5 30 0M15 32q15-5 30 0M12 23h36"/>
+    <circle cx="45" cy="33" r="10" fill="#a6dcff"/>
+    <path d="m40 33 3 3 6-6"/>`,
+  applications:`<path fill="#fff" d="M17 5h21l9 9v28H17Z"/>
+    <path fill="#a6dcff" d="M38 5v9h9Z"/>
+    <path d="M23 14h8m-8 6h17m-17 6h10m-10 6h6"/>
+    <circle cx="44" cy="33" r="10" fill="#a6dcff"/>
+    <path d="m39 33 3 3 6-6"/>`,
+  interview:`<path fill="#a6dcff" d="M25 16h25q5 0 5 5v11q0 5-5 5h-2v6l-9-6H25q-5 0-5-5V21q0-5 5-5Z"/>
+    <path fill="#fff" d="M14 6h25q5 0 5 5v12q0 5-5 5H24l-9 7v-7h-1q-5 0-5-5V11q0-5 5-5Z"/>
+    <path d="M18 15h17m-17 6h11"/>`
 };
 
 export function startHere(){
@@ -45,8 +70,8 @@ export function startHere(){
       ${groups.map(([name,,items],i)=>`<div class="sj-choices" id="sj-options-${i}" role="group" aria-label="${name}" ${i?'hidden':''}>
         ${items.map(([key,label,art,hint])=>`<button type="button" data-action="journey-start" data-intent="${key}" title="${hint}">
           <img src="/hissy/${art}.svg" alt="" width="64" height="48">
-          ${svg(standard[key][1])}
-          <strong class="sj-friendly">${label}</strong><strong class="sj-formal">${standard[key][0]}</strong>
+          <svg viewBox="0 0 64 48" aria-hidden="true" fill="none" stroke="#214668" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${standardArt[key]}</svg>
+          <strong>${label}</strong>
           <span>${hint}</span></button>`).join('')}
       </div>`).join('')}
     </section>

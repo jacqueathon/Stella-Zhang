@@ -75,7 +75,7 @@ hs-start.sj-start {
 .sj-start .sj-choices button:nth-child(2){background:#fff6e6}
 .sj-start .sj-choices button:nth-child(3){background:#eafaf5}
 .sj-start .sj-choices button:nth-child(4){background:#f3efff}
-.sj-start .sj-choices img {width:68px;height:52px;object-fit:contain}
+.sj-start .sj-choices :is(img,svg) {width:68px;height:52px;object-fit:contain}
 .sj-start .sj-choices strong {font-size:15px;letter-spacing:-.35px}
 .sj-start .sj-choices span {max-width:16ch;font-size:12.5px;color:#415574;text-wrap:balance}
 .sj-start .sj-choices button:is(:hover,[aria-current]) {border-color:#547ae0;box-shadow:0 2px #547ae0;color:#143eb1}
@@ -109,7 +109,7 @@ hs-start.sj-start {
   .sj-start .sj-groups button {font-size:13px;min-height:32px}
   .sj-start .sj-choices {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .sj-start .sj-choices button {padding:4px 1px;border-radius:11px;gap:2px;justify-content:center}
-  .sj-start .sj-choices img {width:40px;height:30px}
+  .sj-start .sj-choices :is(img,svg) {width:40px;height:30px}
   .sj-start .sj-choices strong {font-size:12px;line-height:1.15}
   html:has(hs-start[data-open]) {scroll-padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   body:has(hs-start[data-open]) {padding-bottom:160px}
@@ -134,8 +134,8 @@ hs-start.sj-start {
   .sj-start .sj-groups {left:50px;right:94px}
   .sj-start .sj-choices strong {font-size:clamp(10.5px,3vw,12px)}
 }
-/* Standard echoes the workspace navigation. Hissy keeps the illustrated tiles. */
-html[data-hs-theme=hissy] .sj-choices :is(svg,.sj-formal) {display:none}
+/* Keep the tile geometry shared, including the compact mobile dock. */
+html[data-hs-theme=hissy] .sj-choices svg {display:none}
 html:not([data-hs-theme=hissy]) .sj-start {
   --sj-ink:#213344;
   --sj-blue:#175f92;
@@ -145,7 +145,7 @@ html:not([data-hs-theme=hissy]) .sj-start {
     box-shadow:0 8px 30px #10192321,0 2px 5px #1019230b;
   }
   & .sj-head {background:#343943;color:#fff;border:none}
-  & .sj-head strong,& #sj-question,& .sj-choices :is(.sj-friendly,img) {display:none}
+  & .sj-head strong,& #sj-question,& .sj-choices img {display:none}
   & .sj-head div span {color:#fff;font-weight:600;font-size:16px}
   & .sj-avatar {background:#48515e;border:none;border-radius:9px}
   & .sj-avatar img {content:url('/logo.svg');width:100%}
@@ -157,33 +157,9 @@ html:not([data-hs-theme=hissy]) .sj-start {
   & .sj-groups {background:#edf1f6;border-radius:7px}
   & .sj-groups button {border-radius:5px;color:#47586c}
   & .sj-groups button[aria-pressed=true] {background:#fff;color:#153f63;box-shadow:0 1px 3px #17243324}
-  & .sj-choices button {
-    border-radius:6px;background:#fff;color:var(--sj-ink);
-    box-shadow:none;border-color:#e0e6ed;
-  }
-  & .sj-choices svg {stroke-width:1.75;color:#285d87}
-  & .sj-choices button:is(:hover,[aria-current]) {background:#ecf6ff;border-color:#a0c9e8;color:#134c79}
-  & .sj-choices button[aria-current] {box-shadow:inset 3px 0 #2773a9}
   @media(min-width:1250px){
-    & .sj-chat {gap:0;padding-bottom:7px}
     & .sj-head {padding:11px 12px 11px 17px;gap:10px}
     & .sj-head .sj-avatar {width:34px;height:34px}
-    & .sj-groups {margin:14px 0 6px}
-    & .sj-choices {grid-template-columns:1fr;gap:0}
-    & .sj-choices button {
-      display:grid;grid-template-columns:36px 1fr 14px;align-items:center;text-align:left;
-      gap:3px 11px;padding:14px 9px;border:0;
-    }
-    & .sj-choices button+button::before {
-      content:"";position:absolute;inset:0 9px auto;height:1px;background:#e6ecf2;
-    }
-    & .sj-choices svg {grid-row:1/3;width:36px;height:36px;background:#edf4fa;padding:8px;border-radius:8px}
-    & .sj-choices strong {font-size:14px;letter-spacing:normal}
-    & .sj-choices span {grid-column:2;max-width:none;color:#52657a;font-size:13px}
-    & .sj-choices button::after {
-      content:"";grid-area:1/3/3/4;width:6px;height:6px;
-      border:solid #607890;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
-    }
   }
   @media(min-width:620px) and (max-width:1249px){
     & .sj-head div span {display:block;font-size:14px}
@@ -194,8 +170,6 @@ html:not([data-hs-theme=hissy]) .sj-start {
     & .sj-groups {background:#48515e}
     & .sj-groups button[aria-pressed=false] {color:white}
     & .sj-groups button:focus-visible {outline-color:#a6dcff}
-    & .sj-choices button {gap:5px;padding-block:7px}
-    & .sj-choices strong {text-wrap:balance}
   }
 }
 @media(prefers-reduced-motion:no-preference){
