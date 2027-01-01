@@ -623,3 +623,12 @@ html[data-hs-theme=hissy] .fy-upcoming .fy-row:nth-of-type(3) time span { backgr
   html[data-hs-theme=hissy] .fy-panels .fy-upcoming h2 { font-size:18px }
   html[data-hs-theme=hissy] .fy-upcoming h2::before { display:none }
 }
+
+/* Keep the public link beside Apply, even when the saved label grows. */
+.h-reader .h-actions [data-share-job]{gap:8px;min-width:124px;background:#e9f1ff;border-color:#aec9fb;color:#1648bb}
+.h-reader .h-actions [data-share-job]:hover{background:#dceaff}
+@media(max-width:560px){
+ .h-reader .h-actions:has([data-share-job]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .h-reader .h-actions:has([data-share-job]) [data-hs=save]{grid-column:1/-1;grid-row:2}
+ .h-reader .h-actions :is(.h-btn,.h-primary){padding-inline:6px;min-width:0}
+}

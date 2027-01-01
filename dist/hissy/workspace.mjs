@@ -1,3 +1,4 @@
+import {shareButton,showJobAddress} from '../job-share.mjs';
 import {employerFacts,factsCard,dutiesCard,storyCard,watchStory} from './vacancy.mjs';
 // An alternative presentation of the existing workspace. The native panel owns
 // the job lifecycle, request policy, entitlement checks and user actions.
@@ -90,7 +91,7 @@ function layout(job,icon){
     ${button('guide',icon('info')+' Hissy’s guide','h-guide')}</div>
     <div class="h-title">${companyLogo(job.company,job.domain)}
       <div><h1 tabindex="-1">${esc(job.title)}</h1><div class="h-by"><strong>${esc(job.company)}</strong> · ${icon('pin')} ${esc(job.location||'Location not listed')}${job.date?' · '+esc(job.date):''}</div></div>
-      <div class="h-actions">${button('save',icon('bookmark')+'Save job','h-btn')}${apply(true)}</div>
+      <div class="h-actions">${button('save',icon('bookmark')+'Save job','h-btn')}${shareButton(job,'h-btn')}${apply(true)}</div>
       <div class="h-chips">${[job.salary,job.workMode,job.employment].map(s=>chip(s)).join('')}<span data-h-meta></span>
         ${button('visa','H-1B history','h-chip amber')}${button('fit','My fit','h-chip green')}${button('timeline','Timeline','h-chip green')}</div></div>
     <div class="h-grid"><div class="h-left">
@@ -168,6 +169,7 @@ export function workspace({icon,getState,openModal,task,search}){
     previous?.removeAttribute('aria-current');
     jobs?.setAttribute('aria-current','page');
     main.before(page);
+    const restoreAddress=showJobAddress(find('.h-actions [data-share-job]'));
     if(live){
       activePanel=source;
       host.classList.add('h-selected');
@@ -304,6 +306,7 @@ export function workspace({icon,getState,openModal,task,search}){
       lookup?.abort();
       observer.disconnect();lifetime.disconnect();
       if(close!==closeView)return;
+      restoreAddress?.();
       activePanel=null;close=null;
       jobs?.removeAttribute('aria-current');
       previous?.setAttribute('aria-current','page');

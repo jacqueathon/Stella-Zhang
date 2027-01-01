@@ -1,3 +1,4 @@
+import {shareButton} from './job-share.mjs';
 import {readingBrief} from './job-reading.mjs';
 import {hydraIntel} from './hydra-intel.mjs';
 import {opportunity,reportControl} from './job-demand.mjs';
@@ -79,7 +80,7 @@ export function jobPath(job,actions='',back='',onDemand=false){
     <p data-next-step>${back?'Check that this archived vacancy is still open before preparing your application.':'Check eligibility and tailor one CV bullet to a requirement in the posting.'}</p>
     <p data-question hidden></p>
     ${back?"":workplace(name,job.title)}
-    <div class="z-actions">${actions}</div>
+    <div class="z-actions">${actions}${shareButton(back?{...job,archive:true}:job)}</div>
     <h4 class="z-step"><span>5</span>Who to contact</h4>
     <div data-role-contact class="role-contact"></div>
     <dl class="z-contacts">

@@ -1,4 +1,5 @@
 import {escapeHtml as esc, safeUrl} from './core.mjs';
+import {shareButton,showJobAddress} from './job-share.mjs';
 import {compareRole,loadCareerModel} from './career-coach.mjs';
 
 const tidy=s=>String(s??'').replace(/\s+/g,' ').trim();
@@ -66,6 +67,7 @@ function present(panel,context,origin,onDispose){
   const title=source.getAttribute('role-title'),company=source.getAttribute('employer');
   const location=text(query(host,'.feed-copy > p'));
   const post=safeUrl(query(panel,'.z-actions a')?.href);
+  const postingLabel=panel.hasAttribute('data-saved-role')?'Check posting':'Apply now';
   const save=query(host,'[data-action="save-posting"]');
   const contacts=query(panel,'[data-action="job-network"]');
   const capturedTop=window.scrollY;
@@ -87,7 +89,8 @@ function present(panel,context,origin,onDispose){
       <div><h2 id="jb-role">${esc(title)}</h2><span>${esc(company)} · ${esc(location)}</span></div>
     </section>
     <section class="jb-buttons">
-      ${post.startsWith('https:')?`<a href="${esc(post)}" target="_blank" rel="noopener noreferrer" aria-label="View posting at ${esc(company)} (opens in a new tab)">View posting ${icon('external')}</a>`:''}
+      ${post.startsWith('https:')?`<a href="${esc(post)}" target="_blank" rel="noopener noreferrer" aria-label="${postingLabel} at ${esc(company)} (opens in a new tab)">${postingLabel} ${icon('external')}</a>`:''}
+      ${shareButton({url:panel.dataset.posting||panel.dataset.matchUrl||post})}
       ${save?`<button type="button" data-jb="save">${icon('bookmark')}<span aria-live="polite"></span></button>`:''}
     </section>
     <nav class="jb-switch" aria-label="Job brief sections">
@@ -153,6 +156,7 @@ function present(panel,context,origin,onDispose){
   function dispose(restore=true,keepOpen=false){
     if(done)return;
     done=true;
+    restoreAddress?.();
     observer.disconnect();
     if(dlg.open)dlg.close();
     if(!keepOpen)panel.open=false;
@@ -195,6 +199,7 @@ function present(panel,context,origin,onDispose){
   });
   update();
   dlg.showModal();
+  const restoreAddress=showJobAddress(get('.jb-buttons [data-share-job]'));
   return dispose;
 }
 

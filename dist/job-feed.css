@@ -196,3 +196,5 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 #job-feed .z-beta small { display: block; margin-top: .65rem; }
 #job-feed .z-beta label:not([hidden]) { display: block; margin-top: .8rem; }
 #job-feed .z-beta select { display: block; max-width: 100%; width: 100%; margin-top: .3rem; }
+.z-actions [data-share-job]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border:1px solid #abc6df;border-radius:10px;background:#eff6ff;color:#173f65;font:inherit;font-weight:700;cursor:pointer}
+.z-actions [data-share-job]:hover{background:#dfedfc}
