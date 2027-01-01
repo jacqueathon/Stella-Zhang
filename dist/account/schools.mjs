@@ -74,10 +74,6 @@ export function installSchoolPicker(form, resume = {}){
       form.elements[field].focus();
     } else summary.focus();
   }
-  function render(module,sections) {
-    module.showReview(form,out,module.reviewOptions(sections),finish);
-    tools.open=true;
-  }
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
     resume.reading?.(false);
@@ -105,10 +101,8 @@ export function installSchoolPicker(form, resume = {}){
           .then(([doc,bytes])=>doc.readResumeFile(f.name,new Uint8Array(bytes))) : f.text();
       const [module,value]=await Promise.all([import('./resume-review.mjs'),read]);
       if(ticket!==revision)return;
-      const sections=module.sectionsForReview(value);
-      if(sections.length)render(module,sections);
-      else suggest(value.slice(0,12000));
-      module.showWorkHistory(form,out,value);
+      module.showResumeReview(form,out,value,finish);
+      tools.open=true;
       resume.file?.(value);
     }catch{
       if(ticket!==revision)return;

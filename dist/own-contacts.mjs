@@ -95,8 +95,8 @@ export function connectionRows(contacts) {
 }
 
 // A short, editable check-in note. Template only; nothing is sent.
-export function checkInDraft(contact, profile) {
-  if (['Found online','Classmate or alumni','Other'].includes(contact.met)) return connectionDraft(contact, profile || {});
+export function checkInDraft(contact, profile, cue) {
+  if (['Found online','Classmate or alumni','Other'].includes(contact.met)) return connectionDraft(contact, profile || {},cue);
   const first = contact.name.split(' ')[0], me = String(profile?.name || '').split(' ')[0];
   const opener = {
     'Met at an event': 'it was good to meet you recently',
@@ -104,7 +104,11 @@ export function checkInDraft(contact, profile) {
     'Introduced by someone': 'thank you for making time after the introduction',
     'Recruiter I spoke with': 'thank you for speaking with me',
   }[contact.met] || 'I hope you are well';
+  if(cue){
+    const personalised='Hi '+first+', '+opener+'. I’d love to hear about '+cue.topic+'. Could we chat for 15 minutes?';
+    return personalised.length<=200?personalised:connectionDraft(contact,profile||{},cue);
+  }
   const focus = String(profile?.focus || '').toLowerCase();
   const note = `Hi ${first}, ${opener}. I’m exploring ${focus || 'my next step'} and would value 15 minutes to hear about your work at ${contact.company}.${me ? ` Thanks, ${me}` : ''}`;
-  return note.length <= 200 ? note : connectionDraft(contact, profile || {});
+  return note.length <= 200 ? note : connectionDraft(contact, profile || {},cue);
 }

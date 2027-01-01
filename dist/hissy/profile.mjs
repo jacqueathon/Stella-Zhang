@@ -48,7 +48,7 @@ export function mountProfile({form, owner, client, active, available}) {
     closeReview();
     const ticket = ++current;
     review.hidden = false;
-    review.textContent = 'Looking for education and projects…';
+    review.textContent = 'Looking for education, projects, roles and skills…';
     review.focus();
     try {
       const [reader, text] = await Promise.all([
@@ -57,8 +57,8 @@ export function mountProfile({form, owner, client, active, available}) {
       ]);
       if (!valid(ticket)) return;
       if (!text) throw Error('Copy unavailable');
-      const sections = reader.sectionsForReview(text);
-      reader.showReview(form, review, reader.reviewOptions(sections), field => {
+      tools.open = false;
+      reader.showResumeReview(form, review, text, field => {
         closeReview();
         if (!field) return trigger.focus();
         byId('profile-options').open = true;
@@ -208,7 +208,7 @@ export function mountProfile({form, owner, client, active, available}) {
       tools.open = true;
       tools.querySelector('summary').focus();
     };
-    helpLine.textContent = 'Choose a file to review your education and projects. You’ll decide whether to save the résumé text.';
+    helpLine.textContent = 'Choose a file to review your education, projects, roles and skills. You’ll decide whether to save the résumé text.';
     start.setAttribute('aria-describedby', 'resume-explanation');
     start.addEventListener('click', chooseFile);
     check();

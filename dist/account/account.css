@@ -69,8 +69,13 @@ button { background: var(--primary); border-color: var(--primary); border-radius
 #workspace .resume-choice label { display:flex; align-items:center; gap:.55rem; margin:.75rem 0 0; cursor:pointer; }
 #workspace .resume-choice input[type=checkbox] { width:1.15rem; height:1.15rem; min-height:0; margin:0; padding:0; accent-color:var(--primary); }
 #school-options { overflow-wrap:anywhere; }
-#school-options .resume-work { margin-top:1rem; border-top:1px solid var(--line); }
-#school-options .resume-work li { margin-bottom:.5rem; }
+#workspace .resume-skills { display:flex; flex-wrap:wrap; gap:.5rem; min-width:0; margin:1rem 0 0; border:0; padding:0; }
+#workspace .resume-skills legend { font-size:.93rem; font-weight:650; margin-bottom:.45rem; padding:0; }
+#workspace .resume-skills label { border:1px solid var(--line); background:white; padding:.5rem .75rem; min-height:44px; margin:0; border-radius:.8rem; }
+#workspace .resume-skills label:has(:checked) { border-color:var(--primary); color:var(--primary); background:var(--soft); }
+#workspace .resume-skills input { flex-shrink:0; }
+#workspace .resume-work { margin-top:1rem; border-top:1px solid var(--line); }
+#workspace .resume-work li { margin-bottom:.5rem; }
 #profile-error { color:#962818; }
 #skill-tools { border-top:1px solid var(--line); margin-top:1rem; padding-top:1rem; }
 #skill-tools summary, #school-tools summary { color:var(--primary); font-weight:600; cursor:pointer; }

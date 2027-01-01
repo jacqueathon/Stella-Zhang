@@ -1,3 +1,4 @@
+import {contactCue} from './network-topics.mjs';
 // Markup for contacts the student adds: the add / edit form and the detail dialog.
 // app.mjs owns state and click handling. Every value is escaped here.
 import {escapeHtml as esc, safeUrl} from './core.mjs';
@@ -32,14 +33,15 @@ export function contactForm(contact, industries = [], preset = {}) {
 }
 
 // helpers: {avatar, icon, pill, date}
-export function contactDetail(contact, {profile, draft, saved, helpers}) {
+export function contactDetail(contact, {profile, draft, saved, helpers, cue}) {
   const {avatar, icon, pill, date} = helpers;
   const url = safeUrl(contact.url);
-  const note = draft ?? checkInDraft(contact, profile);
+  const note = draft ?? checkInDraft(contact, profile,cue);
   return `<div class="person-row">${avatar(contact, 'big')}<div class="info"><strong>${esc(contact.title)}</strong><small>${esc([contact.company, contact.city].filter(Boolean).join(' · '))}</small></div>${pill('Your contact', 'teal')}</div>
     <div class="detail-grid"><div class="detail-item"><small>How you know them</small><strong>${esc(contact.met)}</strong></div><div class="detail-item"><small>Industry</small><strong>${esc(contact.industry)}</strong></div>
       <div class="detail-item"><small>${contact.eventTitle ? 'Met at' : 'Added'}</small><strong>${esc(contact.eventTitle || date(contact.lastChecked))}</strong></div><div class="detail-item"><small>LinkedIn</small><strong>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open profile ↗</a>` : 'Not added'}</strong></div></div>
     ${contact.notes ? `<h3>Your notes</h3><p>${esc(contact.notes)}</p>` : ''}
+    ${contactCue(cue,contact)}
     <h3>Check-in note</h3><p class="facts">A starting point based on how you know them. Rewrite it in your own words before sending.</p>
     <textarea class="draft-area" id="connectionDraft" data-draft="connection" data-person="${esc(contact.id)}" maxlength="200" aria-label="Check-in note">${esc(note)}</textarea>
     <div class="draft-actions"><small id="draftCount">${note.length}/200 characters · Draft, not sent</small><button class="btn outline small" data-action="copy" data-target="connectionDraft">${icon('copy')} Copy draft</button></div>

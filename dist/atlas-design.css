@@ -203,6 +203,12 @@ input:not([type=checkbox]):not([type=file]), select, textarea { border-color: #8
 }
 .coffee a{color:#164e78;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .coffee-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.coffee .coffee-cue:not([hidden]){display:grid;gap:6px;padding:13px 16px 10px;border-radius:9px;border-left:3px solid #326799;background:#edf5fc}
+.coffee .coffee-cue small{font-weight:700;color:#24517c}
+.coffee .coffee-cue p{margin:0;font-size:15px;line-height:1.5;color:#1b364e}
+.coffee .coffee-cue .text-button{justify-self:start;min-height:36px;padding:4px 0;color:#164e78;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.coffee .coffee-cue .text-button:focus-visible{outline:3px solid #3674c0;outline-offset:3px}
+html[data-hs-theme=hissy] .coffee .coffee-cue{border-radius:14px;border-color:#4166cf;background:#edf2ff}
 .coffee-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 @media(max-width:540px){.coffee :is(input,select,textarea){font-size:16px}}
 

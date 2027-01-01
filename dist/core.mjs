@@ -26,10 +26,16 @@ function conversationTopic(person,profile){
   return {role, at, subject, interest:goal?' I’m exploring '+goal+'.':''};
 }
 
-export function connectionDraft(person,profile){
+export function connectionDraft(person,profile,cue){
   const {at,subject,interest}=conversationTopic(person,profile);
   const first=givenName(person.name),me=givenName(profile.name);
   const hello=(first?'Hi '+first:'Hello')+(me?', I’m '+me+'.':'!');
+  if(cue){
+    const line=' I’d love to hear about '+cue.topic;
+    const notes=[hello+line+at+'. Could we connect?',hello+line+'. Could we connect?',
+      'Hello! I’m interested in '+cue.label+'. Would you be open to connecting?'];
+    return notes.find(note=>note.length<=200);
+  }
   return [
     hello+interest+' I’d love to learn about '+subject+at+'. Could we connect?',
     hello+' I’d love to learn about '+subject+at+'. Could we connect?',
@@ -38,10 +44,11 @@ export function connectionDraft(person,profile){
   ].find(note=>note.length<=200);
 }
 
-export function followupDraft(person,profile){
+export function followupDraft(person,profile,cue){
   const {role,at,subject,interest}=conversationTopic(person,profile);
   const first=givenName(person.name);
   const intro='Thanks for connecting'+(first?', '+first:'')+'!';
+  if(cue)return intro+' '+cue.question;
   const question=/\b(recruiter|recruiting|talent acquisition)\b/i.test(role)
     ? 'What is one way a candidate can demonstrate relevant experience?'
     : /\b(marketing|campaigns?|advertising)\b/i.test(role)

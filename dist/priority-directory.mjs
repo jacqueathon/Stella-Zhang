@@ -1,3 +1,4 @@
+import {networkEvidence,conversationCue,roleTopics} from './network-evidence.mjs';
 import {leadershipSources} from './directory-source-policy.mjs';
 import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
@@ -74,6 +75,7 @@ export function directoryPeople(base,rows){
 }
 
 export function prioritise(people,profile,saved=[],live=[],today=Date.now(),ratings=undefined){
+  const topics=networkEvidence(profile);
   const target=[profile.roles,profile.focus,profile.goal,...(profile.skills||[])].join(' ');
   const directions=groups(target), terms=tokens(target), industries=groups(profile.industries);
   const employerMap=jobs=>new Map(jobs.filter(j=>j?.company).slice().reverse().map(j=>[normCompany(j.company),j]));
@@ -96,7 +98,11 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
     else if(match)add(32,'Live match · '+match.title);
     const shared=fields.find(g=>directions.includes(g));
     const keyword=[...tokens(evidence)].find(t=>terms.has(t));
+    const cue=conversationCue(topics,person);
+    // A reviewed work example can supply a missing link. Do not count the
+    // same profile signal twice or turn a related tool into a strong lead.
     if(shared||keyword)add(22,'Profile overlap · '+(shared||keyword));
+    else if(cue)add(cue.exact?16:8,cue.reason);
     const related=fields.find(g=>groups([job?.title,match?.title].join(' ')).includes(g));
     if(related)add(12,'Role overlap · '+related);
     if(!job&&!match){
@@ -115,7 +121,7 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
     // An employer, its sector and a location alone cannot establish a strong connection.
     if(!(known||introduced||shared||keyword||related||school||rated))points=Math.min(points,strongMatchPoints-1);
     const stale=!(Date.parse(person.lastChecked)<=today && today-Date.parse(person.lastChecked)<120*86400000);
-    return {...person,priority:{points:stale?Math.floor(points/2):points,reasons,stale}};
+    return {...person,priority:{...(cue?{topics:roleTopics(topics,person.title),cue}:{}),points:stale?Math.floor(points/2):points,reasons,stale}};
   }).sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));
 }
 

@@ -1,4 +1,4 @@
-import {escapeHtml as e,safeUrl} from './core.mjs';
+import {escapeHtml as e,safeUrl,connectionDraft,followupDraft} from './core.mjs';
 import {careerPaths,compareRole,direction,loadCareerModel,outreach,relevant,skillPatterns} from './career-coach.mjs';
 import {recommend} from './career-research.mjs';
 import {evidenceFor} from './intel.mjs';
@@ -55,8 +55,11 @@ function renderContacts(model,{profile,people,jobs}) {
       <button class="text-button" data-action="person" data-id="${e(x.id)}">Contact details</button>`)).join('')||empty);
 }
 
-function renderConversation(model,{profile,person}) {
-  const {note:message,follow,questions}=outreach(model,profile,person);
+function renderConversation(model,{profile,person,cue}) {
+  const fallback=outreach(model,profile,person);
+  const message=cue?connectionDraft(person,profile,cue):fallback.note;
+  const follow=cue?followupDraft(person,profile,cue):fallback.follow;
+  const questions=cue?[cue.question,...fallback.questions.slice(1)]:fallback.questions;
   return `<h3>${e(person.name)} · ${e(person.company)}</h3>
     ${note('Contact snapshot · '+person.lastChecked+' · Verify their current role first.')}
     ${source(person.sourceUrl,'Check public profile')}

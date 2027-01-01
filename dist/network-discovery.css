@@ -34,3 +34,6 @@ html[data-hs-theme=hissy] .nd { --nd-accent:#2850cf }
 .nd [hidden] { display:none!important }
 .nd :is(button,a,input,select):focus-visible { outline:3px solid var(--nd-accent);outline-offset:3px }
 @media(max-width:520px){.nd .nd-controls,.nd .nd-card { padding:14px }.nd .nd-chips button { min-height:42px }.nd .nd-card .btn { width:100% }}
+.nd-card .nd-cue {font-size:.9rem;line-height:1.45;padding:8px 0;overflow-wrap:anywhere}
+.nd-card .nd-cue summary {color:#2457ac;font-weight:650;cursor:pointer}
+.nd-card .nd-cue p {margin:6px 0}
