@@ -1,0 +1,152 @@
+/* Shared by the account page and the two dashboard themes. */
+#signup-consent, #resume-consent {
+  --permission-ink: #192e50;
+  --permission-copy: #425778;
+  --permission-blue: #214fd1;
+  color: var(--permission-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#signup-consent {
+  margin: 1.15rem 0;
+  background: #f5f8ff;
+  border: 1px solid #d7e3f6;
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+}
+#signup-consent h2 { font-size: 1.05rem; font-weight: 800; margin: 0; }
+#signup-consent p, #resume-consent .permission-body p {
+  margin: .45rem 0;
+  color: var(--permission-copy);
+  line-height: 1.5;
+  font-size: .92rem;
+}
+#signup-consent a, #resume-consent a {
+  color: var(--permission-blue);
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  font-weight: 700;
+}
+:is(#signup-consent, #resume-consent) label.permission-line {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  margin: .8rem 0 0;
+  font-size: .96rem;
+  line-height: 1.45;
+  font-weight: 650;
+  color: var(--permission-ink);
+  cursor: pointer;
+}
+:is(#signup-consent, #resume-consent) label.permission-line input[type="checkbox"] {
+  flex: 0 0 1.24rem;
+  width: 1.24rem;
+  height: 1.24rem;
+  min-height: 0;
+  appearance: auto;
+  padding: 0;
+  margin: .08rem 0 0;
+  accent-color: var(--permission-blue);
+  cursor: pointer;
+}
+#signup-consent .permission-line:first-of-type {
+  border-top: 1px solid #d7e3f6;
+  padding-top: .85rem;
+}
+#resume-consent {
+  box-sizing: border-box;
+  inset: 0;
+  height: fit-content;
+  animation: none;
+  width: min(calc(100vw - 1.5rem), 28.5rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #d5e2f5;
+  border-radius: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  font: 1rem/1.5 HSNunito, system-ui, sans-serif;
+  box-shadow: 0 25px 90px #081c4738;
+}
+#resume-consent::backdrop { background: rgb(15 32 62 / .5); backdrop-filter: blur(4px); }
+#resume-consent .permission-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf3ff;
+  padding: .7rem 1.2rem .6rem .2rem;
+  gap: .15rem;
+}
+#resume-consent .permission-hero img {
+  width: 52%;
+  height: auto;
+  margin-left: -5%;
+}
+#resume-consent .permission-hero p {
+  position: relative;
+  margin: 0;
+  color: #1c3865;
+  background: white;
+  border: 1.6px solid #233454;
+  box-shadow: 0 3px #c4d6f0;
+  border-radius: 18px;
+  padding: .7rem .95rem;
+  font-size: 1.02rem;
+  line-height: 1.25;
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
+#resume-consent .permission-hero p::before {
+  content: '';
+  position: absolute;
+  height: .75rem;
+  width: .75rem;
+  border-left: inherit;
+  border-bottom: inherit;
+  background: inherit;
+  left: -.46rem;
+  top: 46%;
+  transform: rotate(45deg);
+}
+#resume-consent .permission-body { padding: clamp(1rem, 5vw, 1.55rem); }
+#resume-consent h2 {
+  margin: 0;
+  font: 800 clamp(1.2rem, 5vw, 1.45rem)/1.2 HSNunito, system-ui, sans-serif;
+  letter-spacing: -.025em;
+  color: var(--permission-ink);
+}
+#resume-consent label.permission-line {
+  margin: 1.1rem 0 .85rem;
+  background: #f3f7ff;
+  border: 1px solid #cfdef5;
+  border-radius: 13px;
+  padding: .9rem;
+}
+#resume-consent .permission-body p.permission-note { font-size: .83rem; }
+#resume-consent .permission-body p[role=alert] { color: #9b2533; }
+#resume-consent .permission-actions { display: flex; gap: .75rem; margin-top: 1.2rem; }
+#resume-consent button {
+  flex: 1;
+  margin: 0;
+  border: 1.5px solid var(--permission-blue);
+  border-radius: 12px;
+  background: white;
+  color: var(--permission-blue);
+  cursor: pointer;
+  min-height: 46px;
+  padding: .6rem .35rem;
+  font: inherit;
+  font-weight: 800;
+}
+#resume-consent #resume-continue { background: var(--permission-blue); color: white; }
+#resume-consent #resume-continue:disabled { background: #e5ebf6; border-color: #e5ebf6; color: #526480; opacity: 1; cursor: default; }
+#resume-consent button:enabled:hover { box-shadow: 0 2px 0 #243e88; }
+:is(#signup-consent, #resume-consent) :focus-visible { outline: 3px solid #2353d5; outline-offset: 3px; }
+@media (max-width: 380px) {
+  #resume-consent .permission-hero p { font-size: .93rem; padding: .65rem; }
+  #signup-consent { padding: .9rem; }
+}

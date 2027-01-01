@@ -55,6 +55,7 @@ import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
 import {createCompanyPackages} from './company-app.mjs';
+import {askResumePermission} from './account/matching-consent.mjs';
 import {customerProfile} from './account/profile.mjs';
 import {reviewedContacts} from './reviewed-people.mjs';
 import {prioritise,savedRoles,directoryPeople} from './priority-directory.mjs';
@@ -108,6 +109,11 @@ let profileDraftBaseline=null,pendingProfileSwitch=null;
 const sessionWarning='Tasks are kept for this session only. Browser storage is unavailable; export progress before closing.';
 const workspaceUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('hydra-stack-demo-workspaces'):null;
 let customer = null;
+let approveCompanyFile;
+let profileImportRevision = 0;
+function approveImport(currentFile) {
+  return customer ? approveCompanyFile?.(currentFile) : askResumePermission({demo:true, current:currentFile});
+}
 // The dashboard and planner both refresh the widget from the current workspace.
 const taskWidget=tasks=>renderTaskWidget(tasks,customer&&state.leads);
 let cloud,resumeVault,accountHistory;
@@ -675,6 +681,7 @@ function home(){
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div>${archivedSkills(j,state.profile)}<div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${view==='jobs'?'Job brief':dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
 // Company packages: network first, then research, resumes and interview prep for one employer.
 const companies=createCompanyPackages({document,modal,openModal,toast,saveTask,owner:()=>current,state:()=>state,today:localDay,write:writeWorkspace,clipboard:()=>navigator.clipboard,
+  approveImport,
   resumeVaultPanel:()=>resumeVault?.panel()||'',
   syncResume:()=>resumeVault?.schedule(),
   known:()=>[state.contacts||[],linkedPeople()],
@@ -2128,13 +2135,20 @@ document.addEventListener('change',async e=>{
    toast(!changed?'This lead is no longer saved.':stage?'Progress updated by you':'Referral status recorded by you');
  }
 }if(e.target.id==='resumeFile'){const f=e.target.files[0];if(!f)return;if(f.size>100000||!f.name.toLowerCase().endsWith('.txt')){toast('Choose a plain-text .txt file under 100 KB.');e.target.value='';return;}const form=e.target.closest('form'),profileId=current;
+ const revision=++profileImportRevision;
+ const sameProfile=()=>revision===profileImportRevision && current===profileId && form.isConnected && form===$('#profileForm');
  try{
+   const sameFile=()=>sameProfile() && e.target.files[0]===f;
+   const permitted=await approveImport(sameFile);
+   if(!sameFile())return;
+   e.target.value='';
+   if(!permitted)return;
    const text=await f.text();
-   if(current!==profileId || !form.isConnected || form!==$('#profileForm'))return;
+   if(!sameProfile())return;
    form.elements.resume.value=text.slice(0,15000);
    toast('Text imported. Save your profile to keep it.');
  }catch{
-   if(current===profileId && form.isConnected)toast('The file could not be read. Try importing it again.');
+   if(sameProfile())toast('The file could not be read. Try importing it again.');
  }}});
 document.addEventListener('submit',async e=>{
  const form=e.target;
@@ -2324,7 +2338,7 @@ document.addEventListener('submit',async e=>{
  toast('Dossier ready. Check the details against the organiser’s page.');
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateEventList();});
-export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel, readCareerHistory) {
+export async function mountCustomer(id, values, showJobs=false, fetchJobs, lookupPeople, readHistory, readTitles, styleStore, syncRequest, resumeRequest, requestPlan, readWaves, readActivity, readIntel, readCareerHistory, approveFile) {
   const version = ++uiVersion;
   clearResearch();
   configureHistory(readHistory);
@@ -2334,6 +2348,7 @@ export async function mountCustomer(id, values, showJobs=false, fetchJobs, looku
   searchPeople = lookupPeople;
   feedSearch = {};
   customer = customerProfile(id, values);
+  approveCompanyFile = approveFile;
   configureOutlook(customer,readTitles);
   configureWaves(readWaves);
   configureJobContext(readActivity);

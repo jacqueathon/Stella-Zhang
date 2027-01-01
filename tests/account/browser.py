@@ -60,10 +60,10 @@ def run():
             for context in (desktop, mobile):
                 context.route(re.compile(r"^https?://(?!" + re.escape(service.url.split("//")[1]) + r"/)"), lambda r: r.abort())
             page.goto(service.url + '/demo/')
-            page.get_by_role("button", name="Explore as Alex").click()
+            page.get_by_role("button", name="Explore as Maya").click()
             # The demo chooser persists the profile on onboarding. Plant a distinct old progress value as well.
-            demo_key = "hydra-stack-demo-v1:alex"
-            demo_record = '{"profile":{"id":"alex"},"leads":{},"drafts":{"fixture":"demo-only-marker"}}'
+            demo_key = "hydra-stack-demo-v1:maya"
+            demo_record = '{"profile":{"id":"maya"},"leads":{},"drafts":{"fixture":"demo-only-marker"}}'
             page.evaluate("([k,v]) => localStorage.setItem(k,v)", [demo_key, demo_record])
             page.goto(service.url)
             page.get_by_role("link", name="Start your workspace", exact=True).first.click()
@@ -74,7 +74,13 @@ def run():
             passed("business homepage → signup, 1440 × 900, no horizontal overflow")
             page.get_by_label("Email", exact=True).fill(A)
             page.get_by_label("Password", exact=True).fill(PASSWORD)
-            page.get_by_role("button", name="Sign up", exact=True).click()
+            page.locator("#terms-accepted").check()
+            page.locator("#matching-accepted").check()
+            with page.expect_request("**/auth/v1/signup*") as signup:
+                page.get_by_role("button", name="Sign up", exact=True).click()
+            assert signup.value.post_data_json["data"] == {
+                "matching_notice_version": "2027-01-01.1", "accepted_job_matching": True, "accepted_terms": True
+            }
             status(page, "Check your email")
             assert not page.locator("#workspace").is_visible() and not service.rows
             passed("signup pending confirmation, no workspace created")
@@ -87,6 +93,7 @@ def run():
             page.get_by_label("Career goal").fill("A career goal")
             page.get_by_label("Career focus").select_option(label="Marketing & growth")
             page.get_by_label("Skills (comma separated)").fill("Marketing, Campaigns")
+            page.locator("#profile-options > summary").click()
             page.get_by_label("Preferred location").select_option(label="Orange County")
             page.get_by_label("Graduation month (optional)").fill("2027-08")
             page.get_by_label("Next step").fill("A next step")
@@ -106,14 +113,15 @@ def run():
             expect(page.get_by_label("Skills (comma separated)")).to_have_value("Marketing, Campaigns")
             passed("confirmed signup opened onboarding and the first save opened the dashboard")
             phone.goto(service.url)
-            phone.get_by_role("link", name="Sign in", exact=True).first.click()
+            # Wait for the guest header that replaces the initial static links.
+            phone.locator('.user a[href="/account/"]').click()
             sign_in(phone, A, "wrong-password")
             status(phone, "Request unsuccessful")
             expect(phone.locator("#dashboard")).to_be_hidden()
             sign_in(phone, A)
             summary = phone.locator(".customer-menu summary")
             expect(summary).to_contain_text("Jacqueathon")
-            expect(phone.locator("#main")).to_contain_text("A career goal")
+            expect(phone.locator("#main")).to_contain_text("Welcome back, Jacqueathon")
             expect(phone.locator(".home-jobs")).to_contain_text("Assistant Brand Manager")
             layout(phone, 390)
             summary.click()
@@ -259,8 +267,9 @@ def run():
                 content_type="text/javascript", body="export const projectUrl='', publicKey='';"))
             phone.reload()
             expect(phone.locator("#account-title")).to_contain_text("Accounts are unavailable here")
+            phone.locator("#account-fallback a").click()
             phone.get_by_role("link", name="Explore the interactive demo").click()
-            expect(phone.get_by_role("button", name="Explore as Alex")).to_be_visible()
+            expect(phone.get_by_role("button", name="Explore as Maya")).to_be_visible()
             passed("unconfigured customer route closed safely; original demo remained accessible")
             mobile.close()
             desktop.close()

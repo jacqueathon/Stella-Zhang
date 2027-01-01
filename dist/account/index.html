@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/standard-brief.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/hissy/theme.css"><script src="/hissy/theme.js"></script>
 <link rel="stylesheet" href="/hissy/profile.css">
+<link rel="stylesheet" href="/account/consent.css">
 <link rel="stylesheet" href="/student-start.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/job-journey.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/market-radar.css" media="not all" data-dashboard-style>
@@ -33,6 +34,15 @@
 <form id="login"><label>Email<input name="email" type="email" autocomplete="username" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" aria-describedby="password-help" required></label>
 <p class="field-help" id="password-help" hidden>Use at least 8 characters.</p>
+<section id="signup-consent" aria-labelledby="consent-title" hidden>
+  <h2 id="consent-title">Job matching and consent</h2>
+  <p>HydraStack compares your skills, experience and preferences with job requirements. Uploading a résumé and completing the questionnaire are optional.</p>
+  <p>Your original file remains on this device. Saved résumé text and questionnaire responses sync to your account by default. <a href="/terms/#matching" target="_blank" rel="noopener">How we use your information</a></p>
+  <label class="permission-line"><input type="checkbox" id="terms-accepted" autocomplete="off">
+    <span>I agree to HydraStack’s <a href="/terms/" target="_blank" rel="noopener">Terms and Conditions</a>.</span></label>
+  <label class="permission-line"><input type="checkbox" id="matching-accepted" autocomplete="off">
+    <span>I consent to HydraStack using my résumé information and questionnaire responses to match me with relevant job opportunities.</span></label>
+</section>
 <button id="submit-login">Sign in</button></form>
 <button id="mode" class="secondary">Create an account</button>
 <button id="reset" class="secondary">Send password reset email</button>
@@ -132,7 +142,9 @@
   <p id="profile-error" role="alert" hidden></p>
   <button>Save workspace</button>
 </form>
-<div id="settings" hidden><button id="settings-reset">Send password reset email</button></div>
+<div id="settings" hidden><button id="settings-reset">Send password reset email</button>
+  <p><a href="/terms/" target="_blank" rel="noopener">Terms and Conditions</a> · <a href="/terms/#choices" target="_blank" rel="noopener">Your data choices</a></p>
+</div>
 <button id="reload" class="secondary" hidden>Reload saved workspace</button>
 <button id="logout" class="secondary">Sign out</button></section>
 <noscript>Enable JavaScript to access your account.</noscript>

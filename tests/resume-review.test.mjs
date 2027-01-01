@@ -110,7 +110,8 @@ test('the optional shortcut opens the picker and a replacement file discards pen
   const result={setAttribute(){}};
   const tools={querySelector:()=>({}),after:p=>assert.equal(p,result)};
   const controls={'school-file':file,'school-options':out,'school-tools':tools,'school-source':{},'profile-options':{},'resume-start':{}};
-  const reset=installSchoolPicker({querySelector:s=>controls[s.slice(1)],ownerDocument:{createElement:()=>result}});
+  const reset=installSchoolPicker({querySelector:s=>controls[s.slice(1)],ownerDocument:{createElement:()=>result}},
+    {approve:async current=>current()});
   controls['resume-start'].onclick();
   assert.equal(controls['profile-options'].open,true);
   assert.equal(tools.open,true);
@@ -122,13 +123,15 @@ test('the optional shortcut opens the picker and a replacement file discards pen
   let done;
   file.files=[{name:'old.txt',size:10,text:()=>new Promise(resolve=>{done=resolve})}];
   const pending=file.onchange();
+  await Promise.resolve();
   file.files=[{name:'other.bin',size:12}];
   await file.onchange();
-  const warning=out.textContent;
+  const warning=result.textContent;
   assert.match(warning,/txt/);
   done(sample);
   await pending;
-  assert.equal(out.textContent,warning);
+  assert.equal(result.textContent,warning);
+  assert.doesNotMatch(out.textContent,/University of California/);
   reset();
   assert.equal(out.textContent,'');
   assert.equal(file.value,'');
