@@ -472,6 +472,7 @@ html[data-hs-theme=hissy] .shell .h-title .company-mark{height:76px;width:76px;b
 .h-grid .h-story{--paper:#e7f4ff;--edge:#c6e2fb;padding-top:29px;padding-bottom:29px}
 .h-grid .h-fit{--paper:#e7faed;--edge:#c3ecd3}
 .h-grid .h-plan{--paper:#fff5e0;--edge:#f6e5bf}
+.h-grid .h-next{--paper:#f5f9e5;--edge:#e0e9bf}
 .h-grid .h-comic{--paper:#ffebed;--edge:#fad9de;box-shadow:none;padding:14px 28px}
 /* The reader already carries the brief when full source details expand. */
 #main.h-source .z-path hydra-intel{display:none}

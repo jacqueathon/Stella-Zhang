@@ -12,8 +12,8 @@
 .hs-prep{background:#fff5e0;border-color:#f2e4bb;box-shadow:0 3px #f5edd6}
 .hs-prep strong,.hs-question{display:block;margin-top:15px;padding-top:14px;border-top:1px solid #e5d6ac}
 .hs-facts{background:#e8faef;border-color:#ccebd8;box-shadow:0 3px #dff1e6}
-.hs-facts>div{padding-top:10px}
-.hs-facts>div+div{border-top:1px solid #cfe8dc;margin-top:12px}
+.hs-fields>div{padding-top:10px}
+.hs-fields>div+div{border-top:1px solid var(--field-line,#cfe8dc);margin-top:12px}
 :is(.role-page,.h-reader) .hs-facts p{margin:3px 0 0}
 :is(.role-page,.h-reader) :is(.hs-facts,.hs-duties) :is(p,li){font-size:15px;line-height:1.52;color:#324e65}
 :is(.hs-facts,.hs-duties) ul{padding:0 0 0 20px;margin:8px 0 0}
@@ -23,6 +23,44 @@
 :is(.h-reader,#results .role-page) :is(.hs-duties,.hs-facts) summary{cursor:pointer;font-size:15px;color:#2250be;font-weight:700;padding:5px 0;background:none}
 .h-reader [data-h-employer]>div+div{margin-top:20px}
 .h-reader :is(.h-story,[data-h-reading],[data-h-employer])[hidden]{display:none!important}
+
+/* The member reader and the public job page share these decorative illustrations. */
+:is(.h-reader,.mast:not(.standard) ~ main) {
+ & .hs-facts{
+   --art:url(role-certificate.svg);--field-line:#efd2bd;
+   background:#ffefe3;border-color:#f5d5bc;box-shadow:0 3px #f8e3d3
+ }
+ & .hs-duties{
+   --art:url(role-toolbox.svg);
+   background:#e3f8f8;border-color:#bfe7e7;box-shadow:0 3px #d4f0f1
+ }
+ & :is(.hs-facts,.hs-duties,.role-fit){
+   container:role-card / inline-size;display:grid;grid-template-columns:minmax(0,1fr) auto;
+   grid-template-rows:auto auto;column-gap:16px;align-content:start
+ }
+ & :is(.hs-facts,.hs-duties,.role-fit)::before{
+   content:"";grid-column:2;grid-row:1/3;align-self:center;
+   width:min(26cqi,172px);aspect-ratio:4/3;background:var(--art) center/contain no-repeat
+ }
+ & :is(.hs-facts,.hs-duties)>h2{align-self:end}
+ & .hs-duties>details{grid-column:1/-1}
+}
+.h-reader [data-h-summary] .role-fit{
+ --art:url(role-summit.svg);background:#f6eaff;border-color:#e5cef4;box-shadow:0 3px #eddef8
+}
+.h-reader .role-fit-heading{align-self:end}
+.h-reader .role-fit-heading h3{font:800 21px/1.24 var(--hs-face);letter-spacing:-.03em}
+.h-reader .role-fit :is(.role-fit-columns,.role-fit-foot){grid-column:1/-1;border-color:#d8d0ef}
+.h-reader .role-fit>p{align-self:start}
+.h-reader .role-contact:not(:empty){background:#f1f5fc;border-color:#d8e3f1;box-shadow:0 3px #e5edf7}
+.h-reader .role-contact>.sj-people{background:transparent;padding:0;margin:0;border:0}
+@container role-card (max-width:460px){
+ :is(.h-reader,.mast:not(.standard) ~ main) :is(.hs-facts,.hs-duties,.role-fit)::before{
+   grid-row:1;width:clamp(64px,24cqi,98px)
+ }
+ :is(.h-reader,.mast:not(.standard) ~ main) :is(.hs-facts,.hs-duties)>h2,.h-reader .role-fit-heading{align-self:center;margin:0}
+ .hs-fields,.hs-duties>ul,.h-reader .role-fit>p{grid-column:1/-1}
+}
 @media(max-width:680px){
  .hs-reading,.hs-facts,.hs-duties,.hs-prep,.guest-fit{padding:18px}
  .hs-reading{display:block}

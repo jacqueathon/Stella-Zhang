@@ -49,7 +49,7 @@ try {
     installDetails(root,async args=>{
       if(args.z12?.p_action==='overview')return {accepting:false};
       if(args.listing_id!=='role')throw Error('Unexpected request');
-      return {data:{description:'About the role\nAnalyse campaigns.\nResponsibilities\nMeasure acquisition costs.\nQualifications\n2 years of marketing experience.\nSQL required.\nSalary: $70,000 to $90,000 per year',facts:{skills:['SQL']}},profileSkills:['SQL']};
+      return {data:{description:'About the role\nAnalyse campaigns.\nResponsibilities\nMeasure acquisition costs.\nReview campaign budgets.\nReport findings.\nDiscuss results with the team.\nQualifications\n3 years of marketing experience.\nSQL required.\nSalary: $70,000 to $90,000 per year',facts:{skills:['SQL']}},profileSkills:['SQL']};
     });
   });
   await page.locator('details[data-posting]>summary').click();
@@ -61,6 +61,29 @@ try {
   assert.ok(await pending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await reader.locator('.hs-facts').getByText(/70,000/).waitFor();
   await reader.locator('.hs-duties').getByText(/acquisition/).waitFor();
+  await reader.locator('.role-fit').getByText('Stretch opportunity').waitFor();
+  const colours = new Set();
+  for (const [selector,asset] of [['.hs-facts','certificate'],['.hs-duties','toolbox'],['.role-fit','summit']]) {
+    const card = reader.locator(selector);
+    const style = await card.evaluate(async el=>{
+      const art=getComputedStyle(el,'::before');
+      const img=new Image();
+      img.src=art.backgroundImage.slice(5,-2);
+      await img.decode();
+      return {url:img.src, width:parseFloat(art.width), overflow:el.scrollWidth>el.clientWidth,
+        colour:getComputedStyle(el).backgroundColor};
+    });
+    assert.ok(style.url.endsWith('/hissy/role-'+asset+'.svg'));
+    assert.ok(style.width>=60 && !style.overflow);
+    colours.add(style.colour);
+  }
+  for (const selector of ['.hs-reading','.h-fit','.h-plan','.h-forecast','.h-skills','.h-next','.h-comic']) {
+    colours.add(await reader.locator(selector).evaluate(el=>getComputedStyle(el).backgroundColor));
+  }
+  assert.equal(colours.size,10);
+  const duties=reader.locator('.hs-duties');
+  await duties.getByText('Show all responsibilities').click();
+  assert.ok(await duties.getByText('Discuss results with the team.').isVisible());
   assert.equal(await reader.locator('.h-story').isVisible(),false);
   if(process.env.JOURNEY_SHOTS)await page.screenshot({path:process.env.JOURNEY_SHOTS+'/member'+width+'pending.png'});
   await reader.locator('[data-hs=prompt]').click();
@@ -68,6 +91,7 @@ try {
   await page.clock.fastForward(62000);
   await reader.getByText('Story for the analyst.').waitFor();
   assert.equal(await pending.count(),0);
+  assert.ok(await duties.getByText('Discuss results with the team.').isVisible());
   await reader.getByText('Compare two campaigns.').waitFor();
   await reader.getByText('Who decides the budget?').waitFor();
   assert.equal(await reader.locator('[data-hs=prompt]').getAttribute('aria-pressed'),'true');

@@ -48,8 +48,8 @@ const list=lines=>'<ul>'+lines.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
 export function factsCard(f){
  const fields=[['Salary',f.pay[0]?.replace(/^salary:\s*/i,'')],['Experience',f.years],['Qualifications',f.credential]].filter(([,s])=>s)
  if(!fields.length)return ''
- return '<div class="hs-facts"><h2>What the role asks for</h2>'+fields.map(([name,s])=>
-   '<div><strong>'+name+'</strong><p>'+esc(s)+'</p>'+(name==='Salary'&&f.pay.length>1?'<details><summary>More pay details</summary>'+list(f.pay.slice(1))+'</details>':'')+'</div>').join('')+'</div>'
+ return '<div class="hs-facts"><h2>What the role asks for</h2><div class="hs-fields">'+fields.map(([name,s])=>
+   '<div><strong>'+name+'</strong><p>'+esc(s)+'</p>'+(name==='Salary'&&f.pay.length>1?'<details><summary>More pay details</summary>'+list(f.pay.slice(1))+'</details>':'')+'</div>').join('')+'</div></div>'
 }
 export function dutiesCard(f){
  if(!f.work.length)return ''

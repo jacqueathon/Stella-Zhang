@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+ <title>A trail leading to a flag on the summit</title>
+ <ellipse cx="121" cy="155" rx="92" ry="7" fill="#364c82" opacity=".12"/>
+ <g stroke="#222d46" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="91" cy="65" r="21" fill="#ffdb75"/>
+  <path d="M91 32v-8M64 43l-6-6m58 6 6-6M57 65h-8" fill="none" stroke-width="2.4"/>
+  <path d="M23 144 68 76q5-7 10 0l49 68Z" fill="#9bdfc0"/>
+  <path d="m57 93 11-17q5-7 10 0l13 18-11-2-6 8-7-9Z" fill="#fffefa" stroke-width="2.3"/>
+  <path d="M143 60V13" fill="none"/>
+  <path d="M143 14q13-4 25 2t26 1l-9 11 7 12q-13 5-26-2t-23-1Z" fill="#ff9983"/>
+  <path d="m68 144 69-89q6-8 12 0l66 89Z" fill="#96baff"/>
+  <path d="M143 58l8 36-13 50h74l-61-84Z" fill="#749be9" stroke="none"/>
+  <path d="m111 89 26-34q6-8 12 0l25 34-16-5-9 11-12-15-11 13Z" fill="#fffefa"/>
+  <path d="M78 144q8-13 33-14c44-2 38-13 20-16s-6-12 8-19" fill="none" stroke-width="5" stroke="#fffefa" stroke-dasharray="6 9"/>
+  <path d="M41 144h171" fill="none"/>
+  <path d="M201 59q2 11 11 13-9 1-11 12-2-11-11-12 9-2 11-13ZM34 89q1 8 8 10-7 1-8 9-1-8-8-9 7-2 8-10Z" fill="#ffdf7c" stroke-width="2.6"/>
+ </g>
+</svg>

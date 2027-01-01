@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+ <title>Certificate with a verified seal</title>
+ <ellipse cx="120" cy="158" rx="81" ry="7" fill="#364c82" opacity=".12"/>
+ <g stroke="#222d46" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="rotate(-9 112 88)">
+   <rect x="36" y="42" width="150" height="100" rx="7" fill="#97b7ff"/>
+   <rect x="42" y="35" width="150" height="100" rx="7" fill="#fffef8"/>
+   <path d="M63 46h108a10 10 0 0 0 10 10v58a10 10 0 0 0-10 10H63a10 10 0 0 0-10-10V56a10 10 0 0 0 10-10Z" fill="#fff9df" stroke-width="2"/>
+   <path d="M94 62h46" stroke-width="6" stroke="#5276ce"/>
+   <path d="M73 78h87M82 90h54M69 109q13-16 11-6t9-1q-3 8 12 3" fill="none" stroke-width="2.5"/>
+  </g>
+  <path d="m146 113-7 39 16-10 10 13 5-40M166 116l16 35 7-15 17 4-22-37" fill="#ff9983"/>
+  <circle cx="165" cy="100" r="31" fill="#ffda77"/>
+  <circle cx="165" cy="100" r="23" fill="#a2e6c6" stroke-width="2.4"/>
+  <path d="m153 100 8 8 16-18" fill="none" stroke-width="5"/>
+  <path d="M34 13q2 13 12 14-10 2-12 14-2-12-12-14 10-1 12-14ZM209 61q1 9 9 10-8 2-9 11-2-9-9-11 7-1 9-10Z" fill="#ffdf7c" stroke-width="2.6"/>
+  <path d="m193 20 7-9m0 17 12-4M26 105l-9-4m12 14-12 2" fill="none" stroke-width="2.2"/>
+ </g>
+</svg>
