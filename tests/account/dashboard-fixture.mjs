@@ -8,8 +8,8 @@ const root = resolve(import.meta.dirname, '../../dist');
 export const launchBrowser = () => chromium.launch({headless: true, channel: PLAYWRIGHT_CHANNEL, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH});
 
 export async function serveDashboard(context, origin, setup, json = {}) {
-  const entry = `
-    import {mountCustomer} from '/app.mjs';
+  const entry = app => `
+    import {mountCustomer} from '${app}';
     document.querySelector('#account-panel').hidden = true;
     document.querySelector('#dashboard').hidden = false;
     document.querySelector('link[href="/account/account.css"]').disabled = true;
@@ -19,7 +19,15 @@ export async function serveDashboard(context, origin, setup, json = {}) {
     const url = new URL(route.request().url());
     if (url.origin !== origin || route.request().method() !== 'GET') return route.abort();
     if (Object.hasOwn(json, url.pathname)) return route.fulfill({json: json[url.pathname]});
-    if (url.pathname === '/account/account.mjs') return route.fulfill({body: entry, contentType: 'text/javascript'});
+    if (url.pathname === '/account/config.mjs') return route.fulfill({
+      body: "export const projectUrl=location.origin, publicKey='sb_publishable_fixture';",
+      contentType: 'text/javascript'
+    });
+    // Exercise the same dashboard module that the source or built account page loads.
+    if (url.pathname === '/account/account.mjs' || url.pathname === '/account/account.bundle.mjs') {
+      const app = url.pathname.endsWith('.bundle.mjs') ? '/app.bundle.mjs' : '/app.mjs';
+      return route.fulfill({body: entry(app), contentType: 'text/javascript'});
+    }
     const path = resolve(root, '.' + url.pathname);
     if (!path.startsWith(root + sep)) return route.abort();
     try {

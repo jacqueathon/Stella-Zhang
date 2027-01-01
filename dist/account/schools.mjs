@@ -108,6 +108,7 @@ export function installSchoolPicker(form, resume = {}){
       const sections=module.sectionsForReview(value);
       if(sections.length)render(module,sections);
       else suggest(value.slice(0,12000));
+      module.showWorkHistory(form,out,value);
       resume.file?.(value);
     }catch{
       if(ticket!==revision)return;

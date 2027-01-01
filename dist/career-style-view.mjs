@@ -1,7 +1,7 @@
-// Markup for the career style questionnaire: the invitation, the About you step, one
+// Markup for the career style questionnaire: the invitation, legacy profile editor, one
 // question per screen, and the results. app.mjs owns state and click handling.
 import {escapeHtml as esc} from './core.mjs';
-import {styleQuestions, scoreStyle, matchFamilies, describeStyle, rolesFor, targetIndustries, lookingFor} from './career-style.mjs';
+import {styleQuestions, scoreStyle, matchFamilies, describeStyle, personalityType, rolesFor, targetIndustries, lookingFor} from './career-style.mjs';
 
 import {addStylesheet} from './core.mjs';
 
@@ -12,10 +12,10 @@ export function ensureStyleStyles(doc = globalThis.document) {
 const disclaimer = 'A reflection tool, not a test. It borrows ideas from Myers-Briggs preferences and CliftonStrengths domains but is neither assessment and is not affiliated with them. It does not measure ability.';
 
 export const styleIntro = (firstName, {resume = 0} = {}) => `<div class="style-intro">
-  <p class="style-lead">${esc(firstName)}, three minutes now makes everything here more useful to you.</p>
-  <ol class="style-steps"><li><strong>About you.</strong> Your contact details and the industries you are aiming for.</li>
+  <p class="style-lead">${esc(firstName)}, take three minutes to explore how you prefer to work.</p>
+  <ol class="style-steps">
     <li><strong>Sixteen quick questions.</strong> There are no right answers. Pick what sounds most like you.</li>
-    <li><strong>Your working style.</strong> See the kinds of jobs that reward how you like to work, and why.</li></ol>
+    <li><strong>Your working style.</strong> Explore one of eight working styles and see which kinds of jobs fit your answers.</li></ol>
   <p class="facts">${disclaimer}</p>
   <div class="modal-actions"><button type="button" class="btn" data-action="style-start">${resume ? `Continue (${resume} of ${styleQuestions.length} answered)` : 'Start'}</button>
     <button type="button" class="btn outline" data-action="style-skip">Not now</button></div></div>`;
@@ -26,7 +26,7 @@ const input = (label, name, value, extra = '') => `<label>${label}<input name="$
 export function aboutForm(about = {}, {account = null, demo = false} = {}) {
   const chosen = new Set(about.industries || []);
   return `<form id="styleAboutForm" novalidate>
-    <p class="style-progress-label">Step 1 of 3 · About you</p>
+    <p class="style-progress-label">About you</p>
     <p class="facts">${demo ? 'This is a demo profile. Anything you type stays in this browser.' : 'Saved with your workspace. Only you can see it.'}</p>
     <p id="styleAboutError" class="cap-error" role="alert" hidden></p>
     <div class="form-grid">
@@ -58,12 +58,12 @@ export function questionStep(index, answers = {}) {
   const question = styleQuestions[index], total = styleQuestions.length;
   const done = Object.keys(answers).length;
   return `<div class="style-question" data-index="${index}">
-    <p class="style-progress-label">Step 2 of 3 · Question ${index + 1} of ${total}</p>
+    <p class="style-progress-label">Question ${index + 1} of ${total}</p>
     <div class="style-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="Questions answered"><span style="width:${Math.round(100 * done / total)}%"></span></div>
     <h3 id="styleQuestion" tabindex="-1">${esc(question.prompt)}</h3>
     <div class="style-options" role="group" aria-labelledby="styleQuestion">${displayOrder(question, index).map(option =>
       `<button type="button" class="style-option${answers[question.id] === option.key ? ' is-chosen' : ''}" data-action="style-answer" data-question="${question.id}" data-key="${option.key}" aria-pressed="${answers[question.id] === option.key}">${esc(option.text)}</button>`).join('')}</div>
-    <div class="form-actions"><button type="button" class="btn outline" data-action="style-back" data-index="${index}">Back</button>
+    <div class="form-actions">${index ? `<button type="button" class="btn outline" data-action="style-back" data-index="${index}">Back</button>` : '<button type="button" class="btn outline" data-action="close">Save for later</button>'}
       ${answers[question.id] ? `<button type="button" class="btn" data-action="style-next" data-index="${index}">${index + 1 === total ? 'See my results' : 'Next'}</button>` : ''}</div>
   </div>`;
 }
@@ -96,10 +96,12 @@ function familyCard(item, jobs, rank) {
 export function resultsView(style, profile, jobs = [], extra = '') {
   const result = scoreStyle(style.answers), view = describeStyle(result);
   const matches = matchFamilies(result, profile, style.about || {});
-  const letters = result.letters.includes('·') ? '' : result.letters;
+  const letters = result.letters.includes('·') ? '' : result.letters, type = personalityType(result);
   return `<div class="style-results">
-    <p class="style-progress-label">Step 3 of 3 · Your working style</p>
-    <p class="style-lead">You lead with <strong>${esc(view.domains[0].name.toLowerCase())}</strong> and <strong>${esc(view.domains[1].name.toLowerCase())}</strong>.</p>
+    <p class="style-progress-label">Your working style</p>
+    <h3 class="style-type">${esc(type.name)}</h3>
+    <p class="style-lead">${esc(type.text)} You lead with <strong>${esc(view.domains[0].name.toLowerCase())}</strong> and <strong>${esc(view.domains[1].name.toLowerCase())}</strong>.</p>
+    <p>Types of jobs that fit your answers include ${matches.slice(0, 3).map(item => `<strong>${esc(item.name)}</strong>`).join(', ')}.</p>
     <section><h3>How you prefer to work</h3><div class="style-axes">${view.axes.map(axisRow).join('')}</div>
       ${letters ? `<p class="facts">If you know Myers-Briggs letters, these answers lean ${esc(letters.split('').join(' · '))}. That is an informal reading of sixteen questions, not an MBTI result.</p>` : ''}</section>
     <section><h3>Where your energy goes</h3><div class="style-domains">${view.domains.map(domain => `<div class="style-domain"><div class="style-domain-head"><strong>${esc(domain.name)}</strong><span>${Math.round(domain.share * 100)}%</span></div>
@@ -112,7 +114,7 @@ export function resultsView(style, profile, jobs = [], extra = '') {
     <p class="facts">${disclaimer}</p>
     <div class="modal-actions"><button type="button" class="btn" data-action="style-task" data-family="${esc(matches[0].id)}">Add a next step to To-do</button>
       <button type="button" class="btn outline" data-action="style-retake">Retake the questions</button>
-      <button type="button" class="btn outline" data-action="style-about">Edit About you</button>
+      ${style.about ? '<button type="button" class="btn outline" data-action="style-about">Edit About you</button>' : ''}
       <button type="button" class="btn outline" data-action="close">Done</button></div></div>`;
 }
 
@@ -122,11 +124,11 @@ export function styleCard(style, profile) {
   if (!style?.completedAt) {
     return `<section class="panel style-card"><div><p class="eyebrow">CAREER STYLE · 3 MINUTES</p><h3>${answered ? 'Pick up where you left off.' : 'Which kinds of work fit how you like to work?'}</h3>
       <p class="facts">${answered ? `${answered} of ${styleQuestions.length} questions answered.` : 'Sixteen quick questions about how you work, matched to kinds of jobs. No right answers.'}</p></div>
-      <button type="button" class="btn" data-action="${answered || style?.about ? 'style-start' : 'style-open'}">${answered ? 'Continue' : 'Take the questionnaire'}</button></section>`;
+      <button type="button" class="btn" data-action="${answered ? 'style-start' : 'style-open'}">${answered ? 'Continue' : 'Take the questionnaire'}</button></section>`;
   }
-  const result = scoreStyle(style.answers), view = describeStyle(result);
+  const result = scoreStyle(style.answers);
   const top = matchFamilies(result, profile, style.about || {}).slice(0, 3);
-  return `<section class="panel style-card is-done"><div><p class="eyebrow">YOUR CAREER STYLE</p><h3>${esc(view.domains[0].name)} · ${esc(view.domains[1].name)}</h3>
+  return `<section class="panel style-card is-done"><div><p class="eyebrow">YOUR CAREER STYLE</p><h3>${esc(personalityType(result).name)}</h3>
     <p class="facts">Closest kinds of work: ${top.map(item => `${esc(item.name)} (${item.score})`).join(' · ')}</p></div>
     <button type="button" class="btn outline" data-action="style-results">See my results</button></section>`;
 }

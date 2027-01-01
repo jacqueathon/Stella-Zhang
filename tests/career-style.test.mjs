@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {styleQuestions, scoreStyle, matchFamilies, jobFamilies, rolesFor, aboutFrom, normalizePhone, normalizeStyle, describeStyle, axes, domains, targetIndustries} from '../dist/career-style.mjs';
+import {styleQuestions, scoreStyle, matchFamilies, jobFamilies, rolesFor, aboutFrom, normalizePhone, normalizeStyle, describeStyle, axes, domains, targetIndustries, personalityType} from '../dist/career-style.mjs';
 import {styleIntro, aboutForm, questionStep, resultsView, styleCard, displayOrder} from '../dist/career-style-view.mjs';
 import {exportWorkspace, readWorkspaceBackup} from '../dist/workspace-backup.mjs';
 import {initialState} from '../dist/core.mjs';
@@ -157,4 +157,29 @@ test('a backup keeps questionnaire answers and older backups still restore', () 
   assert.deepEqual(restored.style.answers, persuader);
   assert.equal(restored.style.about.phone, '9495550100');
   assert.ok(!('style' in readWorkspaceBackup(exportWorkspace({...initialState(maya), onboarded: true}), maya).state));
+});
+
+test('every result has one of eight personality types, tied to its strongest strength', () => {
+  const names = new Set();
+  for (const lead of Object.keys(domains)) for (const energy of [0.6, -0.6]) {
+    const type = personalityType({topDomains: [lead], axes: {energy}});
+    assert.match(type.name, /^The [A-Z][a-z]+$/);
+    assert.ok(type.text.length > 20);
+    names.add(type.name);
+  }
+  assert.equal(names.size, 8);
+  const style = normalizeStyle({answers: analyst, completedAt: '2026-12-19T10:00:00.000Z'});
+  const html = resultsView(style, maya, jobs), type = personalityType(scoreStyle(analyst));
+  assert.ok(html.includes(type.name));
+  assert.match(html, /Types of jobs that fit/);
+  assert.ok(styleCard(style, maya).includes(type.name));
+});
+
+test('new questionnaires open directly on the questions and keep personal details optional', () => {
+  const initial = styleIntro('Taylor') + questionStep(0, {});
+  assert.doesNotMatch(initial, /<form|name="phone"|About you|style-back/);
+  assert.match(initial, /Save for later/);
+  assert.match(questionStep(1, {}), /style-back/);
+  assert.doesNotMatch(resultsView({answers:analyst}, maya, jobs), /style-about/);
+  assert.match(resultsView({answers:analyst,about:{name:'Taylor'}}, maya, jobs), /style-about/);
 });

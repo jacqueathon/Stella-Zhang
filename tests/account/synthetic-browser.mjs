@@ -1,6 +1,7 @@
 // Run with PLAYWRIGHT_MODULE_URL and PLAYWRIGHT_BROWSERS_PATH, or an installed Playwright package.
 // Mock account service; exercises the real static entry, workspace form and dashboard in Chromium.
 import {openView} from './workspace-nav.mjs';
+import {matchingNoticeVersion} from '../../dist/account/matching-consent.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve, extname, sep} from 'node:path';
@@ -23,9 +24,20 @@ async function attachResume(page, name) {
       bullets:['Organized weekly events for students and reviewed signup totals for the campus team.']}]}
   ]});
   await input.setInputFiles({name:'student.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(file)});
+  const consent=page.locator('#resume-consent');
+  await consent.waitFor();
+  assert.equal(await consent.getByRole('checkbox').isChecked(),false);
+  assert.equal(await consent.getByRole('button',{name:'Continue'}).isDisabled(),true);
+  assert.deepEqual(await page.evaluate(()=>window.receipts),[]);
+  await consent.getByRole('checkbox').check();
+  await consent.getByRole('button',{name:'Continue'}).click();
+  await consent.waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>window.receipts),[{
+    owner_id:await page.evaluate(()=>localStorage.getItem('synthetic-owner')),surface:'profile',notice_version:matchingNoticeVersion
+  }]);
 }
 
-const mockSdk = `window.supabase = {createClient() {
+const mockSdk = `window.receipts=[]; window.supabase = {createClient() {
   const owner = localStorage.getItem('synthetic-owner') || 'a';
   const identity = {id: owner, email: owner+'@example.test'};
   const session = {user: identity, access_token: 'test-'+owner, expires_at: Math.floor(Date.now()/1000)+3600};
@@ -43,6 +55,10 @@ const mockSdk = `window.supabase = {createClient() {
       return response.json();
     }}},
     from(table){
+      if(table==='customer_matching_consents')return {insert(row){return {async abortSignal(){
+        window.receipts.push(row);
+        return {status:201,error:null};
+      }}}};
       if(table==='customer_insights')return {async upsert(){return {status:201,error:null}}};
       return {select(){return request('GET')},insert(v){return request('POST',v)},update(v){return request('PATCH',v)}}}};
 }};`;
@@ -127,7 +143,7 @@ try {
     first.on('pageerror',error=>errors.push(error.message));
     await first.getByText('Your workspace is empty').waitFor();
     await first.getByLabel('Your name').fill('Alex Synthetic');
-    await first.getByRole('button',{name:/Add your résumé.*recommended/i}).waitFor();
+    await first.getByRole('button',{name:/Add your résumé/i}).waitFor();
     assert.equal(await first.locator('#workspace input[type=file]:required').count(),0);
     await first.getByLabel('Career goal').fill('Marketing');
     await first.getByLabel('Career focus').selectOption({label:'Marketing & growth'});

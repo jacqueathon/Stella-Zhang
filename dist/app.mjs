@@ -1807,11 +1807,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(a==='style-open'){openModal('Career style',styleIntro(state.profile.name.split(' ')[0],{resume:Object.keys(saved.answers).length}),'CAREER STYLE');return;}
    if(a==='style-start'){
      quiz={about:saved.about,answers:{...saved.answers}};
-     quiz.step=!saved.about?'about':firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
+     quiz.step=firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);
      styleShow();return;
    }
    if(a==='style-results'&&saved.completedAt){quiz={about:saved.about,answers:{...saved.answers},step:'results'};styleShow();return;}
-   if(a==='style-about'){quiz={about:saved.about,answers:{...saved.answers},step:'about'};styleShow();return;}
+   if(a==='style-about'&&saved.about){quiz={about:saved.about,answers:{...saved.answers},step:'about'};styleShow();return;}
    if(a==='style-skip'){
      const {ownsView}=await saveStyle(style=>{style.skippedAt=new Date().toISOString();});
      if(ownsView){modal.close();toast('No problem. It is on your home page whenever you want it.');}
@@ -1836,7 +1836,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
      return;
    }
    if(a==='style-next'){quiz.step=index+1<total?index+1:firstUnanswered(quiz.answers)<0?'results':firstUnanswered(quiz.answers);styleShow();return;}
-   if(a==='style-back'){quiz.step=index>0?index-1:'about';styleShow();return;}
+   if(a==='style-back'){quiz.step=Math.max(index-1,0);styleShow();return;}
    if(a==='style-retake'){
      const {ownsView}=await saveStyle(style=>{style.answers={};style.completedAt='';});
      if(ownsView){quiz={about:saved.about,answers:{},step:0};styleShow();if(view==='home')renderPage();}
@@ -2098,7 +2098,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='backupFile')return previewBackup(e.target);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.user-small'))navigate('profile');});
-// Career style questionnaire: save the About you step, then move to the questions.
+// Keep edits to existing About you records available without requesting new ones.
 document.addEventListener('submit',async e=>{
  const form=e.target;
  if(form.id!=='styleAboutForm'||!state||!quiz||!modal.contains(form))return;

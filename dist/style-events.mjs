@@ -1,5 +1,5 @@
 // Joins the career style questionnaire to the event dossiers. The target industries and
-// roles a student gives in About you, and the kinds of work their answers fit best, feed
+// roles from the profile or legacy About you answers, and the kinds of work their answers fit best, feed
 // the same rule-based relevance score the dossiers already use. No AI service is called.
 import {escapeHtml as esc} from './core.mjs';
 import {scoreStyle, matchFamilies, styleQuestions} from './career-style.mjs';
@@ -57,7 +57,7 @@ export function eventPicksSection(picks) {
       <p class="facts">No upcoming event in the list fits these results yet. Open Network → Events and choose Add an event to paste one you have found.</p></section>`;
   }
   return `<section class="style-events"><h3>Where to meet people who do this work</h3>
-    <p class="facts">Upcoming events ranked with your About you answers and your closest kinds of work. Check each source before you plan around it.</p>
+    <p class="facts">Upcoming events ranked with your profile and your closest kinds of work. Check each source before you plan around it.</p>
     <div class="style-event-list">${picks.map(({event, relevance}) => `<article class="style-event">
       <div><strong>${esc(event.title)}</strong>
         <p class="facts">${esc(day(event.date))} · ${esc(event.city || event.venue || 'Place to be confirmed')} · ${esc(relevance.label)} (${relevance.score})</p>

@@ -1,8 +1,17 @@
 // Exercise the real account dashboard with a local, signed-in reader fixture. Block all external requests.
 import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
 import {launchBrowser, serveDashboard} from './dashboard-fixture.mjs';
 
 const origin='https://insights.test';
+// Track the lazy directory in both the source tree and the split production build.
+const dist=new URL('../../dist/',import.meta.url);
+const directoryModules=new Set(['/company-insights.mjs']);
+for(const name of readdirSync(dist)){
+  if(/^shared-[\w-]+\.mjs$/.test(name) && readFileSync(new URL(name,dist),'utf8').includes(' as bookmarkEmployer')){
+    directoryModules.add('/'+name);
+  }
+}
 const setup=`
   window.calls=[];
   const read=async(signal,employer)=>{
@@ -43,7 +52,8 @@ try{
     const directoryFiles=[];
     page.on('request',request=>{
       const path=new URL(request.url()).pathname;
-      if(/^\/(company-insights\.(css|mjs)|role-history\.json)$/.test(path))directoryFiles.push(path);
+      if(directoryModules.has(path))directoryFiles.push('/company-insights.mjs');
+      else if(path==='/company-insights.css'||path==='/role-history.json')directoryFiles.push(path);
     });
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errors.push(e.message));
