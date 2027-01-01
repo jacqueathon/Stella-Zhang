@@ -1,3 +1,4 @@
+import {mountGuide} from '../../student-start.mjs'
 import {menu,installMenus,brain,dish} from '../navigation.mjs'
 import {dashboard,guestBriefing} from './dashboard.mjs'
 import { projectUrl, publicKey } from '../../account/config.mjs'
@@ -99,6 +100,7 @@ export async function mount(landing,showLanding){
    <div class="shortcuts"><a href="#insights">${art('city')}Company insights</a>
     ${[['profile','credentials'],['network','coffee'],['tasks','checklist']].map(([key,img])=>`<button data-private="${key}">${art(img)}${personal[key]}</button>`).join('')}</div>
    ${dashboard}
+   <div id="guide-tip" role="status" hidden></div>
    <div id="research" hidden></div>
    <div class="intro" hidden><h1>Hiring Radar</h1><div id="radar"></div>
      <button data-regional aria-expanded="false" aria-controls="filters results">Browse regional openings</button>
@@ -268,9 +270,30 @@ export async function mount(landing,showLanding){
      if(!signal.aborted)panel.innerHTML='<p role="alert">Hiring Radar couldn’t load. <button data-retry>Try again</button></p>'
    }
  }
+ // Guest choices use public routes only. Keep the hint for this visit.
+ let suggestion
+ const openGuide=mountGuide(host,'guest',intent=>{
+   const [route,tip,keywords='']={
+     explore:['jobs','Search for a skill you enjoyed using in class. Which roles use it every day?'],
+     practice:['jobs','Open a job and turn one responsibility into a small project. What could you show in a portfolio?'],
+     internship:['jobs','Check the application deadline and start date on the employer’s website.','intern'],
+     switch:['jobs','Search for a familiar skill. Try it in an industry you haven’t worked in yet.'],
+     graduate:['jobs','Check each role’s experience requirements and shortlist two openings this week.','graduate'],
+     sponsorship:['radar','Check the employer’s H-1B history. Past approvals do not guarantee sponsorship for a particular role.'],
+     applications:['jobs','Pick a similar job. Does the first example on your CV address its top requirement?'],
+     interview:['insights','Pick the employer and turn one recent development into a question about the team.']
+   }[intent]
+   suggestion={route,tip}
+   if(route==='jobs'){params={keywords,place:'',company:''};page=1}
+   if(location.hash==='#'+route){render();window.scrollTo(0,0)}
+   else location.hash=route
+ })
  function render(restore){
    stop()
    const detail=detailRoute(location.hash),route=detail?'job':view(),home=route==='home',radar=route==='radar',insights=route==='insights'
+   if(suggestion?.route!==route)suggestion=null
+   $('#guide-tip').hidden=!suggestion
+   $('#guide-tip').textContent=suggestion?.tip||''
    const standardHome=home&&document.documentElement.dataset.hsTheme!=='hissy'
    host.toggleAttribute('landing',standardHome)
    $('main').hidden=$('footer').hidden=standardHome
@@ -386,9 +409,10 @@ export async function mount(landing,showLanding){
    }
    if(d.private==='events'){location.hash='events';return}
    const key=d.private||d.tab
-   if(el.id==='guide'||Object.hasOwn(personal,key)){
-     $('#title').textContent=personal[key]||$('#guide').getAttribute('aria-label')
-     $('dialog p').textContent=key?'Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.':'Search by role or company. Check an employer’s hiring patterns in Hiring Radar, then open a job to review the role and qualifications here.'
+   if(el.id==='guide')return openGuide()
+   if(Object.hasOwn(personal,key)){
+     $('#title').textContent=personal[key]
+     $('dialog p').textContent='Sign in to open your personal workspace. You can browse jobs, Company insights and Hiring Radar without an account.'
      $('dialog').showModal()
    }else if(d.employer){
      fields.company.value=d.employer
