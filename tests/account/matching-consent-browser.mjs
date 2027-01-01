@@ -45,7 +45,8 @@ async function registration(page) {
   await password();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   const href = await page.locator('#signup-consent a[href="/terms/"]').getAttribute('href');
-  assert.equal(await page.locator('#signup-consent a[href="/terms/#matching"]').count(), 1);
+  assert.equal(await page.locator('#signup-consent h2').count(), 0);
+  assert.equal(await page.locator('#signup-consent a').count(), 1);
   const notice = await page.context().newPage();
   await notice.setViewportSize(page.viewportSize());
   const response = await notice.goto(origin+href);

@@ -14,8 +14,7 @@
   border-radius: 16px;
   padding: 1rem 1.15rem;
 }
-#signup-consent h2 { font-size: 1.05rem; font-weight: 800; margin: 0; }
-#signup-consent p, #resume-consent .permission-body p {
+#resume-consent .permission-body p {
   margin: .45rem 0;
   color: var(--permission-copy);
   line-height: 1.5;
@@ -50,8 +49,7 @@
   cursor: pointer;
 }
 #signup-consent .permission-line:first-of-type {
-  border-top: 1px solid #d7e3f6;
-  padding-top: .85rem;
+  margin-top: 0;
 }
 #resume-consent {
   box-sizing: border-box;

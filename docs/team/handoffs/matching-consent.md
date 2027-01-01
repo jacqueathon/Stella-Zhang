@@ -1,6 +1,6 @@
 # Job matching permission for the pilot
 
-Shaun Version 211 on `xzacutionar/matching-consent` builds on `a78b49d`. The draft PR records the exact checkpoint. No production migration, merge or deployment is included in this handoff.
+Shaun Version 212 on `xzacutionar/matching-consent` builds on `a78b49d`. [PR #253](https://github.com/jacqueathon/Stella-Zhang/pull/253) records the checkpoint. Registration shows the two checkboxes without a separate heading or matching link. The full terms and the link in the résumé prompt still explain job matching.
 
 ## Scope
 
