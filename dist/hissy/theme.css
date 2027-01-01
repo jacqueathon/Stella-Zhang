@@ -244,6 +244,12 @@ html[data-hs-theme=hissy] .fy-shortcuts .fy-row:first-of-type:before{background-
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(case.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(coffee.svg)}
 html[data-hs-theme=hissy] .fy-more>details>summary{border-radius:12px;padding:10px;font-size:16px}
+/* The career and event stylesheets set their own serif headings after the dashboard loads. */
+html[data-hs-theme=hissy] .fy-more .panel h3{
+ font:800 1.25rem/1.28 var(--hs-face);letter-spacing:-.025em;margin:5px 0 8px;text-wrap:pretty
+}
+html[data-hs-theme=hissy] .fy-more .panel .facts{font:400 .9375rem/1.5 var(--hs-face)}
+html[data-hs-theme=hissy] .fy-more .panel .facts+.facts{margin-top:6px}
 html[data-hs-theme=hissy] .fy-more .fy-styles:before{background-image:url(career-compass.svg)}
 html[data-hs-theme=hissy] .fy-more .fy-events:before{background-image:url(event-calendar.svg)}
 html[data-hs-theme=hissy] .fy-more .fy-people:before{background-image:url(introductions.svg)}
@@ -603,4 +609,16 @@ html[data-hs-theme=hissy] #main.h-source .h-selected .feed-actions{display:none}
 html[data-hs-theme=hissy] [data-section=network]:has(.network-tabs [data-tab=events].active){--page-art:url(event-calendar.svg)}
 @media(max-width:680px){
  html[data-hs-theme=hissy] [data-section=network] .page-heading{flex-direction:column;align-items:stretch;gap:12px}
+}
+
+html[data-hs-theme=hissy] .fy-upcoming h2 { display:flex; align-items:center; gap:8px }
+html[data-hs-theme=hissy] .fy-upcoming h2::before { content:''; width:44px; height:36px; background:center/contain no-repeat url(event-calendar.svg) }
+html[data-hs-theme=hissy] .fy .fy-upcoming .fy-row { padding:16px 12px; font-weight:750; border-radius:16px; box-shadow:0 3px #e9edf6 }
+html[data-hs-theme=hissy] .fy-upcoming time { background:white; box-shadow:0 2px #e2e7f3 }
+html[data-hs-theme=hissy] .fy-upcoming time span { background:#bcd4ff; color:var(--ink) }
+html[data-hs-theme=hissy] .fy-upcoming .fy-row:nth-of-type(2) time span { background:#b7edd6 }
+html[data-hs-theme=hissy] .fy-upcoming .fy-row:nth-of-type(3) time span { background:#ffe09a }
+@media (max-width:375px) {
+  html[data-hs-theme=hissy] .fy-panels .fy-upcoming h2 { font-size:18px }
+  html[data-hs-theme=hissy] .fy-upcoming h2::before { display:none }
 }

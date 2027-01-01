@@ -164,7 +164,14 @@ try {
     await first.getByLabel('Available to start').fill('2027-09');
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     await first.getByRole('button',{name:'Save workspace'}).click();
-    await first.locator('.home-jobs').getByText('Assistant Brand Manager', {exact:false}).waitFor();
+    const openArchive = async page => {
+      await openView(page,'jobs');
+      await page.locator('.job-tabs [data-tab=jobs]').click();
+      await page.locator('#jobSearch').waitFor();
+      return page.locator('#main .grid-3');
+    };
+    await first.locator('.fy-upcoming').waitFor();
+    assert.equal(await first.locator('.home-jobs').count(),0);
     assert.ok(!JSON.stringify(rows.get('a')).includes('private-sample-821'));
     const dialog=first.locator('#modal');
     const navigate = async view => {
@@ -209,7 +216,7 @@ try {
     await first.getByRole('button',{name:'Explore career paths'}).click();
     await dialog.getByText('Marketing coordinator',{exact:true}).waitFor();
     await closeTool();
-    assert.match(await first.locator('.home-jobs').innerText(),/overlaps with your profile/);
+    await first.locator('.fy-upcoming [data-tab=events]').waitFor();
     assert.equal(requests.length,0);
     await first.locator('.customer-menu summary').click();
     await first.getByRole('link',{name:'My workspace'}).click();
@@ -220,13 +227,13 @@ try {
     assert.equal(await first.locator('[name=university]').inputValue(),'');
     assert.equal(await first.locator('#school-file').inputValue(),'');
     await first.getByRole('link',{name:'Back to dashboard'}).click();
-    await first.locator('.home-jobs').waitFor();
+    await first.locator('.fy-upcoming').waitFor();
     assert.equal(new URL(first.url()).pathname,'/account/');
     assert.equal(await first.locator('.customer-menu summary').getAttribute('aria-label'),'Account menu for Alex Synthetic');
     assert.equal(await first.locator('.customer-menu summary .avatar').innerText(),'AS');
     assert.equal(await first.locator('#credentials').isVisible(),false);
-    await first.getByRole('button',{name:'Browse archive'}).click();
-    await first.getByRole('searchbox',{name:'Search jobs'}).waitFor();
+    const archive=await openArchive(first);
+    assert.match(await archive.innerText(),/overlaps with your profile/);
     assert.equal(await first.getByRole('button',{name:'Archive',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(requests.length,0);
     await navigate('network');
@@ -389,11 +396,12 @@ try {
     await first.getByLabel('Career focus',{exact:true}).selectOption('Marketing & growth');
     await first.getByRole('button',{name:'Save workspace'}).click();
     await navigate('home');
-    await first.locator('.home-jobs').waitFor();
+    await first.locator('.fy-upcoming').waitFor();
     const second=await offlineContext();
     await second.addInitScript(()=>localStorage.setItem('synthetic-owner','a'));
     const reload=await second.newPage(); await reload.goto(url);
-    await reload.locator('.home-jobs').getByText('Assistant Brand Manager',{exact:false}).waitFor();
+    await reload.locator('.fy-upcoming').waitFor();
+    await (await openArchive(reload)).getByText('Assistant Brand Manager',{exact:false}).first().waitFor();
     const b=await offlineContext();
     await b.addInitScript(()=>localStorage.setItem('synthetic-owner','b'));
     const other=await b.newPage(); await other.goto(url);
@@ -414,14 +422,16 @@ try {
     await other.getByLabel('Career focus').selectOption({label:'Finance & business'});
     await other.getByLabel('Skills (comma separated)').fill('Finance, Excel, Forecasting');
     await other.getByRole('button',{name:'Save workspace'}).click();
-    await other.locator('.home-jobs .card').first().waitFor();
-    assert.notEqual(await other.locator('.home-jobs h3').first().innerText(),
-      await first.locator('.home-jobs h3').first().innerText());
-    assert.match(await first.locator('.home-jobs').innerText(),/Assistant Brand Manager/);
+    await other.locator('.fy-upcoming').waitFor();
+    const otherArchive=await openArchive(other);
+    await openArchive(first);
+    assert.notEqual(await otherArchive.locator('h3').first().innerText(),
+      await archive.locator('h3').first().innerText());
+    assert.match(await archive.innerText(),/Assistant Brand Manager/);
     assert.equal(rows.get('b').university,'University of California, Irvine');
     assert.ok(!JSON.stringify(rows.get('b')).includes('student@example.test'));
     assert.notEqual(rows.get('a').skills,rows.get('b').skills);
-    assert.match(await first.locator('.home-jobs').innerText(),/Snapshot/);
+    assert.match(await archive.innerText(),/Snapshot/);
     assert.equal(await first.evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     await first.locator('.customer-menu summary').click();
     await first.getByRole('button',{name:'Sign out'}).click();

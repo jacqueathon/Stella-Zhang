@@ -29,7 +29,7 @@ import {enhanceExplore} from './jobs-browse.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
-import {eventStatus,nextLocalMidnight} from './events.mjs';
+import {eventStatus,nextLocalMidnight,upcomingEvents} from './events.mjs';
 import {researchedEvents,eventSnapshotDate} from './event-data.mjs';
 import {buildDossier,parseEventText,customEvent,normalizeCustomEvents} from './event-dossier.mjs';
 import {renderDossier,dossierStart,pasteForm,reviewForm,eventTeaser,ensureDossierStyles} from './event-dossier-view.mjs';
@@ -696,18 +696,20 @@ function studentStart(intent){
 
 function home(){
   const p=state.profile;
-  const ranked=rankJobs(jobs,p);
   const recent=Object.entries(state.leads)
     .filter(([,lead])=>isOpenJob(lead))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
   const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
-  const dossier=nextEventDossier();
+  const today=localDay();
+  const upcoming=upcomingEvents(allEvents(),today);
+  const dossier=nextEventDossier(upcoming,today);
   return welcome+marketPage('home',undefined,dossier?.event)+forYou({
     profile:p, customer, recent, leads:state.leads, tasks:taskWidget(state.tasks),
     people:suggestPeople().slice(0,3), meetingCount:state.meetings.length,
     style:styleCard(styleState(),p), event:eventTeaser(dossier),
-    archive:ranked.slice(0,3),
+    archive:customer ? [] : rankJobs(jobs,p).slice(0,3),
+    upcoming:upcoming.slice(0,3),
     icon, avatar
   });
 }
@@ -979,9 +981,8 @@ function openDossier(id) {
   $('#dossierTitle')?.focus({preventScroll:true});
 }
 // The upcoming event that best matches the profile, for the home page.
-function nextEventDossier() {
-  const today = localDay();
-  return allEvents().filter(event => (event.endDate || event.date) >= today)
+function nextEventDossier(upcoming, today) {
+  return upcoming
     .map(event => buildDossier(event, state.profile, {today}))
     .filter(dossier => dossier.relevance.score >= 30)
     .sort((a, b) => b.relevance.score - a.relevance.score || a.event.date.localeCompare(b.event.date))[0];

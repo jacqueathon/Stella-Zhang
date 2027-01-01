@@ -39,7 +39,8 @@ test('all three roles in the dated archive have their own expandable skill compa
   const archive = ['Marketing Data Analyst', 'Assistant Brand Manager', 'Coordinator'].map((title,i)=>({
     id:'archive-'+i, title, company:'Studio', city:'Irvine', tags:['Marketing']
   }));
-  const html = render({archive});
+  const html = render({customer:null, archive});
+  assert.doesNotMatch(render({archive}), /Archived matches|Snapshot · Nov 2026|Assistant Brand Manager/);
   assert.match(html, /Snapshot · Nov 2026/);
   for (const role of archive) assert.ok(html.includes(role.title));
   assert.equal(html.match(/data-action="job"/g).length, 3);
@@ -98,7 +99,21 @@ test('navigation and progress include both live postings and research roles', ()
 test('Explore more gives the style and optional event their own collapsed sections', () => {
   const html = render({style:'<p>Style info</p>', event:'<p>Event info</p>'});
   assert.ok(html.includes('<details><summary class="fy-styles">Career Styles</summary><p>Style info</p></details>'));
-  assert.ok(html.includes('<details><summary class="fy-events">Upcoming Events</summary><p>Event info</p></details>'));
+  assert.ok(html.includes('<details><summary class="fy-events">Recommended event</summary><p>Event info</p></details>'));
   assert.ok(render().includes('<summary class="fy-people">People to meet</summary>'));
-  assert.doesNotMatch(render(), /Upcoming Events/);
+  assert.doesNotMatch(render(), /Recommended event/);
+});
+
+test('signed-in home opens event dossiers, escapes personal details and links to the list', () => {
+  const upcoming = [{id:'my-event-1', title:'R&D <panel>', date:'2027-03-31',endDate:'2027-04-02',
+    venue:'A & B',time:'09:00'}];
+  const html = render({upcoming});
+  assert.match(html, /Upcoming events/);
+  assert.match(html, /data-action="event-dossier" data-id="my-event-1"/);
+  assert.match(html, /R&amp;D &lt;panel&gt;/);
+  assert.match(html, /Until 2 Apr 2027 · A &amp; B · 09:00/);
+  assert.match(html, /datetime="2027-03-31"/);
+  assert.doesNotMatch(render({customer:null,upcoming}), /fy-upcoming/);
+  assert.match(render(), /No upcoming events yet/);
+  for (const page of [html,render()]) assert.match(page, /data-view="network" data-tab="events">View all events/);
 });
