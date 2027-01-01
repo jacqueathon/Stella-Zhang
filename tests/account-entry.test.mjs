@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {readWorkspace, matchingColumns, basicWorkspace} from '../dist/account/workspace-store.mjs';
 import {matchingFields, preferenceColumns} from '../dist/account/profile.mjs';
 import {linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName} from '../dist/account/linkedin.mjs';
+import {matchingNoticeVersion} from '../dist/account/matching-consent.mjs';
 
 // Run the production entry controller with an isolated DOM and account service.
 // Only module imports and import.meta.url are supplied by this harness.
@@ -47,7 +48,7 @@ async function openEntry(search = '', hash = '', configured = true, dataService)
   const location = {search, hash, pathname: '/account/', replace(path) { calls.push({action: 'redirect', path}); }};
   const context = {
     document, location, URL, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, queueMicrotask,
-    readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns,
+    readWorkspace, matchingColumns, basicWorkspace, matchingFields, preferenceColumns, matchingNoticeVersion,
     // The school picker and newsroom flag are separate modules; entry tests only need inert stand-ins.
     installSchoolPicker: () => () => {}, newsroomEnabled: false,
     projectUrl: 'http://localhost', publicKey: 'sb_publishable_fixture',
@@ -108,13 +109,38 @@ test('homepage signup link opens signup mode and submits to signup, not sign-in'
   assert.equal(element('password-help').hidden, false);
   login.elements.email.value = 'synthetic@example.test';
   login.elements.password.value = 'synthetic-password';
+  assert.equal(element('signup-consent').hidden, false);
+  for (const marketing of [false, true]) {
+    element('marketing-opt-in').checked = marketing;
+    login.onsubmit({preventDefault() {}});
+    assert.equal(calls.length, 0);
+  }
+  element('terms-accepted').checked = true;
+  element('marketing-opt-in').checked = false;
   login.onsubmit({preventDefault() {}});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].action, 'signup');
   assert.equal(calls[0].value.options.emailRedirectTo, 'http://localhost/account/');
+  assert.deepEqual({...calls[0].value.options.data}, {
+    matching_notice_version:matchingNoticeVersion, accepted_terms:true, marketing_opt_in:false
+  });
   assert.match(element('status').textContent, /Check your email/);
   assert.equal(login.elements.password.value, '');
+});
+
+test('marketing consent is recorded only when selected and resets after signup', async () => {
+  const {element, login, calls} = await openEntry('?view=signup');
+  assert.equal(element('marketing-opt-in').checked, false);
+  element('terms-accepted').checked = true;
+  element('marketing-opt-in').checked = true;
+  login.onsubmit({preventDefault() {}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual({...calls[0].value.options.data}, {
+    matching_notice_version:matchingNoticeVersion, accepted_terms:true, marketing_opt_in:true
+  });
+  assert.equal(element('marketing-opt-in').checked, false);
+  assert.equal(element('terms-accepted').checked, false);
 });
 
 test('sign-in entry and signup mode switch retain the right password behavior', async () => {
@@ -129,6 +155,9 @@ test('sign-in entry and signup mode switch retain the right password behavior', 
   assert.equal(login.elements.password.minLength, 1);
   assert.equal(element('password-help').hidden, true);
   assert.equal(login.elements.password.value, '');
+  assert.equal(element('signup-consent').hidden, true);
+  assert.equal(element('terms-accepted').required, false);
+  assert.equal(element('marketing-opt-in').checked, false);
 });
 
 test('email links take precedence over signup and invalid links never expose credentials', async () => {

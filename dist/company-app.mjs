@@ -87,7 +87,7 @@ export function createCompanyPackages(host) {
   };
 
   // Attached the first time the page or home card is drawn, after the dashboard's own listeners.
-  let installed = false;
+  let installed = false, importRevision = 0;
   function install() {
     if (installed) return;
     installed = true;
@@ -131,11 +131,21 @@ export function createCompanyPackages(host) {
     doc.addEventListener('change', async event => {
       if (event.target.id !== 'companyResumeFile' || !event.target.files.length) return;
       const file = event.target.files[0], box = $('#companyResumeForm textarea');
+      const ownerId = host.owner(), revision = ++importRevision;
+      const sameEditor = () => revision === importRevision && box?.isConnected && ownerId === host.owner();
       try {
-        if (file.size > 5e6) throw new Error('That file is larger than 5 MB. Paste the text instead.');
+        if (file.size > 5e6 || !/\.(docx|txt)$/i.test(file.name)) {
+          event.target.value = '';
+          throw new Error('Choose a Word (.docx) or text (.txt) file up to 5 MB.');
+        }
+        const sameFile = () => sameEditor() && event.target.files[0] === file;
+        const permitted = await host.approveImport(sameFile);
+        if (!sameFile()) return;
+        event.target.value = '';
+        if (!permitted) return;
         const read = await readResumeFile(file.name, new Uint8Array(await file.arrayBuffer()));
-        if (box?.isConnected) { box.value = read.slice(0, resumeLimit); host.toast('File read on this device. Check it, then save.'); }
-      } catch (error) { fail('#companyResumeError', error); }
+        if (sameEditor()) { box.value = read.slice(0, resumeLimit); host.toast('File read on this device. Check it, then save.'); }
+      } catch (error) { if (sameEditor()) fail('#companyResumeError', error); }
     });
   }
 

@@ -69,6 +69,22 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const toast = {classList: {add() {}, remove() {}}};
   const elements = {'#app': app, '#main': main, '#main h1': heading, '#modal': modal, '#toast': toast};
   const document = {
+    body: {append() {}},
+    createElement(tag) {
+      assert.equal(tag, 'dialog');
+      const controls = {};
+      return {
+        setAttribute() {}, remove() {},
+        querySelector(key) { return controls[key] ??= {}; },
+        showModal() {
+          this.open = true;
+          controls['#resume-permission'].checked = true;
+          controls['#resume-permission'].onchange();
+          controls['#resume-continue'].onclick();
+        },
+        close() { this.open = false; this.onclose(); }
+      };
+    },
     querySelector(selector) { return selector === '#profileForm' ? form : elements[selector] ?? null; },
     addEventListener(name, listener) { handlers.set(name, [...(handlers.get(name) ?? []), listener]); },
   };
@@ -211,6 +227,8 @@ test('profile switching preserves drafts on dismissal, discards explicitly and i
   const file = {name: 'synthetic.txt', size: 20, text: () => new Promise(resolve => { finishRead = resolve; })};
   const input = {id: 'resumeFile', dataset: {}, files: [file], closest: () => sourceForm, matches: () => false};
   const reads = handlers.get('change').map(listener => listener({target: input}));
+  await settle();
+  assert.equal(typeof finishRead, 'function', 'approved file read started');
   await click('switch');
   await choose(maya.id);
   finishRead('Delayed Aster résumé');
