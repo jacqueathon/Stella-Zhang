@@ -183,3 +183,16 @@ h4.z-step>span {display:inline-grid;place-items:center;border-radius:50%;backgro
 .z-path .intel-story .intel-section-head {flex-wrap:wrap;gap:10px}
 .z-path .intel-story:not(:has(.intel-milestone)) :is(.intel-section-head,.intel-caption) {display:none}
 .z-path .intel-story .intel-timeline:not(:has(.intel-milestone)) {height:auto;min-height:0;background:none}
+
+#job-feed .z-beta {
+  margin: 0 0 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #b9d6da;
+  border-radius: 14px;
+  background: #f1faf9;
+  color: #183948;
+}
+#job-feed .z-beta p { margin: .45rem 0 .8rem; line-height: 1.55; }
+#job-feed .z-beta small { display: block; margin-top: .65rem; }
+#job-feed .z-beta label:not([hidden]) { display: block; margin-top: .8rem; }
+#job-feed .z-beta select { display: block; max-width: 100%; width: 100%; margin-top: .3rem; }

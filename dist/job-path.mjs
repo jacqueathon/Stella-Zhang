@@ -174,6 +174,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
         timer=setTimeout(clear,row.until-Date.now());
       };
       lifetime.addEventListener('abort',clear,{once:true});
+      read.listen?.(refresh,lifetime);
       panel.addEventListener('toggle',refresh,{signal:lifetime});
       refresh();
     }
@@ -185,7 +186,7 @@ if(typeof customElements!=='undefined'&&!customElements.get('z-job-context')){
       const name=this.getAttribute('employer'),title=this.getAttribute('role-title');
       const archived=this.hasAttribute('archived');
       const story=archived ? briefing(name,title,this.description||'',this.skills||[],this.archive,Date.now(),this.other)
-        : this.reading && !this.overview ? readingBrief(this.reading)
+        : this.reading && !this.overview ? readingBrief(this.reading,this.skills)
         : opportunity(name,title,this.description,this.overview,direct===unknown?'':direct);
       const news=!archived && this.archive && !companyNote(name,title)
         ? development(this.archive,name,[],Date.now(),true) : '';

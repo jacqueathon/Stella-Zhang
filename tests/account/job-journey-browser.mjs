@@ -108,6 +108,8 @@ try{
       await page.locator('#main details[data-role-state=ready]').waitFor({state:'attached'});
       await brief.getByText(context,{exact:false}).first().waitFor();
       assert.equal(await drawer.count(),hissy?0:1);
+      assert.equal(await page.locator('#job-feed .z-beta').count(),0);
+      assert.deepEqual(calls.filter(call=>call.name.startsWith('z11_')),[]);
       assert.ok(await page.locator('.sj-chat').isVisible());
       const overview=calls.filter(call=>call.name==='z12_job').at(-1);
       assert.deepEqual(overview?.p,{p_action:'overview',p_url:url,p_listing_id:row.id});

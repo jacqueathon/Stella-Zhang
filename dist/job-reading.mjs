@@ -5,13 +5,14 @@ export const v11Enabled = false;
 const ttl = 300_000;
 const fields = ['context','fit','strategy','question'];
 
-function approved(row, owner, id, hash, now) {
+function approved(row, owner, id, hash, now, rpc) {
+  if (rpc === 'z11_role_beta' && row?.scope !== 'role') return null;
   if (row?.version !== 11 || row.status !== 'approved' || row.owner_id !== owner ||
       row.listing_id !== id || row.description_sha256 !== hash) return null;
   const reviewed = Date.parse(row.reviewed_at);
   const expires = Date.parse(row.expires_at);
   if (!(reviewed <= now && expires > now)) return null;
-  const result = {day:new Date(reviewed).toISOString().slice(0,10),
+  const result = {role:row.scope==='role',day:new Date(reviewed).toISOString().slice(0,10),
     until:Math.min(now + ttl, expires)};
   for (const field of fields) {
     const text = row[field] ?? '';
@@ -22,7 +23,7 @@ function approved(row, owner, id, hash, now) {
 }
 
 // One cache per dashboard mount. A miss never queues work or contacts Ollama.
-export function createReader(client, owner, active, now = Date.now) {
+export function createReader(client, owner, active, now = Date.now, rpc = 'z11_reviewed_reading') {
   const cache = new Map();
   return async function read(id, description) {
     if (!owner || !active() || !id || !description) return null;
@@ -34,12 +35,12 @@ export function createReader(client, owner, active, now = Date.now) {
       let entry = cache.get(key);
       if (!entry || entry.until <= now()) {
         const signal = AbortSignal.timeout(2500);
-        const pending = client.rpc('z11_reviewed_reading',{
+        const pending = client.rpc(rpc,{
           p_listing_id:id, p_description_sha256:hash
         }).abortSignal(signal);
         const timeout = new Promise(resolve=>signal.addEventListener('abort',()=>resolve(null),{once:true}));
         entry = {until:now()+ttl, promise:Promise.race([pending,timeout])
-          .then(res=>res && !res.error && active() ? approved(res.data,owner,id,hash,now()) : null)
+          .then(res=>res && !res.error && active() ? approved(res.data,owner,id,hash,now(),rpc) : null)
           .catch(()=>null)};
         if (cache.size >= 32) cache.delete(cache.keys().next().value);
         cache.set(key,entry);
@@ -54,13 +55,15 @@ export function createReader(client, owner, active, now = Date.now) {
   };
 }
 
-export function readingBrief(row) {
+export function readingBrief(row,skills=[]) {
+  const skill=skills.find(s=>typeof s==='string' && s.trim());
+  const fit=row.role ? (skill ? 'Your profile and the posting both mention '+skill+'. Think of a time you used it to make a decision. What changed as a result?' : '') : row.fit;
   const sections = [
     ['What’s happening behind the scenes?',row.context],
-    ['How this opportunity fits you',row.fit],
+    ['How this opportunity fits you',fit],
     ['How you could strategise for this role',row.strategy]
   ];
-  const html = '<div class="z9-kicker">Z2.0ai · Career reading · Reviewed '+esc(row.day)+'</div>'+
+  const html = '<div class="z9-kicker">Z2.0ai · '+(row.role?'Role reading · Based on the posting':'Career reading')+' · Reviewed '+esc(row.day)+'</div>'+
     sections.filter(([,text])=>text).map(([title,text])=>
       '<p><strong>'+title+'</strong><br>'+esc(text)+'</p>').join('');
   return {html,ask:row.question};
