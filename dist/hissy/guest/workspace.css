@@ -260,6 +260,11 @@ hs-market button{box-shadow:none}
 .role-layout .job-insight details:first-child{margin-top:0}
 .role-actions{display:flex;gap:12px;align-items:center}
 .role-actions button{min-height:46px}
+.role-actions [data-share-job]{min-width:122px;background:#e9f1ff;border-color:#aec9fb;color:#1648bb}
+.role-actions [data-share-job]:hover{background:#dceaff}
+.role-actions .primary{min-width:126px}
+.role-copy{white-space:pre-line}
+.role-layout [data-reading]:has(.role-copy){background:white;border:1px solid var(--line);border-radius:18px;padding:20px}
 .role-head .company-mark{width:70px;height:70px;border-radius:17px}
 .role-head .company-mark-image{inset:12px}
 .role-head small{display:block;margin-top:6px}
@@ -267,7 +272,8 @@ hs-market button{box-shadow:none}
 .guest-fit a{margin-top:14px}
 .role-page [data-intel]:has(hydra-intel:not([hidden])){display:block;margin:0 auto 18px}
 @media(max-width:920px){
- .role-actions{flex-direction:column-reverse;align-items:stretch;gap:8px}
+ .role-head{grid-template-columns:auto minmax(0,1fr)}
+ .role-actions{grid-column:1/-1;gap:8px}
  .role-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
 }
 @media(max-width:760px){
@@ -280,4 +286,10 @@ hs-market button{box-shadow:none}
  .role-actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
  .role-actions button{flex:1 1 auto}
  .role-actions .primary{flex:1 1 auto}
+}
+
+@media(max-width:540px){
+ .role-actions:has([data-share-job]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .role-actions [data-private]{grid-row:2;grid-column:1/-1}
+ .role-actions :is(button,.primary){min-width:0;padding-inline:6px}
 }

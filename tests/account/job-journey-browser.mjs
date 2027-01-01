@@ -9,6 +9,8 @@ import {pathToFileURL} from 'node:url';
 const playwright=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE_URL||createRequire(import.meta.url).resolve('playwright')).href);
 const root=resolve(import.meta.dirname,'../../dist');
 const origin='http://localhost:5555';
+const accountURL=origin+'/account/?view=jobs';
+const sharedURL=origin+'/#job/greenhouse/doordashusa/8510190';
 const title='GTM Engineer, B2B Marketing Technology (Associate Manager, Growth Marketing)';
 const url='https://job-boards.greenhouse.io/doordashusa/jobs/8510190';
 const posting={id:8510190,absolute_url:url,title,location:{name:'Los Angeles, CA'}};
@@ -55,6 +57,18 @@ async function respond(route){
   if(u.origin==='http://localhost:5555'&&u.pathname.startsWith('/rest/v1/rpc/')){
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey, content-type'};
     if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204});
+    if(u.pathname==='/rest/v1/rpc/hissy_job'){
+      const request=route.request();
+      assert.equal(request.method(),'POST');
+      assert.equal(u.search,'');
+      assert.deepEqual(request.postDataJSON(),{p_url:url});
+      assert.equal(request.headers().apikey,'sb_publishable_fixture');
+      assert.equal(request.headers().authorization,undefined);
+      assert.equal(request.headers().referer,undefined);
+      assert.equal((await request.allHeaders()).cookie,undefined);
+      return route.fulfill({headers,json:{url,title,employer:row.employer,location:row.location,
+        discovered:stamp,observed:row.observed,description}});
+    }
     const {p_employer:employer}=route.request().postDataJSON();
     if(u.pathname.endsWith('/hissy_company_reports'))return route.fulfill({headers,json:employer===null?
       [{employer:'DoorDash',report:true,outlook:false}]:[{employer,report:employerBrief}]});
@@ -74,6 +88,78 @@ async function respond(route){
   const body=await readFile(file).catch(()=>null);
   return body?route.fulfill({body,contentType:mime[extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
 }
+async function checkActions(actions){
+  const share=actions.locator('[data-share-job]');
+  const apply=actions.locator('a[target="_blank"]');
+  await share.waitFor();
+  assert.match(await share.innerText(),/Share/i);
+  assert.equal(await apply.getAttribute('href'),url);
+  const [a,b]=await Promise.all([apply.boundingBox(),share.boundingBox()]);
+  assert.ok(a&&b&&b.height>=44,'Share should be a full-size button');
+  assert.ok(Math.abs(a.y+a.height/2-b.y-b.height/2)<4 &&
+    (a.x+a.width<=b.x || b.x+b.width<=a.x),'Share must sit beside Apply without overlapping');
+  return share;
+}
+async function checkRecipient(link,theme,viewport){
+  const guest=await browser.newContext({serviceWorkers:'block',viewport});
+  try{
+    await guest.route('**/*',respond);
+    await guest.addInitScript(value=>localStorage.setItem('hydrastack.appearance.v1',value),theme);
+    const recipient=await guest.newPage();
+    recipient.setDefaultTimeout(6000);
+    const requests=[];
+    recipient.on('request',request=>requests.push(new URL(request.url()).pathname));
+    await recipient.goto(link);
+    const job=recipient.locator('hs-guest .role-page');
+    await job.getByRole('heading',{name:title,exact:true}).waitFor();
+    assert.equal(recipient.url(),sharedURL);
+    assert.equal(await job.locator('.role-head strong').first().innerText(),row.employer);
+    assert.doesNotMatch(await job.innerText(),/Sample Peer|Test student|student@example\.test|synthetic-owner|Stretch opportunity/);
+    const share=await checkActions(job.locator('.role-actions'));
+    await recipient.evaluate(()=>{
+      Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data.url}});
+    });
+    await share.click();
+    assert.equal(await recipient.evaluate(()=>window.shared),sharedURL);
+    assert.ok(requests.includes('/rest/v1/rpc/hissy_job'));
+    assert.ok(!requests.includes('/account/supabase.js'),'The public job must not require an account');
+    assert.ok(await recipient.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(theme==='hissy'&&viewport.width===390)await checkOtherSources(recipient,job);
+  }finally{await guest.close()}
+}
+async function checkOtherSources(page,job){
+  const remote='https://jobs.lever.co/sample/remote-1';
+  let lookups=0;
+  await page.route('**/rest/v1/rpc/hissy_job',route=>{
+    const {p_url}=route.request().postDataJSON();
+    assert.ok([remote,remote+'0'].includes(p_url));
+    return route.fulfill({json:null});
+  });
+  await page.route('**/api/job-posting?*',route=>{
+    const request=route.request();
+    assert.equal(request.headers().referer,undefined);
+    const link=new URL(request.url()).searchParams.get('url');
+    lookups++;
+    return link===remote?route.fulfill({json:{url:link,title:'Remote analyst',employer:'Example',description:'Remote details'}}):
+      route.fulfill({status:404,json:null});
+  });
+  await page.goto(origin+'/#job/lever/sample/remote-1');
+  await job.getByText('Remote details').waitFor();
+  assert.equal(await job.locator('a.primary').getAttribute('href'),remote);
+  await page.reload();
+  await job.getByText('Remote details').waitFor();
+  await page.goto(origin+'/#job/lever/sample/remote-10');
+  await page.getByText(/couldn’t confirm this listing/).waitFor();
+  assert.equal(await job.count(),0);
+  await page.goto(origin+'/#job/archive/ttm-finance-process-automation');
+  await job.getByText(/Archived listing/).waitFor();
+  await job.getByRole('heading',{name:'Analyst, Finance Process Automation'}).waitFor();
+  assert.equal(lookups,3);
+  await page.goto(origin+'/#job/greenhouse/bad/invalid');
+  await page.getByText(/This listing is no longer available/).waitFor();
+  assert.equal(await job.count(),0);
+  assert.equal(lookups,3);
+}
 const browser=await (playwright.chromium||playwright.default.chromium).launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH,headless:true});
 let baseline;
 try{
@@ -81,7 +167,11 @@ try{
     const hissy=theme==='hissy';
     const tenant=await browser.newContext({serviceWorkers:'block',viewport});
     await tenant.route('**/*',respond);
-    await tenant.addInitScript(value=>localStorage.setItem('hydrastack.appearance.v1',value),theme);
+    await tenant.addInitScript(value=>{
+      localStorage.setItem('hydrastack.appearance.v1',value);
+      Object.defineProperty(navigator,'share',{value:undefined});
+      Object.defineProperty(navigator,'clipboard',{value:{async writeText(link){window.copiedJob=link}}});
+    },theme);
     const calls=[],errors=[];
     await tenant.exposeFunction('mockRead',(name,p)=>{
       calls.push({name,p});
@@ -126,6 +216,14 @@ try{
       assert.match(await contacts.innerText(),/Sample Peer/);
       assert.match(await contacts.innerText(),/School in common/);
       assert.equal(await contacts.locator('a').first().getAttribute('href'),'https://www.linkedin.com/in/sample-peer');
+      assert.equal(page.url(),sharedURL);
+      const share=await checkActions(page.locator(hissy?'.h-reader .h-actions':'dialog.jb[open] .jb-buttons'));
+      await page.evaluate(()=>{window.copiedJob=null});
+      await share.click();
+      await page.waitForFunction(()=>!!window.copiedJob);
+      const copied=await page.evaluate(()=>window.copiedJob);
+      assert.equal(copied,sharedURL,source+' should share just the public job identity');
+      if(source==='feed')await checkRecipient(copied,theme,viewport);
       if(!hissy){
         assert.equal(await drawer.locator('[data-jb=sources]').getAttribute('aria-pressed'),'true');
         assert.equal(await brief.locator('.role-fit').isVisible(),true);
@@ -156,9 +254,10 @@ try{
       }
       const back=page.locator('.h-reader [data-hs=back]').first();
       if(await back.isVisible())await back.click();
+      assert.equal(page.url(),accountURL);
     }
     try{
-      await page.goto(origin+'/account/?view=jobs');
+      await page.goto(accountURL);
       await tab('live');
       await page.locator('[data-action=refresh-careers]').click();
       await inspect('live');

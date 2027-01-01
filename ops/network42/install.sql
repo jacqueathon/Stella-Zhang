@@ -53,7 +53,7 @@ create function net42.review(req jsonb) returns jsonb language plpgsql security 
 declare
  u uuid:=auth.uid(); lvl text; op text:=req->>'op'; tid uuid:=(req->>'tx')::uuid;
  pid text:=req->>'id'; val text:=trim(req->>'value'); q queue; p people; prior people; old audit; firstvote audit; original_queue queue;
- c jsonb; next_status text; sample_rate int; result jsonb; target uuid; ismatch boolean; worktype text;
+ profile_url text:=nullif(trim(req->>'profile'),''); c jsonb; next_status text; sample_rate int; result jsonb; target uuid; ismatch boolean; worktype text;
 begin
  if u is null or (req ? 'account' and req->>'account' is distinct from u::text) then raise exception 'denied' using errcode='42501';end if;
  perform pg_advisory_xact_lock(hashtextextended(u::text,42));
@@ -71,8 +71,8 @@ begin
  and not exists(select from queue where original=a.tx or second_tx=a.tx) group by 1) r),
  'quality',case when lvl='admin' then (select jsonb_agg(r) from (
  select v.actor reviewer,count(*) judged,count(*) filter(where v.action=d.action and
- (v.after_state#>>'{card,Employer}',v.after_state#>>'{card,Title}',v.after_state#>>'{card,ProfileStatus}')
- is not distinct from (d.after_state#>>'{card,Employer}',d.after_state#>>'{card,Title}',d.after_state#>>'{card,ProfileStatus}')) correct
+ (v.after_state#>>'{card,Employer}',v.after_state#>>'{card,Title}',v.after_state#>>'{card,ProfileStatus}',v.after_state#>>'{card,LinkedIn}')
+ is not distinct from (d.after_state#>>'{card,Employer}',d.after_state#>>'{card,Title}',d.after_state#>>'{card,ProfileStatus}',d.after_state#>>'{card,LinkedIn}')) correct
  from audit d join audit v on v.tx in ((d.prior_queue->>'original')::uuid,(d.prior_queue->>'second_tx')::uuid)
  where d.prior_queue->>'stage'='resolve' and d.action in ('1','2','3','4') and d.actor<>v.actor
  and not exists(select from audit b where b.reverses in (d.tx,v.tx)) group by v.actor) r) end,
@@ -100,7 +100,7 @@ begin
  c=p.card;
  if q.stage='second' then select before_state->'card' into c from audit where tx=q.original;end if;
  return jsonb_build_object('uid',u,'role',lvl,'id',p.id,'version',p.version,'stage',q.stage,'card',c,
- 'dispute',case when q.stage='resolve' and lvl='admin' then (select jsonb_agg(jsonb_build_object('choice',action,'company',after_state#>>'{card,Employer}','title',after_state#>>'{card,Title}')) from audit where tx in(q.original,q.second_tx)) end,
+ 'dispute',case when q.stage='resolve' and lvl='admin' then (select jsonb_agg(jsonb_build_object('choice',action,'profile',after_state#>>'{card,LinkedIn}','company',after_state#>>'{card,Employer}','title',after_state#>>'{card,Title}')) from audit where tx in(q.original,q.second_tx)) end,
  'upcoming',(select jsonb_agg(r) from (select b.card->>'Employer' company,b.card->>'Department' department from queue a join people b on b.id=a.person where a.owner_id is null and a.due<=now() and a.stage='first' order by a.priority desc,a.due,a.person limit 5) r));
  end if;
  if op='renew' then
@@ -161,6 +161,18 @@ begin
  if q.stage='second' and firstvote.actor=u then raise exception 'independent review required';end if;
  c=firstvote.before_state->'card';
  end if;
+ if profile_url is not null then
+ if op not in ('1','2','4','5') or profile_url !~ '^https://www[.]linkedin[.]com/in/[A-Za-z0-9_-]{1,100}$' then
+ return jsonb_build_object('ok',false,'invalid','Use a direct LinkedIn profile and a compatible decision.');
+ end if;
+ perform pg_advisory_xact_lock(hashtextextended(lower(profile_url),42));
+ if exists(select from people where id<>pid and lower(rtrim(card->>'LinkedIn','/'))=lower(profile_url)) then
+ return jsonb_build_object('ok',false,'invalid','That profile already belongs to another record. Check the URL or use 6 to flag a duplicate.');
+ end if;
+ if lower(profile_url) is distinct from lower(rtrim(c->>'LinkedIn','/')) then
+ c=c||jsonb_build_object('LinkedIn',profile_url,'ProfileSource','','ProfileStatus','Reviewer supplied, check needed');
+ end if;
+ end if;
  if op='skip' then
  insert into deferred values(u,pid,now()+interval '8 hours') on conflict(actor,person) do update set until_at=excluded.until_at;
  update queue set owner_id=null,started=null,lease=null where person=pid;
@@ -179,7 +191,7 @@ begin
  delete from queue where person=pid;
  select sample into sample_rate from config;
  if q.stage='second' then
- ismatch=firstvote.action=op and (op<>'1' or firstvote.after_state#>>'{card,ProfileStatus}' is not distinct from c->>'ProfileStatus') and (op not in ('2','4') or lower(firstvote.after_state#>>'{card,Employer}')=lower(c->>'Employer') and lower(firstvote.after_state#>>'{card,Title}')=lower(c->>'Title'));
+ ismatch=firstvote.action=op and lower(rtrim(firstvote.after_state#>>'{card,LinkedIn}','/')) is not distinct from lower(rtrim(c->>'LinkedIn','/')) and (op<>'1' or firstvote.after_state#>>'{card,ProfileStatus}' is not distinct from c->>'ProfileStatus') and (op not in ('2','4') or lower(firstvote.after_state#>>'{card,Employer}')=lower(c->>'Employer') and lower(firstvote.after_state#>>'{card,Title}')=lower(c->>'Title'));
  if not ismatch then
  next_status='conflict';
  insert into queue(person,stage,original,second_tx,priority) values(pid,'resolve',q.original,tid,1000);
@@ -196,7 +208,7 @@ begin
  refresh_at=case when op='3' then null when op='5' then now()+interval '14 days' when c->>'Department'='Talent acquisition' then now()+interval '30 days' else now()+interval '90 days' end where id=pid returning * into prior;
  end if;
  insert into audit(tx,actor,person,action,before_state,after_state,prior_queue,seconds,basis)
- values(tid,u,pid,op,to_jsonb(p),to_jsonb(prior),to_jsonb(q),greatest(0,extract(epoch from clock_timestamp()-q.started)),coalesce(p.card->>'Source','manual check'));
+ values(tid,u,pid,op,to_jsonb(p),to_jsonb(prior),to_jsonb(q),greatest(0,extract(epoch from clock_timestamp()-q.started)),case when profile_url is not null then 'reviewer supplied profile' else coalesce(p.card->>'Source','manual check') end);
  return jsonb_build_object('ok',true,'tx',tid);
 end$$;
 create function public.net42_review(req jsonb) returns jsonb language sql security invoker set search_path='' as $$select net42.review(req)$$;

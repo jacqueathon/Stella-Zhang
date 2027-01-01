@@ -1,6 +1,6 @@
 # Networking 4.2 pilot · xzacutionar
 
-Branch `codex/networking-v42` from main 77dd928. Draft only. See the PR for the exact checkpoint. The incoming Hissy artwork change was separate. No live DDL, grants, new schedules, outreach or publication.
+Branch `codex/networking-v42` from main 77dd928. Draft only. See the PR for the exact checkpoint. Integrated main 15c78a4 for the URL entry follow-up. The Hissy artwork and job-sharing changes were separate. No live DDL, grants, new schedules, outreach or publication.
 
 ## Audit and ownership
 
@@ -28,3 +28,7 @@ The final interface is dormant. Integrate server-side only after approval. Give 
 ## Remaining work
 
 No development Supabase project or hosted end-to-end test. No autonomous external search or duplicate identity merges. Confirm source terms, replace full pilot statistics with server paging before expansion and validate cold-start and failure behavior in staging. Coverage is below target. Review the private report before considering rollout.
+
+## Reviewer URL entry
+
+Paste an individual LinkedIn /in/ address on the current card. Enter leaves the field. Confirm, change employer, update title or mark inconclusive to save. The app discards query strings and fragments. The server checks the canonical path and detects an existing assignment under lock. Pasting alone does not confirm identity or confer publication rights. Explicitly check the match box with decision 1 after personal review. A supplied profile replaces the current attribution on the card while prior evidence and audit states remain private. Secondary reviewers see the original card. Different URLs require administrator resolution. Undo restores the previous card. Only ASCII slugs are supported in this pilot.

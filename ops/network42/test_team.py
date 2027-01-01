@@ -104,6 +104,28 @@ class Team(unittest.TestCase):
         self.assertEqual(len(sql("select * from net42.shared")),1)
         sql("update net42.approved set valid_until=current_date-1 where field='LinkedIn'")
         self.assertFalse(sql("select * from net42.shared"))
+    def test_paste(self):
+        a,b=members[:2]
+        p=call(a,'claim')
+        invalid='https://www.linkedin.com/company/test'
+        self.assertIn('invalid',vote(a,p,profile=invalid))
+        url='https://www.linkedin.com/in/test-synthetic-profile'
+        tx=uid()
+        self.assertTrue(vote(a,p,profile=url,tx=tx)['ok'])
+        card=sql('select card from net42.people where id=%s',(p['id'],))[0][0]
+        self.assertEqual(card['LinkedIn'],url)
+        self.assertNotEqual(card['ProfileStatus'],'Reviewer matched')
+        other=call(b,'claim')
+        self.assertIn('invalid',vote(b,other,profile=url))
+        call(a,'undo',previous=tx,tx=uid(),id=p['id'])
+        self.assertEqual(call(a,'claim')['card'],p['card'])
+        call(admin,'sample',tx=uid(),value='100')
+        vote(b,other,profile=url,matched=True)
+        sql("update net42.queue set priority=200 where stage='second'")
+        second=call(members[2],'claim')
+        self.assertNotIn(url,str(second))
+        vote(members[2],second,profile=url+'2',matched=True)
+        self.assertEqual(call(admin,'stats')['conflicts'],1)
     def test_load(self):
         sql("""insert into net42.people(id,card,status) select i::text,jsonb_build_object('Name','Test '||i,'Employer','Demo'),'pending' from generate_series(13,11460) i""")
         sql("insert into net42.queue(person) select id from net42.people on conflict do nothing")

@@ -32,7 +32,18 @@ async function api(req){
 }
 function url(s){try{let u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 const link=(v,label)=>url(v)?`<a target="_blank" rel="noopener noreferrer" href="${esc(url(v))}">${esc(label)}</a>`:'';
-const profile=()=>/^https:\/\/www\.linkedin\.com\/in\/[A-Za-z0-9_-]{1,100}\/?$/.test(cur.card?.LinkedIn)?cur.card.LinkedIn:'';
+function direct(raw){
+ const m=/^(?:https:\/\/)?(?:(?:www|[a-z]{2})\.)?linkedin\.com\/in\/([a-z0-9_-]{1,100})\/?(?:[?#][^\s]*)?$/i.exec((raw||'').trim());
+ return m?'https://www.linkedin.com/in/'+m[1]:''
+}
+const profile=()=>direct(cur.card?.LinkedIn);
+const typed=()=>($('linkedin')?.value||'').trim();
+function previewLink(){
+ const val=typed(),ok=direct(val);
+ $('matched').checked=false;$('matched').disabled=val?!ok:!profile();
+ $('linkHint').textContent=val?(ok?'Will save '+ok+' with 1, 2, 4 or 5.':'Paste a LinkedIn /in/ profile URL.'):'Leave blank to keep the existing record. Press Enter to return to shortcuts.';
+ $('linkHint').className=val&&!ok?'bad':'muted'
+}
 function popup(s){
  if(!url(s))return notice('No attributed link is available.');
  let tab=window.open('about:blank','_blank');
@@ -57,11 +68,15 @@ function render(){
  $('candidate').innerHTML=!d?'<article><h2>No available reviews</h2><p>Assignments refresh automatically. Other reviewers may still hold leases.</p></article>':
  `<article><div class="flex"><div class="logo">${esc(d.Employer.slice(0,2).toUpperCase())}</div><div><strong>${esc(d.Employer)}</strong><div class="muted">${esc(d.Title)}</div></div><small style="margin-left:auto">${esc(cur.id)} · ${esc(cur.stage)} review</small></div>
  <div class="flex"><h2>${esc(d.Name)}</h2><button id="copy" data-copy="0">Copy name</button><button class="primary" id="search">Search on LinkedIn ↗</button>${profile()?'<button id="profile">View profile ↗</button>':''}</div>
- <div class="question"><b>Check this</b> &nbsp; ${esc(d.Question||'Confirm the current identity and employer.')} ${cur.dispute?cur.dispute.map(x=>'<p>'+esc(labels[+x.choice-1]+' · '+x.company+' · '+x.title)+'</p>').join(''):''}</div>
+ <div class="profileEdit"><label for="linkedin"><b>LinkedIn profile URL</b></label>
+ <input id="linkedin" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" placeholder="https://www.linkedin.com/in/…" aria-describedby="linkHint">
+ <small id="linkHint" aria-live="polite">Paste a ${profile()?'replacement ':''}profile URL. Save with 1, 2, 4 or 5. Enter returns to shortcuts.</small>
+ <div>${profile()?link(profile(),'Current profile ↗')+' · '+link(d.ProfileSource,'Source ↗')+' '+esc(d.ProfileStatus||'Needs review'):'No profile on file'}</div>
+ <label><input type="checkbox" style="width:auto" id="matched" ${profile()?'':'disabled'}> I personally matched the profile to this person and employer (1)</label></div>
+ <div class="question"><b>Check this</b> &nbsp; ${esc(d.Question||'Confirm the current identity and employer.')} ${cur.dispute?cur.dispute.map(x=>'<p>'+esc(labels[+x.choice-1]+' · '+x.company+' · '+x.title+' · '+(x.profile||'No URL'))+'</p>').join(''):''}</div>
  <div class="flex">${['Name + company','Name + title','Company','Title'].map((l,i)=>`<button data-copy="${i+1}">Copy ${l}</button>`).join('')}</div>
  ${dl({Department:d.Department,Seniority:d.Seniority,Location:d.City,'Relevance / 100':d.Score,Identity:d.Assessments?.identity,Employment:d.Assessments?.employment,'Hiring authority':d.Assessments?.authority,Freshness:d.Freshness})}
  <p>${esc(d.Evidence)}</p><p class="flex">${link(d.Primary,'Primary evidence ↗')} ${link(d.Secondary,'Supporting source ↗')} ${link(d.Additional,'Additional ↗')} <small>Checked ${esc(d.Checked)} · ${esc(d.Published)}</small></p>
- ${profile()?'<p>'+link(d.ProfileSource,'Profile attribution ↗')+' · '+esc(d.ProfileStatus||'Needs review')+'</p><label><input type="checkbox" style="width:auto" id="matched"> I personally matched this LinkedIn profile to the person and employer (1)</label>':'<p>Missing LinkedIn profile · Research only</p>'}
  <div class="actions">${labels.map((l,i)=>`<button ${i===0?'class="primary"':''} data-act="${i===6?'skip':i+1}">${i===6?'S':i+1} &nbsp;${l}</button>`).join('')}</div>
  <p><small>Confirm covers identity and employment. Publication stays on hold.</small></p>
  <details><summary>Background, education and evidence</summary>${dl({University:d.University,Degree:d.Degree,UCI:d.UCI,Merage:d.Merage,Previous:d.Previous,Specialisation:d.Specialization,Function:d['Career functions'],Recruiting:d.Recruitment,Source:d.Source,Latest:d.Latest,...d.Assessments})}</details>
@@ -114,11 +129,12 @@ async function submit(req){
  try{
  save('pending',req);
  const result=await api(req);
+ if(result.invalid){save('pending',null);sync('Check URL','bad');notice(result.invalid,'bad');if(!cur.id)setTimeout(load,100);return}
  if(!result.ok)throw Error('connection');
  save('pending',null);
  if(labels[+req.op-1]||req.op==='skip'){save('last',{id:req.id,tx:req.tx,op:req.op});if(req.op!=='skip')session++}
  if(req.op==='undo'){if(read('last')?.op!=='skip')session=Math.max(0,session-1);save('last',null)}
- const t=performance.now();saved();notice();cur={};$('candidate').replaceChildren();
+ if($('linkedin'))$('linkedin').value='';const t=performance.now();saved();notice();cur={};$('candidate').replaceChildren();
  cur=await api({op:'claim'});render();
  const elapsed=performance.now()-t;
  stats=await api({op:'stats'});render();retry=0;
@@ -133,6 +149,10 @@ function decide(op,val){
  req.previous=prev.tx;req.id=prev.id
  }else if(['1','2','3','4','5','6','skip'].includes(op)){
  if(!cur.id)return;
+ if(typed()){
+ if(!['1','2','4','5'].includes(op))return notice('Clear the pasted URL before rejecting, flagging a duplicate or skipping.','bad');
+ req.profile=direct(typed());if(!req.profile){notice('Use a direct LinkedIn /in/ profile URL.','bad');$('linkedin').focus();return}
+ }
  req.id=cur.id;req.version=cur.version;if(op==='1')req.matched=Boolean($('matched')?.checked);
  if(!val&&(op==='2'||op==='4'))return dialog(op==='2'?'Correct employer':'Correct job title','<input id="value" required minlength="2" maxlength="140" autocomplete="off" aria-label="Correction">',op)
  }else if(op==='secondary')req.id=val;
@@ -146,7 +166,7 @@ document.addEventListener('click',e=>{
  if(['metrics','review','team'].includes(b.id))change(b.id);
  if(b.dataset.copy!==undefined)copy(+b.dataset.copy,b);
  if(b.id==='search')search();
- if(b.id==='profile')popup(profile());
+ if(b.id==='profile')popup(typed()?direct(typed()):profile());
  if(b.id==='undo')decide('undo');
  if(b.dataset.act)decide(b.dataset.act);
  if(b.id==='discard'){save('pending',null);load()}
@@ -154,18 +174,20 @@ document.addEventListener('click',e=>{
  if(b.dataset.revoke)decide('revoke',b.dataset.revoke)
 });
 document.addEventListener('change',e=>{if(e.target.dataset.field){filter[e.target.dataset.field]=e.target.value;report()}});
+document.addEventListener('input',e=>{if(e.target.id==='linkedin')previewLink()});
 document.addEventListener('keydown',e=>{
+ if(e.target.id==='linkedin'&&['Enter','Escape'].includes(e.key)){e.preventDefault();e.target.blur();return}
  if(e.repeat||busy||e.ctrlKey||e.metaKey||e.altKey||$('modal').open||e.target.closest('input,textarea,select,[contenteditable]')||!user||page!=='review')return;
  const k=e.key.toLowerCase();if(k==='?')return $('help').click();
  if(k==='z')return decide('undo');
  if(!cur.card)return;
  if(k==='c')copy(e.shiftKey?1:0,$('copy'));
- if(k==='l')search();if(k==='p')popup(profile());if(k==='e')popup(cur.card.Primary);
+ if(k==='l')search();if(k==='p')popup(typed()?direct(typed()):profile());if(k==='e')popup(cur.card.Primary);
  if(k==='s')decide('skip');if(/^[1-6]$/.test(k))decide(k)
 });
 let hiddenAt=0;
-document.addEventListener('visibilitychange',()=>{hiddenAt=document.hidden?Date.now():0;if(!document.hidden&&user&&!busy&&!$('modal').open&&!$('matched')?.checked)load()});
-window.addEventListener('online',load);
+document.addEventListener('visibilitychange',()=>{hiddenAt=document.hidden?Date.now():0;if(!document.hidden&&user&&!busy&&!$('modal').open&&!$('matched')?.checked&&!typed())load()});
+window.addEventListener('online',()=>{if(!typed()||user&&read('pending'))load()});
 window.addEventListener('offline',()=>sync('Offline'));
 window.addEventListener('focus',()=>{if(!$('modal').open&&document.activeElement?.tagName==='BUTTON')document.activeElement.blur()});
 setInterval(async()=>{
