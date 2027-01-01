@@ -110,23 +110,37 @@ test('homepage signup link opens signup mode and submits to signup, not sign-in'
   login.elements.email.value = 'synthetic@example.test';
   login.elements.password.value = 'synthetic-password';
   assert.equal(element('signup-consent').hidden, false);
-  for (const [terms, matching] of [[false, false], [false, true], [true, false]]) {
-    element('terms-accepted').checked = terms;
-    element('matching-accepted').checked = matching;
+  for (const marketing of [false, true]) {
+    element('marketing-opt-in').checked = marketing;
     login.onsubmit({preventDefault() {}});
     assert.equal(calls.length, 0);
   }
-  element('matching-accepted').checked = true;
+  element('terms-accepted').checked = true;
+  element('marketing-opt-in').checked = false;
   login.onsubmit({preventDefault() {}});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].action, 'signup');
   assert.equal(calls[0].value.options.emailRedirectTo, 'http://localhost/account/');
   assert.deepEqual({...calls[0].value.options.data}, {
-    matching_notice_version:matchingNoticeVersion, accepted_terms:true, accepted_job_matching:true
+    matching_notice_version:matchingNoticeVersion, accepted_terms:true, marketing_opt_in:false
   });
   assert.match(element('status').textContent, /Check your email/);
   assert.equal(login.elements.password.value, '');
+});
+
+test('marketing consent is recorded only when selected and resets after signup', async () => {
+  const {element, login, calls} = await openEntry('?view=signup');
+  assert.equal(element('marketing-opt-in').checked, false);
+  element('terms-accepted').checked = true;
+  element('marketing-opt-in').checked = true;
+  login.onsubmit({preventDefault() {}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual({...calls[0].value.options.data}, {
+    matching_notice_version:matchingNoticeVersion, accepted_terms:true, marketing_opt_in:true
+  });
+  assert.equal(element('marketing-opt-in').checked, false);
+  assert.equal(element('terms-accepted').checked, false);
 });
 
 test('sign-in entry and signup mode switch retain the right password behavior', async () => {
@@ -143,7 +157,7 @@ test('sign-in entry and signup mode switch retain the right password behavior', 
   assert.equal(login.elements.password.value, '');
   assert.equal(element('signup-consent').hidden, true);
   assert.equal(element('terms-accepted').required, false);
-  assert.equal(element('matching-accepted').required, false);
+  assert.equal(element('marketing-opt-in').checked, false);
 });
 
 test('email links take precedence over signup and invalid links never expose credentials', async () => {

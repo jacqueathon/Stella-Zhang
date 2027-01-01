@@ -75,11 +75,11 @@ def run():
             page.get_by_label("Email", exact=True).fill(A)
             page.get_by_label("Password", exact=True).fill(PASSWORD)
             page.locator("#terms-accepted").check()
-            page.locator("#matching-accepted").check()
+            expect(page.locator("#marketing-opt-in")).not_to_be_checked()
             with page.expect_request("**/auth/v1/signup*") as signup:
                 page.get_by_role("button", name="Sign up", exact=True).click()
             assert signup.value.post_data_json["data"] == {
-                "matching_notice_version": "2027-01-01.1", "accepted_job_matching": True, "accepted_terms": True
+                "matching_notice_version": "2027-01-01.2", "marketing_opt_in": False, "accepted_terms": True
             }
             status(page, "Check your email")
             assert not page.locator("#workspace").is_visible() and not service.rows

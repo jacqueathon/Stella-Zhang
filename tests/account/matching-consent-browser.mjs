@@ -37,7 +37,7 @@ async function serve(route) {
 
 async function registration(page) {
   await page.goto(origin+'/account/?view=signup');
-  const terms = page.locator('#terms-accepted'), matching = page.locator('#matching-accepted');
+  const terms = page.locator('#terms-accepted'), marketing = page.locator('#marketing-opt-in');
   const submit = page.locator('#submit-login');
   const calls = () => page.evaluate(() => window.authCalls);
   const password = () => page.locator('#login [name=password]').fill('password-fixture');
@@ -52,29 +52,36 @@ async function registration(page) {
   assert.equal(response.status(), 200);
   assert.equal(await notice.locator('#matching').count(), 1);
   assert.equal(await notice.locator('#choices a[href="mailto:jacqueathon@gmail.com"]').innerText(), 'jacqueathon@gmail.com');
-  assert.match(await notice.locator('.version').innerText(), /2027-01-01\.1/);
-  assert.match(await notice.locator('body').innerText(), /questionnaire/i);
+  assert.match(await notice.locator('.version').innerText(), /2027-01-01\.2/);
+  assert.match(await notice.locator('#matching').innerText(), /résumé information and questionnaire responses to match you/);
+  assert.match(await notice.locator('#account').innerText(), /without opting in/);
   assert.equal(await notice.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await notice.close();
 
-  for (const box of [terms, matching]) {
-    assert.equal(await box.isChecked(), false);
-    assert.equal(await box.evaluate(el => el.required && el.labels.length > 0), true);
+  assert.equal(await page.locator('#signup-consent input[type=checkbox]').count(), 2);
+  assert.doesNotMatch(await page.locator('#signup-consent').innerText(), /I consent to HydraStack using/);
+  assert.match(await page.locator('#signup-consent').innerText(), /I agree to receive marketing emails and notifications from HydraStack\./);
+  assert.equal(await terms.evaluate(el => el.required && !el.checked && el.labels.length > 0), true);
+  assert.equal(await marketing.evaluate(el => !el.required && !el.checked && el.labels.length > 0), true);
+  for (const optIn of [false, true]) {
+    await marketing.setChecked(optIn);
     await submit.click();
     assert.deepEqual(await calls(), []);
-    await box.check();
   }
-  await terms.uncheck();
-  await submit.click();
-  assert.deepEqual(await calls(), []);
-  await terms.check();
-  await submit.click();
-  assert.deepEqual(await calls(), [['signup', {
-    matching_notice_version:'2027-01-01.1', accepted_terms:true, accepted_job_matching:true
-  }]]);
+  for (const optIn of [false, true]) {
+    await password();
+    await terms.check();
+    await marketing.setChecked(optIn);
+    await submit.click();
+    assert.deepEqual((await calls()).at(-1), ['signup', {
+      matching_notice_version:'2027-01-01.2', accepted_terms:true, marketing_opt_in:optIn
+    }]);
+    assert.equal(await marketing.isChecked(), false);
+    assert.equal(await terms.isChecked(), false);
+  }
 
   await terms.check();
-  await matching.check();
+  await marketing.check();
   await page.locator('#mode').click();
   assert.equal(await page.locator('#signup-consent').isVisible(), false);
   await password();
@@ -82,7 +89,7 @@ async function registration(page) {
   assert.deepEqual((await calls()).at(-1), ['signin']);
   await page.locator('#mode').click();
   assert.equal(await terms.isChecked(), false);
-  assert.equal(await matching.isChecked(), false);
+  assert.equal(await marketing.isChecked(), false);
 }
 
 async function exerciseUpload(page, fileSelector, textSelector) {
@@ -104,6 +111,8 @@ async function exerciseUpload(page, fileSelector, textSelector) {
         && left > 1 && top > 1 && Math.abs(innerWidth-left-right) < 2 && Math.abs(innerHeight-top-bottom) < 2;
     }), true, 'The dialog should centre without clipping and contain keyboard focus.');
     assert.match(await dialog.innerText(), /Let me know if it[’']s OK/i);
+    assert.match(await dialog.innerText(), /my résumé information and questionnaire responses to match me/);
+    assert.doesNotMatch(await dialog.innerText(), /marketing emails/);
     assert.equal(await dialog.locator('a[href="/terms/#matching"]').count(), 1);
     assert.equal(await permission.isChecked(), false);
     assert.equal(await proceed.isDisabled(), true);

@@ -567,10 +567,8 @@ function credentialMode() {
   byId('password-help').hidden = !creating;
   byId('password-help').textContent = creating ? 'Use at least 8 characters.' : '';
   byId('signup-consent').hidden = !creating;
-  for (const id of ['terms-accepted', 'matching-accepted']) {
-    byId(id).required = creating;
-    byId(id).checked = false;
-  }
+  byId('terms-accepted').required = creating;
+  byId('terms-accepted').checked = byId('marketing-opt-in').checked = false;
 }
 byId('mode').onclick = () => {
   creating = !creating;
@@ -582,8 +580,8 @@ byId('mode').onclick = () => {
 
 const callbackUrl = new URL('./', import.meta.url).href;
 async function credentialsAction(action) {
-  if (action === 'signup' && (!creating || !byId('terms-accepted').checked || !byId('matching-accepted').checked)) {
-    status('Please review the terms and the job matching agreement before signing up.');
+  if (action === 'signup' && (!creating || !byId('terms-accepted').checked)) {
+    status('Please review and accept the Terms and Conditions to register.');
     return;
   }
   const ticket = generation;
@@ -598,11 +596,12 @@ async function credentialsAction(action) {
     } else if (action === 'signup') {
       const { error } = await client.auth.signUp({ email, password, options: {
         emailRedirectTo: callbackUrl,
-        data: {matching_notice_version:matchingNoticeVersion, accepted_terms:true, accepted_job_matching:true}
+        data: {matching_notice_version:matchingNoticeVersion, accepted_terms:true,
+          marketing_opt_in:byId('marketing-opt-in').checked === true}
       } });
       if (error) throw error;
       if (ticket === generation) {
-        byId('terms-accepted').checked = byId('matching-accepted').checked = false;
+        byId('terms-accepted').checked = byId('marketing-opt-in').checked = false;
         status('Check your email to confirm your account. If prompted, sign in after confirming.');
       }
     } else {

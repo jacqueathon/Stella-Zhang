@@ -1,5 +1,5 @@
 // Bump together with the published notice and database checks.
-export const matchingNoticeVersion = '2027-01-01.1';
+export const matchingNoticeVersion = '2027-01-01.2';
 
 // No file or file metadata is passed to this dialog or to the receipt writer.
 export function askResumePermission({demo = false, record, current}) {
@@ -19,7 +19,7 @@ export function askResumePermission({demo = false, record, current}) {
         ? 'The demo stores information in this browser. Please use a sample résumé.'
         : 'The original file remains on your device. Saved text syncs to your account unless you pause private career sync.'}</p>
       <label class="permission-line"><input type="checkbox" id="resume-permission" autocomplete="off" required autofocus>
-        <span>I consent to HydraStack using information from this résumé to match me with relevant job opportunities.</span>
+        <span>I consent to HydraStack using my résumé information and questionnaire responses to match me with relevant job opportunities.</span>
       </label>
       <p class="permission-note">${demo ? '' : 'We record your consent even if you choose not to save the text. '}<a href="/terms/#matching" target="_blank" rel="noopener">How we use your information</a></p>
       <p role="alert" hidden></p>

@@ -79,7 +79,7 @@ try {
     try {
       assert.equal(q.insert?.owner_id ?? q.where.owner_id, q.owner);
       if (q.table === 'customer_matching_consents') {
-        assert.deepEqual(q.insert, {owner_id:q.owner, surface:'profile', notice_version:'2027-01-01.1'});
+        assert.deepEqual(q.insert, {owner_id:q.owner, surface:'profile', notice_version:'2027-01-01.2'});
         assert.equal(q.cols, undefined);
         if (failPermission) return {data:null, error:{message:'Unavailable'}};
         permissions.push(q.insert);
