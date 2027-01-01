@@ -15,7 +15,7 @@ import {reshape,sampleSkill,illuminate} from './atlas-fluid.mjs';
 import {stations} from './atlas-instruments.mjs';
 import {plate,skillProfile} from './atlas-plate.mjs';
 import {connectedRole,roleOverview,roleCompany,offerReview,similarRoles} from './connected-role.mjs';
-import {groupProgress,progressStages,jobCounts} from './progress.mjs';
+import {groupProgress,progressStages,jobCounts,isOpenJob} from './progress.mjs';
 import {regionalAtlas,regionalEvidence} from './regional-companies.mjs';
 import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from './intel.mjs';
 import {installDetails} from './job-detail.mjs';
@@ -335,15 +335,44 @@ async function writeWorkspace(change,options){
   if(current===id){state=workspace.snapshot(id);syncDeck();}
   return {changed, ownsView:current===id&&uiVersion===version};
 }
+const standardHome=()=>view==='home' && !!customer && !hissy.enabled();
+const differs=(a,b)=>a!==b && JSON.stringify(a)!==JSON.stringify(b);
+function refreshUpNext(leadsChanged){
+  const widget=$('.fy-feature .task-widget');
+  if(!widget)return;
+  const active=document.activeElement;
+  const focused=widget.contains(active);
+  // Only rebuild the saved-job fallback and counters when the saved items also changed.
+  if(leadsChanged){
+    renderPage();
+  }else{
+    widget.outerHTML=taskWidget(state.tasks);
+  }
+  if(focused){
+    const retained=active.dataset.action && $('.task-widget [data-action="'+CSS.escape(active.dataset.action)+'"]');
+    const target=retained || $('.fy-feature .task-widget [data-task-toggle]') || $('.fy-default button');
+    target?.focus({preventScroll:true});
+  }
+}
 async function refreshSharedTasks(){
-  if(!current||view!=='tasks'||workspace.isSessionOnly(current))return;
+  const home=standardHome();
+  if(!current||(!home && view!=='tasks')||workspace.isSessionOnly(current))return;
   if(modal.open||pendingTaskForms){deferredTaskRefresh=true;return;}
   deferredTaskRefresh=false;
   const id=current,version=uiVersion;
   await workspace.read(id);
-  if(current!==id||uiVersion!==version||view!=='tasks')return;
+  if(current!==id||uiVersion!==version||(home ? !standardHome() : view!=='tasks'))return;
   if(modal.open||pendingTaskForms){deferredTaskRefresh=true;return;}
-  state=workspace.snapshot(id);syncDeck();
+  const latest=workspace.snapshot(id);
+  if(home){
+    const leadsChanged=differs(latest.leads,state.leads);
+    if(!leadsChanged && !differs(latest.tasks,state.tasks))return;
+    state={...latest,profile:customer};
+    syncDeck();
+    refreshUpNext(leadsChanged);
+    return;
+  }
+  state=latest;syncDeck();
   if(state===renderedTaskState)return;
   const active=document.activeElement,main=$('#main'),data=active.dataset;
   const formName=active.closest('#taskForm')&&active.name;
@@ -625,6 +654,7 @@ function openPlanner(b=document.activeElement){
      const owner=customer;
      openTaskPlanner({
        openModal,modal,profile:owner,record,writeWorkspace,
+       linkJobs:()=>!!owner && !hissy.enabled(),
        getState:()=>customer===owner&&current===owner.id?state:null,
        sessionOnly:()=>workspace.isSessionOnly(current),
        onChange(){
@@ -665,7 +695,7 @@ function home(){
   const p=state.profile;
   const ranked=rankJobs(jobs,p);
   const recent=Object.entries(state.leads)
-    .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
+    .filter(([,lead])=>isOpenJob(lead))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
   const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
@@ -1481,6 +1511,8 @@ async function navigate(to,snapshot,fromHistory=false,place){
   const latest=snapshot??await workspace.read(id);
   if(current!==id||uiVersion!==version)return;
   state=latest;view=to;query=place?.homeSearch||'';region='';savedOnly=false;
+  const upNext=to==='tasks' && place?.taskId && customer && !hissy.enabled();
+  if(upNext)taskFilter='open';
   if(to==='progress'){
     progressFilters=initialFilters();
     selectedLead=place?.savedId||'';
@@ -1501,6 +1533,10 @@ async function navigate(to,snapshot,fromHistory=false,place){
     $('#main')?.animate?.([{opacity:.6,transform:`translateX(${delta<0?16:-16}px)`},{opacity:1,transform:'translateX(0)'}],{duration:360,easing:'ease-out'});
   }
   window.scrollTo({top:0,behavior:'instant'});
+  if(upNext){
+    const task=$('#todo .td-title[data-id="'+CSS.escape(place.taskId)+'"]');
+    (task||$('#todo .task-filters .active'))?.focus();
+  }
   if(to==='progress'&&place?.savedId)revealSaved(place.savedId);
   if(to==='jobs'&&jobTab!=='feed')returnToPosting(place);
 }
@@ -1748,6 +1784,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    if(ownsView&&modal.open){modal.close();renderPage();$('#taskForm input[name="title"]')?.focus();toast(changed?'Task deleted':'This task is no longer available.');}
  }
  if(a==='nav'){
+   if(b.dataset.view==='tasks' && standardHome()){
+     const taskId=b.closest('.task-widget')?.querySelector('[data-task-toggle]')?.dataset.taskToggle;
+     if(taskId)return navigate('tasks',undefined,false,{taskId});
+   }
    if(b.dataset.view==='jobs'){
      if(customer)jobTab=['jobs','feed'].includes(b.dataset.tab) ? b.dataset.tab : hissy.enabled() && b.closest('.motion-deck')?'feed':'live';
      else if(['jobs','feed'].includes(b.dataset.tab))jobTab='jobs';
@@ -2183,6 +2223,7 @@ document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-task-toggle]'))return;
  const id=e.target.dataset.taskToggle,completed=e.target.checked;
  const role=e.target.closest('.cr-role');
+ const homeLeads=standardHome() && e.target.closest('.task-widget') ? state.leads : null;
  let found,taskOnly=false;
  const {changed,ownsView}=await writeWorkspace(next=>{
    if(role&&!next.tasks.some(task=>task.id===id&&task.sourceLeadId===role.dataset.id))return false;
@@ -2201,9 +2242,12 @@ document.addEventListener('change',async e=>{
    (next??modal.querySelector('.cr-head button'))?.focus();
    return;
  }
- renderPage();
- const checkbox=[...document.querySelectorAll('[data-task-toggle]')].find(el=>el.dataset.taskToggle===id);
- (checkbox||$('.task-filters .active')||$('[data-view="tasks"]'))?.focus();
+ if(homeLeads && standardHome())refreshUpNext(differs(homeLeads,state.leads));
+ else{
+   renderPage();
+   const checkbox=[...document.querySelectorAll('[data-task-toggle]')].find(el=>el.dataset.taskToggle===id);
+   (checkbox||$('.task-filters .active')||$('[data-view="tasks"]'))?.focus();
+ }
  if(!found)toast('This task is no longer available.');
  else if(!changed)toast(completed?'Task already complete':'Task already open');
  else toast(completed?'Task completed':'Task reopened');

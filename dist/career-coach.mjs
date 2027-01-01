@@ -1,5 +1,6 @@
 import {encode,skillText} from './career-research.mjs';
 import {paths} from './career-paths.mjs';
+import {isOpenJob} from './progress.mjs';
 import {projects,projectByRole} from './planner-projects.mjs';
 import {leadTaskTitle,localDay,taskPriorities,taskTitleLimit} from './tasks.mjs';
 
@@ -151,7 +152,7 @@ export function outreach(model,p,person) {
   return {note,questions,follow:'Thanks for connecting, '+first+'. I’m exploring '+interest+'. '+questions[0]};
 }
 
-export function nextSteps(model,p,state,resolve,today=localDay()) {
+export function nextSteps(model,p,state,resolve,today=localDay(),linkJobs=false) {
   const query=direction(p);
   const tasks=state.tasks.filter(t=>!t.completed);
   const scoreTasks=model ? rankText(model,query,tasks,t=>t.title) : [];
@@ -166,12 +167,14 @@ export function nextSteps(model,p,state,resolve,today=localDay()) {
   const leads=Object.entries(state.leads).flatMap(([id,lead])=>{
     const item=resolve(id);
     if(!item || lead.stage==='Completed') return [];
+    const sourceLeadId=linkJobs && item.type==='job' ? id : undefined;
+    if(sourceLeadId && (item.id!==id || !isOpenJob(lead,id))) return [];
     const label=item.name || item.title;
     const action=lead.notes || (lead.stage==='Waiting' ? 'Check for a reply before following up'
       : item.type==='person' ? 'Review their current role and prepare a question'
       : item.type==='job' ? 'Check the posting and choose a project to highlight'
       : 'Verify the original source and write down one question');
-    return [{item,lead,title:leadTaskTitle(label,action)}];
+    return [{item,lead,sourceLeadId,title:leadTaskTitle(label,action)}];
   });
   const proposed=model ? rankText(model,query,leads,({item,lead})=>[item.title,item.company,item.focus,...(item.tags||[]),lead.notes].join(' '))
     : leads.map(item=>({item}));
@@ -181,14 +184,14 @@ export function nextSteps(model,p,state,resolve,today=localDay()) {
   for(const path of paths) if(used.has(key(path.project))) savedRoles.add(path.title);
   const library=projects.filter(p=>!savedRoles.has(p.role)&&!used.has(key(p.title)));
   const ideas=[];
-  const offer=(title,why)=>{
+  const offer=(title,why,sourceLeadId)=>{
     if (!title || used.has(key(title))) return;
     used.add(key(title));
-    ideas.push({title,why});
+    ideas.push(sourceLeadId ? {title,why,sourceLeadId} : {title,why});
   };
   if (p.nextStep?.trim()) offer(p.nextStep.trim().slice(0,taskTitleLimit),'Your profile reminder');
   for (const {item} of proposed) {
-    offer(item.title,item.lead.stage+' lead');
+    offer(item.title,item.lead.stage+' lead',item.sourceLeadId);
   }
   if(model) for (const path of careerPaths(model,p)) {
     const project=projectByRole.get(path.title);
