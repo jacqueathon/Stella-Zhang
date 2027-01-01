@@ -1,3 +1,4 @@
+import {networkEvidence,conversationCue} from './network-evidence.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {normCompany,possibleTeamLead} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
@@ -41,6 +42,7 @@ const dateStamp = day=>/^\d{4}-\d{2}-\d{2}$/.test(day||'') ? day : 'date unknown
 export function conversationOptions(job,profile,people){
   const employer=normCompany(job.company);
   if(!employer||!job.title)return [];
+  const evidence=networkEvidence(profile);
   const target=classifyTitle(job.title).functions;
   const words=terms(job.title),results=[];
   for(const person of uniqueContacts(people.filter(p=>normCompany(p?.company)===employer))){
@@ -71,8 +73,12 @@ export function conversationOptions(job,profile,people){
     const url=contactProfile(person);
     const why=[school&&'School in common · '+school,person.imported&&'In your LinkedIn export',person.own&&'In your contacts',
       common.length&&'Shared field · '+common.join(', '),specific.length&&!common.length&&'Shared role term · '+specific[0]].filter(Boolean);
-    results.push({person,rank,label,question,why:why.join(' · ')||'Listed at the same employer. No other overlap confirmed.',
-      direct:url,order:rank*100-(person.imported?30:0)-(school?20:0)-(common.length?10:0)-(specific.length?4:0)-(url?2:0)});
+    // Preserve the contact type and the existing employer evidence. A
+    // person in a different field shouldn't receive a technical job prompt.
+    const cue=relevant&&!recruitment&&!leader?conversationCue(evidence,person):null;
+    if(cue)why.push(cue.reason);
+    results.push({person,rank,label,question:cue?.question||question,why:why.join(' · ')||'Listed at the same employer. No other overlap confirmed.',
+      direct:url,order:rank*100-(cue?1:0)-(person.imported?30:0)-(school?20:0)-(common.length?10:0)-(specific.length?4:0)-(url?2:0)});
   }
   return results.sort((a,b)=>a.order-b.order||a.person.name.localeCompare(b.person.name));
 }
@@ -90,11 +96,12 @@ export function conversationStep(job,profile,people){
       (person.id?'<button type="button" class="text-button" data-action="person" data-id="'+esc(person.id)+'">Plan a conversation</button>':'')+
       action(question,person.imported?'':person.name)+'</div></article>';
   });
-  const question='For the '+job.title+' role at '+job.company+', which project best shows what your team works on?';
+  const jobCue=picks.length?null:conversationCue(networkEvidence(profile),{},job.title);
+  const question=jobCue?.question||'For the '+job.title+' role at '+job.company+', which project best shows what your team works on?';
   return '<section class="sj-people"><h3>Who could I speak to?</h3>'+
     (candidates.length?candidates[0]+(candidates.length>1?'<details><summary>Other people to consider</summary>'+candidates.slice(1).join('')+'</details>':'')+
     '<small>Check their current role before reaching out. Involvement in this vacancy is unconfirmed.</small>':
-    '<p>No contact confirmed here yet. Start with a graduate or someone in a similar role at '+company+'.</p><p>“'+esc(question)+'”</p><div class="sj-actions">'+
+    '<p>No contact confirmed here yet. Start with a graduate or someone in a similar role at '+company+'.</p>'+(jobCue?'<small>'+esc(jobCue.reason)+'</small>':'')+'<p>“'+esc(question)+'”</p><div class="sj-actions">'+
     '<a class="text-button" href="https://www.linkedin.com/search/results/people/?'+esc(String(new URLSearchParams({keywords:job.company+' '+job.title})))+'" target="_blank" rel="noopener noreferrer">Search LinkedIn ↗</a>'+action(question)+'</div>')+
     '<button type="button" class="text-button" data-action="radar-people" data-role="'+title+'" data-company="'+company+'">Browse contacts at '+company+'</button></section>';
 }

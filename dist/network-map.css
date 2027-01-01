@@ -173,3 +173,27 @@
 .lead-rank b[data-level="strong"] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .lead-rank b[data-level="good"] { background: #d9effc; border-color: #a9d5ee; }
 @media (max-width: 640px) { .lead-industries ul { grid-template-columns: 1fr; } }
+
+/* The same profile topics apply to Priority contacts and the mind map. */
+.net-topics,.net-cue {
+  border:1px solid var(--line,#cfdce9);border-radius:16px;padding:16px 20px;
+  margin:12px 0 18px;background:var(--white,#fff);overflow-wrap:anywhere;
+}
+.net-topics h2 {font-size:1.08rem;margin:0;letter-spacing:-.015em}
+.net-topics p,.net-cue p {font-size:.925rem;line-height:1.5;margin:5px 0 12px}
+.net-topics [role=group] {display:flex;flex-wrap:wrap;gap:7px}
+.net-topics button {
+  padding:8px 13px;min-height:38px;border:1px solid #bfcee2;border-radius:22px;
+  background:#f5f8ff;color:#253f62;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer
+}
+.net-topics button span {font-variant-numeric:tabular-nums;font-size:.8rem;margin-left:5px}
+.net-topics button:hover {border-color:#2c5baa}
+.net-topics button[aria-pressed=true] {background:#234eaa;color:white;border-color:#234eaa}
+.net-topics button:focus-visible {outline:3px solid #3075da;outline-offset:3px}
+.net-cue {background:#eff6ff;border-color:#cddff7;color:#173564}
+.net-cue strong {font-size:.88rem}
+.net-cue p {font-size:1rem;margin-bottom:6px}
+@media(max-width:520px){
+  .net-topics,.net-cue{padding:14px}
+  .net-topics button{padding:7px 11px}
+}

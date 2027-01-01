@@ -2,6 +2,7 @@ import {escapeHtml as esc} from './core.mjs';
 import {mentionsSchool} from './account/schools.mjs';
 import {normCompany,possibleTeamLead} from './social-capital.mjs';
 import {uniqueContacts,contactProfile} from './conversation-step.mjs';
+import {networkEvidence,conversationCue} from './network-evidence.mjs';
 
 const text = s => String(s || '').replace(/\s+/g,' ').trim();
 const teams = [
@@ -79,7 +80,7 @@ export function contactsFor(company,team,contacts,school='',limit=6){
       manager&&relevant?[0,'Possible team lead','manager']:alumni?[1,education?'Education listed':'School mentioned in title','alumni']:
       relevant?[3,'Related team','peer']:[4,'Same employer','peer'];
     const source=p.imported?'Your imported connections':p.own?'Your contacts':p.lastChecked?(p.selfReported?'Self-reported · checked ':'Directory · ')+p.lastChecked:'Directory';
-    rows.push({name:p.name,company:p.company,title,url,rank,reason,kind,source,description:education?'Education: '+education:''});
+    rows.push({name:p.name,company:p.company,title,focus:p.focus,url,rank,reason,kind,source,description:education?'Education: '+education:''});
   }
   return rows.sort((a,b)=>a.rank-b.rank).slice(0,limit);
 }
@@ -87,17 +88,21 @@ export function message({company,role,name,kind,background,topic,short,school=''
   const opportunity=text(role)?'the '+text(role)+' role':'opportunities';
   const hello=text(name)?'Hi '+text(name)+',':'Hello,';
   const intro=text(background)?' '+text(background).replace(/[.!?]+$/,'')+'.':'';
-  const path=school?'your path from '+school:'your path after graduation';
   const question={
     manager:'the skills that make a new team member effective in their first few months',
-    alumni:path+' to '+company+' and what helped you get started',
+    alumni:school?'your path from '+school+' to '+company+' and what helped you get started':'what helped you get started in your field',
     recruiter:'what makes an application stand out for roles like this',
     peer:'what the work looks like day to day'
   }[kind];
   const ask=text(topic).replace(/[.?!]+$/,'')||question;
   if(short){
-    const note=hello+' I’m exploring '+opportunity+' at '+company+'. I’d love to connect and hear about '+ask+'.';
-    return note.length<=200?note:hello+' I’m exploring opportunities at '+company+'. Could we connect? I’d love to hear about '+(kind==='alumni'?'your path after graduation':'your work there')+'.';
+    return [
+      hello+' I’m exploring '+opportunity+' at '+company+'. I’d love to connect and hear about '+ask+'.',
+      hello+' Could we connect? I’d love to hear about '+ask+' at '+company+'.',
+      hello+' Could we connect? I’d love to hear about '+ask+'.',
+      hello+' I’m exploring opportunities at '+company+'. Could we connect?',
+      'Hello, I’d love to hear about your work. Could we connect?'
+    ].find(note=>note.length<=200);
   }
   return hello+'\n\n'+(intro?intro.trim()+' ':'')+'I’m exploring '+opportunity+' at '+company+'. I’d love to hear about '+ask+'.\n\nWould you be open to a 15-minute coffee chat or video call next week? Thanks for considering it!';
 }
@@ -126,10 +131,9 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   const school=text(profile.university);
   const degree=text(profile.degree);
   const interest=profile.skills?.slice(0,2).join(' and ');
-  const bio=degree && school ? 'I’m studying '+degree+' at '+school :
+  const bio=degree && school ? 'My academic background is '+degree+' at '+school :
     interest?'I’m interested in '+interest:degree?'My academic background is '+degree:'';
-  const background=who && degree && school ? 'I’m '+who+', studying '+degree+' at '+school :
-    [who && 'I’m '+who,bio].filter(Boolean).join('. ');
+  const background=[who && 'I’m '+who,bio].filter(Boolean).join('. ');
   openModal('Find people at '+company,`
   <section class="coffee">
     ${back?`<button class="text-button" data-action="job" data-id="${esc(back)}">← Back to job</button>`:''}
@@ -153,7 +157,12 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
       <label>Contact type<select data-kind><option value="manager">Team lead</option><option value="alumni">Alumni</option><option value="recruiter">Recruiter</option><option value="peer">Colleague</option></select></label>
     </div>
     <label>Your introduction<input data-intro maxlength="240" value="${esc(background)}"></label>
-    <label>What you’d like to learn about<input data-topic maxlength="190" placeholder="e.g. your move from consulting into product"></label>
+    <div class="coffee-cue" data-cue aria-live="polite" hidden>
+      <small data-cue-reason></small>
+      <p data-cue-question></p>
+      <button type="button" class="text-button" data-use-topic>Use this topic</button>
+    </div>
+    <label>What you’d like to learn about<textarea data-topic rows="2" maxlength="190" placeholder="e.g. your move from consulting into product"></textarea></label>
     <div class="coffee-actions"><button class="btn primary" data-generate>Draft coffee chat</button><button class="btn outline" data-short>Connection note</button></div>
     <label>Editable message<textarea data-output rows="7" placeholder="Choose a draft above."></textarea></label>
     <div class="coffee-actions"><button class="btn outline" data-clipboard disabled>Copy message</button><span role="status"></span></div>
@@ -162,22 +171,74 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   const panel=modal.querySelector('.coffee');
   const at=selector=>panel.querySelector(selector);
   const name=at('[data-name]'),kind=at('[data-kind]'),out=at('[data-output]'),copy=at('[data-clipboard]'),status=at('[role=status]');
-  let draftSchool=school;
-  if(searchPeople)installLookup(panel,searchPeople,company,value=>{draftSchool=value;},brand);
+  const topic=at('[data-topic]'),useTopic=at('[data-use-topic]'),suggestion=at('[data-cue]');
+  const evidence=networkEvidence(profile);
+  let draftSchool='',cue,previousTopic,lastDraft='';
+  const edited=()=>Boolean(out.value&&out.value!==lastDraft);
+  function topicLabel(){
+    useTopic.textContent=previousTopic!==undefined ? (previousTopic?'Restore my topic':'Remove topic') :
+      topic.value?'Replace topic':'Use this topic';
+  }
+  function suggest(person={}){
+    const listed=text(person.title).split(/\s+(?:at|@)\s+/i)[0];
+    const past=/\b(?:former(?:ly)?|previously|ex[- ])\b/i.test(listed);
+    const title=past||normCompany(listed)===normCompany(company)?'':listed;
+    const next=conversationCue(evidence,{title,focus:person.focus||'',company},role);
+    // A different person may need a different prompt. Keep anything the writer typed.
+    if(previousTopic!==undefined && next?.topic!==cue?.topic){
+      topic.value=previousTopic;
+      previousTopic=undefined;
+    }
+    cue=next;
+    suggestion.hidden=!cue;
+    at('[data-cue-reason]').textContent=cue?.reason||'';
+    at('[data-cue-question]').textContent=cue?.question||'';
+    topicLabel();
+  }
+  suggest();
+  name.oninput=()=>{
+    draftSchool='';
+    suggest();
+    if(out.value)status.textContent='Previous message kept. Check the recipient before copying.';
+  };
+  topic.oninput=()=>{previousTopic=undefined;topicLabel();};
+  useTopic.onclick=()=>{
+    if(!cue)return;
+    if(previousTopic===undefined){
+      previousTopic=topic.value;
+      topic.value=cue.topic;
+    }else{
+      topic.value=previousTopic;
+      previousTopic=undefined;
+    }
+    topicLabel();
+    topic.focus();
+  };
   function count(){
     copy.disabled=!out.value.trim();
     status.textContent=Array.from(out.value).length+' characters';
+    at('[data-generate]').textContent=edited()?'Replace with coffee chat':'Draft coffee chat';
+    at('[data-short]').textContent=edited()?'Replace with note':'Connection note';
   }
   out.oninput=count;
   function generate(short){
-    out.value=message({company,role,name:name.value,kind:kind.value,school:draftSchool,background:at('[data-intro]').value,topic:at('[data-topic]').value,short});
+    lastDraft=message({company,role,name:name.value,kind:kind.value,school:draftSchool,background:at('[data-intro]').value,topic:topic.value,short});
+    out.value=lastDraft;
     count();out.focus();out.scrollIntoView({block:'nearest'});
   }
+  function selectContact(person,university,quick=false){
+    draftSchool=university;
+    name.value=text(person.name).split(' ')[0].slice(0,70);
+    kind.value=person.kind;
+    suggest(person);
+    if(quick&&!edited())return generate(false);
+    if(out.value)status.textContent='Previous message kept. Check the recipient before copying.';
+    name.focus();
+  }
+  if(searchPeople)installLookup(panel,searchPeople,company,selectContact,brand);
   for(const button of panel.querySelectorAll('[data-contact]'))button.onclick=()=>{
     const p=rows[button.dataset.contact];
-    draftSchool=school;
-    name.value=text(p.name).split(' ')[0];kind.value=p.kind;
-    at('[data-topic]').value='';generate(false);
+    selectContact(p,p.description?school:'',true);
   };
   at('[data-generate]').onclick=()=>generate(false);
   at('[data-short]').onclick=()=>generate(true);
@@ -197,7 +258,7 @@ export function budgetLabel(data,brand='HydraStack'){
   return data.remaining+' of 5 searches left this week across all categories. Only searches that return profiles use a credit. Shared monthly limit applies. Resets Monday, '+data.reset+' UTC.';
 }
 
-function installLookup(panel,lookup,company,selectSchool,brand){
+function installLookup(panel,lookup,company,selectContact,brand){
   const budget=panel.querySelector('[data-budget]'), matches=panel.querySelector('[data-matches]');
   const buttons=panel.querySelectorAll('[data-lookup]');
   const team=panel.querySelector('[data-team]');
@@ -257,11 +318,10 @@ function installLookup(panel,lookup,company,selectSchool,brand){
       const use=document.createElement('button');
       use.type='button';use.className='text-button';use.textContent='Prepare draft';
       use.onclick=()=>{
-        const name=panel.querySelector('[data-name]');
-        selectSchool(alumni?university:'');
-        name.value=item.title.trim().split(/\s+/)[0].slice(0,70);
-        panel.querySelector('[data-kind]').value=button.dataset.lookup;
-        name.focus();
+        // Use the public headline only. Never take a topic from the name or snippet.
+        const [name,...headline]=text(item.title).replace(/\s*\|\s*LinkedIn.*$/i,'').split(/\s+[-–—|]\s+/);
+        const confirmed=alumni && profileEvidence(item,company,university).education==='Education listed';
+        selectContact({name,title:headline[0],kind:button.dataset.lookup},confirmed?university:'');
       };
       card.append(body,use);matches.append(card);
     }

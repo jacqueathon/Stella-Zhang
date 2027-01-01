@@ -85,3 +85,8 @@ test('ignore contact fields, markup and undated jobs in the inferred title list'
   assert.equal(scan.months, 4);
   assert.deepEqual(scan.titles, []);
 });
+
+test('dated marketing executive role is available without personal details or employers',()=>{
+  const result=scanResume('Professional Experience\nSenior Marketing Communications Executive | Example Bank | Jan 2023 - Dec 2025\n• Managed social media campaigns',today);
+  assert.deepEqual(result.titles,['Senior Marketing Communications Executive']);
+});

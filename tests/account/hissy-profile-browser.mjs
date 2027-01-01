@@ -12,7 +12,8 @@ const origin = 'http://localhost:5555';
 const types = {'.html':'text/html', '.mjs':'text/javascript', '.css':'text/css',
   '.js':'text/javascript', '.woff':'font/woff', '.svg':'image/svg+xml', '.json':'application/json'};
 const project = 'Designed a book exchange for a campus club.';
-const text = ['Education', 'Irvine Valley College', 'Bachelor of Arts', 'Projects', project, 'Experience', 'Operations Analyst | Harbor Coast Bank | Jan 2022 - Dec 2023'].join('\n');
+const text = ['Education', 'Irvine Valley College', 'Bachelor of Arts', 'Projects', project, 'Experience', 'Operations Analyst | Harbor Coast Bank | Jan 2022 - Dec 2023',
+  '• Built reports using Python and SQL.', '• Never used Salesforce.', 'Skills: Power BI', 'me@example.test'].join('\n');
 
 function sdk() {
   let owner = 'owner-a';
@@ -65,7 +66,7 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const rows = new Map(), calls = [], errors = [];
-  const permissions = [];
+  const permissions = [], workspaceWrites = [];
   let failPermission = false;
   await page.addInitScript(() => {
     window.fileReads = 0;
@@ -86,8 +87,16 @@ try {
         return {data:null, error:null};
       }
       if (q.table === 'customer_workspaces') {
-        assert.ok(!q.insert && !q.update);
-        return {status:200, data:{display_name:q.owner, career_goal:'Find an analyst role',
+        assert.ok(!q.insert);
+        if (q.update) {
+          assert.equal(q.owner,'owner-a');
+          assert.equal(q.where.revision,1);
+          assert.equal(q.cols,'revision');
+          workspaceWrites.push(q.update);
+          return {status:200, data:{revision:2}, error:null};
+        }
+        const saved = q.owner === 'owner-a' && workspaceWrites.at(-1);
+        return {status:200, data:saved ? {...saved,revision:2} : {display_name:q.owner, career_goal:'Find an analyst role',
           career_focus:'Data & analytics', skills:'SQL', revision:1}, error:null};
       }
       assert.equal(q.table, 'customer_resume_vault');
@@ -192,6 +201,11 @@ try {
   assert.match(await workEstimate.textContent(), /Operations Analyst/);
   assert.match(await workEstimate.textContent(), /Finance & banking/);
   assert.equal(await workEstimate.locator('input,textarea,select').count(), 0);
+  const choices = page.locator('#school-options');
+  assert.equal(await choices.locator('input:checked').count(),0);
+  assert.equal(await choices.getByRole('checkbox',{name:'Add skill Python'}).count(),1);
+  assert.equal(await choices.getByRole('checkbox',{name:/Add skill (SQL|Salesforce)/}).count(),0);
+  assert.equal(await choices.getByLabel(/Edit past role suggestion/).inputValue(),'Operations Analyst');
   await workEstimate.locator('summary').click();
   assert.equal(await workEstimate.locator('li').first().isVisible(), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -246,6 +260,28 @@ try {
   await page.locator('#saved-review .resume-choice').first().waitFor();
   assert.equal(await page.locator('#saved-review textarea').first().inputValue(), project);
   assert.equal(await page.locator('#saved-review input:checked').count(), 0);
+  // A saved copy uses the same review. Only explicitly chosen profile details
+  // survive the workspace write. The original file and private estimate stay out.
+  const savedReview = page.locator('#saved-review');
+  await savedReview.getByLabel(/Add past role suggestion/).check();
+  await savedReview.getByLabel(/Edit past role suggestion/).fill('Operations Analyst II');
+  await savedReview.getByLabel('Add skill Python').check();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await savedReview.getByRole('button',{name:'Add selected to draft'}).click();
+  assert.equal(await page.locator('[name=experience]').inputValue(),'Operations Analyst II');
+  assert.equal(await page.locator('[name=skills]').inputValue(),'SQL, Python');
+  assert.equal(workspaceWrites.length,0);
+  // Focus this fixture on the account editor, with a fresh read after saving.
+  await page.route(origin+'/account/', route=>route.fulfill({contentType:'text/html',body:'<a href="?view=workspace">My workspace</a>'}));
+  await page.getByRole('button',{name:'Save workspace'}).click();
+  await page.getByRole('link',{name:'My workspace'}).click();
+  await saved();
+  assert.equal(workspaceWrites.length,1);
+  assert.equal(workspaceWrites[0].experience,'Operations Analyst II');
+  assert.equal(workspaceWrites[0].skills,'SQL, Python');
+  assert.doesNotMatch(JSON.stringify(workspaceWrites[0]),/Irvine|example.test|book exchange|Bank|Power BI|Finance|résumé|resume/i);
+  assert.equal(await page.locator('[name=experience]').inputValue(),'Operations Analyst II');
+  assert.equal(await page.locator('[name=skills]').inputValue(),'SQL, Python');
   await theme('standard');
   await card.waitFor({state:'hidden'});
   await page.locator('#workspace #resume-start').waitFor();
@@ -254,6 +290,9 @@ try {
   await proceed.click();
   await page.locator('#school-options .resume-choice').first().waitFor();
   assert.match(await workEstimate.textContent(), /Operations Analyst/);
+  assert.equal(await choices.getByRole('checkbox',{name:'Add skill Power BI'}).count(),1);
+  assert.equal(await choices.getByRole('checkbox',{name:'Add skill Python'}).count(),0);
+  assert.equal(await choices.locator('input:checked').count(),0);
   assert.equal(await reads(), 1);
   await theme('hissy');
   await saved();
@@ -273,6 +312,9 @@ try {
   assert.equal(await page.locator('#workspace').evaluate((form, value) =>
     [...form.elements].some(field => field.value?.includes(value)), project), false);
   assert.equal(rows.has('owner-b'), false);
+  assert.equal(workspaceWrites.length,1);
+  assert.equal(await page.locator('[name=experience]').inputValue(),'');
+  assert.equal(await page.locator('[name=skills]').inputValue(),'SQL');
   assert.deepEqual(errors, []);
   console.log('Hissy profile passed: opt-in save, refresh, review, mobile, theme and account isolation.');
 } finally {

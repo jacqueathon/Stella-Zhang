@@ -1,5 +1,8 @@
 // Run with node tests/account/network-journey-browser.mjs after building dist.
 // All account data is synthetic. Every request is fulfilled locally or blocked.
+// Both source and built dashboards include the same static recruiter snapshot.
+// A route override for /data.mjs would only affect the unbundled dashboard.
+import {people as snapshot} from '../../dist/data.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -47,7 +50,6 @@ async function respond(route){
   const script=body=>route.fulfill({contentType:'text/javascript',body});
   if(url.pathname==='/account/config.mjs')return script("export const projectUrl='http://localhost:5555';export const publicKey='sb_publishable_fixture';");
   if(url.pathname==='/account/supabase.js')return script('('+sdk.toString()+')()');
-  if(url.pathname==='/data.mjs')return script('export const jobs=[], people=[], profiles=[], events=[];');
   const file=resolve(root,'.'+url.pathname.replace(/\/$/,'/index.html'));
   if(!file.startsWith(root+sep))return route.abort();
   const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
@@ -86,7 +88,7 @@ async function run(browser,viewport,theme,hasReviewed=true){
     await page.goto(origin+'/account/');
     await page.locator('[data-action=nav][data-view=network]:visible').first().click();
     await cards.nth(5).waitFor();
-    const total=directory.length+Number(hasReviewed);
+    const total=snapshot.length+directory.length+Number(hasReviewed);
     const profile=hasReviewed?reviewed:directory[0];
     assert.equal(await cards.count(),hissy?6:total);
     assert.equal(await page.locator('[data-action=discover-shortcut]').count(),hissy?2:0);
@@ -115,8 +117,7 @@ async function run(browser,viewport,theme,hasReviewed=true){
     await search.fill('');
     assert.equal(await cards.count(),hissy?6:total);
     if(hissy){
-      await more.click();
-      await more.click();
+      for(let shown=6;shown<total;shown+=6)await more.click();
       assert.equal(await cards.count(),total);
       assert.equal(await more.isVisible(),false);
       assert.equal(new Set(await cards.locator('.contact-name').allInnerTexts()).size,total);

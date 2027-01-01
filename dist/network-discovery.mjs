@@ -1,3 +1,4 @@
+import {conversationCue} from './network-evidence.mjs';
 import {escapeHtml as esc} from './core.mjs';
 import {companyLogo} from './company-logos.mjs';
 import {employerIndustry} from './lead-ranking.mjs';
@@ -70,9 +71,10 @@ export function discoverPeople(directory, archive, today=iso(new Date()), appear
   return result.sort((a,b)=>priority(a)-priority(b) || b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
 }
 
-export function filterDiscovery(people,{fields=[],level='',source='',query='',direct=false,industry=''}={}){
+export function filterDiscovery(people,{fields=[],level='',source='',query='',direct=false,industry='',related=false}={}){
   const terms=normal(query).split(' ').filter(Boolean);
   return people.filter(p=>{
+    if(related&&!p.cue)return false;
     if(fields.length && !p.functions.some(f=>fields.includes(f)))return false;
     if(level && p.level!==level || direct && !p.profile || industry && p.industry!==industry)return false;
     if(source && (source==='archive')!==p.past)return false;
@@ -147,10 +149,11 @@ export function discoveryCard(p){
     '<div class="nd-employer">'+discoveryLogo(p.company)+
       '<p>'+esc(p.title)+'<br><strong>'+esc(p.company)+'</strong></p></div>'+
     '<div class="nd-tags">'+[...p.functions,...(p.level==='Unspecified'?[]:[p.level])].map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>'+
+    (p.cue?'<details class="nd-cue"><summary>Ask about '+esc(p.cue.label)+'</summary><p>'+esc(p.cue.reason)+'</p><p>'+esc(p.cue.question)+'</p></details>':'')+
     '<div class="nd-evidence">'+external(p.source,p.topic)+'</div>'+
     external(direct?p.profile:search,direct?'LinkedIn profile':'Search LinkedIn',direct?'btn linkedin-button':'btn outline')+
     (p.directoryId?'<button class="text-button" data-action="person" data-id="'+esc(p.directoryId)+'">Plan a conversation</button>':'')+
-    '<button class="text-button" data-action="discovery-task" data-title="'+esc(p.title)+'" data-company="'+esc(p.company)+'" data-name="'+esc(p.name)+'">Plan a follow-up</button>'+
+    '<button class="text-button" data-action="discovery-task" data-title="'+esc(p.title)+'" data-company="'+esc(p.company)+'" data-name="'+esc(p.name)+'"'+(p.cue?' data-question="'+esc(p.cue.question)+'"':'')+'>Plan a follow-up</button>'+
     '</article>';
 }
 
@@ -158,7 +161,7 @@ function select(label,key,options){
   return '<label>'+label+'<select name="'+key+'">'+options.map(([v,t])=>'<option value="'+esc(v)+'">'+esc(t)+'</option>').join('')+'</select></label>';
 }
 const choices=list=>list.map(v=>[v,v]);
-function controls(){
+function controls(hasEvidence){
   return '<div class="nd-intro"><h2>Discover people</h2><p>Choose one or more fields to meet people across employers. No saved job or LinkedIn upload needed.</p></div>'+
     '<form class="nd-controls" aria-label="Find people by career function">'+
     '<fieldset><legend>Career functions</legend><div class="nd-chips">'+FUNCTIONS.map(f=>
@@ -168,13 +171,14 @@ function controls(){
     select('Employer industry','industry',[['','All industries']])+
     select('Source','source',[['','All sources'],['directory','Directory'],['archive','Past programmes']])+
     '</div><div class="nd-choices"><label><input type="checkbox" name="direct"> Direct LinkedIn profiles only</label>'+
+    (hasEvidence?'<label><input type="checkbox" name="related"> Roles related to my skills and experience</label>':'')+
     '<button type="button" class="text-button" data-clear>Clear filters</button></div></form>'+
     '<p class="nd-note"></p><p class="nd-count" role="status"></p><div class="nd-results"></div>'+
     '<button type="button" class="btn outline" data-more hidden>Show more people</button>';
 }
 
 // One session, one additional read on the first visit. No jobs, imported contacts or AI calls.
-export function createDiscovery(readArchive,readInterviews=()=>[]){
+export function createDiscovery(readArchive,readInterviews=()=>[],readTopics=()=>[]){
   let root, directory=[], archive=[], state='idle', people=[], limit=PAGE;
   let filters={fields:[]};
   function render(){
@@ -193,7 +197,11 @@ export function createDiscovery(readArchive,readInterviews=()=>[]){
   function update(entries){
     directory=entries;
     if(!root?.isConnected)return;
-    people=discoverPeople(directory,archive,undefined,readInterviews());
+    const topics=readTopics();
+    people=discoverPeople(directory,archive,undefined,readInterviews()).map(person=>{
+      const cue=conversationCue(topics,person);
+      return cue?{...person,cue}:person;
+    });
     const industries=[...new Set(people.map(p=>p.industry).filter(Boolean))].sort();
     const picker=root.querySelector('[name=industry]');
     picker.innerHTML='<option value="">All industries</option>'+industries.map(v=>'<option>'+esc(v)+'</option>').join('');
@@ -206,15 +214,17 @@ export function createDiscovery(readArchive,readInterviews=()=>[]){
       limit=PAGE;
     }
     root=node;
-    root.innerHTML=controls();
+    root.innerHTML=controls(readTopics().length>0);
     const form=root.querySelector('form');
     form.onsubmit=e=>e.preventDefault();
     for(const key of ['query','level','source'])form.elements[key].value=filters[key]||'';
     form.elements.direct.checked=!!filters.direct;
+    if(form.elements.related)form.elements.related.checked=!!filters.related;
     form.oninput=()=>{
       if(node!==root)return;
       for(const key of ['query','level','source','industry'])filters[key]=form.elements[key].value;
       filters.direct=form.elements.direct.checked;
+      filters.related=!!form.elements.related?.checked;
       limit=PAGE;
       render();
     };

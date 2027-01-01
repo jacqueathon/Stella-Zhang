@@ -1,10 +1,12 @@
 // Optional, local draft suggestions. Only the existing profile fields can be saved.
 import {suggestSchools} from './schools.mjs';
 import {scanResume, relevance} from './resume-scan.mjs';
+import {parseSkills} from './profile.mjs';
+import {skillSuggestions} from '../career-coach.mjs';
 
 const degree = /^(?:(?:bachelor|master|doctor)(?:['’]s)?\b|associate(?:['’]s)? (?:of|in|degree)\b|(?:ph\.?d|mba|msba|msc|bsc|bba|m\.?s|b\.?s|b\.?a|m\.?a|b\.?eng|m\.?eng|b\.?tech|a\.?s|a\.?a)\.?(?=\s|,|$))/i;
 const bullet = /^(?:[•●▪◦‣∙·■□➢✓]|[-–*](?=\s))\s*/;
-const contact = /@|https?:|www\.|linkedin\.com|github\.com|(?:\d[\s().+-]*){10}/i;
+const contact = /@|https?:|www\.|\b[\w-]+\.(?:com|org|net|edu|io|co|me|dev)\b|(?:\d[\s().+-]*){7}|[<>]/i;
 const key = s => s.trim().toLowerCase().replace(/\s+/g,' ');
 const clean = s => s.trim().replace(bullet,'').replace(/\s+/g,' ').trim();
 
@@ -68,41 +70,103 @@ export function reviewOptions(sections) {
   return options;
 }
 
+// Use the coach’s career-path vocabulary and literal matching locally. A file
+// review should work offline and never trigger a search or a model download.
+const vocabulary = {terms:{}, skills:[
+  'Financial analysis','Leadership','SEO','SEM','Social media','Meta Ads','Google Ads',
+  'Email marketing','Content strategy','Public relations','Adobe Photoshop','Canva',
+  'CRM','HubSpot','Power Query','Power Automate','Google Sheets','RStudio','SAS',
+  'SPSS','C++','C#','React','Node.js','TypeScript','PostgreSQL'
+]};
+const skillsHeading = /^(?:(?:technical|professional|key|core|other|computer|software|additional) +)*(?:skills(?: and tools)?|tools|technologies|programming languages|competencies)\s*(?::\s*(.*))?$/i;
+const denied = /\b(?:no|not|never|without|lack(?:s|ed|ing)?|unable|unfamiliar|yet to|hoping to|hope to|interested in|plan to|learning to|want to|wish to|would like to|looking for|seeking)\b|n['’]t\b/i;
+export function resumeSkills(text, known = []) {
+  const lines = [];
+  let section = '';
+  for (const raw of text.slice(0,100000).split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line) continue;
+    const heading = line.match(skillsHeading);
+    if (heading) {
+      section = 'skills';
+      line = heading[1] || '';
+    } else if (/^(?:(?:professional|work|relevant|employment|academic|selected|personal|technical|key|internship) +)*(?:experiences?|projects?|employment|work history|employment history|internships?)\s*:?$/i.test(line)) {
+      section = 'examples';
+      continue;
+    } else if (/^(?:education|academics|awards|honou?rs|references|certifications?|contact|interests|languages|summary|hobbies|volunteering|objective|profile|career goals|leadership|activities)\b/i.test(line)) {
+      section = '';
+      continue;
+    }
+    if (!section || !line || line.length > 500 || contact.test(line)) continue;
+    if (section === 'examples' && !bullet.test(line) && !/\b(?:used|built|created|developed|designed|managed|implemented|analysed|analyzed|led)\b/i.test(line)) continue;
+    for (const part of line.split(/;|(?<=[.!?])\s+|,?\s+(?:but|however)\s+|,\s*(?=(?:no|not|never|without)\b)/i)) {
+      if (!denied.test(part)) lines.push(part);
+    }
+  }
+  if (!lines.length) return [];
+  const found = skillSuggestions(vocabulary, {skills:known}, lines.join('\n'));
+  return found.filter(skill => !found.some(other => other !== skill && key(other).split(' ').includes(key(skill))));
+}
+
+export function showResumeReview(form, out, text, close) {
+  const sections = sectionsForReview(text), options = reviewOptions(sections);
+  if (!sections.length) {
+    const candidates = text.slice(0,12000).split(/\r?\n/).filter(line => !contact.test(line));
+    options.university = suggestSchools(candidates.join('\n')).slice(0,3);
+  }
+  const scan = scanResume(text);
+  options.titles = scan.titles.filter(title => !contact.test(title));
+  options.skills = resumeSkills(text, form.elements.skills.value.split(',').map(s => s.trim()));
+  showReview(form, out, options, close);
+  showWorkHistory(form, out, text, scan);
+}
+
 // Compute the complete edit before changing any field. Recheck the live draft
 // because the student may have edited it since the review opened.
-export function draftEdits(fields, selections) {
+export function draftEdits(fields, selections, offeredSkills = []) {
   const edits = {};
   for (const {field, value} of selections) {
+    if (field === 'skills') {
+      if (!offeredSkills.includes(value) || !fields.skills || fields.skills.disabled) continue;
+      const current = parseSkills(edits.skills ?? fields.skills.value);
+      if (current.some(skill => key(skill) === key(value))) continue;
+      const next = parseSkills([...current,value].join(', ')).join(', ');
+      if (next.length > fields.skills.maxLength) throw Error('Your skills list is full. Remove a skill or select fewer.');
+      edits.skills = next;
+      continue;
+    }
     if (!['degree','university','experience'].includes(field)) continue;
     const target = fields[field];
     if (!target || target.disabled) continue;
     const current = edits[field] ?? target.value;
     const item = value.trim();
     if (!item) throw Error('Enter a value or clear the selection.');
+    if (contact.test(item)) throw Error('Remove contact details, links or markup before adding the selection.');
     if (field !== 'experience' && current.trim()) {
       if (key(current) === key(item)) continue;
       throw Error('Keep only one school or degree. Clear the existing field first to replace it.');
     }
     if (current.split('\n').some(row => key(row) === key(item))) continue;
     const next = current.trim() ? current.trimEnd() + '\n' + item : item;
-    if (next.length > target.maxLength) throw Error('There is not enough space. Shorten your selection or choose fewer projects.');
+    if (next.length > target.maxLength) throw Error('There is not enough space. Shorten your selection or choose fewer items.');
     edits[field] = next;
   }
   return edits;
 }
 
-const labels = {university:'University or college', degree:'Degree or field of study', experience:'Project'};
+const labels = {university:'University or college', degree:'Degree or field of study', experience:'Project', titles:'Past role'};
 export function showReview(form, out, options, close) {
   const fields = form.elements;
   const choices = [];
   const hint = document.createElement('p');
   hint.className = 'field-help';
-  hint.textContent = 'Edit and check the items you want. Save your workspace to keep them.';
+  hint.textContent = 'Select what to add to your profile. When you save your workspace, these details can help match jobs and suggest people and conversation topics. Networking suggestions are made in your browser.';
   out.replaceChildren(hint);
-  for (const [field, label] of Object.entries(labels)) {
+  for (const [source, label] of Object.entries(labels)) {
+    const field = source === 'titles' ? 'experience' : source;
     const target = fields[field];
     if (target.disabled || (field !== 'experience' && target.value.trim())) continue;
-    for (const value of options[field]) {
+    for (const value of options[source] || []) {
       if (target.value.split('\n').some(row => key(row) === key(value))) continue;
       const row = document.createElement('div');
       row.className = 'resume-choice';
@@ -110,12 +174,12 @@ export function showReview(form, out, options, close) {
       pick.type = 'checkbox';
       const caption = document.createElement('label');
       caption.append(pick, label);
-      const edit = document.createElement(field === 'experience' ? 'textarea' : 'input');
+      const edit = document.createElement(source === 'experience' ? 'textarea' : 'input');
       edit.value = value;
       edit.maxLength = target.maxLength;
-      if (field === 'experience') edit.rows = value.length > 60 ? 3 : 2;
+      if (source === 'experience') edit.rows = value.length > 60 ? 3 : 2;
       pick.setAttribute('aria-label','Add ' + label.toLowerCase() + ' suggestion ' + (choices.length+1));
-      if (field !== 'experience') edit.onkeydown = event => {
+      if (source !== 'experience') edit.onkeydown = event => {
         if (event.key === 'Enter') { event.preventDefault(); pick.checked = true; }
       };
       edit.setAttribute('aria-label','Edit ' + label.toLowerCase() + ' suggestion ' + (choices.length+1));
@@ -124,7 +188,24 @@ export function showReview(form, out, options, close) {
       choices.push({field,pick,edit});
     }
   }
-  if (!choices.length) { out.textContent = 'No new projects or education to add. You can enter details in your workspace.'; return; }
+  if (options.skills?.length && !fields.skills.disabled) {
+    const group = document.createElement('fieldset');
+    group.className = 'resume-choice resume-skills';
+    const title = document.createElement('legend');
+    title.textContent = 'Which skills have you used?';
+    group.append(title);
+    for (const value of options.skills) {
+      const pick = document.createElement('input');
+      pick.type = 'checkbox';
+      pick.setAttribute('aria-label','Add skill ' + value);
+      const label = document.createElement('label');
+      label.append(pick,value);
+      group.append(label);
+      choices.push({field:'skills',pick,value});
+    }
+    out.append(group);
+  }
+  if (!choices.length) { out.textContent = 'No new details found. You can enter details in your workspace.'; return; }
   const apply = document.createElement('button'), skip = document.createElement('button');
   apply.type = skip.type = 'button';
   apply.textContent = 'Add selected to draft';
@@ -136,10 +217,10 @@ export function showReview(form, out, options, close) {
   out.append(apply,skip,status);
   skip.onclick = () => close();
   apply.onclick = () => {
-    const selected = choices.filter(c => c.pick.checked).map(c => ({field:c.field,value:c.edit.value}));
+    const selected = choices.filter(c => c.pick.checked).map(c => ({field:c.field,value:c.edit ? c.edit.value : c.value}));
     if (!selected.length) { status.textContent = 'Choose at least one suggestion or skip.'; return; }
     try {
-      const edits = draftEdits(fields,selected);
+      const edits = draftEdits(fields,selected,options.skills);
       for (const [field,value] of Object.entries(edits)) fields[field].value = value;
       close(Object.keys(edits)[0]);
     } catch (error) { status.textContent = error.message; }
@@ -153,8 +234,7 @@ function duration(months) {
 }
 
 // This is a read-only preview, separate from the choices that can be saved.
-export function showWorkHistory(form, out, text) {
-  const scan = scanResume(text);
+export function showWorkHistory(form, out, text, scan = scanResume(text)) {
   if (!scan.months) return;
   const details = document.createElement('details');
   details.className = 'resume-work';

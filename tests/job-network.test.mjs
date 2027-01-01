@@ -53,6 +53,58 @@ test('coffee chat uses the selected profile, job, contact type and topic without
   assert.ok(message({...input,short:true}).length<=200);
 });
 
+test('short notes stay complete within 200 characters without implying graduation',()=>{
+  const item={company:'Atlas',role:'Data Analyst',name:'Ari',kind:'alumni',short:true};
+  assert.doesNotMatch(message(item),/after graduation|graduate|studying/);
+  const note=message({...item,role:'Senior Analyst '.repeat(30),topic:'how to test SQL results'});
+  assert.match(note,/how to test SQL results/);
+  for(const key of ['role','name','company','topic']){
+    const next=message({...item,[key]:'a'.repeat(300)});
+    assert.ok(next.length<=200);
+    assert.match(next,/[.?]$/);
+  }
+});
+
+test('the writer controls the topic and a contact change preserves personal edits',()=>{
+  const fields=new Map(),buttons=[{dataset:{contact:0}},{dataset:{contact:1}}];
+  const at=key=>{
+    if(!fields.has(key))fields.set(key,{value:'',focus(){},scrollIntoView(){}});
+    return fields.get(key);
+  };
+  const panel={querySelector:at,querySelectorAll:key=>key==='[data-contact]'?buttons:[]};
+  const profile={degree:'MSBA',university:'Boston College',skills:['SQL'],experience:'Marketing Communications Executive\nBuilt SQL dashboards for PRIVATE CLIENT'};
+  const contacts=[{name:'Sam Lee',company:'Atlas',title:'Director of Marketing'},{name:'Kai Park',company:'Atlas',title:'Director of Analytics'}];
+  const render=p=>showNetwork({querySelector:()=>panel},(_,body)=>assert.doesNotMatch(body,/PRIVATE CLIENT|studying|graduated/),
+    {employer:'Atlas',role:'Data Analyst'},p,contacts,null);
+  render(profile);
+  assert.equal(at('[data-cue]').hidden,false);
+  const topic=at('[data-topic]'),draft=at('[data-output]'),use=at('[data-use-topic]');
+  assert.equal(topic.value,'');
+  const marketing=contactsFor('Atlas','Analytics',contacts).findIndex(row=>row.name==='Sam Lee');
+  buttons[marketing].onclick();
+  assert.match(at('[data-cue-reason]').textContent,/Marketing/);
+  assert.match(at('[data-cue-question]').textContent,/campaign/);
+  assert.doesNotMatch(draft.value,/PRIVATE CLIENT|campaign/);
+  topic.value='my own question';topic.oninput();
+  use.onclick();
+  assert.match(topic.value,/campaign/);
+  at('[data-generate]').onclick();
+  assert.match(draft.value,/campaign/);
+  use.onclick();
+  assert.equal(topic.value,'my own question');
+  draft.value='My own note';draft.oninput();
+  at('[data-name]').value='Lou';at('[data-name]').oninput();
+  assert.doesNotMatch(at('[data-cue-reason]').textContent,/Marketing/);
+  buttons[1-marketing].onclick();
+  assert.equal(draft.value,'My own note');
+  assert.equal(topic.value,'my own question');
+  assert.doesNotMatch(at('[data-cue-reason]').textContent,/Marketing/);
+  assert.match(at('[data-generate]').textContent,/Replace/);
+  render({});
+  assert.equal(at('[data-cue]').hidden,true);
+  assert.equal(at('[data-cue-question]').textContent,'');
+});
+
 import {researchPanel} from '../dist/career-research.mjs';
 test('live results expose networking with the right employer and role',()=>{
   const checked=new Date().toISOString();

@@ -47,7 +47,7 @@ export function describeResume(account, device, paused) {
   if (account && device) return ['Résumé text saved to your account',
     'There’s a copy in this browser too. Choose which one to review.'];
   if (account) return ['Résumé text saved to your account',
-    'Review your education and projects without uploading the file again.'];
+    'Review your education, projects, roles and skills without uploading the file again.'];
   if (device) return ['Résumé text saved in this browser',
     account === false ? 'No copy was found on your account.' :
       paused ? 'Private sync is paused. You can check your account separately.' : 'We couldn’t check your account.'];

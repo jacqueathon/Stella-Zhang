@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sectionsForReview, reviewOptions, draftEdits} from '../dist/account/resume-review.mjs';
+import {sectionsForReview, reviewOptions, draftEdits, resumeSkills} from '../dist/account/resume-review.mjs';
 import {readResumeFile, resumeDocx} from '../dist/company-docx.mjs';
 import {parseResume} from '../dist/company-package.mjs';
-import {matchingFields} from '../dist/account/profile.mjs';
+import {matchingFields, customerProfile} from '../dist/account/profile.mjs';
 import {readResumePdf} from '../dist/account/resume-file.mjs';
 
 const sample = `Sample Student
@@ -136,4 +136,50 @@ test('the optional shortcut opens the picker and a replacement file discards pen
   assert.equal(out.textContent,'');
   assert.equal(file.value,'');
   assert.equal(controls['school-tools'].open,false);
+});
+
+test('résumé skills use recognised examples, skip contact and denied lines and omit existing skills',()=>{
+  const source = [
+    'alice@tableau.example | AWS', 'Education', 'Data Analysis', 'Work experience',
+    'Marketing Communications Executive | Bank | Jan 2022 - Present',
+    '• Used Google Analytics for SEO and social media campaigns.',
+    '• Did not use Salesforce or Figma.', '• Built weekly reports with Python.',
+    'Skills: SQL, Excel, Power BI, MadeUpSkill', 'No Java experience', 'Never used React',
+    'Tableau@example.test','www.example.org/JavaScript', 'References','Java'
+  ].join('\n');
+  assert.deepEqual(new Set(resumeSkills(source,['excel'])),
+    new Set(['Google Analytics','SEO','Social media','Campaigns','Python','SQL','Power BI']));
+  assert.deepEqual(resumeSkills('Skills\nI have no experience with SQL. I want to learn Excel.'),[]);
+  assert.deepEqual(resumeSkills('Technical skills: Tableau'),['Tableau']);
+  assert.deepEqual(resumeSkills('Work experience\n• Used Excel, not Tableau. Would like to learn Python.'),['Excel']);
+  assert.deepEqual(resumeSkills('Skills: Excel, excel',['EXCEL']),[]);
+});
+
+test('only selected skills and edited work details enter the existing profile fields',()=>{
+  const fields=basic(), before=structuredClone(fields);
+  const items=[choice('experience','Marketing Communications Executive'),choice('skills','SEO'),
+    choice('skills','Excel'),choice('skills','SEO'),choice('skills','Not offered')];
+  const edits=draftEdits(fields,items,['SEO','Excel','Power BI']);
+  assert.deepEqual(fields,before);
+  assert.deepEqual(edits,{experience:'Work already entered\nMarketing Communications Executive',skills:'Excel, SEO'});
+  const profile=customerProfile('a',matchingFields({career_focus:'Marketing & growth',...edits}));
+  assert.deepEqual(profile.skills,['Excel','SEO']);
+  assert.equal(profile.experience,edits.experience);
+  assert.equal(profile.resume,'');
+  fields.skills.disabled=true;
+  assert.deepEqual(draftEdits(fields,[choice('skills','SEO')],['SEO']),{});
+});
+
+test('a full skill list or edited contact detail prevents partial additions',()=>{
+  const fields=basic();
+  fields.skills.value=Array.from({length:20},(_,i)=>'Skill '+i).join(', ');
+  const before=structuredClone(fields);
+  assert.throws(()=>draftEdits(fields,[choice('experience','Analyst'),choice('skills','SQL')],['SQL']),/20 skills/);
+  assert.deepEqual(fields,before);
+  for (const contact of ['Analyst me@example.test','Analyst 949-555-0123','View https://example.test']) {
+    assert.throws(()=>draftEdits(fields,[choice('experience',contact)]),/contact/);
+  }
+  const short=basic();
+  short.skills.maxLength=8;
+  assert.throws(()=>draftEdits(short,[choice('skills','SQL')],['SQL']),/full/);
 });

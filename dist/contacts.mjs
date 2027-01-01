@@ -2,10 +2,11 @@ import {classifyTitle} from './discovery-functions.mjs';
 
 const normalise = text => String(text??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 
-export function filterContacts(contacts, leads, query, savedOnly) {
+export function filterContacts(contacts, leads, query, savedOnly, topic='') {
   const terms = normalise(query).split(/\s+/).filter(Boolean);
-  const saved = contacts.filter(person => Boolean(leads[person.id]));
-  const candidates = savedOnly ? saved : contacts;
+  const related = topic ? contacts.filter(person => person.priority?.topics?.includes(topic)) : contacts;
+  const saved = related.filter(person => Boolean(leads[person.id]));
+  const candidates = savedOnly ? saved : related;
   return {
     savedCount: saved.length,
     visible: candidates.filter(person => {
