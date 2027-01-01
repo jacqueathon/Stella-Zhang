@@ -10,15 +10,38 @@ import { readWorkspace, matchingColumns, basicWorkspace } from './workspace-stor
 import {careerHistoryReader} from '../career-history.mjs';
 
 const byId = id => document.getElementById(id);
-const status = message => { byId('status').textContent = message; };
+const status = (message, intro = false) => {
+  const line = byId('status');
+  line.textContent = message;
+  line.classList?.toggle('workspace-intro', intro);
+};
 const login = byId('login');
 const workspace = byId('workspace');
-const resetSchool = installSchoolPicker(workspace);
+const resetSchool = installSchoolPicker(workspace, {
+  file: text => profileView?.file(text),
+  reading: value => profileView?.reading(value)
+});
 const sections = ['credentials', 'verify', 'recovery', 'account'];
 let matchingAvailable = true;
 let expanded = false;
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
+let profileView;
+function profileAppearance() {
+  profileView?.close();
+  profileView = undefined;
+  if (document.documentElement?.dataset.hsTheme !== 'hissy' || workspace.hidden || !session || revision === undefined) return;
+  const ticket = generation, owner = session.user.id;
+  const active = () => ticket === generation && session?.user.id === owner &&
+    !workspace.hidden && document.documentElement.dataset.hsTheme === 'hissy';
+  // Load the enhancement only for this view. The regular form remains usable on failure.
+  import('../hissy/profile.mjs').then(({mountProfile}) => {
+    if (!active() || profileView) return;
+    profileView = mountProfile({form:workspace, owner, active, available:matchingAvailable,
+      client:careerVaultEnabled ? client : null});
+  }).catch(() => {});
+}
+document.addEventListener?.('hs-appearance', profileAppearance);
 let closing = false;
 let creating = new URLSearchParams(location.search).get('view') === 'signup';
 let mounted = false;
@@ -222,6 +245,8 @@ function workspaceBusy(busy) {
 
 function clearPrivate() {
   generation++;
+  profileView?.close();
+  profileView = undefined;
   clearResearch?.();
   dashboardVisible(false);
   if (mounted) {
@@ -389,12 +414,14 @@ async function loadWorkspace() {
     workspace.hidden = false;
     status((data ? 'Your saved workspace. ' : 'Your workspace is empty. ') + (available
       ? 'Start with your name, goal, focus and skills. Everything else is optional.'
-      : 'Add your name and career goal.'));
+      : 'Add your name and career goal.'), true);
+    profileAppearance();
   } catch {
     if (ticket !== generation) return;
     byId('reload').hidden = false;
     status(workspace.hidden ? 'Could not load your workspace. Retry to enable editing.' :
       'Could not load your workspace. Your draft is here. Retry loading the saved copy.');
+    if (!workspace.hidden) profileAppearance();
   } finally {
     if (ticket === generation) workspaceBusy(false);
   }
@@ -466,6 +493,7 @@ workspace.onsubmit = async event => {
     byId('profile-error').hidden = false;
     return;
   }
+  if (profileView && !profileView.canLeave()) return;
   workspaceBusy(true);
   byId('reload').hidden = true;
   status('Saving…');
@@ -482,6 +510,7 @@ workspace.onsubmit = async event => {
     }
     if (error || !data) throw new Error('Unconfirmed write');
     revision = data.revision;
+    profileView?.file(null);
     location.replace(returnToJobs ? '/account/?view=jobs' : '/account/');
   } catch {
     if (ticket !== generation) return;

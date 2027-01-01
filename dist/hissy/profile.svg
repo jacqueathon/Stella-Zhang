@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 190" fill="none">
+  <title>Hissy working on a career profile</title>
+  <g stroke="#25304a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="216" cy="173" rx="161" ry="8" fill="#acc8e1" opacity=".45" stroke="none"/>
+    <!-- A paper plane and its trail -->
+    <path stroke-width="1.7" stroke-dasharray="4 6" d="M20 118Q80 105 66 75C55 51 32 108 103 75"/>
+    <g transform="translate(90 44) rotate(-11)">
+      <path d="M0 9L58 0 24 40 20 21Z" fill="#fffef8"/>
+      <path d="M20 21L58 0 26 25 24 40Z" fill="#ffa785"/>
+      <path d="M26 25L40 32 58 0Z" fill="#ffdf8b"/>
+    </g>
+    <path fill="#ffde84" d="M61 139q10-2 12-14 2 11 11 13-9 3-11 13-3-10-12-12ZM321 50q9-3 10-14 3 11 12 13-10 3-11 14-3-10-11-13Z"/>
+    <path fill="#fff" d="M175 24q6-1 7-9 2 7 7 9-6 2-7 9-2-8-7-9ZM348 86q6-1 7-9 2 7 7 9-6 2-7 9-2-8-7-9Z" stroke-width="1.9"/>
+    <!-- Hissy, in the same cap as the dashboard -->
+    <path d="M290 62C306 101 274 120 267 133Q302 128 323 149Q338 148 338 131Q361 148 336 165Q325 175 278 172C231 173 213 165 221 143Q226 128 246 108Q200 113 190 94Q184 78 199 65L216 49" fill="#ccf3bf"/>
+    <path d="M245 108l9-2m11 31 3-5m51 14 6 6"/>
+    <g transform="translate(188 15) scale(.69)" stroke-width="3.6">
+      <path d="M149 50Q198 50 199 67C199 81 166 78 148 75Z" fill="#91acf3"/>
+      <path d="M24 53C28 18 60 0 92 3C130 7 154 24 149 74L94 60C99 42 86 34 72 34Q56 33 52 53Z" fill="#91acf3"/>
+      <path d="M25 53C47 46 126 50 149 74" fill="none"/>
+      <path d="M80 11L76 26M79 18L89 19M91 12L87 27" stroke="#fff"/>
+      <circle cx="26" cy="86" r="3.3" fill="#25304a" stroke="none"/>
+      <circle cx="110" cy="89" r="3.3" fill="#25304a" stroke="none"/>
+      <path d="M56 99Q62 107 70 100"/>
+    </g>
+    <g transform="rotate(-10 168 127)">
+      <rect x="129" y="82" width="78" height="89" rx="8" fill="#92b4ff"/>
+      <rect x="135" y="88" width="66" height="77" rx="4" fill="#fffef9" stroke-width="1.6"/>
+      <path d="M151 92V81Q151 78 160 78C161 67 174 68 175 78Q185 77 185 81L185 92Z" fill="#ffde81"/>
+      <circle cx="154" cy="111" r="6" fill="#ffc987" stroke-width="1.8"/>
+      <path d="M144 126Q145 115 154 118Q163 115 164 126Z" fill="#bfaaff" stroke-width="1.9"/>
+      <path d="M172 110h17m-17 9h12m-40 18h46m-46 10h27" stroke-width="2"/>
+      <ellipse cx="130" cy="132" rx="7" ry="9" fill="#ccf3bf"/>
+    </g>
+    <g transform="rotate(39 225 127)">
+      <path d="M218 96Q218 90 230 94L230 149 224 166 218 149Z" fill="#ffda73"/>
+      <path d="M218 103V95Q222 90 230 94V103Z" fill="#ffa598"/>
+      <path d="M218 149h12l-6 17Z" fill="#fff2d9"/>
+      <path d="M222 161h4l-2 5Z" fill="#25304a"/>
+      <ellipse cx="227" cy="127" rx="9" ry="8" fill="#ccf3bf"/>
+    </g>
+  </g>
+</svg>
