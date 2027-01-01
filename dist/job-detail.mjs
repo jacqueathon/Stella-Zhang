@@ -1,3 +1,4 @@
+import {v11Enabled} from './job-reading.mjs';
 import {findListing,postingIdentity} from './job-resolve.mjs';
 import {currentJourney,roleSummary} from './job-journey.mjs';
 import {escapeHtml as esc} from './core.mjs';
@@ -193,7 +194,7 @@ export function installDetails(root,read,prepareJob) {
       }
       id=row.id;
       if (!cache.has(id)) cache.set(id,read({listing_id:id},timeout(20000)));
-      const {data,error,profileSkills}=await cache.get(id);
+      const {data,error,profileSkills,readV11}=await cache.get(id);
       if (!active(panel)) return;
       if (error || typeof data?.description!=='string' || !data.description.trim()) throw Error();
       target.innerHTML=jobDetail(data,profileSkills);
@@ -228,6 +229,8 @@ export function installDetails(root,read,prepareJob) {
         actions.prepend(button);
       }
       panel.dataset.loaded='true';
+      // Only exact, unheld catalogue entries qualify for the optional reader.
+      if (v11Enabled && readV11 && known && !pending.length) story?.watchReading?.(panel,readV11,lifetime.signal);
       const control=panel.querySelector('.z12-request');
       // Never start an analysis or issue a report request automatically.
       state(panel,'checking','Checking for a published analysis…');

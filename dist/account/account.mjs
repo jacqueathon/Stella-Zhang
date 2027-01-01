@@ -1,3 +1,4 @@
+import {createReader,v11Enabled} from '../job-reading.mjs';
 import {careerVaultEnabled} from '../career-vault.mjs';
 import {resumeVaultRequest} from './resume-vault-store.mjs';
 import {newsroomEnabled} from '../newsroom/feature.mjs';
@@ -88,6 +89,9 @@ async function openDashboard(values, ticket) {
   clearResearch = dashboard.clearResearch;
   dashboardOwner = session.user.id;
   mounted = true;
+  const owner = dashboardOwner;
+  const readV11 = v11Enabled ? createReader(client, owner,
+    () => ticket === generation && session?.user?.id === owner && dashboardOwner === owner) : null;
   await dashboard.mountCustomer(session.user.id, values, requestedView === 'jobs',
     async (filters, signal) => {
       if (filters.z12) {
@@ -103,7 +107,7 @@ async function openDashboard(values, ticket) {
           : client.rpc('explore_jobs', base).abortSignal(signal);
       }
       const {data,error} = await client.rpc('explore_job_detail', filters).abortSignal(signal);
-      return {data,error,profileSkills:values.skills};
+      return {data,error,profileSkills:values.skills,readV11};
     }, async body=>{
       if(ticket!==generation)throw Error('Session changed');
       const {data,error}=await client.functions.invoke('atlas-people-v2',{body});
