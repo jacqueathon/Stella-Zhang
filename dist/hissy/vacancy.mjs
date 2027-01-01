@@ -62,14 +62,19 @@ export function storyCard(f,company,story){
  // Never flash the employer's copy in this slot during the initial check.
  if(!story)return '<div class="hs-reading hs-check"><div class="hs-copy">Checking for a published analysis…</div></div>'
  if(story.state==='pending')return `<div class="hs-reading hs-construction">
-   <div class="hs-copy">
+   <div class="hs-site">
      <div class="hs-barrier">
        <i aria-hidden="true"></i><i aria-hidden="true"></i>
        <h2>&lt;Z2.0 Analysis Ongoing&gt;</h2>
      </div>
-     <small>The analysis will appear here automatically.</small>
+     <img src="/hissy/Homework.svg" alt="Hold on, I’m doing my homework.">
    </div>
-   <img src="/hissy/Homework.svg" alt="Hold on, I’m doing my homework.">
+   <div class="hs-copy">
+     <small><svg aria-hidden="true" viewBox="0 0 28 26" width="26" height="24">
+       <path fill="#5085ea" d="M10 3Q11 13 20 14Q11 15 10 25Q9 15 0 14Q9 13 10 3Z"/>
+       <path fill="#fabb39" d="M21 0Q22 6 28 7Q22 8 21 14Q20 8 14 7Q20 6 21 0Z"/>
+     </svg><span>An <strong>in-depth analysis</strong> will appear here once it’s ready.</span></small>
+   </div>
  </div>`
  const ready=story.state==='ready'
  const failed=story.state==='error'

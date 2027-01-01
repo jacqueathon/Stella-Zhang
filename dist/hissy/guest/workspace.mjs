@@ -113,7 +113,7 @@ export async function mount(landing,showLanding){
    </form>
    <div id="results" tabindex="-1"></div>
   </main>
-  <footer><a href="/account/?view=signup">Create account</a><a href="/demo/">More demos</a></footer>
+  <footer><a href="/account/?view=signup">Create account</a><a href="/demo/">More demos</a><a href="/terms/">Terms and data use</a></footer>
   <dialog aria-labelledby="title"><form method="dialog"><button aria-label="Close">×</button></form><h2 id="title"></h2><p></p>
     <div class="row"><a class="primary" href="/account/">Sign in</a><a href="/account/?view=signup">Create account</a></div></dialog>`
  const css=document.createElement('link')

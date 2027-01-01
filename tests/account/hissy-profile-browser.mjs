@@ -65,12 +65,26 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const rows = new Map(), calls = [], errors = [];
+  const permissions = [];
+  let failPermission = false;
+  await page.addInitScript(() => {
+    window.fileReads = 0;
+    const read = File.prototype.text;
+    File.prototype.text = function () { window.fileReads++; return read.call(this); };
+  });
   page.on('pageerror', error => errors.push(error.message));
   let release, failNextSave = false;
   const loading = new Promise(resolve => { release = resolve; });
   await page.exposeFunction('queryFixture', async q => {
     try {
       assert.equal(q.insert?.owner_id ?? q.where.owner_id, q.owner);
+      if (q.table === 'customer_matching_consents') {
+        assert.deepEqual(q.insert, {owner_id:q.owner, surface:'profile', notice_version:'2027-01-01.2'});
+        assert.equal(q.cols, undefined);
+        if (failPermission) return {data:null, error:{message:'Unavailable'}};
+        permissions.push(q.insert);
+        return {data:null, error:null};
+      }
       if (q.table === 'customer_workspaces') {
         assert.ok(!q.insert && !q.update);
         return {status:200, data:{display_name:q.owner, career_goal:'Find an analyst role',
@@ -117,10 +131,25 @@ try {
   const review = page.locator('#resume-actions button').filter({hasText:/review/i});
   const save = page.locator('#save-main-resume');
   const empty = () => page.locator('#profile-resume[data-state=empty]').waitFor();
-  async function choose() {
-    await page.locator('#resume-start').click();
+  const permission = page.locator('#resume-permission');
+  const proceed = page.locator('#resume-continue');
+  const reads = () => page.evaluate(() => window.fileReads);
+  async function selectFile() {
+    const before = await reads();
+    if (!await save.isVisible()) await page.locator('#resume-start').click();
     await page.locator('#school-file').setInputFiles({name:'example.txt', mimeType:'text/plain', buffer:Buffer.from(text)});
+    await permission.waitFor();
+    assert.equal(await permission.isChecked(), false);
+    assert.equal(await proceed.isDisabled(), true);
+    assert.equal(await reads(), before);
+  }
+  async function choose() {
+    const before = permissions.length;
+    await selectFile();
+    await permission.check();
+    await proceed.click();
     await save.waitFor();
+    assert.equal(permissions.length, before+1);
   }
   async function saved() {
     await review.first().waitFor();
@@ -138,7 +167,30 @@ try {
   release();
   await empty();
   assert.equal(await save.isVisible(), false);
-  await choose();
+  await selectFile();
+  await page.keyboard.press('Escape');
+  await permission.waitFor({state:'hidden'});
+  assert.equal(await reads(), 0);
+  assert.equal(permissions.length, 0);
+  await selectFile();
+  failPermission = true;
+  await permission.check();
+  await proceed.click();
+  await page.locator('#resume-consent [role=alert]').waitFor();
+  assert.equal(await reads(), 0);
+  assert.equal(permissions.length, 0);
+  failPermission = false;
+  await proceed.click();
+  await save.waitFor();
+  assert.equal(await reads(), 1);
+  assert.equal(permissions.length, 1);
+  // Dismissing a new selection must preserve the previously approved draft.
+  await selectFile();
+  await page.locator('#resume-cancel').click();
+  await permission.waitFor({state:'hidden'});
+  assert.equal(await page.locator('#main-resume-text').inputValue(), text);
+  assert.equal(await reads(), 1);
+  assert.equal(permissions.length, 1);
   // Unsaved text gets a navigation warning. Leaving anyway must not persist it.
   assert.equal(await page.evaluate(() => !dispatchEvent(new Event('beforeunload', {cancelable:true}))), true);
   page.once('dialog', dialog => dialog.accept());
@@ -183,12 +235,23 @@ try {
   await theme('standard');
   await card.waitFor({state:'hidden'});
   await page.locator('#workspace #resume-start').waitFor();
+  await selectFile();
+  await permission.check();
+  await proceed.click();
+  await page.locator('#school-options .resume-choice').first().waitFor();
+  assert.equal(await reads(), 1);
   await theme('hissy');
   await saved();
   await review.first().click();
   await page.locator('#saved-review .resume-choice').first().waitFor();
+  const beforeSwitch = permissions.length;
+  await selectFile();
+  await permission.check();
   await page.evaluate(() => window.switchAccount('owner-b'));
   await empty();
+  assert.equal(await permission.isVisible(), false);
+  assert.equal(await reads(), 1);
+  assert.equal(permissions.length, beforeSwitch);
   assert.equal(await review.count(), 0);
   assert.equal(await page.locator('#saved-review .resume-choice').count(), 0);
   assert.equal(await page.locator('#workspace').evaluate((form, value) =>

@@ -81,16 +81,22 @@ export function installSchoolPicker(form, resume = {}){
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
     resume.reading?.(false);
+    if(!f)return;
+    const word=/\.docx$/i.test(f.name),pdf=/\.pdf$/i.test(f.name);
+    if(word||pdf ? f.size>5*1024*1024 : !/\.txt$/i.test(f.name) || f.size>100000){
+      file.value='';
+      result.textContent='Choose a PDF or .docx file up to 5 MB, or a .txt file up to 100 KB. You can also add your résumé later.';
+      return;
+    }
+    const current=()=>ticket===revision && file.files[0]===f;
+    const permitted=await resume.approve(current);
+    if(!current())return;
+    file.value='';
+    if(!permitted)return;
     resume.file?.(null);
     source.value='';
     out.replaceChildren();
     result.textContent='';
-    if(!f)return;
-    const word=/\.docx$/i.test(f.name),pdf=/\.pdf$/i.test(f.name);
-    if(word||pdf ? f.size>5*1024*1024 : !/\.txt$/i.test(f.name) || f.size>100000){
-      out.textContent='Choose a PDF or .docx file up to 5 MB, or a .txt file up to 100 KB. You can also add your résumé later.';
-      return;
-    }
     resume.reading?.(true);
     out.textContent='Reading your résumé on this device…';
     try{

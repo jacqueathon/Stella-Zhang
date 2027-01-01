@@ -2,6 +2,7 @@ import {careerVaultEnabled} from '../career-vault.mjs';
 import {resumeVaultRequest} from './resume-vault-store.mjs';
 import {newsroomEnabled} from '../newsroom/feature.mjs';
 import {installSchoolPicker} from './schools.mjs';
+import {askResumePermission, matchingNoticeVersion} from './matching-consent.mjs';
 import { projectUrl, publicKey } from './config.mjs';
 import { publicSettings } from './settings.mjs';
 import { linkedinSignInEnabled, linkedinProvider, linkedinAuth, linkedinReturn, linkedinName } from './linkedin.mjs';
@@ -18,6 +19,7 @@ const status = (message, intro = false) => {
 const login = byId('login');
 const workspace = byId('workspace');
 const resetSchool = installSchoolPicker(workspace, {
+  approve: current => approveResume('profile', current),
   file: text => profileView?.file(text),
   reading: value => profileView?.reading(value)
 });
@@ -27,6 +29,17 @@ let expanded = false;
 let client, makeClient, session, revision, expiryTimer, dataClient, dataToken;
 let generation = 0;
 let profileView;
+function approveResume(surface, sameFile) {
+  const ticket = generation, owner = session?.user.id;
+  const current = () => Boolean(owner && ticket === generation && owner === session?.user.id && sameFile());
+  return askResumePermission({current, async record() {
+    const {error} = await client.from('customer_matching_consents')
+      .insert({owner_id:owner, surface, notice_version:matchingNoticeVersion})
+      .abortSignal(AbortSignal.timeout(12000));
+    if (error) throw error;
+  }});
+}
+
 function profileAppearance() {
   profileView?.close();
   profileView = undefined;
@@ -132,7 +145,8 @@ async function openDashboard(values, ticket) {
       const {data,error}=await client.rpc('hydra_intel_brief_v30',{p_employer:employer}).abortSignal(signal);
       return !error&&current()?data:null;
     }, careerHistoryReader(client, dashboardOwner,
-      () => ticket === generation && session?.user?.id === dashboardOwner));
+      () => ticket === generation && session?.user?.id === dashboardOwner),
+    current => approveResume('company', current));
   if (ticket !== generation) return;
   dashboardVisible(true);
   document.title = 'Dashboard · Hydra Stack';
@@ -245,6 +259,7 @@ function workspaceBusy(busy) {
 
 function clearPrivate() {
   generation++;
+  document.querySelector('#resume-consent')?.close?.();
   profileView?.close();
   profileView = undefined;
   clearResearch?.();
@@ -551,6 +566,9 @@ function credentialMode() {
   login.elements.password.minLength = creating ? 8 : 1;
   byId('password-help').hidden = !creating;
   byId('password-help').textContent = creating ? 'Use at least 8 characters.' : '';
+  byId('signup-consent').hidden = !creating;
+  byId('terms-accepted').required = creating;
+  byId('terms-accepted').checked = byId('marketing-opt-in').checked = false;
 }
 byId('mode').onclick = () => {
   creating = !creating;
@@ -562,6 +580,10 @@ byId('mode').onclick = () => {
 
 const callbackUrl = new URL('./', import.meta.url).href;
 async function credentialsAction(action) {
+  if (action === 'signup' && (!creating || !byId('terms-accepted').checked)) {
+    status('Please review and accept the Terms and Conditions to register.');
+    return;
+  }
   const ticket = generation;
   const { email, password } = Object.fromEntries(new FormData(login));
   loginBusy(true);
@@ -572,9 +594,16 @@ async function credentialsAction(action) {
       if (error) throw error;
       if (ticket === generation) status('If eligible, you will receive a password reset email.');
     } else if (action === 'signup') {
-      const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: callbackUrl } });
+      const { error } = await client.auth.signUp({ email, password, options: {
+        emailRedirectTo: callbackUrl,
+        data: {matching_notice_version:matchingNoticeVersion, accepted_terms:true,
+          marketing_opt_in:byId('marketing-opt-in').checked === true}
+      } });
       if (error) throw error;
-      if (ticket === generation) status('Check your email to confirm your account. If prompted, sign in after confirming.');
+      if (ticket === generation) {
+        byId('terms-accepted').checked = byId('marketing-opt-in').checked = false;
+        status('Check your email to confirm your account. If prompted, sign in after confirming.');
+      }
     } else {
       const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;

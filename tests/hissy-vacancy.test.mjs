@@ -58,6 +58,7 @@ test('Only pending gets the barrier and no job description is echoed while check
    assert.doesNotMatch(html,/Draft contracts|Role overview/)
    assert.equal(html.includes('&lt;Z2.0 Analysis Ongoing&gt;'),status?.state==='pending')
    assert.equal(html.includes('Homework.svg'),status?.state==='pending')
+   assert.equal(html.replace(/<[^>]+>/g,'').includes('An in-depth analysis will appear here once it’s ready.'),status?.state==='pending')
  }
  assert.match(dutiesCard(f),/Draft contracts/)
  const posting=storyCard(f,'Employer',{state:'unavailable'})
@@ -65,5 +66,5 @@ test('Only pending gets the barrier and no job description is echoed while check
  assert.doesNotMatch(posting,/Analysis Ongoing|Homework.svg|Z2.0ai/)
  const ready=storyCard(f,'Employer',{state:'ready',context:'Review commercial terms.'})
  assert.match(ready,/Review commercial terms/)
- assert.doesNotMatch(ready,/Draft contracts|Analysis Ongoing|Homework.svg/)
+ assert.doesNotMatch(ready,/Draft contracts|Analysis Ongoing|Homework.svg|in-depth analysis/)
 })

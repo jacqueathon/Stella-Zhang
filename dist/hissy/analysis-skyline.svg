@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 232" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#d4ecff"/><stop offset=".78" stop-color="#f6fbff"/>
+    </linearGradient>
+    <pattern id="glass" width="13" height="16" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="6" height="9" rx="1" fill="#edf8ff"/>
+    </pattern>
+    <pattern id="office" width="17" height="14" patternUnits="userSpaceOnUse">
+      <rect x="2" y="2" width="11" height="6" rx="1" fill="#d9edff"/>
+    </pattern>
+    <g id="cloud" fill="white">
+      <path d="M0 25Q3 14 18 15C24-4 54-6 62 11Q80 7 85 20Q96 18 100 25Z"/>
+    </g>
+    <g id="tree" stroke="#83b7bf" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M11 32C-8 32 3 1 11 1C20 1 30 32 11 32Z" fill="#b8e3d8"/>
+      <path d="M11 43V18m0 8-5-5" fill="none"/>
+    </g>
+  </defs>
+  <rect width="740" height="232" fill="url(#sky)"/>
+  <g opacity=".93">
+    <use href="#cloud" transform="translate(58 19) scale(.87)"/>
+    <use href="#cloud" transform="translate(359 41) scale(.63)"/>
+    <use href="#cloud" transform="translate(647 74) scale(1.12)"/>
+  </g>
+  <g fill="#d1e8fa">
+    <path d="M0 198V96H33v21h28V75h26v45h29V97h26v43h36V72h32v58h23V87h24v18h40V73h23v68h28V89h43v21h21V81h24v38h22v-18h25v25h32V69h31v64h19v-28h32v32h36V86h20V70h19v37h28v91Z"/>
+    <path d="M144 116V69h9V57h10V37h2v20h8v12h8v47Z"/>
+  </g>
+  <!-- Crane and suspended hook -->
+  <g stroke="#80afcf" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path stroke-width="2" d="m226 37 62-26 57 26m-79 0 22-26 12 26M283 11h10v26h-10z"/>
+    <g stroke-width="2.5">
+      <path d="M209 37h152v8H209zM284 45v78h11V45" fill="#c0def2"/>
+      <path d="m210 45 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8m-69 0 11 10-11 10 11 10-11 10 11 10"/>
+      <path d="M268 45h16v13h-16zM340 45h18v12h-18Z" fill="#a2cbe7"/>
+    </g>
+    <path stroke-width="2" d="M232 46v17m6-17v17m-3 5v3q-7 5 0 8 4 1 5-3"/>
+    <path fill="#88b6d7" d="M229 62h12l-3 6h-6Z"/>
+  </g>
+  <!-- The near buildings share two repeating window patterns. -->
+  <g fill="#afdbf4">
+    <path id="towers" d="M0 198V66h11V54h25v12h10v132Zm106 0V94h40v104Zm216 0V99h33v99Zm77 0V79l45-22v141Zm76 0V88h16V77h27v121Zm142 0v-88h35v88Zm77 0V96h33V79h13v119Z"/>
+    <use href="#towers" fill="url(#glass)"/>
+  </g>
+  <g fill="#99c7e9">
+    <path id="blocks" d="M38 198v-81h45v81Zm112 0v-88h53v88Zm209 0v-73h52v73Zm75 0v-90h33v90Zm93 0V97h47v101Zm133 0v-84h40v84Z"/>
+    <use href="#blocks" fill="url(#office)"/>
+    <path d="M528 97v-9h15V69h2v19h16v9Zm137 17v-8h24v8Zm-222-6V92h2v16Z"/>
+  </g>
+  <path fill="#c2e0f6" d="M0 150h29v19h62v-24h29v12h70v-19h47v15h40v-20h58v12h44v19h81v-23h58v10h59v-19h36v6h58v14h44v-29h25v76H0Z"/>
+  <g>
+    <use href="#tree" x="-4" y="155"/><use href="#tree" x="21" y="159"/>
+    <use href="#tree" x="482" y="156"/><use href="#tree" x="505" y="158"/>
+    <use href="#tree" x="696" y="154"/><use href="#tree" x="720" y="160"/>
+  </g>
+  <path fill="#d0e6f8" stroke="#a5c7e1" stroke-width="1.5" d="M-1 198H741v35H-1Z"/>
+  <path stroke="#f6fbff" stroke-width="3" stroke-dasharray="35 24" d="M0 225H740"/>
+</svg>

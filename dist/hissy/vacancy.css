@@ -31,9 +31,27 @@
 
 /* Keep the sign legible in both the public job view and the member reader. */
 .hs-reading.hs-check{display:block;color:#365986}
-.hs-construction .hs-copy{min-width:0;text-align:center;container-type:inline-size}
-.hs-construction .h-row{justify-content:center}
-.hs-construction .hs-barrier{position:relative;padding:26px 0 24px;color:#202b3f}
+.hs-reading.hs-construction{
+ display:block;overflow:hidden;padding:0;background:#f7fbff;container-type:inline-size
+}
+.hs-site{
+ display:grid;grid-template-columns:minmax(0,1fr) 28%;gap:4%;align-items:end;
+ padding:18px 4% 22px;min-height:216px;box-sizing:border-box;
+ background:#e5f3ff url("./analysis-skyline.svg") center bottom/100% 100% no-repeat
+}
+.hs-reading .hs-site img{margin:0;max-width:186px;filter:drop-shadow(0 4px 0 #2747721a)}
+.hs-construction .hs-copy{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 22px;
+ padding:15px 18px;border-top:1px solid #bad6ec
+}
+.hs-construction .hs-copy small{
+ display:flex;align-items:center;gap:10px;color:#2a4568;font-size:16px;line-height:1.45;
+ margin:0;text-wrap:balance
+}
+.hs-construction small svg{flex:none}
+.hs-construction small strong{color:#2053b4;font-weight:800}
+.hs-construction .hs-copy .h-row{margin:0;justify-content:center}
+.hs-construction .hs-barrier{position:relative;padding:26px 0 24px;color:#202b3f;container-type:inline-size;text-align:center}
 .hs-barrier i{
  position:absolute;top:12px;bottom:2px;left:10%;width:15px;
  background:#adbcd2;border:2px solid;border-radius:3px;box-sizing:border-box
@@ -59,8 +77,13 @@
 }
 .hs-barrier h2::before{top:0;border-bottom:2px solid}
 .hs-barrier h2::after{bottom:0;border-top:2px solid}
-@media(max-width:680px){
- .hs-reading.hs-construction{display:flex;flex-direction:column-reverse;gap:8px}
- .hs-construction .hs-copy{width:100%}
- .hs-reading.hs-construction img{margin:0;max-width:150px}
+@container (max-width:540px){
+ .hs-construction .hs-site{
+   display:flex;flex-direction:column-reverse;justify-content:flex-end;align-items:center;
+   gap:0;padding:12px 14px 20px;background-size:540px 100%;background-position:75% bottom
+ }
+ .hs-construction .hs-barrier{width:100%;margin-top:-34px}
+ .hs-reading .hs-site img{max-width:142px}
+ .hs-construction .hs-copy{padding:13px 14px}
+ .hs-construction .hs-copy small{font-size:14px;gap:7px;max-width:260px}
 }
