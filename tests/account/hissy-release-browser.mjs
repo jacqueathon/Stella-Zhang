@@ -54,7 +54,11 @@ try {
   });
   await page.locator('details[data-posting]>summary').click();
   const reader=page.locator('.h-reader');
-  await reader.getByAltText('Hold on. I’m doing my homework.').waitFor();
+  await reader.getByAltText('Hold on, I’m doing my homework.').waitFor();
+  const pending=reader.locator('.hs-construction');
+  await pending.getByRole('heading',{name:'<Z2.0 Analysis Ongoing>',exact:true}).waitFor();
+  assert.doesNotMatch(await pending.innerText(),/Analyse campaigns|Measure acquisition costs|Role overview/);
+  assert.ok(await pending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await reader.locator('.hs-facts').getByText(/70,000/).waitFor();
   await reader.locator('.hs-duties').getByText(/acquisition/).waitFor();
   assert.equal(await reader.locator('.h-story').isVisible(),false);
@@ -63,6 +67,7 @@ try {
   released=true;
   await page.clock.fastForward(62000);
   await reader.getByText('Story for the analyst.').waitFor();
+  assert.equal(await pending.count(),0);
   await reader.getByText('Compare two campaigns.').waitFor();
   await reader.getByText('Who decides the budget?').waitFor();
   assert.equal(await reader.locator('[data-hs=prompt]').getAttribute('aria-pressed'),'true');
@@ -76,7 +81,7 @@ try {
   await reader.waitFor({state:'detached'});
   released=false;
   await page.locator('details[data-posting]>summary').click();
-  await reader.getByAltText('Hold on. I’m doing my homework.').waitFor();
+  await reader.getByAltText('Hold on, I’m doing my homework.').waitFor();
   await reader.locator('[data-hs=back]').first().click();
   await page.clock.fastForward(125000);
   assert.equal(reads.length,3);

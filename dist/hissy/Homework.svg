@@ -12,4 +12,4 @@
 <g id="Fire" stroke="#25293b" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(92 104) scale(.76)"><use href="#snake" transform="" /><path d="M-50 200Q-55 189 -45 189L40 190Q48 190 50 200L65 271L100 271Q108 276 101 281H-29Z" fill="#b3bee0" /><path d="M65 271L67 280" fill="none" /><path d="M1 233L9 229L12 220L18 229L28 230L22 238L24 247L14 243L6 249L7 239Z" fill="#fff9d4" /></g></g></defs><use href="#Fire"/>
 <g transform="rotate(-1 154 48)" fill="white" stroke="#25293b" stroke-width="3" stroke-linejoin="round">
 <path d="M34 9Q151 4 274 9Q294 9 294 28L293 67Q294 85 274 85L166 85L141 105L147 85L35 85Q15 85 16 66L15 28Q15 9 34 9Z"/>
-<text font-family="Nunito,Arial,sans-serif" text-anchor="middle" font-size="23" font-weight="bold" stroke="none" fill="#25293b"><tspan x="155" y="39">Hold on. I’m doing</tspan><tspan x="155" y="68">my homework.</tspan></text></g></svg>
+<text font-family="Nunito,Arial,sans-serif" text-anchor="middle" font-size="23" font-weight="bold" stroke="none" fill="#25293b"><tspan x="155" y="39">Hold on, I’m doing</tspan><tspan x="155" y="68">my homework.</tspan></text></g></svg>
