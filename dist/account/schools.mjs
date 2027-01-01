@@ -26,7 +26,7 @@ export function suggestSchools(source){
   return [...found].slice(0,10);
 }
 
-export function installSchoolPicker(form){
+export function installSchoolPicker(form, resume = {}){
   const el=id=>form.querySelector('#'+id);
   const file=el('school-file'),source=el('school-source'),out=el('school-options');
   // The prominent shortcut and the workspace editor share one optional file input.
@@ -44,6 +44,7 @@ export function installSchoolPicker(form){
   let revision=0;
   function reset(){
     revision++;
+    resume.reading?.(false);
     file.value=source.value='';
     out.replaceChildren();
     tools.open=false;
@@ -65,7 +66,7 @@ export function installSchoolPicker(form){
     }
     if(!out.children.length)out.textContent='Enter your university or college above.';
   }
-  source.oninput=()=>{revision++;result.textContent='';file.value='';suggest(source.value);};
+  source.oninput=()=>{revision++;resume.reading?.(false);result.textContent='';file.value='';suggest(source.value);};
   function finish(field) {
     reset();
     if (field) {
@@ -79,6 +80,8 @@ export function installSchoolPicker(form){
   }
   file.onchange=async()=>{
     const ticket=++revision,f=file.files[0];
+    resume.reading?.(false);
+    resume.file?.(null);
     source.value='';
     out.replaceChildren();
     result.textContent='';
@@ -88,6 +91,7 @@ export function installSchoolPicker(form){
       out.textContent='Choose a PDF or .docx file up to 5 MB, or a .txt file up to 100 KB. You can also add your résumé later.';
       return;
     }
+    resume.reading?.(true);
     out.textContent='Reading your résumé on this device…';
     try{
       const read=pdf ? import('./resume-file.mjs').then(reader=>reader.readResumePdf(f)) :
@@ -98,11 +102,14 @@ export function installSchoolPicker(form){
       const sections=module.sectionsForReview(value);
       if(sections.length)render(module,sections);
       else suggest(value.slice(0,12000));
+      resume.file?.(value);
     }catch{
       if(ticket!==revision)return;
       file.value='';
       out.textContent=(pdf?'Try an unlocked PDF with selectable text and up to 12 pages. ':'Could not read that file. ')+
         'You can enter details manually or add your résumé later.';
+    }finally{
+      if(ticket===revision)resume.reading?.(false);
     }
   };
   return reset;

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/jobs-browse.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/standard-brief.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/hissy/theme.css"><script src="/hissy/theme.js"></script>
+<link rel="stylesheet" href="/hissy/profile.css">
 <link rel="stylesheet" href="/student-start.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/job-journey.css" media="not all" data-dashboard-style>
 <link rel="stylesheet" href="/market-radar.css" media="not all" data-dashboard-style>
@@ -20,6 +21,11 @@
 <a id="back-home" href="/" hidden>← Back to HydraStack</a>
 <a id="back-dashboard" href="/account/" hidden>← Back to dashboard</a>
 <p class="brand">HydraStack</p>
+<header id="profile-welcome" hidden>
+  <p>My profile</p>
+  <h1></h1>
+  <p>Tell me what you’re good at and where you’d like to go next.</p>
+</header>
 <h1 id="account-title">Customer workspace</h1>
 <p id="status" role="status" aria-live="polite">Connecting to your account…</p>
 <p id="account-fallback" hidden><a href="/#how-it-works">See how HydraStack works →</a></p>
@@ -42,6 +48,24 @@
 <section id="account" hidden><p id="identity"></p>
 <form id="workspace" hidden>
   <p id="matching-notice" hidden>Personalised matching is temporarily unavailable. You can still save your name, career goal and next step.</p>
+  <section id="profile-resume" aria-labelledby="resume-state" hidden>
+    <div aria-live="polite" aria-atomic="true">
+      <h2 id="resume-state"></h2>
+      <p id="resume-explanation" class="field-help"></p>
+    </div>
+    <div id="resume-actions"></div>
+    <div id="main-resume" hidden tabindex="-1">
+      <strong>Keep this résumé for next time?</strong>
+      <p id="resume-notice"></p>
+      <details><summary>Review the extracted text</summary>
+        <label>Résumé text<textarea id="main-resume-text" rows="7" autocomplete="off" spellcheck="false"></textarea></label>
+      </details>
+      <button id="save-main-resume" type="button">Save as main résumé</button>
+      <button id="discard-resume" type="button" class="secondary">Use details only</button>
+    </div>
+    <p id="resume-receipt" role="status" hidden></p>
+    <div id="saved-review" tabindex="-1" hidden></div>
+  </section>
   <section class="profile-group">
     <h2>Start with the essentials</h2>
     <label>Your name<input name="display_name" autocomplete="name" maxlength="70" required></label>

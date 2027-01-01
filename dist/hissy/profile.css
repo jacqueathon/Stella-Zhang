@@ -1,0 +1,109 @@
+/* This class is present only while Hissy's signed-in profile is open. */
+html[data-hs-theme=hissy] #account-panel.hissy-profile:has(#workspace:not([hidden])) {
+  width:min(960px,94%); margin:20px auto 48px; padding:0; border:0;
+  background:transparent; box-shadow:none; display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto; gap:16px;
+}
+html[data-hs-theme=hissy] #account-panel.hissy-profile:has(#workspace) > .brand { grid-area:1/1; margin:0; font-size:24px; }
+#account-panel.hissy-profile > hs-theme { grid-area:1/3; margin:0; align-self:center; }
+#account-panel.hissy-profile #back-dashboard { grid-area:1/2; font-weight:700; text-decoration:none; }
+#account-panel.hissy-profile #back-dashboard:hover { text-decoration:underline; }
+.hissy-profile > :is(#profile-welcome,#account,#status) { grid-column:1/-1; min-width:0; }
+.hissy-profile :is(#account-title,#status.workspace-intro,.resume-invite) { display:none; }
+.hissy-profile #status { margin:0; }
+.hissy-profile #account { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.hissy-profile #identity { order:1; flex:1; font-size:14px; color:var(--muted); }
+.hissy-profile #logout { order:2; }
+.hissy-profile #workspace { flex:0 0 100%; min-width:0; }
+.hissy-profile #profile-welcome {
+  display:grid; align-content:center; background:#e4f3ff url(profile.svg) no-repeat right 4% center;
+  background-size:42% auto; padding:26px 44% 26px 32px; min-height:182px;
+  border-radius:22px; border:1px solid #c9dff0; box-shadow:0 3px #d9edfc;
+}
+.hissy-profile #profile-welcome p { margin:0; color:#3f5572; font-size:16px; text-wrap:balance; }
+.hissy-profile #profile-welcome p:first-child {
+  color:#264dc4; font-size:13px; letter-spacing:.1em; font-weight:800; text-transform:uppercase;
+}
+.hissy-profile #profile-welcome h1 { margin:4px 0 8px; font-size:clamp(30px,4.2vw,40px); overflow-wrap:anywhere; }
+#account-panel.hissy-profile #workspace :is(.profile-group,#profile-options,#profile-resume) {
+  border-radius:19px; border:1px solid var(--line); background:white;
+  padding:22px 26px 25px; box-shadow:var(--hs-shadow); margin:0 0 17px;
+}
+#account-panel.hissy-profile #workspace #profile-resume {
+  display:grid; grid-template-columns:76px minmax(0,1fr) auto; gap:10px 16px; align-items:center;
+  padding:20px 24px; background:#fff7e7; border-color:#f0ddbb; box-shadow:0 3px #f1e9dc;
+}
+.hissy-profile #profile-resume:before { content:""; height:62px; background:url(write.svg) center / 112% auto no-repeat; }
+#account-panel.hissy-profile #workspace #profile-resume[data-state=saved] {
+  background:#e5faef; border-color:#bfead5; box-shadow:0 3px #d9f2e5;
+}
+.hissy-profile #profile-resume[data-state=saved]:before { background-image:url(credentials.svg); }
+.hissy-profile #profile-resume:has(#main-resume:not([hidden])):before { background-image:url(write.svg); }
+.hissy-profile #profile-resume:has(#main-resume:not([hidden])) > [aria-live] { grid-column:2/-1; }
+.hissy-profile #workspace #resume-state { font-size:1.23rem; line-height:1.22; letter-spacing:-.025em; }
+.hissy-profile #workspace #resume-explanation { margin-top:5px; max-width:55ch; }
+.hissy-profile #resume-actions { display:flex; flex-direction:column; align-items:stretch; gap:5px; }
+#account-panel.hissy-profile #workspace #resume-actions button {
+  justify-content:center; margin:0; padding:.55rem .9rem; min-height:40px;
+  font:700 .9rem/1.35 var(--hs-face); text-align:center;
+}
+#account-panel.hissy-profile #workspace #resume-start { background:#fff; border-color:#c8d5ed; }
+#account-panel.hissy-profile #workspace #resume-start:not(:only-child) {
+  border-color:transparent; background:transparent; min-height:34px; padding:.3rem;
+}
+.hissy-profile #resume-start:not(:only-child) svg { display:none; }
+.hissy-profile #workspace #saved-review,.hissy-profile #main-resume {
+  grid-column:1/-1; margin-top:.75rem; padding:1rem; border:1px solid var(--line);
+  border-radius:14px; background:#fff; overflow-wrap:anywhere;
+}
+.hissy-profile #workspace #main-resume { background:#edf5ff; }
+.hissy-profile #main-resume p { margin:.35rem 0; }
+.hissy-profile #main-resume textarea { min-height:160px; }
+#account-panel.hissy-profile #workspace :is(input,textarea,select) {
+  background:white; border-color:#c8d6e9; font-family:var(--hs-face); padding:.66rem .8rem;
+}
+#account-panel.hissy-profile #workspace :is(input,textarea,select):focus { outline:2px solid #4263de; outline-offset:1px; }
+.hissy-profile #workspace label { font-weight:700; }
+#account-panel.hissy-profile #workspace .profile-group h2 { font-size:1.3rem; letter-spacing:-.03em; }
+.hissy-profile #workspace .profile-group h2:before {
+  content:""; display:block; width:46px; height:38px; background:url(target.svg) center/115% auto no-repeat;
+}
+.hissy-profile #matching-details .profile-group:first-child h2:before { background-image:url(write.svg); }
+.hissy-profile #matching-details .profile-group:last-child h2:before { background-image:url(career-compass.svg); }
+#account-panel.hissy-profile #workspace #profile-options { padding-block:9px; }
+#account-panel.hissy-profile #workspace #profile-options[open] { padding-bottom:24px; }
+#account-panel.hissy-profile #workspace #profile-options .profile-group {
+  margin:8px 0; padding:20px 0; border-radius:0; border:0; border-top:1px solid var(--line); box-shadow:none;
+}
+.hissy-profile #workspace #options-label { font-size:1rem; }
+.hissy-profile #workspace > button { font-weight:700; }
+@media(max-width:760px) {
+  #account-panel.hissy-profile:has(#workspace:not([hidden])) { gap:12px; }
+  .hissy-profile #profile-welcome { min-height:155px; padding:20px 42% 20px 20px; background-position:right center; }
+  #account-panel.hissy-profile #workspace :is(.profile-group,#profile-options,#profile-resume) { padding:16px; }
+  #account-panel.hissy-profile #workspace #profile-resume { grid-template-columns:54px minmax(0,1fr); gap:12px; }
+  .hissy-profile #resume-actions { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; }
+  .hissy-profile #workspace #resume-actions button { width:auto; flex:auto; }
+  .hissy-profile #workspace #saved-review { margin-top:0; }
+}
+@media(max-width:580px) {
+  html[data-hs-theme=hissy] #account-panel.hissy-profile:has(#workspace:not([hidden])) { margin-top:12px; gap:10px; }
+  html[data-hs-theme=hissy] #account-panel.hissy-profile:has(#workspace) > .brand { grid-column:1/3; font-size:20px; gap:5px; }
+  html[data-hs-theme=hissy] #account-panel.hissy-profile .brand:before { width:35px; }
+  #account-panel.hissy-profile #back-dashboard { grid-area:2/1/3/4; font-size:.9rem; min-height:34px; }
+  .hissy-profile #profile-welcome { background-size:46% auto; padding:19px 16px; background-position:right -3px top 4px; }
+  .hissy-profile #profile-welcome h1 { font-size:26px; max-width:56%; min-height:31px; margin:6px 0 15px; }
+  .hissy-profile #profile-welcome p { font-size:15px; }
+  .hissy-profile #workspace #resume-state { font-size:1.1rem; }
+  .hissy-profile #workspace #school-file { font-size:.85rem; }
+}
+@media(max-width:360px) {
+  html[data-hs-theme=hissy] #account-panel.hissy-profile .brand:before { display:none; }
+}
+.hissy-profile #profile-resume > :is(#school-tools,#review-result,#resume-receipt) { grid-column:1/-1; min-width:0; }
+.hissy-profile #profile-resume #school-tools:not([open]) { display:none; }
+.hissy-profile #workspace #school-tools[open] {
+  padding:10px 16px 16px; border-radius:14px; background:white; border:1px solid var(--line);
+}
+.hissy-profile #profile-resume #resume-receipt { font-weight:700; margin:.4rem 0; }
+.hissy-profile #profile-resume :is(#main-resume,#saved-review,#school-tools) { scroll-margin-top:1rem; }

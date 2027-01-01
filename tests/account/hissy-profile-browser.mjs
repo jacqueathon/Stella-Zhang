@@ -1,0 +1,201 @@
+// Run with node tests/account/hissy-profile-browser.mjs after building dist.
+// Chromium is offline. The SDK and account rows are synthetic. Browser storage is real.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {extname, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const {chromium} = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../../dist', import.meta.url));
+const origin = 'http://localhost:5555';
+const types = {'.html':'text/html', '.mjs':'text/javascript', '.css':'text/css',
+  '.js':'text/javascript', '.woff':'font/woff', '.svg':'image/svg+xml', '.json':'application/json'};
+const project = 'Designed a book exchange for a campus club.';
+const text = ['Education', 'Irvine Valley College', 'Bachelor of Arts', 'Projects', project].join('\n');
+
+function sdk() {
+  let owner = 'owner-a';
+  const session = () => ({user:{id:owner, email:owner+'@example.test'},
+    access_token:'fixture-'+owner, expires_at:Math.floor(Date.now()/1000)+3600});
+  window.supabase = {createClient() {
+    return {
+      auth:{onAuthStateChange(callback) {
+        window.switchAccount = id => { owner = id; callback('SIGNED_IN', session()); };
+        queueMicrotask(() => callback('INITIAL_SESSION', session()));
+      }},
+      from(table) {
+        const q = {table, owner, where:{}};
+        return {
+          select(cols, options) { q.cols = cols; q.options = options; return this; },
+          eq(field, value) { q.where[field] = value; return this; },
+          filter(...args) { q.filter = args; return this; },
+          insert(value) { q.insert = value; return this; },
+          update(value) { q.update = value; return this; },
+          single() { return this; },
+          maybeSingle() { return this; },
+          abortSignal() { return window.queryFixture(q); },
+          then(ok, fail) { return window.queryFixture(q).then(ok, fail); }
+        };
+      }
+    };
+  }};
+}
+
+async function serve(route) {
+  const url = new URL(route.request().url());
+  if (url.origin !== origin || route.request().method() !== 'GET') return route.abort();
+  const path = url.pathname;
+  const js = body => route.fulfill({contentType:'text/javascript', body});
+  if (path === '/account/config.mjs') return js("export const projectUrl=location.origin, publicKey='sb_publishable_fixture';");
+  if (path === '/account/supabase.js') return js('('+sdk.toString()+')()');
+  const file = resolve(root, '.'+path.replace(/\/$/, '/index.html'));
+  if (!file.startsWith(root+sep)) return route.abort();
+  const body = await readFile(file).catch(() => null);
+  return body ? route.fulfill({body, contentType:types[extname(file)] || 'application/octet-stream'})
+    : route.fulfill({status:404, body:''});
+}
+
+const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH,
+  args:['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND']});
+try {
+  const context = await browser.newContext({offline:true, serviceWorkers:'block', viewport:{width:1280,height:900}});
+  await context.route('**/*', serve);
+  await context.addInitScript(() => localStorage.setItem('hydrastack.appearance.v1', 'hissy'));
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const rows = new Map(), calls = [], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let release, failNextSave = false;
+  const loading = new Promise(resolve => { release = resolve; });
+  await page.exposeFunction('queryFixture', async q => {
+    try {
+      assert.equal(q.insert?.owner_id ?? q.where.owner_id, q.owner);
+      if (q.table === 'customer_workspaces') {
+        assert.ok(!q.insert && !q.update);
+        return {status:200, data:{display_name:q.owner, career_goal:'Find an analyst role',
+          career_focus:'Data & analytics', skills:'SQL', revision:1}, error:null};
+      }
+      assert.equal(q.table, 'customer_resume_vault');
+      const row = rows.get(q.owner);
+      if (q.options?.head) {
+        assert.equal(q.cols, 'revision');
+        assert.equal(q.options.count, 'exact');
+        assert.deepEqual(q.filter, ['payload->>resumeText', 'match', '[^[:space:]]']);
+        calls.push('count');
+        await loading;
+        return {data:null, count:row?.payload.resumeText.trim() ? 1 : 0, error:null};
+      }
+      const write = q.insert || q.update;
+      if (write) {
+        if (failNextSave) {
+          failNextSave = false;
+          return {data:null, error:{message:'Network unavailable'}};
+        }
+        calls.push('write');
+        assert.equal(q.cols, 'revision');
+        if (q.insert) assert.ok(!row);
+        else assert.equal(q.where.revision, row.revision);
+        assert.equal(write.revision, (row?.revision ?? 0)+1);
+        rows.set(q.owner, {revision:write.revision, payload:write.payload});
+        return {data:{revision:write.revision}, error:null};
+      }
+      if (q.cols === 'resumeText:payload->>resumeText') {
+        calls.push('review');
+        return {data:row ? {resumeText:row.payload.resumeText} : null, error:null};
+      }
+      assert.equal(q.cols, 'revision,payload');
+      calls.push('sync');
+      return {data:row ?? null, error:null};
+    } catch (error) {
+      errors.push(error.message);
+      throw error;
+    }
+  });
+
+  const card = page.locator('#profile-resume');
+  const review = page.locator('#resume-actions button').filter({hasText:/review/i});
+  const save = page.locator('#save-main-resume');
+  const empty = () => page.locator('#profile-resume[data-state=empty]').waitFor();
+  async function choose() {
+    await page.locator('#resume-start').click();
+    await page.locator('#school-file').setInputFiles({name:'example.txt', mimeType:'text/plain', buffer:Buffer.from(text)});
+    await save.waitFor();
+  }
+  async function saved() {
+    await review.first().waitFor();
+    assert.match(await page.locator('#resume-state').innerText(), /saved/i);
+  }
+  async function theme(value) {
+    const menu = page.locator('#account-panel hs-theme');
+    await menu.locator('.toggle').click();
+    await menu.locator('[data-id="'+value+'"]').click();
+  }
+
+  await page.goto(origin+'/account/?view=workspace');
+  await page.locator('#profile-resume[data-state=checking]').waitFor();
+  assert.equal(await review.count(), 0);
+  release();
+  await empty();
+  assert.equal(await save.isVisible(), false);
+  await choose();
+  // Unsaved text gets a navigation warning. Leaving anyway must not persist it.
+  assert.equal(await page.evaluate(() => !dispatchEvent(new Event('beforeunload', {cancelable:true}))), true);
+  page.once('dialog', dialog => dialog.accept());
+  await page.reload();
+  await empty();
+  assert.equal(await review.count(), 0);
+  assert.deepEqual(calls, ['count','count']);
+  await choose();
+  await page.locator('#discard-resume').click();
+  assert.equal(await save.isVisible(), false);
+  assert.deepEqual(calls, ['count','count']);
+  assert.equal(await page.locator('#school-options .resume-choice').count() > 0, true);
+  await choose();
+  failNextSave = true;
+  await save.click();
+  await page.getByText(/Save unconfirmed/).waitFor();
+  assert.equal(rows.size, 0);
+  assert.equal(await page.locator('#main-resume-text').inputValue(), text);
+  assert.equal(await page.locator('#workspace').evaluate(form => [...new FormData(form).values()].includes(document.getElementById('main-resume-text').value)), false);
+  await save.click();
+  await saved();
+  assert.equal(rows.get('owner-a')?.payload.resumeText, text);
+  assert.equal(await page.evaluate(() => dispatchEvent(new Event('beforeunload', {cancelable:true}))), true);
+  assert.equal(calls.filter(call => call === 'write').length, 1);
+  calls.length = 0;
+  await page.setViewportSize({width:390, height:844});
+  await page.reload();
+  await saved();
+  assert.deepEqual(calls, ['count']);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await page.locator('#school-file').evaluate(el => el.files.length), 0);
+  // A remote copy alone must not mask a broken browser save.
+  const device = await page.evaluate(async () => {
+    const {deviceResume} = await import('/account/profile-resume.mjs');
+    return (await deviceResume('owner-a')).text;
+  });
+  assert.equal(device, text);
+  await review.first().click();
+  await page.locator('#saved-review .resume-choice').first().waitFor();
+  assert.equal(await page.locator('#saved-review textarea').first().inputValue(), project);
+  assert.equal(await page.locator('#saved-review input:checked').count(), 0);
+  await theme('standard');
+  await card.waitFor({state:'hidden'});
+  await page.locator('#workspace #resume-start').waitFor();
+  await theme('hissy');
+  await saved();
+  await review.first().click();
+  await page.locator('#saved-review .resume-choice').first().waitFor();
+  await page.evaluate(() => window.switchAccount('owner-b'));
+  await empty();
+  assert.equal(await review.count(), 0);
+  assert.equal(await page.locator('#saved-review .resume-choice').count(), 0);
+  assert.equal(await page.locator('#workspace').evaluate((form, value) =>
+    [...form.elements].some(field => field.value?.includes(value)), project), false);
+  assert.equal(rows.has('owner-b'), false);
+  assert.deepEqual(errors, []);
+  console.log('Hissy profile passed: opt-in save, refresh, review, mobile, theme and account isolation.');
+} finally {
+  await browser.close();
+}
