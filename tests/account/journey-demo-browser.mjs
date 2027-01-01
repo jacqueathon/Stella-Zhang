@@ -206,7 +206,11 @@ try {
     await guest.getByRole('heading',{name:'Analyst',exact:true}).waitFor();
     assert.match(p.url(),/^https:\/\/workspace\.test\/#radar\/job\//);
     assert.equal(context.pages().length,1);
-    await guest.getByAltText('Hold on. I’m doing my homework.').waitFor();
+    await guest.getByAltText('Hold on, I’m doing my homework.').waitFor();
+    const pending=guest.locator('.hs-construction');
+    await pending.getByRole('heading',{name:'<Z2.0 Analysis Ongoing>',exact:true}).waitFor();
+    assert.doesNotMatch(await pending.innerText(),/Analyse campaigns|Measure acquisition costs|Role overview/);
+    assert.ok(await pending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await guest.locator('.hs-facts').getByText(/70,000/).waitFor();
     await guest.locator('.hs-duties').getByText('Measure acquisition costs.').waitFor();
     await check('guest-pending');
@@ -221,6 +225,7 @@ try {
     released=true;
     await p.clock.fastForward(61000);
     await guest.getByText('Published vacancy context').waitFor();
+    assert.equal(await pending.count(),0);
     await guest.getByText('Bring an example of a pricing test.').waitFor();
     await guest.getByText('How do you check conversion rates?').waitFor();
     assert.equal(await guest.locator('details[open]').count(),2);

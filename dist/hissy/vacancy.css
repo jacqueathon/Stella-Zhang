@@ -28,3 +28,39 @@
  .hs-reading{display:block}
  .hs-reading img{max-width:158px;margin:12px auto 0}
 }
+
+/* Keep the sign legible in both the public job view and the member reader. */
+.hs-reading.hs-check{display:block;color:#365986}
+.hs-construction .hs-copy{min-width:0;text-align:center;container-type:inline-size}
+.hs-construction .h-row{justify-content:center}
+.hs-construction .hs-barrier{position:relative;padding:26px 0 24px;color:#202b3f}
+.hs-barrier i{
+ position:absolute;top:12px;bottom:2px;left:10%;width:15px;
+ background:#adbcd2;border:2px solid;border-radius:3px;box-sizing:border-box
+}
+.hs-barrier i+i{left:auto;right:10%}
+.hs-barrier i::before,.hs-barrier i::after{
+ content:"";position:absolute;left:50%;transform:translateX(-50%);border:2px solid
+}
+.hs-barrier i::before{
+ width:18px;height:18px;top:-12px;border-radius:50%;background:#ffad27;
+ box-shadow:inset 3px 3px #ffe68a
+}
+.hs-barrier i::after{bottom:-4px;width:37px;height:6px;border-radius:4px;background:#7387a5}
+.hs-reading.hs-construction .hs-barrier h2{
+ position:relative;margin:0;box-sizing:border-box;border:2px solid;border-radius:7px;
+ color:inherit;letter-spacing:-.025em;font-size:clamp(15px,7.3cqi,26px);
+ line-height:1.25;padding:23px 5px;background:#ffdc5a;
+ box-shadow:0 3px #202b3f25;overflow:hidden;text-wrap:balance
+}
+.hs-barrier h2::before,.hs-barrier h2::after{
+ content:"";position:absolute;left:0;right:0;height:12px;
+ background:repeating-linear-gradient(-55deg,#202b3f 0 12px,#ffc733 12px 24px)
+}
+.hs-barrier h2::before{top:0;border-bottom:2px solid}
+.hs-barrier h2::after{bottom:0;border-top:2px solid}
+@media(max-width:680px){
+ .hs-reading.hs-construction{display:flex;flex-direction:column-reverse;gap:8px}
+ .hs-construction .hs-copy{width:100%}
+ .hs-reading.hs-construction img{margin:0;max-width:150px}
+}

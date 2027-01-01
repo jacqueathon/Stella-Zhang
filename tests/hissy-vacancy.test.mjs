@@ -43,9 +43,27 @@ test('The public release reader accepts only complete active V13 stories',()=>{
 })
 test('The status, employer quotes and published story render safely',()=>{
  const f=employerFacts('Responsibilities:\n<script>bad()</script>\nQualifications:\nSQL')
- assert.match(storyCard(f,'Example',{state:'pending'}),/Hold on. I’m doing my homework./)
+ assert.match(storyCard(f,'Example',{state:'pending'}),/Hold on, I’m doing my homework./)
  const story={state:'ready',context:'<img onerror>',strategy:'<script>',question:'<input>'}
  const html=storyCard(f,'<script>',story)+prepCard(story)+dutiesCard(f)
  assert.match(html,/V13 · Published/)
  assert.doesNotMatch(html,/<script>|<input>|<img onerror|Homework.svg/)
+})
+
+test('Only pending gets the barrier and no job description is echoed while checking or retrying',()=>{
+ const f=employerFacts('Responsibilities:\nDraft contracts.')
+ assert.equal(f.role,'Draft contracts.')
+ for(const status of [undefined,null,{state:'error'},{state:'pending'}]){
+   const html=storyCard(f,'Employer',status)
+   assert.doesNotMatch(html,/Draft contracts|Role overview/)
+   assert.equal(html.includes('&lt;Z2.0 Analysis Ongoing&gt;'),status?.state==='pending')
+   assert.equal(html.includes('Homework.svg'),status?.state==='pending')
+ }
+ assert.match(dutiesCard(f),/Draft contracts/)
+ const posting=storyCard(f,'Employer',{state:'unavailable'})
+ assert.match(posting,/Employer posting/)
+ assert.doesNotMatch(posting,/Analysis Ongoing|Homework.svg|Z2.0ai/)
+ const ready=storyCard(f,'Employer',{state:'ready',context:'Review commercial terms.'})
+ assert.match(ready,/Review commercial terms/)
+ assert.doesNotMatch(ready,/Draft contracts|Analysis Ongoing|Homework.svg/)
 })

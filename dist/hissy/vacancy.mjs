@@ -58,19 +58,30 @@ export function dutiesCard(f){
 }
 
 export function storyCard(f,company,story){
- const ready=story?.state==='ready'
- const waiting=story?.state==='pending'
- const failed=story?.state==='error'
- const label=ready?'V13 · Published':waiting?'Awaiting analysis':failed?'Check unavailable':'Employer posting'
- const title=ready?'Inside this opening at '+company:'Role overview'
- const body=ready?story.context:f.role||'See the employer’s requirements and full description below.'
- const art=waiting?'Homework':ready?'Hissy-Research':'Hissy-Story'
- const alt=waiting?'Hold on. I’m doing my homework.':''
+ // Only a confirmed pending response means an analysis is in progress.
+ // Never flash the employer's copy in this slot during the initial check.
+ if(!story)return '<div class="hs-reading hs-check"><div class="hs-copy">Checking for a published analysis…</div></div>'
+ if(story.state==='pending')return `<div class="hs-reading hs-construction">
+   <div class="hs-copy">
+     <div class="hs-barrier">
+       <i aria-hidden="true"></i><i aria-hidden="true"></i>
+       <h2>&lt;Z2.0 Analysis Ongoing&gt;</h2>
+     </div>
+     <small>The analysis will appear here automatically.</small>
+   </div>
+   <img src="/hissy/Homework.svg" alt="Hold on, I’m doing my homework.">
+ </div>`
+ const ready=story.state==='ready'
+ const failed=story.state==='error'
+ const label=ready?'V13 · Published':failed?'Check unavailable':'Employer posting'
+ const title=ready?'Inside this opening at '+company:failed?'Analysis unavailable':'Role overview'
+ const body=ready?story.context:failed?'We couldn’t check for a story. We’ll try again automatically.':
+   f.role||'See the employer’s requirements and full description below.'
+ const art=ready?'Hissy-Research':'Hissy-Story'
  return `<div class="hs-reading">
-   <div class="hs-copy"><div class="hs-stamp"><b>✦ Z2.0ai</b><span>${label}</span></div>
-   <h2>${esc(title)}</h2><p>${esc(body)}</p>
-   ${waiting?'<small>We’ll show the story here as soon as it’s published.</small>':failed?'<small>We couldn’t check for a story. We’ll try again automatically.</small>':''}</div>
-   <img src="/hissy/${art}.svg" alt="${alt}">
+   <div class="hs-copy"><div class="hs-stamp">${ready||failed?'<b>✦ Z2.0ai</b>':''}<span>${label}</span></div>
+   <h2>${esc(title)}</h2><p>${esc(body)}</p></div>
+   <img src="/hissy/${art}.svg" alt="">
  </div>`
 }
 
@@ -90,7 +101,8 @@ export function release(data){
 }
 
 export function watchStory(url,description,signal,paint){
- if(!url||!/^https:\/\/[^?#]+(?:\?gh_jid=\d+)?$/.test(url)||!description||signal.aborted||!projectUrl)return
+ if(signal.aborted)return
+ if(!url||!/^https:\/\/[^?#]+(?:\?gh_jid=\d+)?$/.test(url)||!description||!projectUrl)return paint({state:'unavailable'})
  let timer,busy=false,done=false,last=0,body,failures=0
  function stop(){
    clearTimeout(timer)
