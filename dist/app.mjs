@@ -1132,10 +1132,18 @@ function renderProgressBoard(keepId){
   // Opening or closing the filter panel doesn't change the result set.
   const key=JSON.stringify([kind,status,stage,layout,selectedLead]);
   progressSource.set(board,{state,directory,key,query});
-  if(previous?.state===state && previous.directory===directory && previous.key===key &&
-     previous.query!==query && narrowBoard(board,groups))return;
   const filtering=Boolean(query.trim()||kind||status||stage);
   const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
+  const stats=$('#progressStats');
+  if(stats && customer){
+    stats.hidden=filtering;
+    stats.innerHTML=filtering?'':progressSummary();
+  }
+  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
+  $('#clearProgress').hidden=!filtering;
+
+  if(count && previous?.state===state && previous.directory===directory && previous.key===key &&
+     previous.query!==query && narrowBoard(board,groups))return;
   board.className=stage?'pg-list':'pg-'+layout;
   const pages=new Map();
   const keep=id=>id===keepId||openLeads.has(id);
@@ -1143,8 +1151,6 @@ function renderProgressBoard(keepId){
     pages:typeof IntersectionObserver==='function'?pages:null});
   renderedProgress.set(board,state);
   stopColumns=watchColumns(board,pages);
-  const stats=$('#progressStats');
-  progressCount(count,filtering,stats);
   const button=$('[data-action="progress-filters"] span');
   const filters=[kind,status,stage].filter(Boolean).length;
   if(button)button.textContent=filters?`Filters (${filters})`:'Filters';
@@ -1160,8 +1166,6 @@ function savedCard(id){
 // Retain the matching cards and their controls when the result only shrinks.
 const progressSource=new WeakMap();
 function narrowBoard(board,groups){
-  const count=[...groups.values()].reduce((n,items)=>n+items.length,0);
-  if(!count)return false;
   const columns=board.querySelectorAll('[data-board-stage]');
   if(columns.length!==groups.size)return false;
   const remove=[];
@@ -1189,17 +1193,7 @@ function narrowBoard(board,groups){
       column.insertAdjacentHTML('beforeend','<div class="pg-none">No items</div>');
     }
   }
-  const {kind,status,stage}=progressFilters;
-  progressCount(count,Boolean(query.trim()||kind||status||stage));
   return true;
-}
-function progressCount(count,filtering,stats=$('#progressStats')){
-  if(stats && customer){
-    stats.hidden=filtering;
-    stats.innerHTML=filtering?'':progressSummary();
-  }
-  $('#progressCount').textContent=`${count} ${count===1?'item':'items'}${filtering?' found':' saved'}`;
-  $('#clearProgress').hidden=!filtering;
 }
 function revealSaved(id){
   const target=savedCard(id);

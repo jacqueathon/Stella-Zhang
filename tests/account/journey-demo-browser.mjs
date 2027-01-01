@@ -106,6 +106,7 @@ try {
   }
   const click=selector=>p.locator(selector).first().click();
   const openGuide=async()=>{
+    await p.waitForSelector('.sj-launcher:visible, .sj-chat:visible');
     if(await p.locator('.sj-launcher').isVisible())await click('.sj-launcher');
     await p.waitForSelector('.sj-chat:visible');
   };
