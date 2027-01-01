@@ -225,6 +225,10 @@ try {
     assert.ok(await pending.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await guest.locator('.hs-facts').getByText(/70,000/).waitFor();
     await guest.locator('.hs-duties').getByText('Measure acquisition costs.').waitFor();
+    for (const selector of ['.hs-facts','.hs-duties']) {
+      const art=await guest.locator(selector).evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+      assert.equal(art.includes('/hissy/role-'),theme==='hissy');
+    }
     await check('guest-pending');
     await guest.locator('summary').filter({hasText:'Experience and qualifications'}).click();
     await guest.locator('details[open]').getByText('SQL experience',{exact:true}).waitFor();

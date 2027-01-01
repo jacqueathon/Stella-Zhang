@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+ <title>Toolbox with a spanner, pencil and screwdriver</title>
+ <ellipse cx="121" cy="157" rx="83" ry="7" fill="#364c82" opacity=".12"/>
+ <g stroke="#222d46" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M49 112V77q0-6 7-6h128q7 0 7 6v33Z" fill="#ab6459"/>
+  <g transform="rotate(-22 86 94)">
+   <path d="M76 113V61Q52 45 74 21v21l11 6 11-6V21q22 24-2 40v52Z" fill="#a8c4ef"/>
+   <path d="M85 69v24" fill="none" stroke-width="3" stroke="#688bc6"/>
+  </g>
+  <g transform="rotate(12 121 92)">
+   <path d="M111 108V39l10-24 10 24v69" fill="#ffda78"/>
+   <path d="m111 39 10-24 10 24-10 4Z" fill="#ffebcf"/>
+   <path d="m117 25 4-10 4 10Z" fill="#222d46"/>
+   <path d="M121 44v44" fill="none" stroke-width="2"/>
+  </g>
+  <g transform="rotate(29 159 90)">
+   <path d="M154 58h10v53h-10Z" fill="#fffef8"/>
+   <rect x="146" y="24" width="26" height="45" rx="11" fill="#b9aaff"/>
+   <path d="M159 35v19" stroke="#fffef8" stroke-width="4"/>
+   <rect x="144" y="61" width="30" height="10" rx="4" fill="#9782eb"/>
+  </g>
+  <path d="M46 91h148l-5 52q0 7-9 7H60q-8 0-9-7Z" fill="#ffab8e"/>
+  <path d="M48 90h144l-1 19H50Z" fill="#e5806a" stroke="none"/>
+  <rect x="39" y="85" width="162" height="19" rx="5" fill="#ffc1a5"/>
+  <path d="M64 136h16m83 0h14l1-11" fill="none" stroke-width="2.4"/>
+  <rect x="104" y="95" width="32" height="28" rx="5" fill="#ffdf7c"/>
+  <path d="M115 104h10" stroke-width="4"/>
+  <path d="M33 51q2 11 11 12-9 1-11 12-2-11-11-12 9-1 11-12ZM210 101q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10Z" fill="#ffdf7c" stroke-width="2.5"/>
+  <path d="m100 29-5-12m-5 18-10-7m119 24 9-6m-5 16 12-1" fill="none" stroke-width="2.3"/>
+ </g>
+</svg>
