@@ -36,6 +36,24 @@ try {
     assert.doesNotMatch(await panel.innerText(),/Previous panel|Archived matches/);
     assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth+1),true);
     if(process.env.JOURNEY_SHOTS) await panel.screenshot({path:process.env.JOURNEY_SHOTS+'/'+theme+width+'-events.png'});
+    const more = page.locator('.fy-more');
+    for (const selector of ['.fy-styles','.fy-events','.fy-people']) {
+      await more.locator(selector).click();
+    }
+    const headings = more.locator('.style-card h3, .dossier-teaser h3');
+    assert.equal(await headings.count(),2);
+    await page.evaluate(async()=>{ await document.fonts.ready; });
+    if (theme === 'hissy') {
+      const fonts = await more.locator('h3, .facts, .eyebrow, .btn, summary, .fy-row span').evaluateAll(
+        nodes=>nodes.map(node=>getComputedStyle(node).fontFamily));
+      for (const family of fonts) assert.match(family,/^HSNunito/);
+      assert.ok(await page.evaluate(()=>[400,700].every(weight=>document.fonts.check(weight+' 16px HSNunito'))));
+    } else {
+      for (const family of await headings.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).fontFamily))) {
+        assert.doesNotMatch(family,/HSNunito/);
+      }
+    }
+    assert.ok(await more.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await rows.first().click();
     await page.locator('#dossierTitle').filter({hasText:'Student panel'}).waitFor();
     await openView(page,'home');

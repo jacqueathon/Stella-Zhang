@@ -244,6 +244,12 @@ html[data-hs-theme=hissy] .fy-shortcuts .fy-row:first-of-type:before{background-
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(2):before{background-image:url(case.svg)}
 html[data-hs-theme=hissy] .fy-shortcuts .fy-row:nth-of-type(3):before{background-image:url(coffee.svg)}
 html[data-hs-theme=hissy] .fy-more>details>summary{border-radius:12px;padding:10px;font-size:16px}
+/* The career and event stylesheets set their own serif headings after the dashboard loads. */
+html[data-hs-theme=hissy] .fy-more .panel h3{
+ font:800 1.25rem/1.28 var(--hs-face);letter-spacing:-.025em;margin:5px 0 8px;text-wrap:pretty
+}
+html[data-hs-theme=hissy] .fy-more .panel .facts{font:400 .9375rem/1.5 var(--hs-face)}
+html[data-hs-theme=hissy] .fy-more .panel .facts+.facts{margin-top:6px}
 html[data-hs-theme=hissy] .fy-more .fy-styles:before{background-image:url(career-compass.svg)}
 html[data-hs-theme=hissy] .fy-more .fy-events:before{background-image:url(event-calendar.svg)}
 html[data-hs-theme=hissy] .fy-more .fy-people:before{background-image:url(introductions.svg)}
