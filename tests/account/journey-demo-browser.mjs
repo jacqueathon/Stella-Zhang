@@ -103,6 +103,9 @@ try {
   const checkBrand=async hissy=>{
     const mast=p.locator('hs-guest .mast');
     await mast.waitFor();
+    const choices=p.locator('.sj-choices:visible');
+    assert.equal(await choices.locator('img:visible').count(),hissy?4:0);
+    assert.equal(await choices.locator('svg:visible').count(),hissy?0:4);
     assert.equal(await mast.locator('.brand img').getAttribute('src'),hissy?'/hissy/logo.svg':'/logo.svg');
     assert.equal(await mast.evaluate(el=>getComputedStyle(el).backgroundColor),hissy?'rgb(255, 255, 255)':'rgb(52, 57, 67)');
   };
@@ -308,6 +311,17 @@ try {
   await click('.sj-choices [data-intent=graduate]');
   await p.waitForURL('**/#jobs');
   await p.locator('hs-guest #guide-tip').waitFor();
+  if(width===1280){
+    for(const desktop of [1250,1600,2048]){
+      await p.setViewportSize({width:desktop,height:900});
+      const guideBox=await guide.boundingBox();
+      const results=await p.locator('hs-guest main').boundingBox();
+      assert.equal(desktop-guideBox.x-guideBox.width,16);
+      assert.ok(results.x+results.width+19<=guideBox.x);
+      if(desktop===2048)assert.equal(results.x*2+results.width,desktop);
+    }
+    await p.setViewportSize({width,height:840});
+  }
   assert.equal(await p.locator('hs-guest [name=keywords]').inputValue(),'graduate');
   assert.ok(await guide.locator('[data-intent=graduate][aria-current]').isVisible());
   assert.equal(await pops(),0,'no replay across reloads or routes');

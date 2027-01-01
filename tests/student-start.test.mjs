@@ -42,7 +42,7 @@ test('Start here is optional and all eight goals have distinct destinations', ()
   assert.match(full,/Check H-1B history/);
   assert.match(full,/<hs-start class="sj-start"/);
   assert.match(full,/aria-controls="sj-chat" aria-expanded="false"/);
-  assert.match(full,/id="sj-chat" aria-label="Hissy’s career guide" hidden/);
+  assert.match(full,/id="sj-chat" aria-label="Career guide" hidden/);
   assert.match(full,/class="sj-minimise" aria-label=/);
   assert.match(full,/src="\/hissy\/logo\.svg"/);
   assert.doesNotMatch(startHere({expanded:false,owner:'private-account-01'}),/private-account-01/);

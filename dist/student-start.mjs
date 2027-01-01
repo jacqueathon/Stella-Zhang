@@ -17,13 +17,26 @@ const groups=[
 const avatar='<span class="sj-avatar"><img src="/hissy/logo.svg" alt="" width="42" height="31"></span>';
 const svg=d=>'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
 
+// Both presentations share the same buttons and routing, including focus
+// and the selected goal when someone changes appearance mid-session.
+const standard={
+  explore:['Career paths','M12 2a10 10 0 1 0 .01 0ZM16 8l-2.5 5.5L8 16l2.5-5.5Z'],
+  practice:['Build skills','M2 8l10-5 10 5-10 5ZM6 10v6q6 5 12 0v-6M22 8v7'],
+  internship:['Internships','M3 7h18v13H3ZM8 7V4h8v3M3 11q9 4 18 0M12 12v3'],
+  switch:['Career change','M3 7h17l-4-4M21 17H4l4 4'],
+  graduate:['Graduate roles','M4 20V4h11v16M15 9h5v11M2 20h20M8 8h3m-3 4h3m-3 4h3'],
+  sponsorship:['Sponsorship','M12 2a10 10 0 1 0 .01 0ZM12 2q-8 10 0 20 8-10 0-20ZM2 12h20'],
+  applications:['Applications','M14 3H5v18h14V8ZM14 3v5h5M9 14l2 2 4-4'],
+  interview:['Interview prep','M3 4h18v13H9l-6 4ZM8 9h8m-8 4h5']
+};
+
 export function startHere(){
   return `<hs-start class="sj-start">
-    <button type="button" class="sj-launcher" aria-controls="sj-chat" aria-expanded="false" aria-label="Open Hissy’s career guide" title="Open Hissy’s career guide">${avatar}</button>
-    <section class="sj-chat" id="sj-chat" aria-label="Hissy’s career guide" hidden>
+    <button type="button" class="sj-launcher" aria-controls="sj-chat" aria-expanded="false" aria-label="Open career guide" title="Open career guide">${avatar}</button>
+    <section class="sj-chat" id="sj-chat" aria-label="Career guide" hidden>
       <div class="sj-head">${avatar}<div><strong>Hissy</strong><span>Career guide</span></div>
         <button type="button" class="sj-sound" aria-label="Guide sound" aria-pressed="true"></button>
-        <button type="button" class="sj-minimise" aria-label="Minimise Hissy’s guide" title="Minimise">${svg('M5 12h14')}</button>
+        <button type="button" class="sj-minimise" aria-label="Minimise career guide" title="Minimise">${svg('M5 12h14')}</button>
       </div>
       <p id="sj-question" aria-live="polite">${groups[0][1]}</p>
       <div class="sj-groups" role="group" aria-label="Choose a stage">
@@ -32,7 +45,9 @@ export function startHere(){
       ${groups.map(([name,,items],i)=>`<div class="sj-choices" id="sj-options-${i}" role="group" aria-label="${name}" ${i?'hidden':''}>
         ${items.map(([key,label,art,hint])=>`<button type="button" data-action="journey-start" data-intent="${key}" title="${hint}">
           <img src="/hissy/${art}.svg" alt="" width="64" height="48">
-          <strong>${label}</strong><span>${hint}</span></button>`).join('')}
+          ${svg(standard[key][1])}
+          <strong class="sj-friendly">${label}</strong><strong class="sj-formal">${standard[key][0]}</strong>
+          <span>${hint}</span></button>`).join('')}
       </div>`).join('')}
     </section>
   </hs-start>`;
