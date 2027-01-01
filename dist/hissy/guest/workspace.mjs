@@ -1,3 +1,4 @@
+import {installJobSharing,readSharedJob} from '../../job-share.mjs'
 import {mountGuide} from '../../student-start.mjs'
 import {menu,installMenus,brain,dish} from '../navigation.mjs'
 import {welcomeMessage} from '../welcome.mjs'
@@ -36,6 +37,8 @@ function employerLink(job){
  return url.href
 }
 function detailRoute(hash){
+ const shared=readSharedJob(hash)
+ if(shared)return shared
  const match=/^#(radar|jobs|home)\/job\/(.*)$/.exec(hash)
  if(!match)return null
  let url=''
@@ -126,6 +129,7 @@ export async function mount(landing,showLanding){
  try{await ready}catch(error){host.remove();throw error}
  installLogoFallback(root)
  installMenus(root)
+ installJobSharing(root)
  let player,closeDirectory,routeTicket=0,radarController,employer='',selectedBrief='',regional=false
  const research=$('#research')
  function stop(){
@@ -177,16 +181,25 @@ export async function mount(landing,showLanding){
      postings.slice(0,4).map(({job,url})=>`<a href="${esc(url)}">${companyLogo(job.employer,job.domain)}<span>${esc(job.title)}<small>${esc(job.employer)} · ${esc(job.location||'Location not listed')}</small></span>→</a>`).join('')+
      '<a href="#jobs">View all jobs →</a>':'<p role="alert">Listings are unavailable. <button data-retry>Try again</button></p>'
  }
- async function openJob({url,from}){
+ async function openJob({url,from,shared,archive}){
    const {signal}=controller=new AbortController()
    const label={radar:'Hiring Radar',jobs:'Explore jobs',home:'Home'}[from]
    const back=`<a href="#${from}" data-list>‹ Back to ${label}</a>`
    document.title='Job details · HydraStack'
+   const original=shared?` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Check the employer’s posting ↗</a>`:''
    results.innerHTML=back+'<p role="status">Loading job details…</p>'
    results.focus({preventScroll:true})
    try{
      let job=null,html='',follow
-     if(url){
+     if(archive){
+       const [{jobs},reader]=await Promise.all([import('../../data.mjs'),import('./job.mjs')])
+       const row=jobs.find(item=>item.id===archive)
+       if(row){
+         job={id:row.id,archive:true,url:row.url,title:row.title,employer:row.company,
+           location:row.city,observed:row.lastChecked,description:row.requirements}
+         html=reader.jobPage(job,row.url,date)
+       }
+     }else if(url){
        const [response,reader]=await Promise.all([
          fetch(projectUrl+'/rest/v1/rpc/hissy_job',{
            method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal,
@@ -195,15 +208,25 @@ export async function mount(landing,showLanding){
          }),import('./job.mjs')
        ])
        if(!response.ok)throw Error()
-       job=await response.json()
+       job=response.status===204?null:await response.json()
+       // Remote and live board matches may not be in the regional catalogue.
+       // Only an explicit miss can fall back to the same public posting.
+       if(shared&&job===null){
+         const board=await fetch('/api/job-posting?url='+encodeURIComponent(url),
+           {signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'})
+         if(board.ok)job={...await board.json(),board:true}
+         else if(![400,404].includes(board.status))throw Error()
+       }
        html=reader.jobPage(job,url,date)
-       follow=reader.followJob
+       if(!job?.board)follow=reader.followJob
      }
      if(signal.aborted)return
-     results.innerHTML=back+(html||'<section role="status">This listing is no longer available. <a href="#jobs">Browse current jobs</a></section>')
+     const unavailable=shared?'We couldn’t confirm this listing on HydraStack.':'This listing is no longer available.'
+     results.innerHTML=back+(html||`<section role="status">${unavailable}${original} <a href="#jobs">Browse current jobs</a></section>`)
      if(html){
        document.title=job.title+' · '+job.employer+' · HydraStack'
        results.querySelector('h1').focus({preventScroll:true})
+       if(!follow)return
        follow(results,job,signal)
        // Load the existing released company brief independently of the listing.
        Promise.all([import('./insights.mjs'),import('../../hydra-intel.mjs')]).then(([directory,intel])=>{
@@ -213,7 +236,7 @@ export async function mount(landing,showLanding){
        }).catch(()=>{})
      }
    }catch{
-     if(!signal.aborted)results.innerHTML=back+'<section role="alert">We couldn’t load this job. <button data-retry>Try again</button></section>'
+     if(!signal.aborted)results.innerHTML=back+'<section role="alert">We couldn’t load this job. <button data-retry>Try again</button>'+original+'</section>'
    }
  }
  async function load(restore){
