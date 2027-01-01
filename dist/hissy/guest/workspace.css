@@ -37,6 +37,8 @@ button:disabled{opacity:.5;cursor:default}
 .top a,.mast button{min-height:40px;padding:8px 10px;font-size:.95rem;color:#435671;box-shadow:none;border:none;border-radius:12px}
 .top a[aria-current=page],.top a:hover{color:var(--blue);background:#eaf1ff;text-decoration:none}
 .user{gap:14px}
+main,footer{width:var(--sj-width,min(1160px,96%));margin-left:var(--sj-start,auto)}
+#guide-tip{background:#e6f9ed;padding:14px 18px;border-radius:14px;color:#16493c}
 main{min-height:85vh;padding:24px 0}
 main>*+*,#results>*+*{margin-top:22px}
 .welcome{position:relative;background:#e4f3ff;border:1px solid #c9e2fb;border-radius:24px;padding:40px 51% 42px 34px;min-height:255px;box-shadow:0 3px #d7eafb;overflow:hidden}

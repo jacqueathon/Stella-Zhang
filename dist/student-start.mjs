@@ -1,132 +1,170 @@
-// These are navigation choices, not profile answers. No personal information is
-// saved here. The host owns each destination and every explicit task save.
-const choices = [
-  ['explore','I have no idea what I want to do.','Explore roles using skills from a class or project.'],
-  ['practice','I know the role but lack experience.','Choose one skill to practise with a portfolio project.'],
-  ['internship','I’m looking for an internship.','Check internship openings and recruiting windows.'],
-  ['graduate','I’m graduating soon.','Shortlist openings and plan this week’s applications.'],
-  ['sponsorship','I’m an international student.','Check the employer’s history. Past sponsorship is no guarantee.'],
-  ['switch','I want to change careers.','Find roles that use your transferable skills.'],
-  ['applications','I keep applying with no interviews.','Review one application and compare similar roles.'],
-  ['interview','I have an interview coming up.','Use company news to prepare a question.']
+// Navigation only. Keep the active goal in the mounted component, never in
+// the profile, an application, the URL or persistent storage.
+const groups=[
+  ['Explore', 'What brings you here today?', [
+    ['explore','Find my path','career-compass','Explore roles by skill'],
+    ['practice','Build skills','puzzle','Try a portfolio project'],
+    ['internship','Internships','case','Find a placement'],
+    ['switch','Switch careers','map','Use transferable skills']
+  ]],
+  ['Get hired', 'What’s your next move?', [
+    ['graduate','Grad jobs','rocket','Plan my applications'],
+    ['sponsorship','Sponsorship','research','Check H-1B history'],
+    ['applications','No replies?','inbox','Review an application'],
+    ['interview','Interview prep','conversation','Research a company']
+  ]]
 ];
+const avatar='<span class="sj-avatar"><img src="/hissy/logo.svg" alt="" width="42" height="31"></span>';
+const svg=d=>'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
 
-// Only a per-tab dismissal flag survives a reload. The private workspace key
-// never appears in the document or in a link.
-let sequence=0;
-const pending=new Map(), seen=new Set();
-let active;
-const question='What brings you here today?';
-const avatar='<img src="/hissy/logo.svg" alt="" width="42" height="31">';
-
-export function startHere({expanded=true,owner='guest'}={}) {
-  const ticket=String(++sequence);
-  const key='hs-start-seen:'+owner;
-  // Capture the old panel while it is still attached. After a synchronous
-  // Home refresh the detached scroll container no longer has a scrollTop.
-  const restore=active?.key===key?active.snapshot():null;
-  pending.set(ticket,{key,expanded,restore});
-  queueMicrotask(()=>pending.delete(ticket));
-  return `<hs-start class="sj-start" data-ticket="${ticket}">
-    <button type="button" class="sj-launcher" aria-controls="sj-chat" aria-expanded="false"
-      aria-label="Ask Hissy · ${question}" aria-haspopup="dialog">
-      <span class="sj-teaser">${question}</span>
-      <span class="sj-avatar">${avatar}</span>
-    </button>
-    <section class="sj-chat" id="sj-chat" role="dialog" aria-labelledby="sj-question" hidden>
-      <div class="sj-head">
-        <span class="sj-avatar">${avatar}</span>
-        <div><strong>Hissy</strong><span>Career guide · ${choices.length} starting points</span></div>
-        <button type="button" class="sj-minimise" aria-label="Minimise Hissy’s guide" title="Minimise">
-          <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M4 10H16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
+export function startHere(){
+  return `<hs-start class="sj-start">
+    <button type="button" class="sj-launcher" aria-controls="sj-chat" aria-expanded="false" aria-label="Open Hissy’s career guide" title="Open Hissy’s career guide">${avatar}</button>
+    <section class="sj-chat" id="sj-chat" aria-label="Hissy’s career guide" hidden>
+      <div class="sj-head">${avatar}<div><strong>Hissy</strong><span>Career guide</span></div>
+        <button type="button" class="sj-sound" aria-label="Guide sound" aria-pressed="true"></button>
+        <button type="button" class="sj-minimise" aria-label="Minimise Hissy’s guide" title="Minimise">${svg('M5 12h14')}</button>
       </div>
-      <div class="sj-conversation">
-        <p id="sj-question">${question}</p>
-        <div class="sj-choices">${choices.map(([key,goal,hint])=>
-        `<button type="button" data-action="journey-start" data-intent="${key}">
-          <strong>${goal}</strong><span>${hint}</span></button>`).join('')}</div>
+      <p id="sj-question" aria-live="polite">${groups[0][1]}</p>
+      <div class="sj-groups" role="group" aria-label="Choose a stage">
+        ${groups.map(([name],i)=>`<button type="button" data-group="${i}" aria-pressed="${!i}" aria-controls="sj-options-${i}">${name}</button>`).join('')}
       </div>
-      <button type="button" class="sj-skip">Skip for now</button>
+      ${groups.map(([name,,items],i)=>`<div class="sj-choices" id="sj-options-${i}" role="group" aria-label="${name}" ${i?'hidden':''}>
+        ${items.map(([key,label,art,hint])=>`<button type="button" data-action="journey-start" data-intent="${key}" title="${hint}">
+          <img src="/hissy/${art}.svg" alt="" width="64" height="48">
+          <strong>${label}</strong><span>${hint}</span></button>`).join('')}
+      </div>`).join('')}
     </section>
   </hs-start>`;
 }
 
-if(typeof customElements!=='undefined'&&!customElements.get('hs-start')){
-  customElements.define('hs-start',class extends HTMLElement{
-    connectedCallback(){
-      const config=pending.get(this.dataset.ticket);
-      if(!config)return;
-      const {key,expanded,restore}=config;
-      const launch=this.querySelector('.sj-launcher'),panel=this.querySelector('.sj-chat');
-      const minimise=this.querySelector('.sj-minimise'),scroll=this.querySelector('.sj-conversation');
-      const lifetime=this.lifetime=new AbortController();
-      const options={signal:lifetime.signal};
-      const large=matchMedia('(min-width: 1366px) and (min-height: 900px)');
-      let opened=seen.has(key);
-      try{opened=opened||sessionStorage.getItem(key)==='1';}catch{}
-      const compact=()=>this.toggleAttribute('data-compact',opened||window.scrollY>48);
-      compact();
-      // Leave the avatar available while clearing the prompt off dashboard actions.
-      if(!opened){
-        const timer=setTimeout(()=>this.setAttribute('data-quiet',''),6000);
-        lifetime.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
-      }
-      const toggle=(show,focus=false)=>{
-        if(show===!panel.hidden)return;
-        if(show){
-          opened=true;
-          seen.add(key);
-          compact();
-          try{sessionStorage.setItem(key,'1');}catch{}
+// One short, locally synthesised bubble pop with a breathy tail. If autoplay
+// is blocked, wait for a trusted interaction. Never queue sounds on navigation.
+let audio;
+function pop(){
+  const ctx=audio,rate=ctx.sampleRate;
+  const buffer=ctx.createBuffer(1,Math.floor(rate*.24),rate);
+  const samples=buffer.getChannelData(0);
+  let phase=0,previous=0;
+  for(let i=0;i<samples.length;i++){
+    const t=i/rate,noise=Math.random()-.5;
+    phase+=2*Math.PI*(400+780*(1-Math.exp(-t*22)))/rate;
+    samples[i]=.14*Math.sin(phase)*Math.min(1,t*250)*Math.exp(-t*29)
+      +.024*(noise-previous)*Math.sin(Math.PI*t/.24)**2;
+    previous=noise;
+  }
+  const source=ctx.createBufferSource();
+  source.buffer=buffer;
+  source.connect(ctx.destination);
+  source.start();
+}
+function read(key,tab=false){
+  try{return (tab?sessionStorage:localStorage).getItem(key)==='1'}catch{return false}
+}
+function save(key,value,tab=false){
+  try{
+    const store=tab?sessionStorage:localStorage;
+    if(value)store.setItem(key,'1');else store.removeItem(key);
+  }catch{} // Browsing still works with storage disabled.
+}
+
+let mounted;
+export function removeGuide(){
+  mounted?.remove();
+  mounted=null;
+}
+
+// Mount beside the replaceable page tree. Account changes get a fresh guide.
+export function mountGuide(anchor,owner,onChoice){
+  if(mounted?.owner===owner&&mounted.host.isConnected)return mounted.open;
+  removeGuide();
+  anchor.insertAdjacentHTML('afterend',startHere());
+  const host=anchor.nextElementSibling;
+  const get=s=>host.querySelector(s);
+  const panel=get('.sj-chat'),launch=get('.sj-launcher'),sound=get('.sj-sound');
+  const minimised='hs-guide-minimised:'+owner,quiet='hs-guide-muted',played='hs-guide-heard';
+  let muted=read(quiet),waiting;
+  function cancel(){
+    waiting?.abort();
+    waiting=null;
+  }
+  function greet(){
+    cancel();
+    if(muted||panel.hidden||!window.AudioContext)return;
+    const attempt=()=>{
+      try{
+        audio??=new AudioContext();
+        if(audio.state==='running'){
+          cancel();
+          pop();
+          save(played,true,true);
+        }else if(!waiting){
+          waiting=new AbortController();
+          const options={signal:waiting.signal};
+          const retry=e=>{
+            if(e.isTrusted&&!e.composedPath().includes(sound)&&!e.composedPath().includes(get('.sj-minimise'))){
+              audio.resume().catch(()=>{});
+            }
+          };
+          audio.addEventListener('statechange',attempt,options);
+          document.addEventListener('click',retry,options);
+          document.addEventListener('keydown',retry,options);
+          if(navigator.userActivation?.isActive)audio.resume().catch(()=>{});
         }
-        launch.setAttribute('aria-expanded',String(show));
-        launch.hidden=show;
-        panel.hidden=!show;
-        if(focus)(show?minimise:launch).focus({preventScroll:true});
-      };
-      launch.addEventListener('click',()=>{
-        this.manual=true;
-        toggle(true,true);
-      },options);
-      panel.addEventListener('click',event=>{
-        if(event.target.closest('button'))toggle(false,true);
-      },options);
-      const outside=event=>{if(!this.contains(event.target))toggle(false);};
-      document.addEventListener('pointerdown',outside,options);
-      document.addEventListener('focusin',outside,options);
-      document.addEventListener('keydown',event=>{
-        if(event.key==='Escape'&&!event.defaultPrevented&&!panel.hidden){
-          event.preventDefault();
-          toggle(false,this.contains(document.activeElement));
-        }
-      },options);
-      // Keep a chosen conversation open while they scroll the page. A
-      // first-visit hint can step aside as soon as they start browsing.
-      const tidy=()=>{
-        compact();
-        if(!this.manual&&!this.contains(document.activeElement)&&(!large.matches||window.scrollY>48))toggle(false);
-      };
-      window.addEventListener('scroll',tidy,{...options,passive:true});
-      large.addEventListener('change',tidy,options);
-      active={host:this,key,snapshot:()=>panel.hidden?null:{
-        scrollTop:scroll.scrollTop,manual:this.manual,
-        focused:[...panel.querySelectorAll('button')].indexOf(document.activeElement)
-      }};
-      if(restore){
-        this.manual=restore.manual;
-        toggle(true);
-        scroll.scrollTop=restore.scrollTop;
-        panel.querySelectorAll('button')[restore.focused]?.focus({preventScroll:true});
-      }else if(expanded&&large.matches&&!opened&&window.scrollY<=48){
-        toggle(true);
-      }
+      }catch{cancel()}
+    };
+    attempt();
+  }
+  function updateSound(){
+    sound.setAttribute('aria-pressed',String(!muted));
+    sound.title=muted?'Turn sound on':'Mute sound';
+    sound.innerHTML=svg('M3 9h4l5-4v14l-5-4H3Z '+(muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14'));
+  }
+  function show(open,manual=false){
+    panel.hidden=!open;
+    launch.hidden=open;
+    host.toggleAttribute('data-open',open);
+    launch.setAttribute('aria-expanded',String(open));
+    if(manual){
+      save(minimised,!open);
+      (open?get('.sj-groups [aria-pressed=true]'):launch).focus({preventScroll:true});
     }
-    disconnectedCallback(){
-      this.lifetime?.abort();
-      if(active?.host===this)active=null;
+    if(!open)cancel();
+    else if(manual||!read(played,true))greet();
+  }
+  function open(){
+    if(panel.hidden)show(true,true);
+    else get('.sj-groups [aria-pressed=true]').focus({preventScroll:true});
+  }
+  host.addEventListener('click',e=>{
+    const button=e.target.closest('button');
+    if(!button)return;
+    if(button===launch)return open();
+    if(button===sound){
+      muted=!muted;
+      save(quiet,muted);
+      updateSound();
+      return muted?cancel():greet();
+    }
+    if(button.matches('.sj-minimise'))return show(false,true);
+    if(button.hasAttribute('data-group')){
+      const index=Number(button.dataset.group);
+      get('#sj-question').textContent=groups[index][1];
+      host.querySelectorAll('[data-group]').forEach((tab,i)=>{
+        tab.setAttribute('aria-pressed',String(i===index));
+        get('#sj-options-'+i).hidden=i!==index;
+      });
+    }
+    if(button.dataset.intent){
+      get('[aria-current]')?.removeAttribute('aria-current');
+      button.setAttribute('aria-current','true');
+      onChoice?.(button.dataset.intent);
     }
   });
+  mounted={owner,host,open,remove(){cancel();host.remove()}};
+  updateSound();
+  show(!read(minimised));
+  return open;
 }
 
 // Only fixed copy and controls. Intent names and profile values are never inserted.

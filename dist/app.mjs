@@ -21,7 +21,7 @@ import {configureWaves,renderIntel,renderEvidence,evidenceFor,intelTabs} from '.
 import {installDetails} from './job-detail.mjs';
 import {configureRoleJourney,archiveSummary} from './job-journey.mjs';
 import {market,configureMarket} from './market-radar.mjs';
-import {startHere,goalPrompt} from './student-start.mjs';
+import {mountGuide,removeGuide,goalPrompt} from './student-start.mjs';
 import {conversationStep,uniqueContacts} from './conversation-step.mjs';
 import {mountFeed,savedListing} from './job-feed.mjs';
 import {installBriefs} from './standard-brief.mjs';
@@ -225,6 +225,7 @@ export async function loadDirectory(read, readArchive, readReviewed){
 }
 let careerIndex, activeSearch, readMatchHistory;
 export function clearResearch() {
+  removeGuide();
   clearCapital();
   hissyPages.reset();
   closePlan(); planRequest=undefined;
@@ -393,6 +394,7 @@ for(const root of [app,modal]){
   for(const ev of ['focusin','pointerover','click'])root?.addEventListener?.(ev,e=>{const tag=e.target?.closest?.('button[data-skill]');if(tag)sampleSkill(tag);});
 }
 function landing(){
+  removeGuide();
   clearCapital();
   hissyPages.reset();
   profileDraftBaseline=null;pendingProfileSwitch=null;clearTimeout(eventDayTimer);uiVersion++;current=null;state=null;
@@ -439,6 +441,7 @@ function accountMenu(p) {
     <button type="button" data-action="account-logout">Sign out</button></div></details>`;
 }
 function shell(place){
+  mountGuide(app,current);
   hissyPages.reset();
  if(capital.owner && capital.owner!==current)clearCapital();
  if(customer)state={...state,profile:customer};const p=state.profile;app.innerHTML=`<div class="shell"><header class="topbar atlas-mast">${brand()}<span class="mast-title">Career workspace</span>${hissy.navigation(view,icon,networkTab)}<div class="top-actions">${customer&&newsroomEnabled?'<a class="h-news" href="/account/?view=newsroom" aria-label="Newsroom">'+icon('book')+'</a>':''}<hs-theme></hs-theme>${customer ? accountMenu(p) : `<button class="mobile-profile icon-button" data-action="nav" data-view="profile" aria-label="My profile">${icon('user')}</button><a class="sj-signup" href="/account/?view=signup">Start my workspace</a><button class="icon-button" data-action="about" aria-label="About this demo">${icon('info')}</button><button class="profile-switch" data-action="switch" aria-label="Switch student profile">${avatar(p)}<span>${esc(p.name.split(' ')[0])}</span>${icon('chevron')}</button><span class="fruit-logos"><img class="strawberry-logo" src="strawberry.svg" alt="Strawberry logo" width="34" height="34"><img class="eggplant-logo" src="eggplant.svg" alt="Eggplant logo" width="34" height="34"></span>`}</div></header><nav class="motion-deck" aria-label="Main navigation" style="--station:${navs.findIndex(n=>n[0]===view)}"><div class="deck-axis" aria-hidden="true"><span></span></div>${navs.map(([id,,label],i)=>`<button class="deck-stop" data-action="nav" data-view="${id}" aria-label="${esc(label)}" ${view===id?'aria-current="page"':''}><span class="station-id" aria-hidden="true">0${i+1}</span><span class="station-shape"></span><span class="station-label">${({home:'Home',jobs:'Jobs',radar:'Hiring Radar',network:'Network',tasks:'Tasks',progress:'Progress'})[id]}</span><small class="station-value"></small></button>`).join('')}</nav><main id="main" class="main" data-section="${view}"></main></div>`;renderPage(place);}
@@ -659,7 +662,6 @@ function home(){
     .filter(([,lead])=>lead.type==='job' && lead.stage!=='Completed' && !['Rejected','Withdrawn','Declined'].includes(lead.application))
     .sort(([,a],[,b])=>Date.parse(b.savedAt)-Date.parse(a.savedAt))
     .map(([id])=>record(id)).find(Boolean);
-  const first=!Object.keys(state.leads).length&&!state.tasks.length;
   const welcome=hissy.welcome(p,customer,state.tasks.filter(t=>!t.completed).length);
   const dossier=nextEventDossier();
   return welcome+marketPage('home',undefined,dossier?.event)+forYou({
@@ -668,7 +670,7 @@ function home(){
     style:styleCard(styleState(),p), event:eventTeaser(dossier),
     archive:ranked.slice(0,3),
     icon, avatar
-  })+startHere({expanded:first,owner:p.id});
+  });
 }
 function jobCard(j){return `<article class="card"><div class="card-top">${companyLogo(j.company)}${saveButton(j.id,'job')}</div><h3><button type="button" style="font:inherit;color:inherit;text-align:left;padding:0;background:none;border:0;cursor:pointer" data-action="job" data-id="${esc(j.id)}">${esc(j.title)}</button></h3><div class="company-line">${esc(j.company)} <span>·</span> ${icon('pin')}${esc(j.city)}</div>${historyBadge(j.company)}<div class="tags">${pill(j.fit||'Worth exploring','teal')}${pill(j.start==='August 2027'?'August 2027 start':j.employment,'muted')}</div><div class="match-reason">${icon('spark')}<span>${esc(j.reasons?.slice(0,2).join(' · ')||j.tags.slice(0,2).join(' + '))}</span></div>${archivedSkills(j,state.profile)}<div class="card-footer"><small>Snapshot · ${esc(date(j.lastChecked))}</small><button class="text-button" data-action="job" data-id="${j.id}">${view==='jobs'?'Job brief':dossierLabel(j.company)} ${icon('arrow')}</button></div></article>`;}
 // Company packages: network first, then research, resumes and interview prep for one employer.

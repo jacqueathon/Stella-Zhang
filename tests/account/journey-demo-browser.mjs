@@ -75,6 +75,14 @@ try {
     catch{await r.fulfill({status:404,body:''})}
   });
   await context.addInitScript(t=>localStorage.setItem('hydrastack.appearance.v1',t),theme);
+  await context.addInitScript(()=>{
+    window.guidePops=0;
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer?.duration>.23&&this.buffer.duration<.25)window.guidePops++;
+      return start.apply(this,args);
+    };
+  });
   const p=await context.newPage();
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message); console.error(e.stack)});
@@ -292,6 +300,33 @@ try {
     await p.waitForSelector('#how-it-works');
   }
   await check('landing');
+  // Guest navigation, reload and sound preferences work without an account.
+  const pops=()=>p.evaluate(()=>window.guidePops);
+  const guide=p.locator('hs-start');
+  await guide.locator('.sj-chat').waitFor();
+  await click('.sj-groups [data-group="1"]');
+  await click('.sj-choices [data-intent=graduate]');
+  await p.waitForURL('**/#jobs');
+  await p.locator('hs-guest #guide-tip').waitFor();
+  assert.equal(await p.locator('hs-guest [name=keywords]').inputValue(),'graduate');
+  assert.ok(await guide.locator('[data-intent=graduate][aria-current]').isVisible());
+  assert.equal(await pops(),0,'no replay across reloads or routes');
+  await click('.sj-minimise');
+  await p.reload();
+  await guide.locator('.sj-launcher').waitFor();
+  await click('.sj-launcher');
+  await p.waitForFunction(()=>window.guidePops===1);
+  await click('.sj-sound');
+  await click('.sj-minimise');
+  await click('.sj-launcher');
+  assert.equal(await pops(),1);
+  assert.equal(await guide.locator('.sj-sound').getAttribute('aria-pressed'),'false');
+  await click('.sj-sound');
+  await p.waitForFunction(()=>window.guidePops===2);
+  await click('hs-guest nav a[href="#home"]');
+  await p.waitForURL('**/#home');
+  assert.equal(await pops(),2);
+  await guide.locator('.sj-chat').waitFor();
   await click(theme==='hissy'?'hs-guest a[href="/account/?view=signup"]':'.cover a[href="/account/?view=signup"]');
   await p.waitForSelector('#credentials input[name=email]');
   assert.equal(await p.locator('#credentials input[name=password]').getAttribute('autocomplete'),'new-password');
@@ -379,8 +414,7 @@ try {
       await p.waitForFunction(()=>document.querySelector('.mr-counter')?.textContent.startsWith('2 /'),null,{timeout:11500});
       assert.notEqual(await rows.first().innerText(),first);
       assert.deepEqual((await topics())[0],labels[1]);
-      assert.equal(await p.locator('.sj-teaser').isVisible(),false);
-      assert.equal(await p.locator('.sj-launcher').isVisible(),true);
+      assert.equal(await p.locator('.sj-chat').isVisible(),true);
       await p.locator('.mr-lines').hover();
       assert.equal(await playing(),false);
       await p.mouse.move(1,1);
@@ -440,6 +474,11 @@ try {
   await nav('home');
   await openGuide();
   await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.sj-chat').isVisible(),true);
+  await click('.sj-minimise');
+  await nav('events');
+  await p.waitForSelector('.sj-launcher:visible');
+  await nav('home');
   await p.waitForSelector('.sj-launcher:visible');
   await openGuide();
   await check('start');
@@ -447,8 +486,10 @@ try {
   await p.waitForSelector('#leadTaskForm');
   await click('#modal [data-action=close]');
   await openGuide();
+  await click('.sj-groups [data-group="1"]');
   await click('[data-intent="graduate"]');
   await p.waitForSelector('.sj-goal');
+  assert.equal(await p.locator('.sj-chat [data-intent=graduate][aria-current]').isVisible(),true);
   await click('[data-action=plan-week]');
   assert.match(await p.locator('#leadTaskForm input[name=title]').inputValue(),/Shortlist two roles/);
   await click('#modal [data-action=close]');
