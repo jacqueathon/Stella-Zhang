@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
+import {upcomingEvents} from '../dist/events.mjs';
 
 const moduleUrl = new URL('../dist/events.mjs', import.meta.url).href;
 const clockCases = [
@@ -37,4 +38,13 @@ test('next local midnight accounts for a 23-hour daylight-saving transition', ()
     console.log((nextLocalMidnight(start) - start) / 3_600_000);
   `], {encoding:'utf8', env:{...process.env, TZ:'America/Los_Angeles'}});
   assert.equal(Number(output), 23);
+});
+
+test('home includes today and ongoing events in date order without changing the source', () => {
+  const events = [{date:'2027-01-05'},{date:'2027-01-01'},{date:'2026-12-29'},
+    {date:'2026-12-30',endDate:'2027-01-01'}];
+  const original = structuredClone(events);
+  assert.deepEqual(upcomingEvents(events,'2027-01-01'),[events[3],events[1],events[0]]);
+  assert.deepEqual(upcomingEvents(events,'2027-01-02'),[events[0]]);
+  assert.deepEqual(events,original);
 });

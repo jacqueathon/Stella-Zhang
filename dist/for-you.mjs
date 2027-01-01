@@ -23,11 +23,36 @@ function searchFocus(profile, customer, recent, icon) {
   </div>`;
 }
 
-function research(archive, profile, customer, icon) {
+const month = new Intl.DateTimeFormat('en-GB', {month:'short', timeZone:'UTC'});
+const fullDate = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+
+function calendar(events, icon) {
+  return `<section class="fy-upcoming" aria-labelledby="fy-calendar-heading">
+    <div class="fy-line">
+      <h2 id="fy-calendar-heading">Upcoming events</h2>
+      <button type="button" data-action="nav" data-view="network" data-tab="events">View all events ${icon('arrow')}</button>
+    </div>
+    ${events.length ? events.map(event => {
+      const start = new Date(event.date);
+      const range = event.endDate && event.endDate !== event.date
+        ? 'Until ' + fullDate.format(new Date(event.endDate)) : '';
+      const details = [range, event.city || event.venue, event.time].filter(Boolean).join(' · ');
+      return `<button type="button" class="fy-row" data-action="event-dossier" data-id="${esc(event.id)}">
+        <time datetime="${esc(event.date)}" aria-label="${fullDate.format(start)}">
+          <span>${month.format(start)}</span>${esc(event.date.slice(-2))}
+        </time>
+        <span>${esc(event.title)}${details ? `<small>${esc(details)}</small>` : ''}</span>
+        ${icon('chevron')}
+      </button>`;
+    }).join('') : '<p class="fy-caption">No upcoming events yet. Open Events to add one of your own.</p>'}
+  </section>`;
+}
+
+function research(archive, profile, icon) {
   if (!archive.length) return '';
   return `<section class="home-jobs">
     <div class="fy-line"><h2>Archived matches</h2>
-      <button type="button" data-action="nav" data-view="jobs" data-tab="jobs">${customer?'Browse archive':'View all roles'} ${icon('arrow')}</button>
+      <button type="button" data-action="nav" data-view="jobs" data-tab="jobs">View all roles ${icon('arrow')}</button>
     </div>
     <p class="fy-caption">Snapshot · Nov 2026</p>
     ${archive.map((job,i)=>`<article class="card">
@@ -42,7 +67,7 @@ function research(archive, profile, customer, icon) {
 }
 
 export function forYou({profile, customer, recent, leads, tasks, people, meetingCount,
-  style, event, archive = [], icon, avatar}) {
+  style, event, upcoming = [], archive = [], icon, avatar}) {
   const counts = jobCounts(leads);
   const stats = customer
     ? [[counts.jobs.length, 'Saved jobs'], [counts.active.length, 'Applications'], [counts.interviews, 'Interviews']]
@@ -89,11 +114,11 @@ export function forYou({profile, customer, recent, leads, tasks, people, meeting
           ${icon(glyph)}<span>${label}<small id="fy-${glyph}">${hint}</small></span>${icon('chevron')}
         </button>`).join('')}
       </section>
-      ${research(archive, profile, customer, icon)}
+      ${customer ? calendar(upcoming, icon) : research(archive, profile, icon)}
       <section class="fy-more">
         <h2>Explore more</h2>
         <details><summary class="fy-styles">${icon('user')}Career Styles${icon('chevron')}</summary>${style}</details>
-        ${event ? `<details><summary class="fy-events">${icon('calendar')}Upcoming Events${icon('chevron')}</summary>${event}</details>` : ''}
+        ${event ? `<details><summary class="fy-events">${icon('calendar')}${customer?'Recommended event':'Upcoming Events'}${icon('chevron')}</summary>${event}</details>` : ''}
         <details><summary class="fy-people">${icon('people')}People to meet${icon('chevron')}</summary>
           ${people.map(person=>`<button class="fy-row" type="button" data-action="person" data-id="${esc(person.id)}">
             ${avatar(person)}<span>${esc(person.name)}<small>${esc(person.company)} · ${esc(person.city)}</small></span>${icon('arrow')}

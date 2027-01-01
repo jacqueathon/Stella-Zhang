@@ -604,3 +604,15 @@ html[data-hs-theme=hissy] [data-section=network]:has(.network-tabs [data-tab=eve
 @media(max-width:680px){
  html[data-hs-theme=hissy] [data-section=network] .page-heading{flex-direction:column;align-items:stretch;gap:12px}
 }
+
+html[data-hs-theme=hissy] .fy-upcoming h2 { display:flex; align-items:center; gap:8px }
+html[data-hs-theme=hissy] .fy-upcoming h2::before { content:''; width:44px; height:36px; background:center/contain no-repeat url(event-calendar.svg) }
+html[data-hs-theme=hissy] .fy .fy-upcoming .fy-row { padding:16px 12px; font-weight:750; border-radius:16px; box-shadow:0 3px #e9edf6 }
+html[data-hs-theme=hissy] .fy-upcoming time { background:white; box-shadow:0 2px #e2e7f3 }
+html[data-hs-theme=hissy] .fy-upcoming time span { background:#bcd4ff; color:var(--ink) }
+html[data-hs-theme=hissy] .fy-upcoming .fy-row:nth-of-type(2) time span { background:#b7edd6 }
+html[data-hs-theme=hissy] .fy-upcoming .fy-row:nth-of-type(3) time span { background:#ffe09a }
+@media (max-width:375px) {
+  html[data-hs-theme=hissy] .fy-panels .fy-upcoming h2 { font-size:18px }
+  html[data-hs-theme=hissy] .fy-upcoming h2::before { display:none }
+}
