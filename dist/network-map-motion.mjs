@@ -344,7 +344,10 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   const holdMs = 260;
   let nodeDrag = null;
   doc.addEventListener('pointerdown', e => {
-    if (hissy() && e.pointerType === 'touch') return;
+    if (hissy() && e.pointerType === 'touch' && !e.isPrimary) {
+      endNodeDrag();
+      return;
+    }
     const grip = e.target.closest?.('.netmap-branch, .netmap-person');
     const canvas = grip?.closest('.netmap-canvas');
     if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
@@ -464,7 +467,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     }
     d.physics.draw();
     if (d.isBranch) {
-      const armed = overTrash(d.trash, e, d.node);
+      const armed = d.trash.offsetWidth > 0 && overTrash(d.trash, e, d.node);
       if (armed !== d.armed) {
         d.armed = armed;
         d.trash.classList.toggle('is-armed', armed);
@@ -552,14 +555,19 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     trashBranch(canvas, branch);
   });
 
-  // Zoom about the profile badge. Only deliberate panning changes the offset.
+  // Standard can pan. Hissy keeps the profile at the centre at every zoom.
   // The graph, including its links, lives in a single scaled coordinate space.
   function drawCamera(canvas) {
     const stage = canvas.querySelector('.netmap-stage');
     const z = mapView.zoom;
-    const limit = (value, size) => Math.max(-size*z*.6, Math.min(size*z*.6, value));
-    mapPan.x = limit(mapPan.x, stage.offsetWidth);
-    mapPan.y = limit(mapPan.y, stage.offsetHeight);
+    if (hissy()) {
+      mapPan.x = mapPan.y = 0;
+      stage.style.setProperty('--profile-scale',String(1/z));
+    } else {
+      const limit = (value, size) => Math.max(-size*z*.6, Math.min(size*z*.6, value));
+      mapPan.x = limit(mapPan.x, stage.offsetWidth);
+      mapPan.y = limit(mapPan.y, stage.offsetHeight);
+    }
     stage.style.transform = `translate(${mapPan.x}px,${mapPan.y}px) scale(${z})`;
     const readout = canvas.querySelector('[data-zoom=reset]');
     if (!readout) return;
@@ -597,49 +605,30 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     if (e.key==='+' || e.key==='=') zoomMap(canvas,1.25);
     else if (e.key==='-') zoomMap(canvas,.8);
     else if (e.key==='Home') canvas.querySelector('[data-action=map-recenter]').click();
-    else if (e.key==='ArrowUp') mapPan.y+=60;
-    else if (e.key==='ArrowDown') mapPan.y-=60;
-    else if (e.key==='ArrowLeft') mapPan.x+=60;
-    else if (e.key==='ArrowRight') mapPan.x-=60;
     else return;
     e.preventDefault();
-    drawCamera(canvas);
   });
-  let gesture = null;
-  function fingers(touches) {
-    const [a,b=a] = touches;
-    return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2, distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
-  }
+
+  // One finger moves a bubble. Adding a second finger ends that drag and
+  // starts a centred pinch, even if the first finger landed on a contact.
+  let pinch = null;
+  const distance = ([a,b]) => Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
   doc.addEventListener('touchstart', e => {
     const canvas = cameraFor(e.target);
-    if (!canvas || busy(canvas) || e.target.closest('.netmap-controls,.netmap-zoom,.netmap-tip,.netmap-card')) return;
-    gesture = {canvas, last:fingers(e.touches), pinched:e.touches.length>1, moved:e.touches.length>1};
+    if (!canvas || e.touches.length !== 2 || e.target.closest('.netmap-controls,.netmap-zoom,.netmap-tip,.netmap-card')) return;
+    endNodeDrag();
+    running.get(canvas)?.cancel();
+    pinch = {canvas, distance:distance(e.touches)};
   }, {passive:true});
   doc.addEventListener('touchmove', e => {
-    if (!gesture || !gesture.canvas.isConnected || !e.touches.length) return;
-    const {canvas,last} = gesture, next = fingers(e.touches);
-    if (e.touches.length > 1) {
-      if (last.distance && next.distance) zoomMap(canvas,next.distance/last.distance);
-    } else if (!gesture.pinched) {
-      mapPan.x += next.x-last.x;
-      mapPan.y += next.y-last.y;
-      drawCamera(canvas);
-    }
-    gesture.last = next;
-    gesture.moved = true;
+    if (!pinch?.canvas.isConnected || e.touches.length !== 2) return;
+    const next = distance(e.touches);
+    if (pinch.distance && next) zoomMap(pinch.canvas,next/pinch.distance);
+    pinch.distance = next;
   }, {passive:true});
-  const endTouch = e => {
-    if (gesture && e.touches.length) gesture.last=fingers(e.touches);
-    else {
-      if (gesture?.moved) {
-        swallowClick = true;
-        setTimeout(()=>{swallowClick=false},0);
-      }
-      gesture=null;
-    }
-  };
-  doc.addEventListener('touchend',endTouch);
-  doc.addEventListener('touchcancel',endTouch);
+  const endPinch = () => { pinch = null; };
+  doc.addEventListener('touchend',endPinch);
+  doc.addEventListener('touchcancel',endPinch);
 
   // --- Drag to pan ----------------------------------------------------------
   // A drag can start on the background or on a node; if the pointer moves more than a
@@ -649,7 +638,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   doc.addEventListener('pointerdown', e => {
     const canvas = e.target.closest?.('.netmap-canvas');
     if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
-    if ((hissy() && e.pointerType === 'touch') || e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, .netmap-zoom, .netmap-branch, .netmap-person, a, input')) return;
+    if (hissy() || e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, .netmap-zoom, .netmap-branch, .netmap-person, a, input')) return;
     drag = {canvas, stage: canvas.querySelector('.netmap-stage'), x: e.clientX, y: e.clientY, ox: mapPan.x, oy: mapPan.y, moved: false, id: e.pointerId};
   });
   doc.addEventListener('pointermove', e => {

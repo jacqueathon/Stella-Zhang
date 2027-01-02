@@ -166,13 +166,28 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
       const readout=zoom.locator('[data-zoom=reset]');
       const initial=await readout.innerText();
       const canvas=page.locator('.netmap-canvas');
+      const profile=canvas.locator('.netmap-you-name');
+      const nameInMap=()=>profile.evaluate(el=>{
+        const name=el.getBoundingClientRect(),map=el.closest('.netmap-canvas').getBoundingClientRect();
+        return {x:name.x-map.x,y:name.y-map.y,width:name.width,height:name.height};
+      });
+      const startName=await nameInMap();
       const checkCentre=async()=>{
+        const name=await nameInMap();
+        for(const field of ['x','y','width','height'])assert.ok(Math.abs(name[field]-startName[field])<1,field);
         const bounds=await canvas.boundingBox();
         const badge=await canvas.locator('.netmap-you-badge').boundingBox();
         assert.ok(Math.abs(badge.x+badge.width/2-bounds.x-bounds.width/2)<1);
         assert.ok(Math.abs(badge.y+badge.height/2-bounds.y-bounds.height/2)<1);
       };
       await checkCentre();
+      for(const target of [profile,canvas]){
+        const fire=(type,x)=>target.dispatchEvent(type,{pointerId:3,pointerType:'mouse',button:0,clientX:x,clientY:150});
+        await fire('pointerdown',80);
+        await fire('pointermove',145);
+        await fire('pointerup',145);
+        await checkCentre();
+      }
       await canvas.dispatchEvent('wheel',{deltaY:-160,clientX:35,clientY:90});
       assert.ok(parseInt(await readout.innerText())>parseInt(initial));
       await checkCentre();

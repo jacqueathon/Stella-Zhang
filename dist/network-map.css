@@ -248,7 +248,7 @@ html[data-hs-theme=hissy] .netmap-canvas {
     &::before { translate:calc(var(--look-x) * -7px) calc(var(--look-y) * -3px); transition:translate .45s ease-out }
     &::after { translate:calc(var(--look-x) * -20px) calc(var(--look-y) * -8px); transition:translate .32s ease-out }
     .netmap-stage { perspective:1200px }
-    .netmap-branch:not(.is-dragging,.is-held,.is-doomed), .netmap-you-badge {
+    .netmap-branch:not(.is-dragging,.is-held,.is-doomed) {
       rotate:calc(-1 * var(--look-y)) var(--look-x) 0 calc(6deg * hypot(var(--look-x),var(--look-y)));
       transition:rotate .24s ease-out,box-shadow .18s,translate .24s ease-out;
     }
@@ -266,7 +266,11 @@ html[data-hs-theme=hissy] .netmap-canvas {
 }
 
 html[data-hs-theme=hissy] .netmap-canvas {
+  cursor:default;
   .netmap-stage {touch-action:none}
+  .netmap-you {transform:translate(-50%,-50%) scale(var(--profile-scale,1));z-index:4;cursor:default}
+  .netmap-branch,.netmap-person {cursor:grab}
+  .netmap-branch.is-dragging,.is-dragging .netmap-person {cursor:grabbing}
   overflow:clip;
   &::after {scale:var(--landscape-zoom,1);transform-origin:50% 100%}
   .netmap-zoom {
@@ -288,6 +292,9 @@ html[data-hs-theme=hissy] .netmap-canvas {
 }
 @media(max-width:760px) {
   html[data-hs-theme=hissy] .netmap-canvas {
+    .netmap-you-badge {width:52px;height:52px;font-size:1rem}
+    .netmap-you-label {font-size:10px;padding:3px 6px}
+    .netmap-you-name {font-size:12px;max-width:140px;white-space:normal;overflow-wrap:anywhere;text-align:center}
     .netmap-zoom {display:flex;align-items:center;right:50%;transform:translateX(50%);bottom:7px}
     .netmap-zoom button {height:36px;min-width:42px}
     .netmap-zoom [data-zoom=reset] {border-block:0;border-inline:1px solid #deebf7}

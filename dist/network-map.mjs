@@ -159,9 +159,9 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
 
   const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">${hissy ? 'Scroll or pinch to zoom. Drag the map to move around. Select an industry to see its contacts.' : 'Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.'}</p>
-    <div class="netmap-canvas"${hissy ? ' tabindex="0" aria-label="Network map. Use plus and minus to zoom, arrow keys to pan and Home to reset."' : ''}${intro ? ' data-intro="pending"' : ''}>
-      <div class="netmap-stage" style="transform:translate(${mapPan.x}px,${mapPan.y}px) scale(${mapView.zoom})">
+    <p class="netmap-help">${hissy ? 'Scroll or pinch to zoom. Drag an industry or contact to move it. Your profile stays in the centre.' : 'Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.'}</p>
+    <div class="netmap-canvas"${hissy ? ' tabindex="0" aria-label="Network map. Use plus and minus to zoom and Home to reset."' : ''}${intro ? ' data-intro="pending"' : ''}>
+      <div class="netmap-stage" style="${hissy ? `--profile-scale:${1/mapView.zoom};` : ''}transform:translate(${mapPan.x}px,${mapPan.y}px) scale(${mapView.zoom})">
         <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
         ${nodes.join('')}
       </div>
