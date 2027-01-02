@@ -40,7 +40,8 @@ export function localChange(data,name,now=Date.now(),demo=false){
 function schoolContacts(directory,university){
   if(!university)return [];
   // School affiliations can be wider than alumni status. Show these as leads to check.
-  return directory.filter(p=>[...(p.education?.schools||[]),p.school].some(s=>typeof s==='string'&&mentionsSchool(s,university)));
+  return directory.filter(p=>[...(p.education?.schools||[]),p.school].some(s=>
+    typeof s==='string'&&mentionsSchool(s,university)&&(!p.v45||mentionsSchool(university,s))));
 }
 
 const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');

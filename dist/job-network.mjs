@@ -3,6 +3,7 @@ import {mentionsSchool} from './account/schools.mjs';
 import {normCompany,possibleTeamLead} from './social-capital.mjs';
 import {uniqueContacts,contactProfile} from './conversation-step.mjs';
 import {networkEvidence,conversationCue} from './network-evidence.mjs';
+import {roleContactFit} from './role-contact-fit.mjs';
 
 const text = s => String(s || '').replace(/\s+/g,' ').trim();
 const teams = [
@@ -24,6 +25,7 @@ export function networkButton(job,back=''){
   if(!company || !text(job.title))return '';
   return `<button type="button" class="text-button atlas-connect" data-action="job-network"
     data-employer="${esc(company)}" data-role="${esc(job.title)}" data-back="${esc(back)}"
+    data-url="${esc(job.url)}" data-location="${esc(job.location)}"
     aria-haspopup="dialog">Find managers &amp; alumni <span aria-hidden="true">→</span></button>`;
 }
 function profileLink(value){
@@ -65,12 +67,24 @@ function evidenceBadge(item,company,school){
   return `<div class="atlas-evidence"><span class="atlas-match atlas-match-${evidence.level}">${evidence.label}</span><span>${evidence.employer} · ${evidence.education}</span></div>`;
 }
 
-export function contactsFor(company,team,contacts,school='',limit=6){
+export function contactsFor(company,team,contacts,school='',limit=6,job={}){
   const employer=normCompany(company),rows=[];
   if(!employer)return rows;
+  const context={company,title:job.title||team,url:job.url,location:job.location};
   for(const p of uniqueContacts(contacts.filter(p=>normCompany(p?.company)===employer))){
     const url=contactProfile(p);
     const title=text(p.title);
+    if(Object.hasOwn(p,'v45')){
+      const fit=roleContactFit(context,p,school);
+      if(!fit)continue;
+      // Fit reviewed peers between alumni and recruiting without changing
+      // the relative order or meaning of local and imported records.
+      const rank={manager:0,alumni:1,peer:1.5,recruiter:2}[fit.kind];
+      rows.push({name:p.name,company:p.company,title,focus:p.focus,url,rank,reason:fit.reason,kind:fit.kind,
+        score:fit.score,id:p.id,source:'Reviewed profile · Hiring responsibility unconfirmed',
+        description:fit.education?'Education: '+fit.education:''});
+      continue;
+    }
     const relevant=team && (teamFor(title)===team || title.toLowerCase().includes(team.toLowerCase()));
     const recruiter=/recruit|talent acquisition/i.test(title);
     const manager=possibleTeamLead(title);
@@ -82,7 +96,11 @@ export function contactsFor(company,team,contacts,school='',limit=6){
     const source=p.imported?'Your imported connections':p.own?'Your contacts':p.lastChecked?(p.selfReported?'Self-reported · checked ':'Directory · ')+p.lastChecked:'Directory';
     rows.push({name:p.name,company:p.company,title,focus:p.focus,url,rank,reason,kind,source,description:education?'Education: '+education:''});
   }
-  return rows.sort((a,b)=>a.rank-b.rank).slice(0,limit);
+  return rows.sort((a,b)=>{
+    if(a.rank!==b.rank)return a.rank-b.rank;
+    if(!a.id||!b.id)return Number(!!a.id)-Number(!!b.id);
+    return b.score-a.score||a.id.localeCompare(b.id);
+  }).slice(0,limit);
 }
 export function message({company,role,name,kind,background,topic,short,school=''}){
   const opportunity=text(role)?'the '+text(role)+' role':'opportunities';
@@ -126,7 +144,8 @@ export function showNetwork(modal,openModal,job,profile,contacts,searchPeople,in
   const brand=inJobs?'Z2.0ai':'HydraStack';
   const {employer:company,role,back}=job;
   const team=teamFor(role);
-  const rows=contactsFor(company,team,contacts,text(profile.university),localOnly?Infinity:6);
+  const rows=contactsFor(company,team,contacts,text(profile.university),localOnly?Infinity:6,
+    {title:role,url:job.url,location:job.location});
   const who=text(profile.name);
   const school=text(profile.university);
   const degree=text(profile.degree);

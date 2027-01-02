@@ -61,6 +61,7 @@ import {profiles,jobs,people,events} from './data.mjs';
 import {createCompanyPackages} from './company-app.mjs';
 import {askResumePermission} from './account/matching-consent.mjs';
 import {customerProfile} from './account/profile.mjs';
+import {roleContacts} from './role-contacts.mjs';
 import {reviewedContacts} from './reviewed-people.mjs';
 import {prioritise,savedRoles,directoryPeople} from './priority-directory.mjs';
 import {rankLeads,rankLine,industryPanel} from './lead-ranking.mjs';
@@ -204,12 +205,12 @@ function resetDirectory(){
   directory=people;
   directoryStatus='';
 }
-export async function loadDirectory(read, readArchive, readReviewed){
+export async function loadDirectory(read, readArchive, readReviewed, readRoles){
   readPastProgrammes=readArchive;
   const owner=customer, generation=++directoryGeneration;
   if(!owner)return;
-  const [primary,extra]=await Promise.allSettled([
-    Promise.resolve().then(read),Promise.resolve().then(readReviewed)
+  const [primary,extra,roles]=await Promise.allSettled([
+    Promise.resolve().then(read),Promise.resolve().then(readReviewed),Promise.resolve().then(readRoles)
   ]);
   if(customer!==owner||generation!==directoryGeneration)return;
   let base=people;
@@ -218,6 +219,7 @@ export async function loadDirectory(read, readArchive, readReviewed){
   }catch{/* Keep the snapshot if the publisher sends a malformed batch. */}
   for(const p of directory)if(p.directory)recordsById.delete(p.id);
   ({directory,appearances}=reviewedContacts(base,extra.value));
+  directory=roleContacts(directory,roles.value,Date.now(),appearances);
   for(const person of directory)if(person.directory)recordsById.set(person.id,person);
   directoryStatus=directory.length===people.length
     ?(primary.status==='rejected'?'Directory unavailable. ':'')+'Showing the recruiter snapshot only.'
@@ -230,7 +232,8 @@ export async function loadDirectory(read, readArchive, readReviewed){
     const role=panel.querySelector('z-job-context');
     if(!slot||!role||slot.contains(document.activeElement))continue;
     const job={url:panel.dataset.matchUrl||panel.dataset.posting,
-      title:role.getAttribute('role-title'),company:role.getAttribute('employer')};
+      title:role.getAttribute('role-title'),company:role.getAttribute('employer'),
+      location:panel.querySelector('[data-action="job-network"]')?.dataset?.location||''};
     if(job.company&&job.title)slot.innerHTML=conversationStep(job,owner,journeyPeople());
   }
   if(!modal.open && (view==='home'||view==='radar'||(view==='network'&&networkTab==='people')||view==='progress')
@@ -758,7 +761,7 @@ function networkTargets(){
   return [...savedRoles(state.leads,record),...liveRoles()];
 }
 function suggestPeople(){
-  if(customer)return prioritise(directory,customer,savedRoles(state.leads,record),liveRoles());
+  if(customer)return prioritise(directory.filter(p=>!p.v45?.executive),customer,savedRoles(state.leads,record),liveRoles());
   const companies=rankJobs(jobs,state.profile).slice(0,4).map(j=>j.company);return [...people].sort((a,b)=>Number(companies.includes(b.company))-Number(companies.includes(a.company)));}
 function networkEvidence(){
   const saved=savedRoles(state.leads,record), live=liveRoles();
@@ -1121,7 +1124,7 @@ function openConnectedRole(id,pane){
   if(pane==='offer')return details('Review offer',offerReview(job),job.company);
   if(pane==='similar')return details('Find similar roles',similarRoles(role,state.leads,record,icon),job.company);
   if(pane==='people'){
-    showNetwork(modal,details,{role:job.title,employer:job.company},state.profile,journeyPeople(),null,false,true);
+    showNetwork(modal,details,{role:job.title,employer:job.company,url:job.url,location:job.location},state.profile,journeyPeople(),null,false,true);
     return;
   }
   if(pane==='company'){
@@ -1731,7 +1734,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    // Imports have no public directory ID. A local dialogue preserves the
    // originating job or Radar comparison and never submits a people search.
    if(customer&&key&&linkedPeople().some(p=>normCompany(p.company)===key)){
-     return showNetwork(modal,openModal,{employer,role:b.dataset.role||''},state.profile,journeyPeople(),null,view==='jobs',true);
+     return showNetwork(modal,openModal,{employer,role:b.dataset.role||'',url:b.dataset.url,location:b.dataset.location},state.profile,journeyPeople(),null,view==='jobs',true);
    }
    if(id&&findPerson(id))return personDetail(id);
    networkTab='people';contactView='cards';contactsSavedOnly=false;

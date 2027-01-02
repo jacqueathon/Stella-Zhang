@@ -186,6 +186,13 @@ async function openDashboard(values, ticket) {
       .order('checked_on',{ascending:false}).order('id').limit(400)
       .abortSignal(AbortSignal.timeout(3500));
     return error||ticket!==generation||session?.user?.id!==dashboardOwner?[]:data;
+  }, async()=>{
+    const current=()=>ticket===generation && session?.user?.id===dashboardOwner;
+    if(!current())return [];
+    const {data,error}=await client.from('networking_role_contacts')
+      .select('id,name,title,company,city,source_url,linkedin_url,checked_on,expires_at,executive,uci_graduate,scope_urls')
+      .order('id').limit(500).abortSignal(AbortSignal.timeout(3500));
+    return error||!current()?[]:data;
   });
 }
 

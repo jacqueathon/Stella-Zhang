@@ -169,7 +169,7 @@ export function installDetails(root,read,prepareJob) {
     const target=(panel.dataset.matchUrl||panel.dataset.posting)?panel.querySelector('[data-role-body]'):panel.querySelector('div');
     const story=panel.querySelector('z-job-context');
     const job={url:panel.dataset.matchUrl||panel.dataset.posting,title:story?.getAttribute?.('role-title')||'',
-      company:story?.getAttribute?.('employer')||''};
+      company:story?.getAttribute?.('employer')||'',location:panel.querySelector('[data-action="job-network"]')?.dataset?.location||''};
     const known=panel.dataset.job;
     const timeout=ms=>AbortSignal.any([lifetime.signal,AbortSignal.timeout(ms)]);
     const summary=panel.querySelector('[data-role-summary]');
