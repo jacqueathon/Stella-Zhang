@@ -52,3 +52,43 @@ html[data-hs-theme=hissy] #main[data-section=network]:has(.hs-contact-tools) {
     .network-tabs button{flex:0 0 auto;padding:9px;font-size:14px}
   }
 }
+
+/* The isometric city camera moves the whole world, leaving controls and
+   contact details at normal reading size. */
+hs-network-city {
+  display:block;position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid #bdd6ea;border-radius:20px;background:#a7e0f8;
+  height:clamp(490px,59vw,770px);box-shadow:0 4px #dae7f6;
+  button {font:inherit;cursor:pointer;color:#142e55;background:white;border:0}
+  button:focus-visible,.nc-view:focus-visible {outline:3px solid #245ced;outline-offset:-3px}
+  [hidden] {display:none!important}
+  .nc-view {position:absolute;inset:58px 0 0;overflow:clip;touch-action:none;cursor:grab;user-select:none}
+  .nc-view.moving,.moving button {cursor:grabbing}
+  .nc-world {position:absolute;left:50%;top:50%;width:0;height:0}
+  .nc-world svg {position:absolute;pointer-events:none}
+  .nc-sign {
+    position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:210px;line-height:1.12;
+    border:1.5px solid #475c88;border-radius:12px;box-shadow:0 3px #7587aa,0 6px 9px #264f7940;
+    padding:6px 7px 6px 11px;font-size:14px;display:flex;gap:7px;align-items:center;
+  }
+  .nc-sign:before {content:"";position:absolute;bottom:100%;left:50%;width:92px;height:92px;transform:translateX(-50%)}
+  .nc-sign span {font-size:13px;min-width:24px;line-height:24px;border-radius:8px;padding:0 4px;background:#e3edff;color:#254db7;font-weight:800}
+  .nc-sign:is(:hover,[aria-expanded=true]) {background:#315cec;color:white;box-shadow:0 3px #143d9f,0 0 0 5px #ffffff94;z-index:1}
+  .nc-toolbar {position:absolute;top:0;left:0;right:0;height:58px;background:#f4faff;display:flex;align-items:center;gap:7px;padding:0 15px;box-shadow:0 2px 8px #1f47612b}
+  .nc-toolbar b {font-size:18px;letter-spacing:-.4px;margin-right:auto}
+  .nc-toolbar span {font-size:13px;color:#465b78;margin-right:10px}
+  .nc-toolbar button,.nc-close {border:1px solid #c4d6ef;box-shadow:0 2px #d7e5fc;min-width:36px;height:36px;border-radius:10px;font-size:21px;font-weight:800;color:#244bc0}
+  button[data-camera=home] {font-size:14px;min-width:63px}
+  button:disabled {opacity:.45;cursor:default}
+  aside {position:absolute;top:72px;right:14px;bottom:14px;width:min(335px,calc(100% - 28px));overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:17px;box-shadow:0 6px 32px #23416d42;padding:15px}
+  .nc-close {position:sticky;float:right;top:0;margin-left:8px}
+  h3 {font-size:19px;margin:5px 0 20px}
+  section button {display:grid;width:100%;text-align:left;gap:3px;padding:11px 9px;border-top:1px solid #dae4f4}
+  section button:hover,.nc-toolbar button:hover {background:#eaf3ff}
+  small {font-size:13px;color:#435a74}
+  @media(max-width:760px){
+    .nc-toolbar span,.nc-toolbar img {display:none}
+    .nc-toolbar {gap:4px;padding:0 7px}
+    .nc-toolbar b {font-size:15px}
+  }
+}

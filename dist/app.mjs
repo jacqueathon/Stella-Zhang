@@ -56,6 +56,7 @@ import {filterContacts} from './contacts.mjs';
 import {normalizeContacts,saveContact,removeContact,connectionRows,metAt} from './own-contacts.mjs';
 import {contactForm,contactDetail} from './own-contacts-view.mjs';
 import {renderNetworkMap,installNetworkMapTips,foldedIndustries,industryOf} from './network-map.mjs';
+import {networkCity} from './hissy/network-city.mjs';
 import {installNetworkMapMotion} from './network-map-motion.mjs';
 import {filterMeetings} from './meetings.mjs';
 import {profiles,jobs,people,events} from './data.mjs';
@@ -876,7 +877,8 @@ function priorityContacts(){
   const compact=customer&&hissy.enabled();
   const list=contactList();
   const industries=leadIndustries(filterContacts(list,state.leads,query,contactsSavedOnly,networkTopic).visible);
-  const layouts=`<div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>`;
+  if(!compact&&contactView==='city')contactView='map';
+  const layouts=`<div class="netmap-switch" role="group" aria-label="Contact layout">${[['cards','Cards'],...(compact?[['city','3D City']]:[]),['map','Mind map']].map(([v,l])=>`<button type="button" data-action="contact-view" data-view="${v}" aria-pressed="${contactView===v}" class="${contactView===v?'active':''}">${l}</button>`).join('')}</div>`;
   return `${customer&&!compact?'<div class="coach-actions">'+coachButton('contacts')+'</div>':''}<div class="filter-bar">
     <label class="search-wrap">${icon('search')}<input data-search="people" type="search" value="${esc(query)}" placeholder="${compact?'Name, job title, field or company':'Search people, companies or locations'}" aria-label="Search people"></label>
     <button type="button" id="contactSavedOnly" class="btn outline" data-action="contact-saved-only" aria-pressed="false" aria-controls="contactResults" aria-describedby="contactResultStatus">${icon('bookmark')} Saved only <span aria-hidden="true"></span></button>
@@ -886,8 +888,8 @@ function priorityContacts(){
   ${compact?contactTools(coachButton('contacts'),networkEvidence(),industries,icon,layouts):layouts+industries}
   ${compact?'':customer?networkEvidence():`<div class="notice">${icon('people')}<span>Public recruiter profiles from BDashh’s 28 October 2026 snapshot. Current roles need rechecking. No confirmed vacancy ownership, mentorship availability or referral offers are implied.</span></div>`}
   <p id="contactResultStatus" class="${compact?'hs-contact-count':'visually-hidden'}" role="status"></p>
-  ${contactView==='map'?networkMap():''}
-  <div class="grid-3 people-grid" id="contactResults"${contactView==='map'?' hidden':''}>
+  ${contactView!=='cards'?networkMap():''}
+  <div class="grid-3 people-grid" id="contactResults"${contactView!=='cards'?' hidden':''}>
     ${compact?'':list.map(contactCard).join('')}
     <div class="empty result-none" id="contactEmpty" hidden></div>
   </div>
@@ -897,6 +899,7 @@ function priorityContacts(){
 function networkMap(){
   const list=contactList();
   const {visible}=filterContacts(list,state.leads,query,contactsSavedOnly,networkTopic);
+  if(contactView==='city')return networkCity(visible);
   const matches=new Set(visible.map(person=>person.id)),filter=`${networkTopic}|${contactsSavedOnly}|${query.trim()}`;
   // Every fresh start of the map (opening it, Replay / Reset) shows the industries only.
   if(!$('#contactMap'))mapOpened.clear();
@@ -910,6 +913,10 @@ function networkMap(){
 function refreshNetworkMap(){
   const map=$('#contactMap');
   if(!map)return;
+  if(contactView==='city'||map.matches('hs-network-city,.notice')){
+    map.outerHTML=networkMap();
+    return;
+  }
   // A map that was just inserted already reflects the current filters; redrawing it now
   // would cancel its startup sequence before it begins.
   if(map.querySelector('[data-intro="pending"]'))return;
@@ -935,7 +942,7 @@ function updatePriorityContacts(expand=false){
     if(fresh>=limit)limit=contactBatch*Math.ceil((fresh+1)/contactBatch);
     grid.dataset.filter=key;
     grid.dataset.limit=String(limit);
-    showContactBatch(grid,visible,contactCard,limit,contactView==='map',more,$('#contactResultStatus'));
+    showContactBatch(grid,visible,contactCard,limit,contactView!=='cards',more,$('#contactResultStatus'));
   }
   const visibleIds = new Set(visible.map(person => person.id));
   const toggle = $('#contactSavedOnly');
@@ -1983,7 +1990,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    $('.job-tabs .active')?.focus({preventScroll:true});
  }
  if(a==='atlas')return employerBrief('');
- if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView==='map'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView==='map';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
+ if(a==='contact-view'){contactView=b.dataset.view;mapExpanded=null;const results=$('#contactResults');if(results){const map=$('#contactMap');if(contactView!=='cards'&&!map)results.insertAdjacentHTML('beforebegin',networkMap());if(contactView==='cards')map?.remove();results.hidden=contactView!=='cards';for(const t of document.querySelectorAll('[data-action="contact-view"]')){const on=t.dataset.view===contactView;t.classList.toggle('active',on);t.setAttribute('aria-pressed',String(on));}updatePriorityContacts();}return;}
  if(a==='map-person'){mapExpanded=mapExpanded===id?null:id;refreshNetworkMap();if(!mapExpanded)$(`#contactMap .netmap-person[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return;}
  if(a==='map-branch'){const industry=b.dataset.industry,opening=b.getAttribute('aria-expanded')!=='true';if(opening){mapOpened.add(industry);mapClosed.delete(industry);}else{mapOpened.delete(industry);mapClosed.add(industry);if(mapExpanded&&industryOf(findPerson(mapExpanded)||{})===industry)mapExpanded=null;}refreshNetworkMap();if(opening)mapMotion.open?.(industry);return;}
  if(a==='networktab'){discoveryShortcut=undefined;networkTab=b.dataset.tab;query='';renderPage();recordRoute();$('.tabs [data-action="networktab"].active')?.focus({preventScroll:true});}

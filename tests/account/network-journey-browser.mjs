@@ -146,6 +146,31 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     assert.equal(await cards.locator('[data-action=person]').getAttribute('data-id'),directory[0].id);
     await search.fill('');
     assert.equal(await cards.count(),hissy?6:total);
+    assert.equal(await page.locator('[data-action=contact-view][data-view=city]').count(),hissy?1:0);
+    if(hissy){
+      await layout('city');
+      const city=page.locator('hs-network-city');
+      await city.waitFor();
+      await checkWidth('Network city');
+      assert.equal(await city.locator('section [data-action=person]').count(),total);
+      const zoom=city.locator('[data-camera=home]');
+      const start=parseInt(await zoom.innerText());
+      await city.locator('[data-camera=in]').click();
+      assert.ok(parseInt(await zoom.innerText())>start);
+      await city.locator('[data-camera=out]').click();
+      assert.equal(parseInt(await zoom.innerText()),start);
+      await zoom.click();
+      await city.locator('.nc-sign').first().click();
+      await city.locator('section:visible [data-action=person]').first().click();
+      await page.locator('#modal[open]').waitFor();
+      await page.keyboard.press('Escape');
+      await city.locator('.nc-close').click();
+      await search.fill('Treasury');
+      assert.equal(await city.locator('section [data-action=person]').count(),1);
+      await search.fill('');
+      await layout('cards');
+      assert.equal(await cards.count(),6);
+    }
     if(hissy){
       for(let shown=6;shown<total;shown+=6)await more.click();
       assert.equal(await cards.count(),total);
