@@ -1,6 +1,6 @@
 import {conversationCue} from './network-evidence.mjs';
 import {escapeHtml as esc} from './core.mjs';
-import {companyLogo} from './company-logos.mjs';
+import {networkLogo} from './network-logos.mjs';
 import {employerIndustry} from './lead-ranking.mjs';
 import {FUNCTIONS, LEVELS, classifyTitle} from './discovery-functions.mjs';
 
@@ -83,61 +83,6 @@ export function filterDiscovery(people,{fields=[],level='',source='',query='',di
   });
 }
 
-// Supplement the shared catalogue only in Discovery. An event host is not the
-// speaker's employer. Never infer a domain from the source URL or free text.
-const employerDomains = new Map([
-  ['Alteryx','alteryx.com'],
-  ['Amyris','amyris.com'],
-  ['Ayco','ayco.com'],
-  ['CalMatters','calmatters.org'],
-  ['Considine & Considine','cccpa.com'],
-  ['Cotality','cotality.com'],
-  ['Google','google.com'],
-  ['Grant Thornton','grantthornton.com'],
-  ['ITT Inc.','itt.com'],
-  ['Johns Hopkins Bloomberg School of Public Health','publichealth.jhu.edu'],
-  ['KFF Health News','kffhealthnews.org'],
-  ['Kaiser Permanente','healthy.kaiserpermanente.org'],
-  ['Life-Assist','life-assist.com'],
-  ['Masimo','masimo.com'],
-  ['Mattel','corporate.mattel.com'],
-  ['Mehlman Consulting','mehlmanconsulting.com'],
-  ['MemorialCare','memorialcare.org'],
-  ['Modern Woodmen of America','modernwoodmen.org'],
-  ['New York University','nyu.edu'],
-  ['SAP','sap.com'],
-  ['Skyline Investors','skylineinv.com'],
-  ['Social Media Examiner','socialmediaexaminer.com'],
-  ['Southern California Permanente Medical Group','permanente.org'],
-  ['Stanford University','stanford.edu'],
-  ['Tradeoffs','tradeoffs.org'],
-  ['UC Irvine Paul Merage School of Business','merage.uci.edu'],
-  ['UC Irvine School of Medicine','medschool.uci.edu'],
-  ['University of California','universityofcalifornia.edu'],
-  ['University of California, Irvine','uci.edu'],
-  ['Western Digital','westerndigital.com'],
-  ['Your Local Epidemiologist','yourlocalepidemiologist.substack.com']
-]);
-
-// These domains returned generic globe images with successful HTTP responses.
-// Keep local assets and their fallback initials independent of user input.
-const localMarks=new Map([
-  ['Hyundai Capital America',['hyundai-capital','HC']],
-  ['Metropolitan Water District of Southern California',['metropolitan-water','MW']],
-  ['National Academy for State Health Policy',['nashp','NA']],
-  ['Rockwell Automation',['rockwell-automation','RA']],
-  ['US Army',['us-army','UA']]
-]);
-function discoveryLogo(company){
-  const mark=localMarks.get(company);
-  if(!mark)return companyLogo(company,employerDomains.get(company));
-  const [file,initials]=mark;
-  const wide=file==='hyundai-capital';
-  return '<span class="company-logo company-mark'+(wide?' nd-wordmark':'')+'" aria-hidden="true">'+
-    '<span class="company-initials">'+initials+'</span>'+
-    '<img class="company-mark-image" src="/discovery-logos/'+file+'.png" alt="" width="'+(wide?76:36)+'" height="36" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>';
-}
-
 const external=(url,label,style='')=>'<a class="'+style+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
 export function discoveryCard(p){
   const search='https://www.linkedin.com/search/results/people/?'+new URLSearchParams({keywords:p.name+' '+p.company});
@@ -146,7 +91,7 @@ export function discoveryCard(p){
   const direct=typeof p.profile==='string' && profile.test(p.profile);
   return '<article class="card nd-card">'+
     '<div class="nd-caption">'+esc(source)+'</div><h3>'+esc(p.name)+'</h3>'+
-    '<div class="nd-employer">'+discoveryLogo(p.company)+
+    '<div class="nd-employer">'+networkLogo(p.company)+
       '<p>'+esc(p.title)+'<br><strong>'+esc(p.company)+'</strong></p></div>'+
     '<div class="nd-tags">'+[...p.functions,...(p.level==='Unspecified'?[]:[p.level])].map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>'+
     (p.cue?'<details class="nd-cue"><summary>Ask about '+esc(p.cue.label)+'</summary><p>'+esc(p.cue.reason)+'</p><p>'+esc(p.cue.question)+'</p></details>':'')+

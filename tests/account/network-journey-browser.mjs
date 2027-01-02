@@ -16,7 +16,7 @@ const day=offset=>new Date(Date.now()-offset*86400000).toISOString().slice(0,10)
 const directory=Array.from({length:16},(_,i)=>({
   id:'net-'+(i+1).toString(16).padStart(24,'0'),name:'Sample '+String(i+1).padStart(2,'0'),
   title:i===15?'Treasury Specialist':i%2?'Marketing Manager':'Marketing Analyst',
-  company:'Company '+(i+1),topic:'Test programme',school:'',kind:'speaker',checked_on:day(0),
+  company:i===15?'SpaceX':i===14?'Rockwell Automation':'Company '+(i+1),topic:'Test programme',school:'',kind:'speaker',checked_on:day(0),
   source_url:'https://ics.uci.edu/event/sample-'+i+'/',
   linkedin_url:i%4===0||i===1?'https://www.linkedin.com/in/sample-'+i:null
 }));
@@ -58,7 +58,7 @@ async function respond(route){
   if(url.pathname==='/account/supabase.js')return script('('+sdk.toString()+')()');
   const file=resolve(root,'.'+url.pathname.replace(/\/$/,'/index.html'));
   if(!file.startsWith(root+sep))return route.abort();
-  const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
+  const mime={'.png':'image/png','.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
   const body=await readFile(file).catch(()=>null);
   return body?route.fulfill({body,contentType:mime[extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
 }
@@ -109,8 +109,17 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
       assert.equal(await cards.filter({hasText:'Treasury'}).count(),0);
       await checkWidth('More contacts');
     }
+    await search.fill('Rockwell Automation');
+    const logo=cards.locator('.contact-identity .company-mark-image');
+    await logo.scrollIntoViewIfNeeded();
+    await logo.evaluate(image=>image.decode());
+    assert.equal(await logo.getAttribute('src'),'/discovery-logos/rockwell-automation.png');
     await search.fill('Treasury');
     await cards.filter({hasText:'Sample 16'}).waitFor();
+    const mark=cards.locator('.contact-identity .company-mark');
+    assert.equal(await mark.getAttribute('data-logo-domain'),'spacex.com');
+    // The offline fixture blocks external favicons. The fallback remains available.
+    assert.equal(await mark.locator('.company-initials').textContent(),'S');
     assert.equal(await cards.count(),1);
     assert.equal(await more.isVisible(),false);
     await cards.locator('[data-action=person]').click();
