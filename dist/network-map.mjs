@@ -9,6 +9,7 @@ const unknownIndustry = 'Other industries';
 
 // Where the person has dragged the map to. Kept between re-renders (folding a
 // branch, searching, expanding a card) and reset by Recenter or Replay intro.
+export const mapView = {zoom:1};
 export const mapPan = {x: 0, y: 0};
 
 // Changes the person makes to the map itself, for this session only: industries they
@@ -22,6 +23,7 @@ export function resetMapEdits() {
   mapEdits.people.clear();
   mapPan.x = 0;
   mapPan.y = 0;
+  mapView.zoom = 1;
 }
 
 export function industryOf(person) {
@@ -124,7 +126,12 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
   // The startup sequence plays when the map first appears (switching to Mind map or
   // opening Network with it selected), not when it re-renders for a fold, search or card.
   const intro = typeof document !== 'undefined' && !document.getElementById('contactMap');
-  if (intro) { mapPan.x = 0; mapPan.y = 0; }
+  const hissy = typeof document !== 'undefined' && document.documentElement?.dataset?.hsTheme === 'hissy';
+  if (intro || !hissy) {
+    if (intro) mapPan.x = mapPan.y = 0;
+    mapView.zoom = 1;
+  }
+  let floatingCard = '';
   nodes.push(`<div class="netmap-node netmap-you" style="left:${pct(center.x, width)};top:${pct(center.y, height)}">
     <span class="netmap-you-badge" aria-hidden="true">${esc(you)}</span><span class="netmap-you-label">${fullName ? `<span class="netmap-you-name">${esc(fullName)}</span>` : ''}You</span></div>`);
 
@@ -143,16 +150,18 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
       const {person} = leaf;
       const hidden = visibleIds && !visibleIds.has(person.id);
       lines.push(`<path class="netmap-link${hidden ? ' is-dimmed' : ''}" data-link-for="${esc(person.id)}" d="${curve(branch, leaf)}"/>`);
-      leafMarkup.push(personNode(leaf, {width, height, leads, expanded: expandedId === person.id, dimmed: hidden, helpers}));
+      const expanded = expandedId === person.id;
+      if (expanded && hissy) floatingCard = expandedCard(person, {side:'fixed', vertical:'floating', helpers});
+      leafMarkup.push(personNode(leaf, {width, height, leads, expanded, floating:hissy, dimmed: hidden, helpers}));
     }
     nodes.push(`<div class="netmap-leaves" id="${branchId}" role="group" aria-label="${esc(branch.industry)} leads">${leafMarkup.join('')}</div>`);
   }
 
   const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.</p>
-    <div class="netmap-canvas"${intro ? ' data-intro="pending"' : ''}>
-      <div class="netmap-stage" style="transform:translate(${mapPan.x}px,${mapPan.y}px)">
+    <p class="netmap-help">${hissy ? 'Scroll or pinch to zoom. Drag the background to move the network around your fixed profile, or drag a single bubble.' : 'Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.'}</p>
+    <div class="netmap-canvas"${hissy ? ' tabindex="0" aria-label="Network map. Use plus and minus to zoom, arrow keys to pan and Home to reset."' : ''}${intro ? ' data-intro="pending"' : ''}>
+      <div class="netmap-stage" style="${hissy ? `--profile-scale:${1/mapView.zoom};--pin-x:${-mapPan.x}px;--pin-y:${-mapPan.y}px;` : ''}transform:translate(${mapPan.x}px,${mapPan.y}px) scale(${mapView.zoom})">
         <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
         ${nodes.join('')}
       </div>
@@ -164,6 +173,11 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
         <button type="button" class="netmap-control" data-action="map-recenter" title="Move the map back to the centre">Recenter</button>
         <button type="button" class="netmap-control" data-action="map-replay" title="Restore removed industries, reset positions and replay the intro">${'\u21bb'} Replay / Reset</button>
       </div>
+      ${hissy ? `<div class="netmap-zoom" role="group" aria-label="Map zoom">
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="reset" aria-label="Reset zoom" title="Reset zoom">${Math.round(mapView.zoom*100)}%</button>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+      </div>${floatingCard}` : ''}
       <div class="netmap-tip" id="netmapTip" role="tooltip" hidden></div>
     </div>
   </section>`;
@@ -183,7 +197,7 @@ const trashIcon = `<svg viewBox="0 0 48 48" width="30" height="30" fill="none" s
   <g class="netmap-trash-lid"><path d="M9 13h30"/><path d="M19 13V9.5A2.5 2.5 0 0 1 21.5 7h5A2.5 2.5 0 0 1 29 9.5V13"/></g>
   <path d="M12 17l2.2 21.2A3 3 0 0 0 17.2 41h13.6a3 3 0 0 0 3-2.8L36 17"/><path d="M20.5 23v11M27.5 23v11"/></svg>`;
 
-function personNode({person, x, y}, {width, height, leads, expanded, dimmed, helpers}) {
+function personNode({person, x, y}, {width, height, leads, expanded, floating, dimmed, helpers}) {
   const {esc, avatar} = helpers;
   const saved = Boolean(leads[person.id]);
   const side = x > width / 2 ? 'left' : 'right';
@@ -195,7 +209,7 @@ function personNode({person, x, y}, {width, height, leads, expanded, dimmed, hel
       ${avatar(person)}<span class="netmap-person-name">${esc(person.name)}</span>
       ${saved ? '<span class="netmap-saved-dot" aria-label="Saved lead"></span>' : ''}
     </button>
-    ${expanded ? expandedCard(person, {side, vertical, helpers}) : ''}
+    ${expanded && !floating ? expandedCard(person, {side, vertical, helpers}) : ''}
   </div>`;
 }
 

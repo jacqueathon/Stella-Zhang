@@ -16,7 +16,7 @@ const day=offset=>new Date(Date.now()-offset*86400000).toISOString().slice(0,10)
 const directory=Array.from({length:16},(_,i)=>({
   id:'net-'+(i+1).toString(16).padStart(24,'0'),name:'Sample '+String(i+1).padStart(2,'0'),
   title:i===15?'Treasury Specialist':i%2?'Marketing Manager':'Marketing Analyst',
-  company:'Company '+(i+1),topic:'Test programme',school:'',kind:'speaker',checked_on:day(0),
+  company:i===15?'SpaceX':i===14?'Rockwell Automation':'Company '+(i+1),topic:'Test programme',school:'',kind:'speaker',checked_on:day(0),
   source_url:'https://ics.uci.edu/event/sample-'+i+'/',
   linkedin_url:i%4===0||i===1?'https://www.linkedin.com/in/sample-'+i:null
 }));
@@ -58,7 +58,7 @@ async function respond(route){
   if(url.pathname==='/account/supabase.js')return script('('+sdk.toString()+')()');
   const file=resolve(root,'.'+url.pathname.replace(/\/$/,'/index.html'));
   if(!file.startsWith(root+sep))return route.abort();
-  const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
+  const mime={'.png':'image/png','.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'};
   const body=await readFile(file).catch(()=>null);
   return body?route.fulfill({body,contentType:mime[extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
 }
@@ -109,8 +109,17 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
       assert.equal(await cards.filter({hasText:'Treasury'}).count(),0);
       await checkWidth('More contacts');
     }
+    await search.fill('Rockwell Automation');
+    const logo=cards.locator('.contact-identity .company-mark-image');
+    await logo.scrollIntoViewIfNeeded();
+    await logo.evaluate(image=>image.decode());
+    assert.equal(await logo.getAttribute('src'),'/discovery-logos/rockwell-automation.png');
     await search.fill('Treasury');
     await cards.filter({hasText:'Sample 16'}).waitFor();
+    const mark=cards.locator('.contact-identity .company-mark');
+    assert.equal(await mark.getAttribute('data-logo-domain'),'spacex.com');
+    // The offline fixture blocks external favicons. The fallback remains available.
+    assert.equal(await mark.locator('.company-initials').textContent(),'S');
     assert.equal(await cards.count(),1);
     assert.equal(await more.isVisible(),false);
     await cards.locator('[data-action=person]').click();
@@ -148,6 +157,64 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     assert.equal(await cards.count(),0);
     assert.equal(await more.isVisible(),false);
     await checkWidth('Mind map');
+    // This context requests reduced motion in both themes.
+    assert.equal(await page.locator('.netmap-depth').count(),0);
+    const zoom=page.locator('.netmap-zoom');
+    assert.equal(await zoom.isVisible(),hissy);
+    assert.equal(await page.locator('[data-view=city]').count(),0);
+    if(hissy){
+      const readout=zoom.locator('[data-zoom=reset]');
+      const initial=await readout.innerText();
+      const canvas=page.locator('.netmap-canvas');
+      const profile=canvas.locator('.netmap-you-name');
+      const nameInMap=()=>profile.evaluate(el=>{
+        const name=el.getBoundingClientRect(),map=el.closest('.netmap-canvas').getBoundingClientRect();
+        return {x:name.x-map.x,y:name.y-map.y,width:name.width,height:name.height};
+      });
+      const startName=await nameInMap();
+      const checkCentre=async()=>{
+        const name=await nameInMap();
+        for(const field of ['x','y','width','height'])assert.ok(Math.abs(name[field]-startName[field])<1,field);
+        const bounds=await canvas.boundingBox();
+        const badge=await canvas.locator('.netmap-you-badge').boundingBox();
+        assert.ok(Math.abs(badge.x+badge.width/2-bounds.x-bounds.width/2)<1);
+        assert.ok(Math.abs(badge.y+badge.height/2-bounds.y-bounds.height/2)<1);
+      };
+      await checkCentre();
+      await canvas.scrollIntoViewIfNeeded();
+      const pan=async(x,y)=>{
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x+44,y+15,{steps:5});
+        await page.mouse.up();
+        await checkCentre();
+      };
+      const stage=canvas.locator('.netmap-stage');
+      const original=await stage.boundingBox();
+      const label=await profile.boundingBox();
+      await pan(label.x+4,label.y+4);
+      assert.equal((await stage.boundingBox()).x,original.x);
+      const box=await canvas.boundingBox();
+      await pan(box.x+12,box.y+60);
+      assert.ok(Math.abs((await stage.boundingBox()).x-original.x-44)<1);
+      await canvas.dispatchEvent('wheel',{deltaY:-160,clientX:35,clientY:90});
+      assert.ok(parseInt(await readout.innerText())>parseInt(initial));
+      await checkCentre();
+      await canvas.dispatchEvent('wheel',{deltaY:160,clientX:290,clientY:300});
+      await checkCentre();
+      await zoom.locator('[data-zoom=in]').click();
+      await checkCentre();
+      assert.ok(parseInt(await readout.innerText())>parseInt(initial));
+      await zoom.locator('[data-zoom=out]').click();
+      assert.equal(await readout.innerText(),initial);
+      await readout.click();
+      await checkCentre();
+      assert.ok(Math.abs((await stage.boundingBox()).x-original.x)<1);
+    }
+    const industry=page.locator('.netmap-branch.is-collapsed').first();
+    await industry.click();
+    await page.locator('.netmap-person').first().click();
+    await page.locator('.netmap-card').first().waitFor();
     await layout('cards');
     await cards.first().waitFor();
     assert.equal(await cards.count(),total);

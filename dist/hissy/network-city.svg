@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" preserveAspectRatio="none">
+  <defs>
+    <pattern id="panes" width="17" height="22" patternUnits="userSpaceOnUse">
+      <rect x="5" y="6" width="7" height="11" rx="2" fill="#567cb0" opacity=".54"/>
+    </pattern>
+    <pattern id="lit" width="17" height="22" patternUnits="userSpaceOnUse">
+      <rect x="4" y="6" width="8" height="11" rx="2" fill="#fffce7"/>
+    </pattern>
+    <g id="tower">
+      <path d="M46 0v-22m-6 0h12" fill="none"/>
+      <rect x="22" y="-9" width="48" height="14" fill="#d7e9ff"/>
+      <path d="M0 0h92v215H0z" fill="currentColor"/>
+      <path d="M71 0h21v215H71z" fill="#668cd5" fill-opacity=".24"/>
+      <path d="M6 6h61v200H6z" fill="url(#lit)" stroke="none"/>
+    </g>
+    <g id="office">
+      <path d="M0 22 74 0v213H0z" fill="currentColor"/>
+      <path d="m74 0 14 12v193H74z" fill="#b5cef2"/>
+      <path d="M4 28h65v170H4z" fill="url(#panes)" stroke="none"/>
+    </g>
+    <g id="tree">
+      <path d="M0 0c-24 0-18-25-10-39 6-11 15-11 21 1C21-16 20 0 0 0Z" fill="#9de3bf"/>
+      <path d="M0 15v-40m0 13 7-8" fill="none"/>
+    </g>
+    <g id="park">
+      <path d="M0 60V32Q4 5 26 15Q48-16 74 14Q98 5 104 27Q129 19 134 45V60" fill="#b7edcc"/>
+      <path d="M17 30l4-3m33-10 4 5m26 9 3-5" stroke="#6fc5a1"/>
+    </g>
+    <g id="block">
+      <path fill="#c3ddee" d="M0 260V66h20V55h14V28h3v27h11v11h10v51h20v-17h48v43h23V72h39v61h19v40h21v-43h18v-22h40v71h13v-24h70v105Z"/>
+      <path fill="#d2e6fa" d="M0 260V152h103V62h38v48h11v72h21v-24h39v26h39v-31h66v107Z"/>
+    </g>
+  </defs>
+  <g opacity=".76">
+    <use href="#block" x="22"/><use href="#block" transform="translate(299 73) scale(.9)"/>
+    <use href="#block" transform="translate(949 54) scale(-1 1)"/><use href="#block" transform="translate(1194 0) scale(-1 1)"/>
+  </g>
+  <path fill="#c4eada" d="M0 242Q140 166 377 222T786 217T1200 204v56H0Z"/>
+  <g stroke="#57759e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#tower" x="47" y="76" color="#9dc4fc"/>
+    <use href="#office" x="127" y="137" color="#ffebaf"/>
+    <use href="#office" x="-17" y="140" color="#fadec9"/>
+    <use href="#tower" x="239" y="190" color="#bcbaf4"/>
+    <use href="#tree" x="216" y="231"/><use href="#tree" x="361" y="248"/>
+    <use href="#park" x="102" y="219"/><use href="#park" x="-15" y="232"/>
+    <use href="#park" x="258" y="239"/>
+    <use href="#office" x="875" y="171" color="#ffe4b6"/>
+    <use href="#tower" x="965" y="136" color="#a6dacc"/>
+    <use href="#office" x="1053" y="48" color="#c5c7ff"/>
+    <path d="M1127 52V13l38 11-38 12" fill="#ff9987"/>
+    <use href="#tower" x="1130" y="134" color="#ffc8a7"/>
+    <use href="#tree" x="855" y="249"/><use href="#tree" x="1074" y="226"/>
+    <use href="#park" x="888" y="229"/><use href="#park" x="1031" y="238"/><use href="#park" x="1130" y="217"/>
+  </g>
+</svg>

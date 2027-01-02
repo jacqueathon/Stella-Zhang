@@ -8,7 +8,7 @@
 // After that the canvas can be dragged to pan. "Replay intro" and "Recenter" sit in
 // the corner. Nothing here changes saved data. Installed once by app.mjs.
 
-import {mapPan, mapEdits, mapSize, introTitle, curve, resetMapEdits} from './network-map.mjs';
+import {mapView, mapPan, mapEdits, mapSize, introTitle, curve, resetMapEdits} from './network-map.mjs';
 import {createMapPhysics, bubblePadding, bubbleRadius} from './network-map-physics.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -42,7 +42,8 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   // Without a DOM observer (for example in the app-level tests) there is nothing to animate.
   if (!doc?.addEventListener) return {play() {}};
   const reduced = () => win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const narrow = () => win?.matchMedia?.('(max-width: 760px)').matches;
+  const hissy = () => doc.documentElement?.dataset?.hsTheme === 'hissy';
+  const narrow = () => !hissy() && win?.matchMedia?.('(max-width: 760px)').matches;
   const running = new WeakMap();
   const api = {};
   let swallowClick = false;
@@ -65,6 +66,11 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
       title = canvas.querySelector('.netmap-title');
     }
     canvas.removeAttribute('data-intro');
+    if (hissy() && win.matchMedia('(max-width:760px)').matches) {
+      mapView.zoom = Math.max(.3,Math.min(1,canvas.clientWidth/stage.offsetWidth,canvas.clientHeight/stage.offsetHeight));
+      drawCamera(canvas);
+      title.remove(); finish(canvas); return;
+    }
     if (reduced()) { title.remove(); finish(canvas); return; }
 
     const badge = stage.querySelector('.netmap-you-badge');
@@ -199,8 +205,9 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     running.get(canvas)?.cancel();
     mapPan.x = 0; mapPan.y = 0;
     const stage = canvas.querySelector('.netmap-stage');
-    stage.animate([{transform: stage.style.transform}, {transform: 'translate(0px,0px)'}], {duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)'});
-    stage.style.transform = 'translate(0px,0px)';
+    mapView.zoom = hissy() ? Math.max(.3, Math.min(1,canvas.clientWidth/stage.offsetWidth,canvas.clientHeight/stage.offsetHeight)) : 1;
+    if (!hissy() && !reduced() && mapView.zoom===1) stage.animate([{transform: stage.style.transform}, {transform: 'translate(0px,0px)'}], {duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)'});
+    drawCamera(canvas);
   });
 
   // --- Drag industries, trash zone ------------------------------------------
@@ -211,7 +218,10 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     const r = stage.getBoundingClientRect();
     return {x: (clientX - r.left) * mapSize.width / r.width, y: (clientY - r.top) * mapSize.height / r.height};
   };
-  const rootPoint = () => ({x: mapSize.width / 2, y: mapSize.height / 2});
+  const rootPoint = stage => ({
+    x: mapSize.width * (.5 - (hissy() ? mapPan.x / (stage.offsetWidth * mapView.zoom) : 0)),
+    y: mapSize.height * (.5 - (hissy() ? mapPan.y / (stage.offsetHeight * mapView.zoom) : 0))
+  });
   const pct = (v, total) => `${(v / total * 100).toFixed(3)}%`;
   const pieces = (stage, branch) => {
     const industry = branch.dataset.industry;
@@ -235,7 +245,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     branch.dataset.x = x; branch.dataset.y = y;
     branch.style.left = pct(x, mapSize.width);
     branch.style.top = pct(y, mapSize.height);
-    parts.rootLink?.setAttribute('d', curve(rootPoint(), {x, y}));
+    parts.rootLink?.setAttribute('d', curve(rootPoint(stage), {x, y}));
     parts.people.forEach((p, i) => parts.leafLinks[i]?.setAttribute('d', curve({x, y}, {x: +p.dataset.x, y: +p.dataset.y})));
   }
   const overTrash = (trash, e, node) => {
@@ -286,7 +296,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
       branch.style.left = pct(bx, mapSize.width); branch.style.top = pct(by, mapSize.height);
       branch.style.transform = `translate(-50%,-50%) scale(${lerp(.86, .08, k)})`;
       branch.style.opacity = String(1 - k * .9);
-      parts.rootLink?.setAttribute('d', curve(rootPoint(), {x: bx, y: by}));
+      parts.rootLink?.setAttribute('d', curve(rootPoint(stage), {x: bx, y: by}));
       if (parts.rootLink) parts.rootLink.style.opacity = String(1 - k);
       parts.people.forEach((wrap, i) => {
         const px = lerp(startPeople[i].x, target.x, k), py = lerp(startPeople[i].y, target.y, k);
@@ -309,6 +319,10 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   const holdMs = 260;
   let nodeDrag = null;
   doc.addEventListener('pointerdown', e => {
+    if (hissy() && e.pointerType === 'touch' && !e.isPrimary) {
+      endNodeDrag();
+      return;
+    }
     const grip = e.target.closest?.('.netmap-branch, .netmap-person');
     const canvas = grip?.closest('.netmap-canvas');
     if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
@@ -393,7 +407,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     // on the canvas and outside the root's bubble.
     const {width, height} = d.physics.bounds();
     const lead = d.physics.node(d.key), start = d.start.get(d.key);
-    let x = start.x + dx, y = start.y + dy;
+    let x = start.x + dx/mapView.zoom, y = start.y + dy/mapView.zoom;
     // The root (badge and its name) is anchored; the dragged node flows around it.
     for (const fixedKey of ['root', 'root-label']) {
       const obstacle = d.physics.node(fixedKey);
@@ -428,7 +442,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     }
     d.physics.draw();
     if (d.isBranch) {
-      const armed = overTrash(d.trash, e, d.node);
+      const armed = d.trash.offsetWidth > 0 && overTrash(d.trash, e, d.node);
       if (armed !== d.armed) {
         d.armed = armed;
         d.trash.classList.toggle('is-armed', armed);
@@ -490,13 +504,14 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     if (!canvas || reduced() || narrow() || canvas.classList.contains('is-animating')) return;
     const stage = canvas.querySelector('.netmap-stage');
     const from = center(branch.getBoundingClientRect());
+    const zoom = mapView.zoom;
     const spring = springCurve({stiffness: 190, damping: 17});
     pieces(stage, branch).people.forEach((wrap, i) => {
       const to = center(wrap.getBoundingClientRect()), delay = i * 60;
       // Ignore the pointer until it lands, so passing under the mouse doesn't open its summary.
       wrap.style.pointerEvents = 'none';
       const flight = wrap.animate(springFrames(spring, p => ({
-        transform: `translate(-50%,-50%) translate(${lerp(from.x - to.x, 0, p)}px,${lerp(from.y - to.y, 0, p)}px) scale(${lerp(.3, 1, Math.min(p, 1.06))})`,
+        transform: `translate(-50%,-50%) translate(${lerp((from.x - to.x)/zoom, 0, p)}px,${lerp((from.y - to.y)/zoom, 0, p)}px) scale(${lerp(.3, 1, Math.min(p, 1.06))})`,
         opacity: Math.min(1, p * 2.2),
       })), {duration: spring.duration, delay, fill: 'backwards'});
       flight.onfinish = flight.oncancel = () => { wrap.style.pointerEvents = ''; };
@@ -515,6 +530,96 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     trashBranch(canvas, branch);
   });
 
+  // Offset the profile by the inverse camera transform. Its position and size
+  // stay constant while the branches and their connecting lines move.
+  const pendingLinks = new WeakSet();
+  function drawCamera(canvas) {
+    const stage = canvas.querySelector('.netmap-stage');
+    const z = mapView.zoom;
+    const limit = (value, size) => Math.max(-size*z*.6, Math.min(size*z*.6, value));
+    mapPan.x = limit(mapPan.x, stage.offsetWidth);
+    mapPan.y = limit(mapPan.y, stage.offsetHeight);
+    if (hissy()) {
+      stage.style.setProperty('--profile-scale',String(1/z));
+      stage.style.setProperty('--pin-x',-mapPan.x+'px');
+      stage.style.setProperty('--pin-y',-mapPan.y+'px');
+      if (!pendingLinks.has(canvas)) {
+        pendingLinks.add(canvas);
+        win.requestAnimationFrame(() => {
+          pendingLinks.delete(canvas);
+          if (canvas.isConnected && !nodeDrag) createMapPhysics(canvas).draw();
+        });
+      }
+    }
+    stage.style.transform = `translate(${mapPan.x}px,${mapPan.y}px) scale(${z})`;
+    const readout = canvas.querySelector('[data-zoom=reset]');
+    if (!readout) return;
+    readout.textContent = Math.round(z*100)+'%';
+    canvas.querySelector('.netmap-tip').hidden = true;
+  }
+  function zoomMap(canvas, factor) {
+    const old = mapView.zoom;
+    mapView.zoom = Math.max(.3, Math.min(3, old*factor));
+    drawCamera(canvas);
+    return old !== mapView.zoom;
+  }
+  const cameraFor = target => hissy() && target.closest?.('.netmap-canvas');
+  const busy = canvas => canvas.matches('.is-animating,.is-dragging-node,.is-panning');
+  doc.addEventListener('click', e => {
+    const button = e.target.closest?.('[data-zoom]');
+    const canvas = button && cameraFor(button);
+    if (!canvas) return;
+    running.get(canvas)?.cancel();
+    if (button.dataset.zoom === 'reset') canvas.querySelector('[data-action=map-recenter]').click();
+    else zoomMap(canvas, button.dataset.zoom === 'in' ? 1.25 : .8);
+  });
+  doc.addEventListener('wheel', e => {
+    const canvas = cameraFor(e.target);
+    if (!canvas || e.ctrlKey || e.metaKey || !e.deltaY || e.target.closest('.netmap-tip,.netmap-card')) return;
+    running.get(canvas)?.cancel();
+    if (busy(canvas)) return;
+    const delta = Math.max(-180, Math.min(180,e.deltaY*(e.deltaMode ? 16 : 1)));
+    if (zoomMap(canvas, Math.exp(-delta*.002))) e.preventDefault();
+  }, {passive:false});
+  doc.addEventListener('keydown', e => {
+    const canvas = cameraFor(e.target);
+    if (!canvas || busy(canvas) || e.ctrlKey || e.metaKey || e.target.closest('.netmap-tip,.netmap-card')) return;
+    if (e.key==='+' || e.key==='=') zoomMap(canvas,1.25);
+    else if (e.key==='-') zoomMap(canvas,.8);
+    else if (e.key==='Home') canvas.querySelector('[data-action=map-recenter]').click();
+    else if (e.key.startsWith('Arrow')) {
+      if (e.key==='ArrowUp') mapPan.y+=60;
+      if (e.key==='ArrowDown') mapPan.y-=60;
+      if (e.key==='ArrowLeft') mapPan.x+=60;
+      if (e.key==='ArrowRight') mapPan.x-=60;
+      drawCamera(canvas);
+    }
+    else return;
+    e.preventDefault();
+  });
+
+  // One finger moves a bubble. Adding a second finger ends that drag and
+  // starts a centred pinch, even if the first finger landed on a contact.
+  let pinch = null;
+  const distance = ([a,b]) => Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  doc.addEventListener('touchstart', e => {
+    const canvas = cameraFor(e.target);
+    if (!canvas || e.touches.length !== 2 || e.target.closest('.netmap-controls,.netmap-zoom,.netmap-tip,.netmap-card')) return;
+    endNodeDrag();
+    endDrag();
+    running.get(canvas)?.cancel();
+    pinch = {canvas, distance:distance(e.touches)};
+  }, {passive:true});
+  doc.addEventListener('touchmove', e => {
+    if (!pinch?.canvas.isConnected || e.touches.length !== 2) return;
+    const next = distance(e.touches);
+    if (pinch.distance && next) zoomMap(pinch.canvas,next/pinch.distance);
+    pinch.distance = next;
+  }, {passive:true});
+  const endPinch = () => { pinch = null; };
+  doc.addEventListener('touchend',endPinch);
+  doc.addEventListener('touchcancel',endPinch);
+
   // --- Drag to pan ----------------------------------------------------------
   // A drag can start on the background or on a node; if the pointer moves more than a
   // few pixels it is a pan, and the click that follows is swallowed so it doesn't open
@@ -523,7 +628,8 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   doc.addEventListener('pointerdown', e => {
     const canvas = e.target.closest?.('.netmap-canvas');
     if (!canvas || e.button !== 0 || narrow() || canvas.classList.contains('is-animating')) return;
-    if (e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, .netmap-branch, .netmap-person, a, input')) return;
+    if (hissy() && (e.isPrimary === false || e.target.closest('.netmap-you'))) return;
+    if (e.target.closest('.netmap-card, .netmap-tip, .netmap-controls, .netmap-zoom, .netmap-branch, .netmap-person, a, input')) return;
     drag = {canvas, stage: canvas.querySelector('.netmap-stage'), x: e.clientX, y: e.clientY, ox: mapPan.x, oy: mapPan.y, moved: false, id: e.pointerId};
   });
   doc.addEventListener('pointermove', e => {
@@ -537,10 +643,9 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
       const tip = doc.getElementById('netmapTip');
       if (tip) tip.hidden = true;
     }
-    const box = drag.canvas.getBoundingClientRect();
-    mapPan.x = Math.max(-box.width * .6, Math.min(box.width * .6, drag.ox + dx));
-    mapPan.y = Math.max(-box.height * .6, Math.min(box.height * .6, drag.oy + dy));
-    drag.stage.style.transform = `translate(${mapPan.x}px,${mapPan.y}px)`;
+    mapPan.x = drag.ox + dx;
+    mapPan.y = drag.oy + dy;
+    drawCamera(drag.canvas);
   });
   const endDrag = () => {
     if (!drag) return;

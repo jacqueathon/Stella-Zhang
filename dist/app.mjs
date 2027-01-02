@@ -26,6 +26,7 @@ import {conversationStep,uniqueContacts} from './conversation-step.mjs';
 import {mountFeed,savedListing} from './job-feed.mjs';
 import {installBriefs} from './standard-brief.mjs';
 import {enhanceExplore} from './jobs-browse.mjs';
+import {networkLogo} from './network-logos.mjs';
 import {companyLogo,installLogoFallback} from './company-logos.mjs';
 installLogoFallback(document);
 installNetworkMapTips({document,findPerson:id=>findPerson(id),helpers:{esc,safeUrl}});
@@ -808,7 +809,7 @@ function contactCard(person){
     ? `<a class="btn linkedin-button" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View ${esc(person.name)} on LinkedIn">LinkedIn ${icon('arrow')}</a>`
     : '';
   if(person.own)return `<article class="card contact-card own-contact" data-contact="${esc(person.id)}">
-    <div class="card-top"><div class="contact-identity">${avatar(person)}${companyLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
+    <div class="card-top"><div class="contact-identity">${avatar(person)}${networkLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
     <h3 class="contact-name">${esc(person.name)}</h3>
     <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
@@ -819,7 +820,7 @@ function contactCard(person){
     <div class="card-footer"><small>Added by you · ${date(person.lastChecked)}</small><button class="text-button" data-action="person" data-id="${esc(person.id)}">Open contact ${icon('arrow')}</button></div>
   </article>`;
   return `<article class="card contact-card">
-    <div class="card-top"><div class="contact-identity">${avatar(person)}${companyLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
+    <div class="card-top"><div class="contact-identity">${avatar(person)}${networkLogo(person.company)}</div>${saveButton(person.id,'person')}</div>
     <h3 class="contact-name">${esc(person.name)}</h3>
     <p class="role contact-role">${esc(person.title)}<br><strong>${esc(person.company)}</strong></p>
     ${person.city?`<div class="company-line">${icon('pin')} ${esc(person.city)}</div>`:''}
@@ -903,7 +904,7 @@ function networkMap(){
   mapFilter=filter;
   const collapsed=foldedIndustries(list,{opened:mapOpened,closed:mapClosed,matches:contactsSavedOnly||networkTopic||query.trim()?matches:null});
   return renderNetworkMap({people:list,profile:state.profile,leads:state.leads,expandedId:mapExpanded,collapsed,
-    visibleIds:matches,helpers:{esc,safeUrl,avatar,companyLogo,saveButton,icon}});
+    visibleIds:matches,helpers:{esc,safeUrl,avatar,companyLogo:networkLogo,saveButton,icon}});
 }
 // Redraws only the mind map and puts focus back on the control that had it.
 function refreshNetworkMap(){

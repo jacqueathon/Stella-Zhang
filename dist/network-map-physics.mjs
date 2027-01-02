@@ -137,19 +137,23 @@ export function createMapPhysics(canvas) {
   const keyOf = el => el.matches('.netmap-branch') ? `branch:${el.dataset.industry}` : `person:${el.dataset.personId}`;
 
   function measure() {
-    const box = stage.getBoundingClientRect();
+    // Solve collisions in unscaled stage pixels even when the camera is zoomed.
+    const rect = stage.getBoundingClientRect();
+    const zoom = stage.offsetWidth && rect.width ? rect.width / stage.offsetWidth : 1;
+    const local = r => ({left:r.left/zoom, top:r.top/zoom, width:r.width/zoom, height:r.height/zoom});
+    const box = local(rect);
     sx = box.width / mapSize.width;
     sy = box.height / mapSize.height;
     byKey.clear();
     const badge = stage.querySelector('.netmap-you-badge');
     if (badge) {
-      const r = badge.getBoundingClientRect();
+      const r = local(badge.getBoundingClientRect());
       byKey.set('root', {key: 'root', el: null, shape: 'circle', r: r.width / 2, x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, fixed: true, root: true});
     }
     // The name under the root is part of the centre too: nothing may cover it.
     const label = stage.querySelector('.netmap-you-label');
     if (label) {
-      const r = label.getBoundingClientRect();
+      const r = local(label.getBoundingClientRect());
       byKey.set('root-label', {key: 'root-label', el: null, shape: 'pill', w: r.width, h: r.height, x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, fixed: true, root: true});
     }
     for (const el of stage.querySelectorAll('.netmap-branch, .netmap-person-wrap')) {
