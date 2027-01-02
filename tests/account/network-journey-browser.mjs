@@ -25,6 +25,12 @@ const archive={name:'Archived Speaker',title:'Sales Associate',company:'Past Com
 const reviewed={id:'net-'+'b'.repeat(24),name:'Example Portfolio',title:'Product Designer',company:'Sample Studio',
   topic:'Public portfolio',kind:'portfolio',event_date:null,checked_on:day(0),
   source_url:'https://github.com/example',linkedin_url:'https://www.linkedin.com/in/example'};
+const role={id:'net-'+'c'.repeat(24),name:'Talia Brightfield',title:'Marketing Analytics Manager',
+  company:'Example Orchid Labs',city:'Irvine',linkedin_url:'https://www.linkedin.com/in/fixture-orchid',
+  source_url:'https://example.org/team',checked_on:day(0),expires_at:new Date(Date.now()+86400000).toISOString(),
+  executive:false,uci_graduate:false,scope_urls:[]};
+// An existing directory card owns this profile. A conflicting label must not replace it.
+const duplicate={...role,id:'net-'+'d'.repeat(24),name:'Conflicting Alias',linkedin_url:directory[0].linkedin_url};
 
 function sdk(){
   const user={id:'synthetic-owner',email:'sample@example.test'};
@@ -57,7 +63,7 @@ async function respond(route){
   return body?route.fulfill({body,contentType:mime[extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
 }
 
-async function run(browser,viewport,theme,hasReviewed=true){
+async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
   const hissy=theme==='hissy', context=await browser.newContext({serviceWorkers:'block',offline:true,viewport,reducedMotion:'reduce'});
   const errors=[];
   try{
@@ -69,7 +75,8 @@ async function run(browser,viewport,theme,hasReviewed=true){
     },{theme,fixtures:{
       customer_workspaces:{display_name:'Test User',career_goal:'Marketing',career_focus:'Marketing & growth',
         target_roles:'Marketing Analyst',preferred_location:'Irvine',skills:'SQL',revision:'1'},
-      priority_directory:directory,networking_discovery_events:[archive],networking_reviewed_profiles:hasReviewed?[reviewed]:null
+      priority_directory:directory,networking_discovery_events:[archive],networking_reviewed_profiles:hasReviewed?[reviewed]:null,
+      networking_role_contacts:hasRoles?[role,duplicate]:null
     }});
     const page=await context.newPage();
     page.setDefaultTimeout(6000);
@@ -88,7 +95,7 @@ async function run(browser,viewport,theme,hasReviewed=true){
     await page.goto(origin+'/account/');
     await page.locator('[data-action=nav][data-view=network]:visible').first().click();
     await cards.nth(5).waitFor();
-    const total=snapshot.length+directory.length+Number(hasReviewed);
+    const total=snapshot.length+directory.length+Number(hasReviewed)+Number(hasRoles);
     const profile=hasReviewed?reviewed:directory[0];
     assert.equal(await cards.count(),hissy?6:total);
     assert.equal(await page.locator('[data-action=discover-shortcut]').count(),hissy?2:0);
@@ -114,6 +121,20 @@ async function run(browser,viewport,theme,hasReviewed=true){
     await search.fill(profile.name);
     await cards.locator('a[href="'+profile.linkedin_url+'"]').waitFor();
     assert.equal(await cards.count(),1);
+    await search.fill('Orchid Irvine Marketing');
+    assert.equal(await cards.count(),Number(hasRoles));
+    if(hasRoles){
+      await cards.locator('a[href="'+role.linkedin_url+'"]').waitFor();
+      assert.equal(await cards.locator('.contact-name').innerText(),role.name);
+      assert.match(await cards.innerText(),/Profile overlap · marketing/i);
+      assert.equal(await cards.locator('[data-action=person]').getAttribute('data-id'),role.id);
+      await checkWidth('Matched role');
+    }
+    await search.fill(duplicate.name);
+    assert.equal(await cards.count(),0);
+    await search.fill(directory[0].name);
+    await cards.locator('a[href="'+directory[0].linkedin_url+'"]').waitFor();
+    assert.equal(await cards.locator('[data-action=person]').getAttribute('data-id'),directory[0].id);
     await search.fill('');
     assert.equal(await cards.count(),hissy?6:total);
     if(hissy){
@@ -137,7 +158,8 @@ async function run(browser,viewport,theme,hasReviewed=true){
     await discover.locator('.nd-note').filter({hasText:'Past programmes show'}).waitFor();
     assert.equal(await discover.locator('[name=direct]').isChecked(),hissy);
     if(hissy){
-      assert.equal(await results.count(),directory.filter(p=>p.linkedin_url).length+Number(hasReviewed));
+      assert.equal(await results.count(),directory.filter(p=>p.linkedin_url).length+Number(hasReviewed)+Number(hasRoles));
+      assert.equal(await results.locator('a[href="'+role.linkedin_url+'"]').count(),Number(hasRoles));
       assert.equal(await results.locator('a[href^="https://www.linkedin.com/in/"]').count(),await results.count());
       await checkWidth('Direct profiles');
       await tab('people');
@@ -161,6 +183,7 @@ async function run(browser,viewport,theme,hasReviewed=true){
     assert.equal(await results.count(),1);
     assert.equal(await page.evaluate(()=>window.readTables.filter(t=>t==='networking_discovery_events').length),1);
     assert.equal(await page.evaluate(()=>window.readTables.filter(t=>t==='networking_reviewed_profiles').length),1);
+    assert.equal(await page.evaluate(()=>window.readTables.filter(t=>t==='networking_role_contacts').length),1);
     await checkWidth('Discover');
     assert.deepEqual(errors,[]);
   }catch(error){
@@ -174,4 +197,5 @@ try{
     for(const theme of ['hissy','standard'])await run(browser,viewport,theme);
   }
   await run(browser,{width:390,height:844},'hissy',false);
+  await run(browser,{width:390,height:844},'hissy',true,false);
 }finally{await browser.close()}

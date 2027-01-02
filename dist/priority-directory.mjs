@@ -2,6 +2,7 @@ import {networkEvidence,conversationCue,roleTopics} from './network-evidence.mjs
 import {leadershipSources} from './directory-source-policy.mjs';
 import {normCompany} from './social-capital.mjs';
 import {mentionsSchool} from './account/schools.mjs';
+import {roleContactFit} from './role-contact-fit.mjs';
 import {classifyTitle} from './discovery-functions.mjs';
 import {aiMatch,leadIndustry,strongMatchPoints} from './lead-ranking.mjs';
 
@@ -82,8 +83,13 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
   const savedBy=employerMap(saved), liveBy=employerMap(live);
   const savedFields=groups(saved.map(j=>j.title).join(' '));
   const liveFields=groups(live.map(j=>j.title).join(' '));
-  return people.map(person=>{
-    const company=normCompany(person.company), job=company&&savedBy.get(company), match=company&&liveBy.get(company);
+  // An employer alone is insufficient evidence for a role-specific suggestion.
+  // The first role at an employer might not be the one this contact fits.
+  const relatedJob=(person,jobs)=>jobs.find(job=>roleContactFit(job,person,profile.university,today));
+  return people.filter(p=>!p.v45||Date.parse(p.v45.expires)>today).map(person=>{
+    const company=normCompany(person.company);
+    const job=person.v45?relatedJob(person,saved):company&&savedBy.get(company);
+    const match=person.v45?relatedJob(person,live):company&&liveBy.get(company);
     // A saved relationship label and the employer's industry are not job titles.
     const evidence=[person.title,person.own?'':person.focus].join(' ');
     const fields=groups(evidence), reasons=[];
@@ -105,13 +111,14 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
     else if(cue)add(cue.exact?16:8,cue.reason);
     const related=fields.find(g=>groups([job?.title,match?.title].join(' ')).includes(g));
     if(related)add(12,'Role overlap · '+related);
-    if(!job&&!match){
+    if(!job&&!match&&!person.v45){
       const similarSaved=fields.find(g=>savedFields.includes(g));
       const similarLive=fields.find(g=>liveFields.includes(g));
       if(similarSaved)add(10,'Same field as a saved role · '+similarSaved);
       else if(similarLive)add(7,'Same field as a live match · '+similarLive);
     }
-    const school=[person.school,...(person.education?.schools||[])].find(s=>s&&mentionsSchool(s,profile.university||''));
+    const school=[person.school,...(person.education?.schools||[])].find(s=>s&&mentionsSchool(s,profile.university||'')&&
+      (!person.v45||mentionsSchool(profile.university,s)));
     if(school)add(15,'Education · '+school);
     const sector=groups(evidence+' '+person.industry).find(g=>industries.includes(g));
     if(sector&&!shared)add(8,'Industry · '+sector);
@@ -120,6 +127,11 @@ export function prioritise(people,profile,saved=[],live=[],today=Date.now(),rati
     if(rated)add(rated.points,`Networking AI · ${rated.label} role for ${rated.field}`);
     // An employer, its sector and a location alone cannot establish a strong connection.
     if(!(known||introduced||shared||keyword||related||school||rated))points=Math.min(points,strongMatchPoints-1);
+    if(person.v45?.executive){
+      // Leadership remains searchable without outranking a relevant colleague.
+      points=0;
+      reasons.splice(0,reasons.length,'Leadership profile · For company research');
+    }
     const stale=!(Date.parse(person.lastChecked)<=today && today-Date.parse(person.lastChecked)<120*86400000);
     return {...person,priority:{...(cue?{topics:roleTopics(topics,person.title),cue}:{}),points:stale?Math.floor(points/2):points,reasons,stale}};
   }).sort((a,b)=>b.priority.points-a.priority.points||a.name.localeCompare(b.name));
