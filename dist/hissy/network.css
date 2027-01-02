@@ -26,7 +26,6 @@ html[data-hs-theme=hissy] #main[data-section=network]:has(.hs-contact-tools) {
   .contact-card .contact-name{font-size:21px}
   .contact-card .contact-role{font-size:15px;line-height:1.45}
   .contact-card .match-reason{font-size:14px}
-  .contact-card .contact-links{margin-top:auto}
   .contact-card .card-footer{flex-wrap:wrap;gap:6px}
   .contact-card:focus-visible{outline:3px solid #345beb;outline-offset:2px}
   #moreContacts:not([hidden]){display:flex;margin:20px auto}
