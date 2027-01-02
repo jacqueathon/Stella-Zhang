@@ -202,9 +202,7 @@
 }
 
 /* Hissy's city. The artwork sits behind the graph and never receives input. */
-.netmap-depth { display:none }
 html[data-hs-theme=hissy] .netmap-canvas {
-  --look-x:0; --look-y:0;
   isolation:isolate;
   background:linear-gradient(#d3ecff,#eef8ff 45%,#fff8ee 87%,#ffe8cb);
   border:1px solid #bfd8ef;
@@ -217,14 +215,14 @@ html[data-hs-theme=hissy] .netmap-canvas {
   &::before { top:-1%; aspect-ratio:1200/360; background-image:url('./hissy/network-clouds.svg') }
   &::after { bottom:-10px; height:min(35%,24vw); background-image:url('./hissy/network-city.svg') }
   .netmap-control { color:#254990; border-color:#becfea; background:#ffffffed; border-radius:11px; box-shadow:0 2px #c0d6ef }
-  .netmap-control:hover,.netmap-depth[aria-pressed=true] { background:#345eeb; color:white; box-shadow:0 2px #2246b1; border-color:#345eeb }
+  .netmap-control:hover { background:#345eeb; color:white; box-shadow:0 2px #2246b1; border-color:#345eeb }
   .netmap-link-branch { stroke:#6488d8; stroke-width:2.2; opacity:.8 }
   .netmap-you-badge {
-    background:radial-gradient(circle at 33% 20%,#8cafff,#426fff 39%,#2849c9 82%);
+    background:#345eeb;
     color:white; border:3px solid white;
-    box-shadow:0 4px #9abaff,0 0 0 9px #8db8ff4a,0 12px 18px #3155a349;
+    box-shadow:0 0 0 7px #8db8ff4a;
   }
-  .netmap-you-label { position:absolute; top:100%; left:50%; translate:-50% 0; margin-top:9px; color:#34548c; padding:4px 10px; border-radius:13px; background:#f7fbffed; box-shadow:0 2px 5px #4771a91c }
+  .netmap-you-label { width:max-content; position:absolute; top:100%; left:50%; translate:-50% 0; margin-top:9px; color:#34548c; padding:4px 10px; border-radius:13px; background:#f7fbffed; box-shadow:0 2px 5px #4771a91c }
   .netmap-you-name { color:#142e55 }
   .netmap-branch:not(.is-doomed,.is-dragging,.is-held) {
     --rim:#86a8e7; --face:#e3efff;
@@ -233,27 +231,14 @@ html[data-hs-theme=hissy] .netmap-canvas {
     &:nth-of-type(5n+4) { --rim:#e4ac56; --face:#ffefc8 }
     &:nth-of-type(5n) { --rim:#e99b95; --face:#ffe1dc }
     color:#162e50; font-weight:800; border:1.5px solid var(--rim);
-    background:linear-gradient(white,var(--face));
-    box-shadow:inset 0 2px white,0 3px var(--rim),0 7px 10px #334d871c;
+    background:var(--face);
+    box-shadow:none;
     small { color:#405779 }
     &:not(.is-collapsed), &:hover, &:focus-visible {
-      background:var(--face); border-color:#345eeb; box-shadow:0 3px #345eeb,0 6px 15px #345eeb38;
+      background:var(--face); border-color:#345eeb; box-shadow:0 0 0 3px #345eeb26;
     }
   }
   .netmap-trash:not(.is-armed) { background:white }
-}
-@media(min-width:761px) and (prefers-reduced-motion:no-preference) and (any-hover:hover) {
-  html[data-hs-theme=hissy] .netmap-canvas {
-    .netmap-depth { display:inline-flex; align-items:center; gap:5px }
-    &::before { translate:calc(var(--look-x) * -7px) calc(var(--look-y) * -3px); transition:translate .45s ease-out }
-    &::after { translate:calc(var(--look-x) * -20px) calc(var(--look-y) * -8px); transition:translate .32s ease-out }
-    .netmap-stage { perspective:1200px }
-    .netmap-branch:not(.is-dragging,.is-held,.is-doomed) {
-      rotate:calc(-1 * var(--look-y)) var(--look-x) 0 calc(6deg * hypot(var(--look-x),var(--look-y)));
-      transition:rotate .24s ease-out,box-shadow .18s,translate .24s ease-out;
-    }
-    .netmap-branch:not(.is-dragging,.is-held,.is-doomed) { translate:calc(var(--look-x) * 3px) calc(var(--look-y) * 3px) }
-  }
 }
 @media(max-width:760px) {
   html[data-hs-theme=hissy] .netmap-canvas {
@@ -266,13 +251,14 @@ html[data-hs-theme=hissy] .netmap-canvas {
 }
 
 html[data-hs-theme=hissy] .netmap-canvas {
-  cursor:default;
+  cursor:grab;
+  &.is-panning {cursor:grabbing}
   .netmap-stage {touch-action:none}
-  .netmap-you {transform:translate(-50%,-50%) scale(var(--profile-scale,1));z-index:4;cursor:default}
+  touch-action:none;
+  .netmap-you {transform:translate(-50%,-50%) scale(var(--profile-scale,1)) translate(var(--pin-x,0px),var(--pin-y,0px));z-index:4;cursor:default}
   .netmap-branch,.netmap-person {cursor:grab}
   .netmap-branch.is-dragging,.is-dragging .netmap-person {cursor:grabbing}
   overflow:clip;
-  &::after {scale:var(--landscape-zoom,1);transform-origin:50% 100%}
   .netmap-zoom {
     display:grid;position:absolute;z-index:9;bottom:16px;right:14px;
     border:1px solid #bdd0ee;border-radius:15px;overflow:hidden;

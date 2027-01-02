@@ -158,7 +158,7 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     assert.equal(await more.isVisible(),false);
     await checkWidth('Mind map');
     // This context requests reduced motion in both themes.
-    assert.equal(await page.locator('.netmap-depth').isVisible(),false);
+    assert.equal(await page.locator('.netmap-depth').count(),0);
     const zoom=page.locator('.netmap-zoom');
     assert.equal(await zoom.isVisible(),hissy);
     assert.equal(await page.locator('[data-view=city]').count(),0);
@@ -181,13 +181,22 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
         assert.ok(Math.abs(badge.y+badge.height/2-bounds.y-bounds.height/2)<1);
       };
       await checkCentre();
-      for(const target of [profile,canvas]){
-        const fire=(type,x)=>target.dispatchEvent(type,{pointerId:3,pointerType:'mouse',button:0,clientX:x,clientY:150});
-        await fire('pointerdown',80);
-        await fire('pointermove',145);
-        await fire('pointerup',145);
+      await canvas.scrollIntoViewIfNeeded();
+      const pan=async(x,y)=>{
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x+44,y+15,{steps:5});
+        await page.mouse.up();
         await checkCentre();
-      }
+      };
+      const stage=canvas.locator('.netmap-stage');
+      const original=await stage.boundingBox();
+      const label=await profile.boundingBox();
+      await pan(label.x+4,label.y+4);
+      assert.equal((await stage.boundingBox()).x,original.x);
+      const box=await canvas.boundingBox();
+      await pan(box.x+12,box.y+60);
+      assert.ok(Math.abs((await stage.boundingBox()).x-original.x-44)<1);
       await canvas.dispatchEvent('wheel',{deltaY:-160,clientX:35,clientY:90});
       assert.ok(parseInt(await readout.innerText())>parseInt(initial));
       await checkCentre();
@@ -199,6 +208,8 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
       await zoom.locator('[data-zoom=out]').click();
       assert.equal(await readout.innerText(),initial);
       await readout.click();
+      await checkCentre();
+      assert.ok(Math.abs((await stage.boundingBox()).x-original.x)<1);
     }
     const industry=page.locator('.netmap-branch.is-collapsed').first();
     await industry.click();

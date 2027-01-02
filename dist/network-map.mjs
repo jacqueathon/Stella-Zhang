@@ -9,7 +9,7 @@ const unknownIndustry = 'Other industries';
 
 // Where the person has dragged the map to. Kept between re-renders (folding a
 // branch, searching, expanding a card) and reset by Recenter or Replay intro.
-export const mapView = {depth:true, zoom:1};
+export const mapView = {zoom:1};
 export const mapPan = {x: 0, y: 0};
 
 // Changes the person makes to the map itself, for this session only: industries they
@@ -159,9 +159,9 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
 
   const title = introTitle(fullName || 'Your network', you, esc);
   return `<section class="netmap" id="contactMap" aria-label="Network mind map">
-    <p class="netmap-help">${hissy ? 'Scroll or pinch to zoom. Drag an industry or contact to move it. Your profile stays in the centre.' : 'Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.'}</p>
-    <div class="netmap-canvas"${hissy ? ' tabindex="0" aria-label="Network map. Use plus and minus to zoom and Home to reset."' : ''}${intro ? ' data-intro="pending"' : ''}>
-      <div class="netmap-stage" style="${hissy ? `--profile-scale:${1/mapView.zoom};` : ''}transform:translate(${mapPan.x}px,${mapPan.y}px) scale(${mapView.zoom})">
+    <p class="netmap-help">${hissy ? 'Scroll or pinch to zoom. Drag the background to move the network around your fixed profile, or drag a single bubble.' : 'Click an industry to open its leads, and again to fold them away. Hover or tab to a person for a summary, or click them for their lead card. Drag an industry to move it, or into the trash to hide it. Drag the background to move around.'}</p>
+    <div class="netmap-canvas"${hissy ? ' tabindex="0" aria-label="Network map. Use plus and minus to zoom, arrow keys to pan and Home to reset."' : ''}${intro ? ' data-intro="pending"' : ''}>
+      <div class="netmap-stage" style="${hissy ? `--profile-scale:${1/mapView.zoom};--pin-x:${-mapPan.x}px;--pin-y:${-mapPan.y}px;` : ''}transform:translate(${mapPan.x}px,${mapPan.y}px) scale(${mapView.zoom})">
         <svg class="netmap-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>
         ${nodes.join('')}
       </div>
@@ -170,9 +170,6 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
       <div class="netmap-trash" aria-hidden="true">${trashIcon}</div>
       <p class="visually-hidden" id="netmapStatus" role="status"></p>
       <div class="netmap-controls">
-        <button type="button" class="netmap-control netmap-depth" aria-pressed="${mapView.depth}" aria-label="3D tilt" title="Move your mouse to tilt the view. Click to toggle depth.">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5v10l-10 5L2 17V7zM2 7l10 5 10-5m-10 5v10"/></svg>3D
-        </button>
         <button type="button" class="netmap-control" data-action="map-recenter" title="Move the map back to the centre">Recenter</button>
         <button type="button" class="netmap-control" data-action="map-replay" title="Restore removed industries, reset positions and replay the intro">${'\u21bb'} Replay / Reset</button>
       </div>
