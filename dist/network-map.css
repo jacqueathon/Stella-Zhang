@@ -127,8 +127,9 @@
   .netmap-person, .netmap-person-wrap, .netmap-link { transition: none; }
 }
 
-/* Phones and narrow windows: the same tree, stacked as a list grouped by industry. */
+/* Standard keeps the grouped list on narrow screens. */
 @media (max-width: 760px) {
+ html:not([data-hs-theme=hissy]) {
   .netmap-canvas { aspect-ratio: auto; min-height: 0; padding: 52px 14px 14px; display: flex; flex-direction: column; gap: 10px; cursor: default; touch-action: auto; }
   .netmap-stage { position: static; display: flex; flex-direction: column; gap: 10px; transform: none !important; }
   .netmap-title-name { font-size: 2rem; }
@@ -142,6 +143,8 @@
   .netmap-leaves { display: flex; flex-direction: column; gap: 8px; padding-left: 18px; border-left: 2px solid var(--line); margin-left: 16px; }
   .netmap-person { white-space: normal; }
   .netmap-card { position: static; transform: none; width: auto; margin-top: 8px; }
+}
+
 }
 
 /* Contacts the student added: a ring marks them, and a newly saved one pulses once. */
@@ -254,5 +257,41 @@ html[data-hs-theme=hissy] .netmap-canvas {
   }
 }
 @media(max-width:760px) {
-  html[data-hs-theme=hissy] .netmap-canvas { padding-bottom:21vw }
+  html[data-hs-theme=hissy] .netmap-canvas {
+    height: min(66vh,570px); min-height:390px;
+    .netmap-stage {width:560px;height:810px;left:calc(50% - 280px);top:calc(50% - 405px)}
+    .netmap-tip {display:none}
+    .netmap-controls {top:8px;right:8px}
+    &::after {height:27%;width:160%;left:-30%}
+  }
+}
+
+html[data-hs-theme=hissy] .netmap-canvas {
+  .netmap-stage {touch-action:none}
+  overflow:clip;
+  &::after {scale:var(--landscape-zoom,1);transform-origin:50% 100%}
+  .netmap-zoom {
+    display:grid;position:absolute;z-index:9;bottom:16px;right:14px;
+    border:1px solid #bdd0ee;border-radius:15px;overflow:hidden;
+    background:white;box-shadow:0 3px 0 #b9cfee,0 5px 16px #18356c21;
+  }
+  .netmap-zoom button {
+    padding:0 5px;min-width:48px;height:43px;border:0;background:white;
+    color:#244aab;font:inherit;font-size:24px;font-weight:700;cursor:pointer;
+  }
+  .netmap-zoom [data-zoom=reset] {font-size:12px;height:32px;border-block:1px solid #deebf7}
+  .netmap-zoom button:is(:hover,:focus-visible) {background:#edf4ff;color:#193b9f;outline-offset:-3px}
+  .netmap-card-fixed {
+    z-index:12;top:55px;left:12px;max-height:calc(100% - 70px);
+    max-width:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;
+    box-shadow:0 6px 26px #1a305c35;touch-action:pan-y;
+  }
+}
+@media(max-width:760px) {
+  html[data-hs-theme=hissy] .netmap-canvas {
+    .netmap-zoom {display:flex;align-items:center;right:50%;transform:translateX(50%);bottom:7px}
+    .netmap-zoom button {height:36px;min-width:42px}
+    .netmap-zoom [data-zoom=reset] {border-block:0;border-inline:1px solid #deebf7}
+    .netmap-trash {display:none}
+  }
 }

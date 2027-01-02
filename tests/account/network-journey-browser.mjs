@@ -146,31 +146,6 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     assert.equal(await cards.locator('[data-action=person]').getAttribute('data-id'),directory[0].id);
     await search.fill('');
     assert.equal(await cards.count(),hissy?6:total);
-    assert.equal(await page.locator('[data-action=contact-view][data-view=city]').count(),hissy?1:0);
-    if(hissy){
-      await layout('city');
-      const city=page.locator('hs-network-city');
-      await city.waitFor();
-      await checkWidth('Network city');
-      assert.equal(await city.locator('section [data-action=person]').count(),total);
-      const zoom=city.locator('[data-camera=home]');
-      const start=parseInt(await zoom.innerText());
-      await city.locator('[data-camera=in]').click();
-      assert.ok(parseInt(await zoom.innerText())>start);
-      await city.locator('[data-camera=out]').click();
-      assert.equal(parseInt(await zoom.innerText()),start);
-      await zoom.click();
-      await city.locator('.nc-sign').first().click();
-      await city.locator('section:visible [data-action=person]').first().click();
-      await page.locator('#modal[open]').waitFor();
-      await page.keyboard.press('Escape');
-      await city.locator('.nc-close').click();
-      await search.fill('Treasury');
-      assert.equal(await city.locator('section [data-action=person]').count(),1);
-      await search.fill('');
-      await layout('cards');
-      assert.equal(await cards.count(),6);
-    }
     if(hissy){
       for(let shown=6;shown<total;shown+=6)await more.click();
       assert.equal(await cards.count(),total);
@@ -184,6 +159,18 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     await checkWidth('Mind map');
     // This context requests reduced motion in both themes.
     assert.equal(await page.locator('.netmap-depth').isVisible(),false);
+    const zoom=page.locator('.netmap-zoom');
+    assert.equal(await zoom.isVisible(),hissy);
+    assert.equal(await page.locator('[data-view=city]').count(),0);
+    if(hissy){
+      const readout=zoom.locator('[data-zoom=reset]');
+      const initial=await readout.innerText();
+      await zoom.locator('[data-zoom=in]').click();
+      assert.ok(parseInt(await readout.innerText())>parseInt(initial));
+      await zoom.locator('[data-zoom=out]').click();
+      assert.equal(await readout.innerText(),initial);
+      await readout.click();
+    }
     const industry=page.locator('.netmap-branch.is-collapsed').first();
     await industry.click();
     await page.locator('.netmap-person').first().click();
