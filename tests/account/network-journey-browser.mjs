@@ -165,7 +165,21 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     if(hissy){
       const readout=zoom.locator('[data-zoom=reset]');
       const initial=await readout.innerText();
+      const canvas=page.locator('.netmap-canvas');
+      const checkCentre=async()=>{
+        const bounds=await canvas.boundingBox();
+        const badge=await canvas.locator('.netmap-you-badge').boundingBox();
+        assert.ok(Math.abs(badge.x+badge.width/2-bounds.x-bounds.width/2)<1);
+        assert.ok(Math.abs(badge.y+badge.height/2-bounds.y-bounds.height/2)<1);
+      };
+      await checkCentre();
+      await canvas.dispatchEvent('wheel',{deltaY:-160,clientX:35,clientY:90});
+      assert.ok(parseInt(await readout.innerText())>parseInt(initial));
+      await checkCentre();
+      await canvas.dispatchEvent('wheel',{deltaY:160,clientX:290,clientY:300});
+      await checkCentre();
       await zoom.locator('[data-zoom=in]').click();
+      await checkCentre();
       assert.ok(parseInt(await readout.innerText())>parseInt(initial));
       await zoom.locator('[data-zoom=out]').click();
       assert.equal(await readout.innerText(),initial);

@@ -224,7 +224,7 @@ html[data-hs-theme=hissy] .netmap-canvas {
     color:white; border:3px solid white;
     box-shadow:0 4px #9abaff,0 0 0 9px #8db8ff4a,0 12px 18px #3155a349;
   }
-  .netmap-you-label { margin-top:6px; color:#34548c; padding:4px 10px; border-radius:13px; background:#f7fbffed; box-shadow:0 2px 5px #4771a91c }
+  .netmap-you-label { position:absolute; top:100%; left:50%; translate:-50% 0; margin-top:9px; color:#34548c; padding:4px 10px; border-radius:13px; background:#f7fbffed; box-shadow:0 2px 5px #4771a91c }
   .netmap-you-name { color:#142e55 }
   .netmap-branch:not(.is-doomed,.is-dragging,.is-held) {
     --rim:#86a8e7; --face:#e3efff;
@@ -252,7 +252,6 @@ html[data-hs-theme=hissy] .netmap-canvas {
       rotate:calc(-1 * var(--look-y)) var(--look-x) 0 calc(6deg * hypot(var(--look-x),var(--look-y)));
       transition:rotate .24s ease-out,box-shadow .18s,translate .24s ease-out;
     }
-    .netmap-you-badge { translate:calc(var(--look-x) * 8px) calc(var(--look-y) * 6px) }
     .netmap-branch:not(.is-dragging,.is-held,.is-doomed) { translate:calc(var(--look-x) * 3px) calc(var(--look-y) * 3px) }
   }
 }

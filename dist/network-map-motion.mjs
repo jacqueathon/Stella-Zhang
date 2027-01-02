@@ -552,7 +552,7 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     trashBranch(canvas, branch);
   });
 
-  // Keep the point under the cursor (or midpoint of two fingers) stationary.
+  // Zoom about the profile badge. Only deliberate panning changes the offset.
   // The graph, including its links, lives in a single scaled coordinate space.
   function drawCamera(canvas) {
     const stage = canvas.querySelector('.netmap-stage');
@@ -567,14 +567,11 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     canvas.style.setProperty('--landscape-zoom', String(1+Math.max(0,z-1)*.1));
     canvas.querySelector('.netmap-tip').hidden = true;
   }
-  function zoomAt(canvas, factor, x=0, y=0) {
+  function zoomMap(canvas, factor) {
     const old = mapView.zoom;
-    const z = Math.max(.3, Math.min(3, old*factor));
-    mapPan.x = x - (x-mapPan.x)*z/old;
-    mapPan.y = y - (y-mapPan.y)*z/old;
-    mapView.zoom = z;
+    mapView.zoom = Math.max(.3, Math.min(3, old*factor));
     drawCamera(canvas);
-    return old !== z;
+    return old !== mapView.zoom;
   }
   const cameraFor = target => hissy() && target.closest?.('.netmap-canvas');
   const busy = canvas => canvas.matches('.is-animating,.is-dragging-node,.is-panning');
@@ -584,22 +581,21 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
     if (!canvas) return;
     running.get(canvas)?.cancel();
     if (button.dataset.zoom === 'reset') canvas.querySelector('[data-action=map-recenter]').click();
-    else zoomAt(canvas, button.dataset.zoom === 'in' ? 1.25 : .8);
+    else zoomMap(canvas, button.dataset.zoom === 'in' ? 1.25 : .8);
   });
   doc.addEventListener('wheel', e => {
     const canvas = cameraFor(e.target);
     if (!canvas || e.ctrlKey || e.metaKey || !e.deltaY || e.target.closest('.netmap-tip,.netmap-card')) return;
     running.get(canvas)?.cancel();
     if (busy(canvas)) return;
-    const rect = canvas.getBoundingClientRect();
     const delta = Math.max(-180, Math.min(180,e.deltaY*(e.deltaMode ? 16 : 1)));
-    if (zoomAt(canvas, Math.exp(-delta*.002), e.clientX-rect.left-rect.width/2, e.clientY-rect.top-rect.height/2)) e.preventDefault();
+    if (zoomMap(canvas, Math.exp(-delta*.002))) e.preventDefault();
   }, {passive:false});
   doc.addEventListener('keydown', e => {
     const canvas = cameraFor(e.target);
     if (!canvas || busy(canvas) || e.ctrlKey || e.metaKey || e.target.closest('.netmap-tip,.netmap-card')) return;
-    if (e.key==='+' || e.key==='=') zoomAt(canvas,1.25);
-    else if (e.key==='-') zoomAt(canvas,.8);
+    if (e.key==='+' || e.key==='=') zoomMap(canvas,1.25);
+    else if (e.key==='-') zoomMap(canvas,.8);
     else if (e.key==='Home') canvas.querySelector('[data-action=map-recenter]').click();
     else if (e.key==='ArrowUp') mapPan.y+=60;
     else if (e.key==='ArrowDown') mapPan.y-=60;
@@ -617,16 +613,18 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   doc.addEventListener('touchstart', e => {
     const canvas = cameraFor(e.target);
     if (!canvas || busy(canvas) || e.target.closest('.netmap-controls,.netmap-zoom,.netmap-tip,.netmap-card')) return;
-    gesture = {canvas, last:fingers(e.touches), moved:e.touches.length>1};
+    gesture = {canvas, last:fingers(e.touches), pinched:e.touches.length>1, moved:e.touches.length>1};
   }, {passive:true});
   doc.addEventListener('touchmove', e => {
     if (!gesture || !gesture.canvas.isConnected || !e.touches.length) return;
     const {canvas,last} = gesture, next = fingers(e.touches);
-    const rect = canvas.getBoundingClientRect();
-    mapPan.x += next.x-last.x;
-    mapPan.y += next.y-last.y;
-    zoomAt(canvas, next.distance && last.distance ? next.distance/last.distance : 1,
-      next.x-rect.left-rect.width/2,next.y-rect.top-rect.height/2);
+    if (e.touches.length > 1) {
+      if (last.distance && next.distance) zoomMap(canvas,next.distance/last.distance);
+    } else if (!gesture.pinched) {
+      mapPan.x += next.x-last.x;
+      mapPan.y += next.y-last.y;
+      drawCamera(canvas);
+    }
     gesture.last = next;
     gesture.moved = true;
   }, {passive:true});
