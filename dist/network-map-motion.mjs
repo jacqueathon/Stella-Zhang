@@ -8,7 +8,7 @@
 // After that the canvas can be dragged to pan. "Replay intro" and "Recenter" sit in
 // the corner. Nothing here changes saved data. Installed once by app.mjs.
 
-import {mapPan, mapEdits, mapSize, introTitle, curve, resetMapEdits} from './network-map.mjs';
+import {mapView, mapPan, mapEdits, mapSize, introTitle, curve, resetMapEdits} from './network-map.mjs';
 import {createMapPhysics, bubblePadding, bubbleRadius} from './network-map-physics.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -184,11 +184,39 @@ export function installNetworkMapMotion({document: doc, window: win, rerender}) 
   const Observer = win?.MutationObserver ?? globalThis.MutationObserver;
   if (Observer && doc.body) new Observer(startPending).observe(doc.body, {childList: true, subtree: true});
 
+  // Keep depth separate from the stage transform used for panning and hit testing.
+  const resetDepth = canvas => {
+    canvas.style.removeProperty('--look-x');
+    canvas.style.removeProperty('--look-y');
+  };
+  doc.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons || !mapView.depth ||
+        doc.documentElement?.dataset?.hsTheme !== 'hissy') return;
+    const canvas = e.target.closest?.('.netmap-canvas');
+    if (!canvas || narrow() || reduced() || canvas.classList.contains('is-animating') ||
+        e.target.closest('.netmap-controls,.netmap-card,.netmap-tip')) return;
+    const box = canvas.getBoundingClientRect();
+    canvas.style.setProperty('--look-x', ((e.clientX-box.left)/box.width*2-1).toFixed(3));
+    canvas.style.setProperty('--look-y', ((e.clientY-box.top)/box.height*2-1).toFixed(3));
+  }, {passive:true});
+  doc.addEventListener('pointerout', e => {
+    const canvas = e.target.closest?.('.netmap-canvas');
+    if (canvas && !canvas.contains(e.relatedTarget)) resetDepth(canvas);
+  });
+
   // --- Controls -------------------------------------------------------------
   doc.addEventListener('click', e => {
+    const toggle = e.target.closest?.('.netmap-depth');
+    if (toggle) {
+      mapView.depth = !mapView.depth;
+      toggle.setAttribute('aria-pressed', String(mapView.depth));
+      resetDepth(toggle.closest('.netmap-canvas'));
+      return;
+    }
     const control = e.target.closest?.('[data-action="map-replay"], [data-action="map-recenter"]');
     const canvas = typeof control?.closest === 'function' ? control.closest('.netmap-canvas') : null;
     if (!canvas || !['map-replay', 'map-recenter'].includes(control.dataset?.action)) return;
+    resetDepth(canvas);
     if (control.dataset.action === 'map-replay') {
       // Restore removed industries, put every node back and replay the startup spin.
       running.get(canvas)?.cancel();

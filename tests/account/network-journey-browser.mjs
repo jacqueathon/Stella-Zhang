@@ -157,6 +157,12 @@ async function run(browser,viewport,theme,hasReviewed=true,hasRoles=true){
     assert.equal(await cards.count(),0);
     assert.equal(await more.isVisible(),false);
     await checkWidth('Mind map');
+    // This context requests reduced motion in both themes.
+    assert.equal(await page.locator('.netmap-depth').isVisible(),false);
+    const industry=page.locator('.netmap-branch.is-collapsed').first();
+    await industry.click();
+    await page.locator('.netmap-person').first().click();
+    await page.locator('.netmap-card').first().waitFor();
     await layout('cards');
     await cards.first().waitFor();
     assert.equal(await cards.count(),total);

@@ -9,6 +9,7 @@ const unknownIndustry = 'Other industries';
 
 // Where the person has dragged the map to. Kept between re-renders (folding a
 // branch, searching, expanding a card) and reset by Recenter or Replay intro.
+export const mapView = {depth:true};
 export const mapPan = {x: 0, y: 0};
 
 // Changes the person makes to the map itself, for this session only: industries they
@@ -161,6 +162,9 @@ export function renderNetworkMap({people, profile, leads = {}, expandedId = null
       <div class="netmap-trash" aria-hidden="true">${trashIcon}</div>
       <p class="visually-hidden" id="netmapStatus" role="status"></p>
       <div class="netmap-controls">
+        <button type="button" class="netmap-control netmap-depth" aria-pressed="${mapView.depth}" aria-label="3D tilt" title="Move your mouse to tilt the view. Click to toggle depth.">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5v10l-10 5L2 17V7zM2 7l10 5 10-5m-10 5v10"/></svg>3D
+        </button>
         <button type="button" class="netmap-control" data-action="map-recenter" title="Move the map back to the centre">Recenter</button>
         <button type="button" class="netmap-control" data-action="map-replay" title="Restore removed industries, reset positions and replay the intro">${'\u21bb'} Replay / Reset</button>
       </div>
